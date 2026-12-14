@@ -33,6 +33,10 @@ const SETTINGS_KEY = "fulger-settings-v1";
 const MAX_UNANSWERED = 3;
 const ERROR_MARK = "\u0000";
 const TITLE = "Fulger";
+const INBOX = "fulger-inbox";
+
+/** off = se pot porni (sau sunt pornite, vezi pushOn); restul explică de ce nu se poate. */
+type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported";
 
 const PATIENCE = [
   [30, "30 s", "30 de secunde"],
@@ -63,7 +67,10 @@ export function Fulger() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [thinking, setThinking] = useState(false);
-  const [notify, setNotify] = useState<NotificationPermission | "unsupported">("default");
+  const [notify, setNotify] = useState<NotifyKind>("off");
+  const [pushOn, setPushOn] = useState(false);
+  const pushKey = useRef<string | null>(null);
+  const planned = useRef(false);
   const [sheet, setSheet] = useState(false);
   const [burst, setBurst] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
@@ -90,13 +97,118 @@ export function Fulger() {
         if (typeof v.patience === "number") setPatience(v.patience);
       }
     } catch {}
-    setNotify(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     setLoaded(true);
     fetch("/api/auth/eu")
       .then((r) => r.json())
       .then((d) => setAccount(typeof d.email === "string" ? d.email : null))
       .catch(() => {});
   }, []);
+
+  // Notificări reale: service worker + abonament push. Serverul îți scrie și cu aplicația închisă.
+  const pullInbox = useCallback(async () => {
+    if (typeof caches === "undefined") return;
+    try {
+      const cache = await caches.open(INBOX);
+      const keys = await cache.keys();
+      if (!keys.length) return;
+      const got: Msg[] = [];
+      for (const k of keys) {
+        const r = await cache.match(k);
+        const m = r ? await r.json().catch(() => null) : null;
+        if (m && typeof m.content === "string" && m.content) got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true });
+        await cache.delete(k);
+      }
+      if (!got.length) return;
+      setState((x) => {
+        const fresh = got.filter((g) => !x.messages.some((m) => m.at === g.at && m.content === g.content));
+        if (!fresh.length) return x;
+        const unanswered = Math.min(MAX_UNANSWERED, x.unanswered + fresh.length);
+        return {
+          ...x,
+          messages: [...x.messages, ...fresh].sort((a, b) => a.at - b.at),
+          unanswered,
+          nextCheckAt: unanswered >= MAX_UNANSWERED ? null : x.nextCheckAt,
+        };
+      });
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const canPush = "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined";
+    if (!canPush) {
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      setNotify(ios && !nav.standalone ? "install" : "unsupported");
+      return;
+    }
+    let gone = false;
+    const onMsg = (e: MessageEvent) => e.data?.type === "fulger-inbox" && void pullInbox();
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    (async () => {
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        const info = await fetch("/api/fulger/plan").then((r) => r.json()).catch(() => null);
+        pushKey.current = info?.key ?? null;
+        let sub = await reg.pushManager.getSubscription();
+        // Cheia serverului s-a schimbat: abonamentul vechi nu mai merge, îl refacem.
+        if (sub && pushKey.current && Notification.permission === "granted") {
+          const have = sub.options.applicationServerKey;
+          const now = have ? btoa(String.fromCharCode(...new Uint8Array(have))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
+          if (now !== pushKey.current) {
+            await sub.unsubscribe();
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey.current });
+          }
+        }
+        if (gone) return;
+        setPushOn(!!sub && !!pushKey.current);
+        setNotify(Notification.permission === "denied" ? "denied" : !pushKey.current ? "server" : "off");
+        if (sub && pushKey.current) await fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' });
+        await pullInbox();
+      } catch {
+        if (!gone) setNotify("unsupported");
+      }
+    })();
+    return () => {
+      gone = true;
+      navigator.serviceWorker.removeEventListener("message", onMsg);
+    };
+  }, [loaded, pullInbox]);
+
+  // Pleci din aplicație: serverul preia „nu uita de mine”. Revii: anulăm și aducem ce ți-a scris.
+  useEffect(() => {
+    if (!loaded || !pushOn) return;
+    const onVis = async () => {
+      if (document.hidden) {
+        const s = stateRef.current;
+        if (!s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        if (!sub) return;
+        let history = toHistory(s.messages).slice(-40).map((m) => ({ ...m, content: m.content.slice(0, 4000) }));
+        const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
+        const body = () =>
+          JSON.stringify({
+            sub: sub.toJSON(),
+            history,
+            lastUserAt: lastUser?.at ?? Date.now(),
+            unanswered: s.unanswered,
+            delaySec: Math.max(5, (s.nextCheckAt! - Date.now()) / 1000),
+          });
+        while (body().length > 60_000 && history.length > 2) history = history.slice(2);
+        planned.current = true;
+        fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: body(), keepalive: true }).catch(() => {});
+      } else {
+        if (planned.current) {
+          planned.current = false;
+          fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
+        }
+        void pullInbox();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [loaded, pushOn, pullInbox]);
 
   useEffect(() => {
     if (loaded) localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -242,7 +354,13 @@ export function Fulger() {
         unseen.current += 1;
         document.title = `(${unseen.current}) ${TITLE}`;
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification(TITLE, { body: d.mesaj, tag: "fulger" });
+          const reg = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+          if (reg) void reg.showNotification(TITLE, { body: d.mesaj, tag: "fulger", icon: "/fulger-192.png" });
+          else {
+            try {
+              new Notification(TITLE, { body: d.mesaj, tag: "fulger" });
+            } catch {}
+          }
         }
       }
     } catch (e) {
@@ -264,6 +382,8 @@ export function Fulger() {
     const id = setInterval(() => {
       tick((n) => n + 1);
       const at = stateRef.current.nextCheckAt;
+      // Cât ești plecat și serverul se ocupă, bucla de aici stă.
+      if (document.hidden && planned.current) return;
       if (at && Date.now() >= at) void check();
     }, 2000);
     return () => clearInterval(id);
@@ -279,8 +399,25 @@ export function Fulger() {
   }
 
   async function toggleNotify() {
-    if (typeof Notification === "undefined") return;
-    if (Notification.permission === "default") setNotify(await Notification.requestPermission());
+    if (notify === "unsupported" || notify === "install" || notify === "server") return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    if (pushOn) {
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
+      setPushOn(false);
+      return;
+    }
+    const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== "granted") {
+      setNotify(perm === "denied" ? "denied" : "off");
+      return;
+    }
+    try {
+      await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey.current! });
+      setPushOn(true);
+    } catch {
+      setNotify("unsupported");
+    }
   }
 
   function retry(index: number) {
@@ -456,6 +593,7 @@ export function Fulger() {
             patience={patience}
             setPatience={changePatience}
             notify={notify}
+            notifyOn={pushOn}
             onNotify={toggleNotify}
             account={account}
             canClear={msgs.length > 0 && !streaming}
@@ -667,7 +805,8 @@ function Settings(props: {
   onClose: () => void;
   patience: number;
   setPatience: (v: number) => void;
-  notify: NotificationPermission | "unsupported";
+  notify: NotifyKind;
+  notifyOn: boolean;
   onNotify: () => void;
   account: string | null;
   canClear: boolean;
@@ -686,12 +825,13 @@ function Settings(props: {
 
   const p = PATIENCE.find(([v]) => v === props.patience);
   const hint = props.patience === 0 ? "Nu-ți scrie primul. Răspunde doar când îi scrii tu." : `Dacă nu mai răspunzi ${p?.[2] ?? "o vreme"}, decide singur dacă merită să-ți scrie.`;
-  const notifText =
-    props.notify === "denied"
-      ? "Blocate. Le poți porni din setările telefonului."
-      : props.notify === "unsupported"
-        ? "Telefonul nu permite notificări aici. Adaugă aplicația pe ecranul principal."
-        : "Afli când îți scrie, chiar dacă nu ești în aplicație.";
+  const notifText = {
+    off: props.notifyOn ? "Îți vin mesajele lui și cu aplicația închisă." : "Află când îți scrie, chiar dacă aplicația e închisă.",
+    denied: "Blocate. Le poți porni din setările telefonului.",
+    install: "Pe iPhone merg doar după ce adaugi aplicația pe ecranul principal.",
+    server: "Încă nu sunt pornite pe server.",
+    unsupported: "Telefonul nu permite notificări aici.",
+  }[props.notify];
 
   return (
     <div className="absolute inset-0 z-20">
@@ -744,8 +884,8 @@ function Settings(props: {
             <p className="font-medium">Notificări</p>
             <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">{notifText}</p>
           </div>
-          {props.notify !== "unsupported" && (
-            <Switch on={props.notify === "granted"} onChange={props.onNotify} label="Notificări" />
+          {props.notify === "off" && (
+            <Switch on={props.notifyOn} onChange={props.onNotify} label="Notificări" />
           )}
         </div>
 

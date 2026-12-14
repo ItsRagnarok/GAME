@@ -1,0 +1,137 @@
+import { createECDH, createHash, createHmac, timingSafeEqual } from "node:crypto";
+import webpush from "web-push";
+import type { FulgerTurn } from "./fulger";
+
+// Notificări reale: când închizi aplicația, serverul programează (prin QStash) o „trezire”.
+// La trezire, Fulger decide dacă îți scrie; dacă da, primești o notificare push pe telefon.
+// Nu e nevoie de bază de date: tot ce trebuie știut călătorește în mesajul programat.
+
+export const MAX_UNANSWERED = 3;
+const LABEL = "fulger-trezire";
+
+export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+/** Ce ține minte o trezire programată. */
+export type WakePlan = {
+  sub: PushSub;
+  history: FulgerTurn[];
+  /** Când a scris omul ultima oară (ms). */
+  lastUserAt: number;
+  unanswered: number;
+  /** De câte ori s-a trezit deja, ca lanțul să nu meargă la nesfârșit. */
+  wakes?: number;
+};
+
+/** După atâtea treziri (sau 3 zile de tăcere) se oprește și așteaptă să revii tu. */
+export const MAX_WAKES = 12;
+export const MAX_AWAY_MS = 3 * 24 * 3600 * 1000;
+
+const qstashBase = () => (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
+
+/** Cheile VAPID: din variabile, sau derivate stabil din tokenul QStash (ca să nu mai fie un secret de pus în Vercel). */
+export function vapidKeys(): { publicKey: string; privateKey: string } | null {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  }
+  const seed = process.env.VAPID_SECRET || process.env.QSTASH_TOKEN;
+  if (!seed) return null;
+  const d = createHmac("sha256", seed).update("fulger-vapid-v1").digest();
+  const ecdh = createECDH("prime256v1");
+  ecdh.setPrivateKey(d);
+  return { publicKey: ecdh.getPublicKey().toString("base64url"), privateKey: d.toString("base64url") };
+}
+
+export function pushReady(): boolean {
+  return !!(process.env.QSTASH_TOKEN && process.env.QSTASH_CURRENT_SIGNING_KEY && vapidKeys());
+}
+
+export function isPushSub(v: unknown): v is PushSub {
+  const s = v as PushSub;
+  return (
+    !!s &&
+    typeof s.endpoint === "string" &&
+    s.endpoint.startsWith("https://") &&
+    s.endpoint.length < 1000 &&
+    typeof s.keys?.p256dh === "string" &&
+    typeof s.keys?.auth === "string"
+  );
+}
+
+/** Programează o trezire peste `delaySec` secunde. */
+export async function scheduleWake(destination: string, plan: WakePlan, delaySec: number): Promise<string> {
+  const delay = Math.min(7 * 24 * 3600 - 60, Math.max(5, Math.round(delaySec)));
+  const res = await fetch(`${qstashBase()}/v2/publish/${destination}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${process.env.QSTASH_TOKEN}`,
+      "content-type": "application/json",
+      "Upstash-Delay": `${delay}s`,
+      "Upstash-Label": LABEL,
+      "Upstash-Retries": "2",
+    },
+    body: JSON.stringify(plan),
+  });
+  if (!res.ok) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return ((await res.json()) as { messageId: string }).messageId;
+}
+
+/** Anulează toate trezirile programate (ai revenit în aplicație). */
+export async function cancelWakes(): Promise<void> {
+  const res = await fetch(`${qstashBase()}/v2/messages?label=${LABEL}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${process.env.QSTASH_TOKEN}` },
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+/** Verifică semnătura cu care QStash își semnează cererile (JWT HS256). */
+export function verifyQstash(signature: string | null, body: string): boolean {
+  if (!signature) return false;
+  const [h, p, s] = signature.split(".");
+  if (!h || !p || !s) return false;
+  const given = Buffer.from(s, "base64url");
+  const keys = [process.env.QSTASH_CURRENT_SIGNING_KEY, process.env.QSTASH_NEXT_SIGNING_KEY].filter((k): k is string => !!k);
+  const signed = keys.some((k) => {
+    const want = createHmac("sha256", k).update(`${h}.${p}`).digest();
+    return want.length === given.length && timingSafeEqual(want, given);
+  });
+  if (!signed) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(p, "base64url").toString("utf8"));
+    const now = Math.floor(Date.now() / 1000);
+    if (claims.iss !== "Upstash") return false;
+    if (typeof claims.exp === "number" && now > claims.exp + 60) return false;
+    if (typeof claims.nbf === "number" && now < claims.nbf - 60) return false;
+    const hash = createHash("sha256").update(body).digest("base64url");
+    return String(claims.body ?? "").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_") === hash;
+  } catch {
+    return false;
+  }
+}
+
+export type PushPayload = { title: string; body: string; at: number };
+
+/** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
+export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
+  const keys = vapidKeys();
+  if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
+  try {
+    await webpush.sendNotification(sub, JSON.stringify(payload), {
+      vapidDetails: { subject: origin.startsWith("https://") ? origin : "mailto:fulger@electrofield.ro", publicKey: keys.publicKey, privateKey: keys.privateKey },
+      TTL: 6 * 3600,
+      urgency: "high",
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof webpush.WebPushError && (err.statusCode === 404 || err.statusCode === 410)) return false;
+    throw err;
+  }
+}
+
+/** Adresa publică a aplicației, din cererea curentă. */
+export function originOf(request: Request): string {
+  const h = request.headers;
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(request.url).host;
+  const proto = h.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
+  return `${proto}://${host}`;
+}
