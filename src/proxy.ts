@@ -4,8 +4,8 @@ import { fulgerAllowed, passwordOk } from "@/lib/auth";
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  // Fulger (și API-ul lui) folosește codul de acces din cookie, ca să meargă și în aplicațiile native.
-  if (path === "/fulger/intra" || path === "/api/fulger/intra") return NextResponse.next();
+  // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
+  if (path === "/fulger/intra" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   if (path.startsWith("/fulger") || path.startsWith("/api/fulger")) {
     if (await fulgerAllowed(request)) return NextResponse.next();
     if (path.startsWith("/api/")) return new NextResponse("Neautorizat", { status: 401 });

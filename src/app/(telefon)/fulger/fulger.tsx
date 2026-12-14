@@ -69,6 +69,7 @@ export function Fulger() {
   const [notify, setNotify] = useState<NotificationPermission | "unsupported">("default");
   const [sheet, setSheet] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [account, setAccount] = useState<string | null>(null);
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -95,6 +96,10 @@ export function Fulger() {
     } catch {}
     setNotify(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     setLoaded(true);
+    fetch("/api/auth/eu")
+      .then((r) => r.json())
+      .then((d) => setAccount(typeof d.email === "string" ? d.email : null))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -446,6 +451,7 @@ export function Fulger() {
             setPatience={changePatience}
             notify={notify}
             onNotify={toggleNotify}
+            account={account}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
               setState(EMPTY);
@@ -603,6 +609,7 @@ function Settings(props: {
   setPatience: (v: number) => void;
   notify: NotificationPermission | "unsupported";
   onNotify: () => void;
+  account: string | null;
   canClear: boolean;
   onClear: () => void;
   info: (string | null)[];
@@ -697,6 +704,24 @@ function Settings(props: {
             {info.map((t) => (
               <p key={t}>{t}</p>
             ))}
+          </div>
+        )}
+
+        {props.account && (
+          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Cont</p>
+              <p className="mt-0.5 truncate text-[13px] text-[#A3A39C]">{props.account}</p>
+            </div>
+            <button
+              onClick={async () => {
+                await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+                location.replace("/fulger/intra");
+              }}
+              className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A]"
+            >
+              Ieși
+            </button>
           </div>
         )}
 
