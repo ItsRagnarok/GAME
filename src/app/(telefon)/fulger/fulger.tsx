@@ -51,7 +51,13 @@ type LocalNotif = {
   schedule(o: { notifications: { id: number; title: string; body: string; schedule: { at: Date; allowWhileIdle?: boolean } }[] }): Promise<unknown>;
   cancel(o: { notifications: { id: number }[] }): Promise<void>;
 };
-type Cap = { isNativePlatform?: () => boolean; isPluginAvailable?: (n: string) => boolean; registerPlugin?: (n: string) => unknown };
+type Cap = {
+  isNativePlatform?: () => boolean;
+  isPluginAvailable?: (n: string) => boolean;
+  registerPlugin?: (n: string) => unknown;
+  /** Pluginurile native din aplicație (isPluginAvailable vede doar ce a fost deja înregistrat din JS). */
+  PluginHeaders?: { name: string }[];
+};
 const capacitor = () => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
 const NATIVE_NOTIF_KEY = "fulger-notif-nativ";
 const NOTIF_IDS = [7, 8, 9];
@@ -209,7 +215,8 @@ export function Fulger() {
     const cap = capacitor();
     if (cap?.isNativePlatform?.()) {
       setIsNative(true);
-      if (!cap.isPluginAvailable?.("LocalNotifications") || !cap.registerPlugin) {
+      const hasNotif = cap.PluginHeaders?.some((h) => h.name === "LocalNotifications") || cap.isPluginAvailable?.("LocalNotifications");
+      if (!hasNotif || !cap.registerPlugin) {
         setNotify("update");
         return;
       }
