@@ -7,6 +7,7 @@ import { Suspense, type ReactNode } from "react";
 const items = [
   { href: "/", label: "Agenți", match: (p: string) => p === "/" || p.startsWith("/agenti") },
   { href: "/inbox", label: "Inbox", match: (p: string) => p.startsWith("/inbox") },
+  { href: "/fulger", label: "⚡ Fulger", match: (p: string) => p.startsWith("/fulger") },
 ] as const;
 
 type Badges = Partial<Record<string, ReactNode>>;

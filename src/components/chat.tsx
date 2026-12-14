@@ -9,7 +9,7 @@ import { button } from "./ui";
 type Msg = ChatTurn & { note?: string; error?: boolean };
 
 /** Markdown minimal: paragrafe, liste, **îngroșat** și linkuri [text](url). */
-function renderText(text: string): ReactNode {
+export function renderText(text: string): ReactNode {
   const inline = (s: string) =>
     s.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g).map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;

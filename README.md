@@ -11,6 +11,16 @@ Tot ce produc agenții ajunge într-un **inbox** comun: cererile de la clienți,
 
 Pornești de la un șablon (recepție pentru o firmă de instalații, programări la salon, suport pentru magazin, asistent personal, cercetător) sau de la zero. În editor ai un chat de test, ca să vezi pe loc cum se poartă agentul.
 
+## Fulger
+
+`/fulger` e un chat separat, făcut pentru viteză:
+
+- **Răspunde imediat.** Textul apare cuvânt cu cuvânt, cât se scrie. Sub fiecare răspuns vezi în cât timp a apărut primul cuvânt și în cât s-a terminat. Răspunsurile sunt scurte din instrucțiuni, iar modelul gândește puțin (`effort: "low"`).
+- **Mod rapid** (bifat implicit): același model, de până la 2,5 ori mai rapid la generare, la preț dublu. Dacă modul rapid e refuzat (limită atinsă), cererea se reia imediat la viteză normală.
+- **Dacă uiți de el, îți scrie singur.** După o pauză aleasă de tine (30 de secunde, 2 minute, 10 minute, o oră sau niciodată), Fulger citește conversația și decide singur dacă merită să-ți scrie, ce îți scrie și când se mai uită. Îți arată și de ce a decis așa. Dacă îți scrie de trei ori fără răspuns, se oprește până revii tu. Dacă permiți notificările, primești una când îți scrie și tab-ul e în fundal.
+
+Limită: Fulger îți poate scrie doar cât pagina e deschisă (și în fundal). Dacă închizi tab-ul, decide imediat ce revii. Conversația stă în browser (`localStorage`).
+
 ## Pornire locală
 
 ```bash
@@ -59,6 +69,7 @@ Importă repository-ul în Vercel și setează variabilele din `.env.example`. S
 | `/agenti/[id]` | Editorul agentului, cu chat de test și publicare |
 | `/inbox` | Cereri, predări și mesaje de aprobat |
 | `/a/[slug]` | Pagina publică a unui agent publicat |
+| `/fulger` | Chatul rapid care îți scrie singur când uiți de el |
 
 ## Stadiu și pași următori
 
@@ -70,3 +81,4 @@ Pași propuși:
 2. Trimiterea mesajelor aprobate (email, WhatsApp).
 3. Unelte noi: calendar pentru programări, documente încărcate (PDF) ca sursă de cunoștințe.
 4. Conturi și echipe, cu Supabase Auth și politici RLS.
+5. Fulger cu notificări push (Web Push) și decizii luate pe server după program, ca să-ți poată scrie și cu pagina închisă.
