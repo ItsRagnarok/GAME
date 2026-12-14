@@ -41,7 +41,21 @@ const TITLE = "Fulger";
 const INBOX = "fulger-inbox";
 
 /** off = se pot porni (sau sunt pornite, vezi pushOn); restul explică de ce nu se poate. */
-type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported";
+type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported" | "update";
+
+/** Notificările locale din aplicația nativă (iOS/Android instalată din GitHub). */
+type LocalNotif = {
+  checkPermissions(): Promise<{ display: string }>;
+  requestPermissions(): Promise<{ display: string }>;
+  schedule(o: { notifications: { id: number; title: string; body: string; schedule: { at: Date; allowWhileIdle?: boolean } }[] }): Promise<unknown>;
+  cancel(o: { notifications: { id: number }[] }): Promise<void>;
+};
+type Cap = { isNativePlatform?: () => boolean; isPluginAvailable?: (n: string) => boolean; registerPlugin?: (n: string) => unknown };
+const capacitor = () => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
+const NATIVE_NOTIF_KEY = "fulger-notif-nativ";
+const NOTIF_ID = 7;
+/** Ce i-ar scrie Fulger dacă taci până la următoarea verificare, gândit dinainte (ca să poată veni ca notificare). */
+const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.messages.at(-1)?.at ?? 0}:${s.nextCheckAt}`;
 
 const PATIENCE = [
   [30, "30 s", "30 de secunde"],
@@ -75,6 +89,11 @@ export function Fulger() {
   const [notify, setNotify] = useState<NotifyKind>("off");
   const [pushOn, setPushOn] = useState(false);
   const pushKey = useRef<string | null>(null);
+  const native = useRef<LocalNotif | null>(null);
+  const [isNative, setIsNative] = useState(false);
+  const ahead = useRef<{ key: string; d: Decision | null } | null>(null);
+  const pushOnRef = useRef(pushOn);
+  pushOnRef.current = pushOn;
   const planned = useRef(false);
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState<Page | null>(null);
@@ -169,6 +188,23 @@ export function Fulger() {
 
   useEffect(() => {
     if (!loaded) return;
+    const cap = capacitor();
+    if (cap?.isNativePlatform?.()) {
+      setIsNative(true);
+      if (!cap.isPluginAvailable?.("LocalNotifications") || !cap.registerPlugin) {
+        setNotify("update");
+        return;
+      }
+      const n = (native.current = cap.registerPlugin("LocalNotifications") as LocalNotif);
+      void n.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+      n.checkPermissions()
+        .then((p) => {
+          setNotify(p.display === "denied" ? "denied" : "off");
+          setPushOn(p.display === "granted" && localStorage.getItem(NATIVE_NOTIF_KEY) !== "0");
+        })
+        .catch(() => setNotify("unsupported"));
+      return;
+    }
     const nav = navigator as Navigator & { standalone?: boolean };
     const canPush = "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined";
     if (!canPush) {
@@ -211,7 +247,7 @@ export function Fulger() {
 
   // Pleci din aplicație: serverul preia „nu uita de mine”. Revii: anulăm și aducem ce ți-a scris.
   useEffect(() => {
-    if (!loaded || !pushOn) return;
+    if (!loaded || !pushOn || isNative) return;
     const onVis = async () => {
       if (document.hidden) {
         const s = stateRef.current;
@@ -243,7 +279,64 @@ export function Fulger() {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [loaded, pushOn, pullInbox]);
+  }, [loaded, pushOn, pullInbox, isNative]);
+
+  // Aplicația nativă: ce ar scrie Fulger se gândește dinainte, apoi pleacă în telefon ca notificare programată.
+  const scheduleNative = useCallback(() => {
+    const n = native.current, s = stateRef.current, a = ahead.current;
+    if (!n || !pushOnRef.current || !s.nextCheckAt || !a?.d?.scrie || a.key !== aheadKey(s)) return;
+    void n
+      .schedule({
+        notifications: [{ id: NOTIF_ID, title: TITLE, body: a.d.mesaj, schedule: { at: new Date(Math.max(s.nextCheckAt, Date.now() + 3000)), allowWhileIdle: true } }],
+      })
+      .catch(() => {});
+  }, []);
+
+  const thinkAhead = useCallback(async () => {
+    const s = stateRef.current;
+    if (!native.current || !pushOnRef.current || !s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
+    const key = aheadKey(s);
+    if (ahead.current?.key === key) return;
+    const history = toHistory(s.messages);
+    const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
+    if (!lastUser) return;
+    ahead.current = { key, d: null };
+    try {
+      const res = await fetch("/api/fulger/nudge", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          history,
+          minutesAway: (s.nextCheckAt - lastUser.at) / 60000,
+          unanswered: s.unanswered,
+          at: s.nextCheckAt,
+          profile: profileRef.current,
+        }),
+      });
+      const d: Decision | { error: string } = await res.json();
+      if ("error" in d) throw new Error(d.error);
+      if (ahead.current?.key !== key) return;
+      ahead.current = { key, d };
+      if (document.hidden) scheduleNative();
+    } catch {
+      if (ahead.current?.key === key) ahead.current = null;
+    }
+  }, [scheduleNative]);
+
+  useEffect(() => {
+    if (!isNative || !pushOn || !state.nextCheckAt || streaming) return;
+    void thinkAhead();
+  }, [isNative, pushOn, state.nextCheckAt, state.messages.length, state.unanswered, streaming, thinkAhead]);
+
+  useEffect(() => {
+    if (!isNative) return;
+    const onVis = () => {
+      if (document.hidden) scheduleNative();
+      else void native.current?.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [isNative, scheduleNative]);
 
   useEffect(() => {
     if (loaded) localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -363,12 +456,14 @@ export function Fulger() {
     const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
     const minutesAway = lastUser ? (Date.now() - lastUser.at) / 60000 : 0;
     try {
-      const res = await fetch("/api/fulger/nudge", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
-      });
-      const d: Decision | { error: string } = await res.json();
+      const ready = ahead.current?.key === aheadKey(s) ? ahead.current.d : null;
+      const d: Decision | { error: string } =
+        ready ??
+        (await fetch("/api/fulger/nudge", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
+        }).then((r) => r.json()));
       if ("error" in d) throw new Error(d.error);
       const now = Date.now();
       setState((x) => {
@@ -434,7 +529,21 @@ export function Fulger() {
   }
 
   async function toggleNotify() {
-    if (notify === "unsupported" || notify === "install" || notify === "server") return;
+    if (notify === "unsupported" || notify === "install" || notify === "server" || notify === "update") return;
+    const n = native.current;
+    if (n) {
+      if (pushOn) {
+        localStorage.setItem(NATIVE_NOTIF_KEY, "0");
+        setPushOn(false);
+        void n.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+        return;
+      }
+      const p = await n.requestPermissions().catch(() => ({ display: "denied" }));
+      if (p.display !== "granted") return setNotify(p.display === "denied" ? "denied" : "off");
+      localStorage.setItem(NATIVE_NOTIF_KEY, "1");
+      setPushOn(true);
+      return;
+    }
     const reg = await navigator.serviceWorker.getRegistration();
     if (!reg) return;
     if (pushOn) {
@@ -891,6 +1000,7 @@ function Settings(props: {
     install: "Pe iPhone merg doar după ce adaugi aplicația pe ecranul principal.",
     server: "Încă nu sunt pornite pe server.",
     unsupported: "Telefonul nu permite notificări aici.",
+    update: "Instalează din nou aplicația (versiunea nouă) ca să meargă notificările.",
   }[props.notify];
 
   return (

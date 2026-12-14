@@ -12,8 +12,11 @@ export async function POST(request: Request) {
   if (!history.length) return Response.json({ error: "Nu există încă o conversație." }, { status: 400 });
   const minutesAway = Math.max(0, Number(body?.minutesAway) || 0);
   const unanswered = Math.max(0, Math.min(10, Number(body?.unanswered) || 0));
+  // Aplicația nativă gândește dinainte: „at” = momentul pentru care decide (cel mult 7 zile înainte).
+  const at = Number(body?.at);
+  const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
-    return Response.json(await decideNudge(history, minutesAway, unanswered, new Date(), cleanProfile(body?.profile)));
+    return Response.json(await decideNudge(history, minutesAway, unanswered, when, cleanProfile(body?.profile)));
   } catch (err) {
     console.error(err);
     return Response.json({ error: explain(err) }, { status: 502 });
