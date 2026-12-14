@@ -1,0 +1,71 @@
+# Construiește aplicațiile de telefon ale lui Fulger.
+# iOS: un .ipa nesemnat (pentru iPhone trebuie semnat: vezi mobile/README.md).
+# Android: un .apk care se instalează direct.
+name: Aplicații mobile
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/aplicatii.yml"
+
+env:
+  FULGER_URL: https://fulger.electrofield.ro
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Construiește
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr Fulger.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fulger-iOS
+          path: mobile/Fulger.ipa
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug
+        working-directory: mobile/android
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Fulger.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fulger-Android
+          path: mobile/Fulger.apk
