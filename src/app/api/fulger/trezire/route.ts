@@ -1,4 +1,5 @@
 import { decideNudge } from "@/lib/fulger";
+import { cleanProfile } from "@/lib/fulger-profil";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
 
 export const maxDuration = 60;
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   if (!isPushSub(plan.sub) || !Array.isArray(plan.history) || !plan.history.length) return new Response("ok");
 
   const now = Date.now();
-  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered);
+  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), plan.profile ? cleanProfile(plan.profile) : undefined);
   const origin = originOf(request);
 
   let next: WakePlan = { ...plan, wakes: (plan.wakes ?? 0) + 1 };

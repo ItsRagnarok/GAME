@@ -1,4 +1,5 @@
 import "server-only";
+import { profileText, type Profile } from "./fulger-profil";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -66,7 +67,13 @@ export function cleanHistory(raw: unknown): FulgerTurn[] {
  * Răspunsul, ca flux de bucăți de text. Mod rapid (speed: "fast") dacă e cerut;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean): AsyncGenerator<string> {
+/** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
+function systemFor(profile?: Profile) {
+  const extra = profile ? profileText(profile) : "";
+  return extra ? [{ type: "text" as const, text: SYSTEM }, { type: "text" as const, text: extra }] : SYSTEM;
+}
+
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile): AsyncGenerator<string> {
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream({
       betas: [FALLBACK_BETA],
@@ -76,7 +83,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean): AsyncG
       speed,
       output_config: { effort: "low" },
       cache_control: { type: "ephemeral" },
-      system: SYSTEM,
+      system: systemFor(profile),
       messages: history,
     },
     // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
@@ -136,6 +143,7 @@ export async function decideNudge(
   minutesAway: number,
   unanswered: number,
   now = new Date(),
+  profile?: Profile,
 ): Promise<NudgeDecision> {
   const away =
     minutesAway < 1 ? "mai puțin de un minut" : minutesAway < 90 ? `${Math.round(minutesAway)} minute` : `${Math.round(minutesAway / 60)} ore`;
@@ -157,7 +165,7 @@ Alege și când să te mai uiți, dacă tot nu răspunde: mai repede dacă era c
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     cache_control: { type: "ephemeral" },
-    system: SYSTEM,
+    system: systemFor(profile),
     messages: [...history, { role: "user", content: note }],
   });
 
