@@ -11,7 +11,10 @@ const config: CapacitorConfig = {
   appName: "Fulger",
   webDir: "www",
   backgroundColor: "#0E0E0D",
-  server: url ? { url: `${url}/fulger`, errorPath: "offline.html", cleartext: url.startsWith("http://") } : undefined,
+  // Pornește de la rădăcină: /login, /chat, /setari rămân în aplicație (nu se deschid în browser).
+  server: url
+    ? { url, allowNavigation: [new URL(url).host], errorPath: "offline.html", cleartext: url.startsWith("http://") }
+    : undefined,
   android: { allowMixedContent: false },
   // Pagina însăși nu se trage (fără „elastic”); listele din aplicație derulează normal.
   ios: { contentInset: "never", scrollEnabled: false },
