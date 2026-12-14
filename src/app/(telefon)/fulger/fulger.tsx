@@ -344,6 +344,8 @@ export function Fulger() {
           </button>
         </header>
 
+        <Install />
+
         {empty ? (
           <Welcome />
         ) : (
@@ -567,6 +569,81 @@ function Welcome() {
         </div>
       </main>
     </>
+  );
+}
+
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+/** Îndemn la instalare: pe iPhone explică „Adaugă pe ecranul principal”, pe Android deschide fereastra de instalare. */
+function Install() {
+  const [kind, setKind] = useState<"ios" | "android" | null>(null);
+  const evt = useRef<InstallPrompt | null>(null);
+
+  useEffect(() => {
+    const w = window as Window & { Capacitor?: unknown };
+    const installed = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone || !!w.Capacitor;
+    if (installed || localStorage.getItem("fulger-instalare") === "nu") return;
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (ios) {
+      const t = setTimeout(() => setKind("ios"), 1500);
+      return () => clearTimeout(t);
+    }
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      evt.current = e as InstallPrompt;
+      setKind("android");
+    };
+    const onInstalled = () => setKind(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  if (!kind) return null;
+  const close = () => {
+    localStorage.setItem("fulger-instalare", "nu");
+    setKind(null);
+  };
+
+  return (
+    <div className="fg-up relative z-10 mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-[#2A2A28] bg-[#171716] p-3 pr-1.5">
+      <img src="/fulger-192.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-[11px]" />
+      <div className="min-w-0 flex-1 text-[13px] leading-snug">
+        <p className="text-[15px] font-semibold">Instalează Fulger</p>
+        {kind === "ios" ? (
+          <p className="mt-0.5 text-[#A3A39C]">
+            Apasă{" "}
+            <svg className="inline -mt-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C6FF4A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Partajează">
+              <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" />
+            </svg>{" "}
+            jos în Safari, apoi „Adaugă pe ecranul principal”.
+          </p>
+        ) : (
+          <p className="mt-0.5 text-[#A3A39C]">Ca o aplicație, pe ecranul telefonului.</p>
+        )}
+      </div>
+      {kind === "android" && (
+        <button
+          onClick={async () => {
+            await evt.current?.prompt();
+            const r = await evt.current?.userChoice;
+            if (r?.outcome === "accepted") setKind(null);
+          }}
+          className="min-h-10 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
+        >
+          Instalează
+        </button>
+      )}
+      <button onClick={close} aria-label="Nu acum" className="grid size-10 shrink-0 place-items-center rounded-full text-[#8A8A83] hover:bg-white/5">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
