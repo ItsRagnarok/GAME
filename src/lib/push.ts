@@ -7,7 +7,7 @@ import type { Profile } from "./fulger-profil";
 // La trezire, Fulger decide dacă îți scrie; dacă da, primești o notificare push pe telefon.
 // Nu e nevoie de bază de date: tot ce trebuie știut călătorește în mesajul programat.
 
-export const MAX_UNANSWERED = 3;
+export const MAX_UNANSWERED = 6;
 const LABEL = "fulger-trezire";
 
 export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -26,8 +26,8 @@ export type WakePlan = {
 };
 
 /** După atâtea treziri (sau 3 zile de tăcere) se oprește și așteaptă să revii tu. */
-export const MAX_WAKES = 12;
-export const MAX_AWAY_MS = 3 * 24 * 3600 * 1000;
+export const MAX_WAKES = 40;
+export const MAX_AWAY_MS = 10 * 24 * 3600 * 1000;
 
 const qstashBase = () => (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
 

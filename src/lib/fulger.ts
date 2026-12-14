@@ -156,7 +156,7 @@ const Decision = z.object({
   revino_peste_minute: z
     .number()
     .int()
-    .describe("Peste câte minute să te mai uiți o dată, dacă omul tot nu scrie (între 1 și 720)"),
+    .describe("Peste câte minute să te mai uiți o dată, dacă omul tot nu scrie (între 1 și 2880)"),
 });
 export type NudgeDecision = z.infer<typeof Decision>;
 
@@ -182,20 +182,36 @@ export async function decideNudge(
 ): Promise<NudgeDecision> {
   const away =
     minutesAway < 1 ? "mai puțin de un minut" : minutesAway < 90 ? `${Math.round(minutesAway)} minute` : `${Math.round(minutesAway / 60)} ore`;
+  // Trei etape: prima tăcere (scrie aproape sigur), încă două mesaje diferite peste câteva ore,
+  // apoi „modul liniștit”: cel mult unul pe zi, cât timp omul tot nu răspunde.
+  const stage = unanswered === 0 ? "prima" : unanswered < 3 ? "activ" : "linistit";
   const note = `[Notă de sistem, nu de la om. Omul n-a mai scris de ${away}. Acum e ${fmtNow(now)}. ${
     unanswered > 0
       ? `I-ai scris deja de ${unanswered} ${unanswered === 1 ? "dată" : "ori"} din proprie inițiativă și nu ți-a răspuns.`
       : "Nu i-ai scris încă din proprie inițiativă."
   }
 
-Omul a pornit singur, din setări, opțiunea ca tu să-i scrii când tace. Vrea asta. ${
-    unanswered === 0
-      ? "Deci acum scrie-i, aproape sigur. Nu scrie doar dacă e noaptea târziu sau dacă și-a luat clar rămas-bun."
-      : "Ți-a ignorat deja mesajul, deci scrie din nou doar dacă ai ceva cu adevărat nou și util."
-  } Mesajul trebuie să aibă rost: continui ce discutați, îi dai o idee nouă legată de asta, un pas următor concret, ceva ce a zis că va face, sau o întrebare care duce discuția mai departe. Nu întreba „mai ești acolo?” și nu repeta ce ai zis deja.
+Omul a pornit singur, din setări, opțiunea ca tu să-i scrii din proprie inițiativă. Vrea asta: să nu fii doar un chat care așteaptă, ci să te gândești între timp și să vii tu cu ceva.
 
-Dacă scrii: un mesaj scurt, natural, ca de la un prieten, care se leagă de discuție. Fără să menționezi nota asta.
-Alege și când să te mai uiți, dacă tot nu răspunde: mai repede dacă era ceva în desfășurare, mult mai târziu dacă discuția s-a încheiat firesc.]`;
+Înainte să scrii, gândește-te la toată discuția și la tot ce știi despre el: ce îl preocupă, ce a zis că va face, ce a rămas deschis, ce l-ar ajuta sau l-ar interesa. Apoi alege ce fel de mesaj are cel mai mult rost acum:
+- o idee nouă la care te-ai gândit între timp, pornind de la ce ați vorbit;
+- o întrebare interesantă care duce lucrurile mai departe;
+- un pas următor concret sau ceva ce a zis că va face („ai reușit să…?”);
+- o legătură la care poate nu s-a gândit;
+- un check-in scurt și cald, ca un prieten, dacă nu e nimic mai bun.
+
+${
+    stage === "prima"
+      ? "E prima lui tăcere: scrie-i acum, aproape sigur."
+      : stage === "activ"
+        ? "Nu ți-a răspuns la ultimul mesaj: dacă scrii, vino cu ceva diferit (alt subiect sau alt unghi), nu insista pe același lucru. De obicei te uiți din nou peste câteva ore."
+        : "N-a mai răspuns de mult, deci ești în modul liniștit: cel mult un mesaj pe zi, doar dacă ai ceva care chiar merită, la o oră potrivită. Te uiți din nou peste cel puțin 12 ore."
+  }
+
+Noaptea (între 23 și 8) nu scrii: alegi când să te uiți din nou ca să ajungi dimineața. Nu întreba „mai ești acolo?”, nu repeta ce ai zis deja și nu menționa nota asta.
+
+Dacă scrii: un mesaj scurt și natural, ca de la un prieten deștept, nu ca o notificare de aplicație.
+Alege și când să te mai uiți, dacă tot nu răspunde.]`;
 
   const res = await anthropic().beta.messages.parse({
     betas: [FALLBACK_BETA],
@@ -216,6 +232,6 @@ Alege și când să te mai uiți, dacă tot nu răspunde: mai repede dacă era c
     scrie: d.scrie && d.mesaj.trim().length > 0,
     mesaj: d.mesaj.trim().slice(0, 2000),
     motiv: d.motiv.trim().slice(0, 300),
-    revino_peste_minute: Math.min(720, Math.max(1, Math.round(d.revino_peste_minute) || 30)),
+    revino_peste_minute: Math.min(2880, Math.max(stage === "linistit" ? 720 : stage === "activ" ? 20 : 1, Math.round(d.revino_peste_minute) || 60)),
   };
 }
