@@ -785,6 +785,20 @@ export function Fulger() {
           <Settings
             onClose={closePage}
             patience={patience}
+            lastCheck={
+              patience === 0
+                ? null
+                : [
+                    state.note,
+                    state.nextCheckAt
+                      ? `Următoarea verificare: ${state.nextCheckAt <= Date.now() ? "acum" : `la ${new Date(state.nextCheckAt).toLocaleTimeString("ro-RO")}`}.`
+                      : state.messages.length
+                        ? "Nu mai verifică până îi scrii tu."
+                        : "Începe după primul tău mesaj.",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+            }
             setPatience={changePatience}
             notify={notify}
             notifyOn={pushOn}
@@ -998,6 +1012,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
 function Settings(props: {
   onClose: () => void;
   patience: number;
+  lastCheck: string | null;
   setPatience: (v: number) => void;
   notify: NotifyKind;
   notifyOn: boolean;
@@ -1072,6 +1087,7 @@ function Settings(props: {
               );
             })}
           </div>
+          {props.lastCheck && <p className="mt-2.5 text-[12px] leading-snug text-[#8A8A83]">{props.lastCheck}</p>}
         </div>
 
         <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
