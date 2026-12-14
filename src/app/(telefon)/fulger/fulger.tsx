@@ -72,6 +72,23 @@ export function Fulger() {
   const pushKey = useRef<string | null>(null);
   const planned = useRef(false);
   const [sheet, setSheet] = useState(false);
+
+  // Pe fulger.* setările au adresa lor: /setari (peste /chat).
+  const ownHost = () => location.hostname.startsWith("fulger.");
+  const openSheet = useCallback(() => {
+    setSheet(true);
+    if (ownHost() && location.pathname !== "/setari") history.pushState(null, "", "/setari");
+  }, []);
+  const closeSheet = useCallback(() => {
+    setSheet(false);
+    if (ownHost() && location.pathname === "/setari") history.replaceState(null, "", "/chat");
+  }, []);
+  useEffect(() => {
+    if (ownHost() && location.pathname === "/setari") setSheet(true);
+    const onPop = () => setSheet(ownHost() && location.pathname === "/setari");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [burst, setBurst] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
   const [, tick] = useState(0);
@@ -469,7 +486,7 @@ export function Fulger() {
             </>
           )}
           <button
-            onClick={() => setSheet(true)}
+            onClick={openSheet}
             aria-label="Setări"
             className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
           >
@@ -589,7 +606,7 @@ export function Fulger() {
 
         {sheet && (
           <Settings
-            onClose={() => setSheet(false)}
+            onClose={closeSheet}
             patience={patience}
             setPatience={changePatience}
             notify={notify}
@@ -599,7 +616,7 @@ export function Fulger() {
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
               setState(EMPTY);
-              setSheet(false);
+              closeSheet();
             }}
           />
         )}

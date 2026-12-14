@@ -7,21 +7,25 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
-  // „/” e chatul, „/intra” e intrarea. Vechile „/fulger…” duc tot aici.
+  // /login = intrarea, /chat = chatul, /setari = setările peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
   if (host.startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
-    const go = (to: string) => NextResponse.redirect(new URL(to + request.nextUrl.search, `${proto}://${host}`), 308);
+    const go = (to: string, keepQuery = true) =>
+      NextResponse.redirect(new URL(to + (keepQuery ? request.nextUrl.search : ""), `${proto}://${host}`), 308);
     const serve = (to: string) => {
       const url = request.nextUrl.clone();
       url.pathname = to;
       return NextResponse.rewrite(url);
     };
-    if (path === "/fulger" || path === "/fulger/") return go("/");
-    if (path === "/fulger/intra") return go("/intra");
-    if (path === "/intra") return serve("/fulger/intra");
-    if (path === "/") return (await fulgerAllowed(request)) ? serve("/fulger") : NextResponse.redirect(new URL("/intra", `${proto}://${host}`));
-    if (!isFulgerPath(path)) return NextResponse.redirect(new URL("/", `${proto}://${host}`));
+    if (path === "/login") return serve("/fulger/intra");
+    if (path === "/intra" || path === "/fulger/intra") return go("/login");
+    if (path === "/fulger" || path === "/fulger/") return go("/chat");
+    if (path === "/" || path === "/chat" || path === "/setari") {
+      if (!(await fulgerAllowed(request))) return NextResponse.redirect(new URL("/login", `${proto}://${host}`));
+      return path === "/" ? go("/chat") : serve("/fulger");
+    }
+    if (!isFulgerPath(path)) return go("/", false);
   }
 
   // Chatul public al agenților Atelier (/a/...) e deschis.
