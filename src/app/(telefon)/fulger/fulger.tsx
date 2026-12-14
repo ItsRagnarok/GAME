@@ -1016,6 +1016,22 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
   );
 }
 
+/** Versiunea site-ului și, în aplicația instalată, numărul aplicației. */
+function Version() {
+  const [app, setApp] = useState<string | null>(null);
+  useEffect(() => {
+    const m = navigator.userAgent.match(/FulgerApp\/(\S+)/);
+    if (m) setApp(`aplicația #${m[1]}`);
+    else if (capacitor()?.isNativePlatform?.()) setApp("aplicația #8 sau mai veche");
+  }, []);
+  return (
+    <p className="pt-3.5 text-center text-[12px] text-[#6E6E68]">
+      Versiunea {process.env.NEXT_PUBLIC_FULGER_VERSIUNE}
+      {app ? ` · ${app}` : ""}
+    </p>
+  );
+}
+
 function Settings(props: {
   onClose: () => void;
   patience: number;
@@ -1134,6 +1150,8 @@ function Settings(props: {
             {confirmClear ? "Sigur? Atinge din nou ca să ștergi" : "Șterge conversația"}
           </button>
         )}
+
+        <Version />
       </section>
     </div>
   );
