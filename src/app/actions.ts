@@ -1,138 +1,181 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { AssistantError, runAssistant, type ChatTurn } from "@/lib/assistant";
-import { CHANNEL_LABEL, JOB_STATUS_LABEL, fmtRon } from "@/lib/format";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { AgentError, runAgent, type ChatSource, type ChatTurn, type Created } from "@/lib/agent-runtime";
+import { passwordOk } from "@/lib/auth";
 import { store } from "@/lib/store";
-import type { JobStatus } from "@/lib/types";
+import { ALL_TEMPLATES } from "@/lib/templates";
+import { AGENT_COLORS, type AgentConfig } from "@/lib/types";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
-async function clientName(id: string) {
-  const s = await store().snapshot();
-  return s.clients.find((c) => c.id === id)?.name ?? "client";
+/**
+ * Acțiunile de server sunt endpointuri publice: oricine le poate apela direct,
+ * inclusiv de pe pagina publică /a/..., pe care proxy-ul nu o protejează.
+ * De aceea fiecare acțiune de administrare verifică ea însăși parola.
+ */
+async function requireOwner() {
+  if (!passwordOk((await headers()).get("authorization"))) throw new Error("Neautorizat");
 }
 
-// ── Aprobări ────────────────────────────────────────────────────────────────
+// ── Agenți ──────────────────────────────────────────────────────────────────
+
+export async function createAgentFromTemplate(form: FormData) {
+  await requireOwner();
+  const template = ALL_TEMPLATES.find((t) => t.id === str(form, "template")) ?? ALL_TEMPLATES.at(-1)!;
+  const agent = await store().createAgent(template.build());
+  redirect(`/agenti/${agent.id}`);
+}
+
+const ConfigSchema = z.object({
+  name: z.string().trim().min(1, "Agentul are nevoie de un nume.").max(80),
+  color: z.enum(AGENT_COLORS),
+  description: z.string().max(300),
+  audience: z.enum(["intern", "public"]),
+  organization: z.string().max(500),
+  instructions: z.string().max(8000),
+  tone: z.enum(["prietenos", "profesionist", "concis", "jucaus"]),
+  language: z.enum(["ro", "en", "auto"]),
+  never: z.string().max(3000),
+  handoffWhen: z.string().max(1000),
+  knowledge: z
+    .array(z.object({ id: z.string(), title: z.string().max(200), content: z.string().max(20000) }))
+    .max(50),
+  capabilities: z.object({
+    leads: z.boolean(),
+    handoff: z.boolean(),
+    drafts: z.boolean(),
+    memory: z.boolean(),
+    webSearch: z.boolean(),
+  }),
+  welcome: z.string().max(500),
+  suggestions: z.array(z.string().max(120)).max(6),
+});
+
+export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string };
+
+export async function saveAgent(id: string, config: AgentConfig): Promise<SaveResult> {
+  await requireOwner();
+  const parsed = ConfigSchema.safeParse(config);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Configurație invalidă." };
+  const total = parsed.data.knowledge.reduce((n, k) => n + k.title.length + k.content.length, 0);
+  if (total > 100_000) return { ok: false, error: "Cunoștințele depășesc 100.000 de caractere. Scurtează-le." };
+  const data: AgentConfig = {
+    ...parsed.data,
+    knowledge: parsed.data.knowledge.filter((k) => k.title.trim() || k.content.trim()),
+    suggestions: parsed.data.suggestions.map((s) => s.trim()).filter(Boolean),
+  };
+  const current = await store().getAgent(id);
+  if (!current) return { ok: false, error: "Agentul nu mai există." };
+  // Un agent intern nu poate rămâne public.
+  const published = data.audience === "public" ? current.published : false;
+  await store().updateAgent(id, { config: data, published });
+  refresh();
+  return { ok: true, savedAt: new Date().toISOString() };
+}
+
+export async function setPublished(id: string, published: boolean): Promise<SaveResult> {
+  await requireOwner();
+  const agent = await store().getAgent(id);
+  if (!agent) return { ok: false, error: "Agentul nu mai există." };
+  if (published && agent.config.audience !== "public") {
+    return { ok: false, error: "Doar agenții care vorbesc cu clienții pot fi publicați." };
+  }
+  await store().updateAgent(id, { published });
+  refresh();
+  return { ok: true, savedAt: new Date().toISOString() };
+}
+
+export async function deleteAgent(form: FormData) {
+  await requireOwner();
+  await store().deleteAgent(str(form, "id"));
+  redirect("/");
+}
+
+export async function deleteNote(form: FormData) {
+  await requireOwner();
+  await store().deleteNote(str(form, "id"));
+  refresh();
+}
+
+// ── Inbox ───────────────────────────────────────────────────────────────────
+
+export async function resolveItem(form: FormData) {
+  await requireOwner();
+  await store().decideInboxItem(str(form, "id"), "rezolvat");
+  refresh();
+}
 
 export async function approveDraft(form: FormData) {
+  await requireOwner();
   const body = str(form, "body");
-  const draft = await store().decideDraft(str(form, "id"), "aprobata", body || undefined);
-  if (draft) {
-    await store().addActivity(
-      "mesaj_aprobat",
-      `Mesaj ${CHANNEL_LABEL[draft.channel]} aprobat pentru ${await clientName(draft.client_id)}. (Prototip: trimiterea reală nu e conectată încă.)`,
-      draft.client_id,
-    );
-  }
+  await store().decideInboxItem(str(form, "id"), "aprobat", body || undefined);
   refresh();
 }
 
-export async function rejectDraft(form: FormData) {
-  const draft = await store().decideDraft(str(form, "id"), "respinsa");
-  if (draft) {
-    await store().addActivity(
-      "mesaj_respins",
-      `Mesaj respins pentru ${await clientName(draft.client_id)}.`,
-      draft.client_id,
-    );
-  }
+export async function rejectItem(form: FormData) {
+  await requireOwner();
+  await store().decideInboxItem(str(form, "id"), "respins");
   refresh();
 }
 
-// ── Lucrări și facturi ──────────────────────────────────────────────────────
+// ── Chat ────────────────────────────────────────────────────────────────────
 
-export async function setJobStatus(form: FormData) {
-  const status = str(form, "status") as JobStatus;
-  if (!(status in JOB_STATUS_LABEL)) return;
-  const job = await store().updateJobStatus(str(form, "id"), status);
-  if (job) {
-    await store().addActivity(
-      "lucrare_actualizata",
-      `„${job.title}” (${await clientName(job.client_id)}) a trecut în starea „${JOB_STATUS_LABEL[status]}”.`,
-      job.client_id,
-    );
-  }
-  refresh();
+export type ChatReply = { ok: true; text: string; created: Created } | { ok: false; text: string };
+
+// Limită simplă pentru chatul public, în memoria instanței (nu e partajată între servere).
+const hits = new Map<string, number[]>();
+function rateLimited(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) hits.clear();
+  return recent.length > max;
 }
 
-export async function markInvoicePaid(form: FormData) {
-  const inv = await store().markInvoicePaid(str(form, "id"));
-  if (inv) {
-    await store().addActivity(
-      "plata_primita",
-      `Plată primită: ${fmtRon(inv.amount_ron)} de la ${await clientName(inv.client_id)} (${inv.number}).`,
-      inv.client_id,
-    );
-  }
-  refresh();
-}
-
-// ── Rutine ──────────────────────────────────────────────────────────────────
-
-export async function toggleRoutine(form: FormData) {
-  await store().setRoutineEnabled(str(form, "id"), str(form, "enabled") === "true");
-  refresh();
-}
-
-export async function createRoutine(form: FormData) {
-  const title = str(form, "title");
-  const instruction = str(form, "instruction");
-  const schedule = str(form, "schedule") || "Manual";
-  if (!title || !instruction) return;
-  await store().createRoutine({ title, instruction, schedule });
-  refresh();
-}
-
-export type RunState = { ok: boolean; text: string } | null;
-
-export async function runRoutine(_prev: RunState, form: FormData): Promise<RunState> {
-  const s = await store().snapshot();
-  const routine = s.routines.find((r) => r.id === str(form, "id"));
-  if (!routine) return { ok: false, text: "Rutina nu mai există." };
-  try {
-    const res = await runAssistant([
-      {
-        role: "user",
-        content: `Rulează rutina „${routine.title}”. Instrucțiunea permanentă: ${routine.instruction}\n\nLa final, spune pe scurt ce ai găsit și ce ai pus la aprobare.`,
-      },
-    ]);
-    await store().recordRoutineRun(routine.id, res.text);
-    await store().addActivity(
-      "rutina_rulata",
-      `Rutina „${routine.title}” a rulat: ${res.draftsCreated} mesaje puse la aprobare.`,
-    );
-    refresh();
-    return { ok: true, text: res.text };
-  } catch (err) {
-    return { ok: false, text: err instanceof AssistantError ? err.message : "Rutina a eșuat. Încearcă din nou." };
-  }
-}
-
-// ── Asistent (chat) ─────────────────────────────────────────────────────────
-
-export type ChatReply =
-  | { ok: true; text: string; draftsCreated: number; jobsCreated: number }
-  | { ok: false; text: string };
-
-export async function sendChat(history: ChatTurn[]): Promise<ChatReply> {
+function cleanHistory(history: ChatTurn[], maxTurns: number, maxChars: number): ChatTurn[] | null {
   const clean = history
-    .filter((t) => (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
-    .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }))
-    .slice(-30);
+    .filter((t) => (t.role === "user" || t.role === "assistant") && typeof t.content === "string" && t.content.trim())
+    .map((t) => ({ role: t.role, content: t.content.slice(0, maxChars) }))
+    .slice(-maxTurns);
   while (clean.length && clean[0].role !== "user") clean.shift();
-  if (!clean.length || clean[clean.length - 1].role !== "user") {
-    return { ok: false, text: "Scrie un mesaj." };
+  return clean.length && clean.at(-1)!.role === "user" ? clean : null;
+}
+
+async function chat(agentId: string, history: ChatTurn[], source: ChatSource): Promise<ChatReply> {
+  const agent = await store().getAgent(agentId);
+  if (!agent || (source === "public" && !agent.published)) {
+    return { ok: false, text: "Acest agent nu este disponibil." };
+  }
+  const turns = source === "public" ? cleanHistory(history, 30, 2000) : cleanHistory(history, 60, 10000);
+  if (!turns) return { ok: false, text: "Scrie un mesaj." };
+  if (source === "public") {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "necunoscut";
+    if (rateLimited(`${agentId}:${ip}`, 20, 10 * 60_000)) {
+      return { ok: false, text: "Ai trimis multe mesaje într-un timp scurt. Încearcă din nou peste câteva minute." };
+    }
   }
   try {
-    const res = await runAssistant(clean);
-    if (res.draftsCreated || res.jobsCreated) refresh();
+    const res = await runAgent(agent, turns, source);
+    if (source === "test" && Object.values(res.created).some(Boolean)) refresh();
     return { ok: true, ...res };
   } catch (err) {
     console.error(err);
-    return {
-      ok: false,
-      text: err instanceof AssistantError ? err.message : "Ceva n-a mers. Încearcă din nou.",
-    };
+    return { ok: false, text: err instanceof AgentError ? err.message : "Ceva n-a mers. Încearcă din nou." };
   }
+}
+
+/** Chatul de test din editor (proprietarul). */
+export async function testChat(agentId: string, history: ChatTurn[]) {
+  await requireOwner();
+  return chat(agentId, history, "test");
+}
+
+/** Chatul public, pentru agenții publicați. */
+export async function publicChat(agentId: string, history: ChatTurn[]) {
+  return chat(agentId, history, "public");
 }

@@ -1,29 +1,19 @@
-// Magazin pe Supabase. Rulează doar pe server, cu cheia service role:
-// tabelele au RLS activ fără politici, deci browserul nu le poate citi direct.
+// Magazin pe Supabase. Doar pe server, cu cheia service role; RLS e activ fără
+// politici, deci cheia publică nu poate citi tabelele.
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type {
-  Activity,
-  Client,
-  Draft,
-  Invoice,
-  Job,
-  Routine,
-  Store,
-} from "../types";
+import { slugify } from "../format";
+import type { Agent, AgentNote, InboxItem, Store } from "../types";
 
 let client: SupabaseClient | null = null;
-
 function db(): SupabaseClient {
-  client ??= createClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  client ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
   return client;
 }
 
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+function check<T>(res: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (res.error) throw new Error(`Supabase: ${res.error.message}`);
   return res.data as T;
 }
@@ -33,126 +23,59 @@ const nowIso = () => new Date().toISOString();
 export const supabaseStore: Store = {
   mode: "supabase",
 
-  async snapshot() {
-    const [clients, jobs, invoices, drafts, activity, routines] = await Promise.all([
-      db().from("clients").select("*").order("name"),
-      db().from("jobs").select("*").order("created_at", { ascending: false }),
-      db().from("invoices").select("*").order("issued_at", { ascending: false }),
-      db().from("drafts").select("*").order("created_at", { ascending: false }),
-      db().from("activity").select("*").order("created_at", { ascending: false }).limit(50),
-      db().from("routines").select("*").order("created_at"),
-    ]);
-    return {
-      clients: check(clients) as Client[],
-      jobs: (check(jobs) as Job[]).map((j) => ({
-        ...j,
-        estimate_ron: j.estimate_ron === null ? null : Number(j.estimate_ron),
-      })),
-      invoices: (check(invoices) as Invoice[]).map((i) => ({
-        ...i,
-        amount_ron: Number(i.amount_ron),
-      })),
-      drafts: check(drafts) as Draft[],
-      activity: check(activity) as Activity[],
-      routines: check(routines) as Routine[],
-    };
+  async listAgents() {
+    return check(await db().from("agents").select("*").order("updated_at", { ascending: false })) as Agent[];
   },
-
-  async createDraft(input) {
-    return check(
-      await db()
-        .from("drafts")
-        .insert({
-          client_id: input.client_id,
-          job_id: input.job_id ?? null,
-          invoice_id: input.invoice_id ?? null,
-          channel: input.channel,
-          body: input.body,
-          reason: input.reason,
-          created_by: input.created_by ?? "asistent",
-        })
-        .select()
-        .single(),
-    ) as Draft;
+  async getAgent(id) {
+    return check(await db().from("agents").select("*").eq("id", id).maybeSingle()) as Agent | null;
   },
-
-  async decideDraft(id, decision, body) {
-    const patch: Partial<Draft> = { status: decision, decided_at: nowIso() };
-    if (body !== undefined) patch.body = body;
-    const res = await db()
-      .from("drafts")
-      .update(patch)
-      .eq("id", id)
-      .eq("status", "in_asteptare")
-      .select()
-      .maybeSingle();
-    return check(res) as Draft | null;
+  async getAgentBySlug(slug) {
+    return check(await db().from("agents").select("*").eq("slug", slug).maybeSingle()) as Agent | null;
   },
-
-  async createJob(input) {
-    let address = input.address;
-    if (!address) {
-      const c = check(
-        await db().from("clients").select("address, city").eq("id", input.client_id).single(),
-      ) as Pick<Client, "address" | "city">;
-      address = `${c.address}, ${c.city}`;
+  async createAgent(config) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const slug = attempt === 0 ? slugify(config.name) : `${slugify(config.name)}-${Math.random().toString(36).slice(2, 6)}`;
+      const res = await db().from("agents").insert({ slug, config }).select().single();
+      if (res.error?.code === "23505") continue; // adresă deja folosită
+      return check(res) as Agent;
     }
+    throw new Error("Nu am găsit o adresă liberă pentru agent.");
+  },
+  async updateAgent(id, patch) {
     return check(
       await db()
-        .from("jobs")
-        .insert({
-          client_id: input.client_id,
-          title: input.title,
-          description: input.description,
-          category: input.category,
-          scheduled_at: input.scheduled_at ?? null,
-          estimate_ron: input.estimate_ron ?? null,
-          address,
-        })
+        .from("agents")
+        .update({ ...patch, updated_at: nowIso() })
+        .eq("id", id)
         .select()
-        .single(),
-    ) as Job;
+        .maybeSingle(),
+    ) as Agent | null;
+  },
+  async deleteAgent(id) {
+    check(await db().from("agents").delete().eq("id", id));
   },
 
-  async updateJobStatus(id, status) {
-    const res = await db()
-      .from("jobs")
-      .update({ status, updated_at: nowIso() })
-      .eq("id", id)
-      .select()
-      .maybeSingle();
-    return check(res) as Job | null;
+  async listInbox() {
+    return check(await db().from("inbox_items").select("*").order("created_at", { ascending: false }).limit(200)) as InboxItem[];
+  },
+  async addInboxItem(item) {
+    return check(await db().from("inbox_items").insert({ ...item, body: item.body ?? null }).select().single()) as InboxItem;
+  },
+  async decideInboxItem(id, status, body) {
+    const patch: Partial<InboxItem> = { status, decided_at: nowIso() };
+    if (body !== undefined) patch.body = body;
+    return check(
+      await db().from("inbox_items").update(patch).eq("id", id).eq("status", "nou").select().maybeSingle(),
+    ) as InboxItem | null;
   },
 
-  async markInvoicePaid(id) {
-    const res = await db()
-      .from("invoices")
-      .update({ paid_at: nowIso() })
-      .eq("id", id)
-      .is("paid_at", null)
-      .select()
-      .maybeSingle();
-    return check(res) as Invoice | null;
+  async listNotes(agentId) {
+    return check(await db().from("agent_notes").select("*").eq("agent_id", agentId).order("created_at")) as AgentNote[];
   },
-
-  async addActivity(kind, text, client_id = null) {
-    check(await db().from("activity").insert({ kind, text, client_id }));
+  async addNote(agentId, text) {
+    return check(await db().from("agent_notes").insert({ agent_id: agentId, text }).select().single()) as AgentNote;
   },
-
-  async createRoutine(input) {
-    return check(await db().from("routines").insert(input).select().single()) as Routine;
-  },
-
-  async setRoutineEnabled(id, enabled) {
-    check(await db().from("routines").update({ enabled }).eq("id", id));
-  },
-
-  async recordRoutineRun(id, result) {
-    check(
-      await db()
-        .from("routines")
-        .update({ last_run_at: nowIso(), last_result: result })
-        .eq("id", id),
-    );
+  async deleteNote(id) {
+    check(await db().from("agent_notes").delete().eq("id", id));
   },
 };

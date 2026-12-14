@@ -88,3 +88,21 @@ export const button = {
   ghost:
     "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50",
 };
+
+const AVATAR: Record<string, string> = {
+  amber: "bg-amber-400 text-stone-900",
+  sky: "bg-sky-500 text-white",
+  emerald: "bg-emerald-500 text-white",
+  rose: "bg-rose-500 text-white",
+  violet: "bg-violet-500 text-white",
+  stone: "bg-stone-700 text-white",
+};
+
+export function Avatar({ name, color, size = "md" }: { name: string; color: string; size?: "sm" | "md" | "lg" }) {
+  const sz = { sm: "size-7 text-xs", md: "size-10 text-base", lg: "size-12 text-lg" }[size];
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-xl font-semibold ${sz} ${AVATAR[color] ?? AVATAR.stone}`}>
+      {(name.trim()[0] ?? "A").toUpperCase()}
+    </span>
+  );
+}

@@ -1,13 +1,12 @@
 {
-  "name": "calfa",
+  "name": "atelier",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "seed:supabase": "tsx --env-file=.env.local scripts/seed-supabase.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -24,7 +23,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

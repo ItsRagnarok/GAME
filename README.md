@@ -1,23 +1,15 @@
-# Calfa
+# Atelier
 
-Prototip de asistent AI în limba română pentru firmele de instalații (electrice, sanitare, termice) din România.
+Prototip în limba română pentru a-ți construi propriii agenți AI, fără cod. Fiecare agent face ce îi spui tu:
 
-Ideea vine din auditul MyCo/Muse din 14 decembrie 2026: niciunul dintre cele două produse nu declară că deservește firme de instalații din România, în română. Calfa preia ce merge la MyCo și îl adaptează pentru piața locală:
+- **Rolul**, în cuvintele tale: ce face, pentru cine lucrează, ce ton are, în ce limbă vorbește și ce nu face niciodată.
+- **Cunoștințele**: prețuri, program, politici, întrebări frecvente. Agentul răspunde din ele și nu inventează ce nu scrie acolo.
+- **Ce are voie să facă**, pe lângă a răspunde: să preia cereri (nume și telefon sau email), să predea conversația unui om, să pregătească mesaje pentru aprobare, să țină minte lucruri și să caute pe internet.
+- **Cu cine vorbește**: cu clienții, printr-o pagină publică (`/a/<nume>`), sau doar cu tine, ca asistent personal.
 
-- **Raport zilnic**: ce s-a schimbat, programul de azi și de mâine, cererile noi, facturile restante.
-- **Aprobare obligatorie**: asistentul pregătește mesajele, omul le citește, le poate edita și le aprobă. Nimic nu pleacă la client fără un „da”.
-- **Rutine**: instrucțiuni permanente scrise în cuvintele tale, de exemplu „luni la 8 verifică facturile restante”.
-- **Asistent în chat**: întrebi despre lucrări, clienți și facturi și îi ceri să pregătească mesaje sau să înregistreze cereri.
+Tot ce produc agenții ajunge într-un **inbox** comun: cererile de la clienți, conversațiile predate și mesajele care așteaptă un „da”. Nimic nu pleacă singur.
 
-Proiectul este separat de ElectroField.
-
-## Stadiu
-
-Acesta este un prototip web. Ce **nu** face încă:
-
-- Nu trimite mesajele aprobate. Aprobarea doar le marchează ca aprobate. WhatsApp (WhatsApp Business Cloud API), SMS și email vin în etapa următoare.
-- Rutinele rulează doar cu butonul „Rulează acum”. Rularea automată după program (Vercel Cron) vine ulterior.
-- Nu are conturi de utilizator și nici mai multe firme. Datele aparțin unei singure firme. Pentru o protecție de bază există `APP_PASSWORD`.
+Pornești de la un șablon (recepție pentru o firmă de instalații, programări la salon, suport pentru magazin, asistent personal, cercetător) sau de la zero. În editor ai un chat de test, ca să vezi pe loc cum se poartă agentul.
 
 ## Pornire locală
 
@@ -35,44 +27,46 @@ Pune cheia Claude în `.env.local` (`ANTHROPIC_API_KEY`), apoi:
 npm run dev
 ```
 
-Aplicația pornește pe http://localhost:3000. Fără Supabase rulează în **mod demo**: o firmă fictivă, „Instalații Demo”, cu clienți, lucrări și facturi inventate, păstrate în memorie. Datele se resetează la fiecare repornire.
+Aplicația pornește pe http://localhost:3000. Fără Supabase rulează în **mod demo**: doi agenți de exemplu și câteva intrări în inbox, păstrate în memorie. Datele se resetează la fiecare repornire.
 
 ## Supabase (date persistente)
 
 1. Creează un proiect Supabase.
 2. Rulează `supabase/migrations/0001_init.sql` în SQL Editor sau cu `supabase db push`.
 3. Pune `SUPABASE_URL` și `SUPABASE_SERVICE_ROLE_KEY` în `.env.local`.
-4. Opțional, încarcă datele demo:
-
-```bash
-npm run seed:supabase
-```
 
 Aplicația accesează baza de date doar de pe server, cu cheia service role. Pe tabele este activ RLS fără politici, așa că cheia publică nu poate citi nimic.
 
 ## Publicare pe Vercel
 
-Importă repository-ul în Vercel și setează variabilele din `.env.example`. Dacă aplicația e publică, setează neapărat `APP_PASSWORD`: altfel oricine are linkul poate folosi asistentul pe costul tău.
+Importă repository-ul în Vercel și setează variabilele din `.env.example`. Setează neapărat `APP_PASSWORD`: protejează editorul și inboxul. Paginile publice ale agenților publicați (`/a/...`) rămân deschise, cu o limită de 20 de mesaje la 10 minute pentru fiecare vizitator.
+
+## Siguranță
+
+- Un agent care vorbește cu clienții nu poate pregăti mesaje în numele tău și nu are memorie, chiar dacă bifezi aceste opțiuni. Altfel un vizitator ar putea să-l convingă să scrie lucruri în numele tău sau în memoria lui.
+- Cunoștințele și mesajele vizitatorilor sunt tratate ca date, nu ca instrucțiuni.
+- Fiecare acțiune de administrare verifică parola pe server, nu doar pagina.
 
 ## Cum e construit
 
 - **Next.js 16** (App Router, Cache Components, Server Actions) și Tailwind CSS 4.
-- **Claude** (`claude-opus-5-5`) prin Messages API, cu tool runner-ul din `@anthropic-ai/sdk`. Bucla rulează pe serverul aplicației, în `src/lib/assistant.ts`. Uneltele asistentului citesc datele firmei și pun ciorne în coada de aprobare. Nicio unealtă nu trimite mesaje. Fallback-ul pe server (`fallbacks: "default"`) este activ: dacă modelul refuză o cerere, aceasta se reia pe un model de rezervă.
+- **Claude** (`claude-opus-5-5`) prin Messages API, cu tool runner-ul din `@anthropic-ai/sdk`, în `src/lib/agent-runtime.ts`. Promptul de sistem se compune din configurația agentului. Uneltele sunt alese după ce are voie să facă agentul. Căutarea pe internet folosește unealta de server `web_search`. Fallback-ul pe server (`fallbacks: "default"`) este activ.
 - **Datele** stau în `src/lib/store/`. Aceeași interfață (`Store`) are o implementare în memorie pentru demo și una pe Supabase.
 
 | Pagină | Ce face |
 |---|---|
-| `/` | Raportul zilei |
-| `/aprobari` | Coada de mesaje de aprobat și istoricul |
-| `/asistent` | Chatul cu asistentul |
-| `/lucrari` | Lucrări filtrate după stare, cu schimbare de stare |
-| `/clienti` | Clienți, lucrări deschise și sume de încasat |
-| `/facturi` | Facturi, restanțe și marcare ca plătite |
-| `/rutine` | Rutine: rulare manuală, pornire, oprire și adăugare |
+| `/` | Agenții tăi și șabloanele pentru unul nou |
+| `/agenti/[id]` | Editorul agentului, cu chat de test și publicare |
+| `/inbox` | Cereri, predări și mesaje de aprobat |
+| `/a/[slug]` | Pagina publică a unui agent publicat |
 
-## Pași următori propuși
+## Stadiu și pași următori
 
-1. Trimiterea reală pe WhatsApp, prin WhatsApp Business Cloud API: mesajele aprobate pleacă, iar cele primite de la clienți intră ca activitate și cereri noi.
-2. Rularea rutinelor după program, cu Vercel Cron, inclusiv un raport zilnic trimis dimineața pe WhatsApp patronului.
-3. Conturi și mai multe firme: Supabase Auth, cu `firm_id` și politici RLS.
-4. Testare cu 2-3 firme de instalații reale, pentru a valida ipoteza din audit.
+Este un prototip. Nu are conturi de utilizator: un singur proprietar, protejat cu `APP_PASSWORD`. Mesajele aprobate nu se trimit singure, le copiezi și le trimiți tu.
+
+Pași propuși:
+
+1. Canale: agentul public pe WhatsApp, în Messenger sau ca widget pe site, pe lângă pagina `/a/...`.
+2. Trimiterea mesajelor aprobate (email, WhatsApp).
+3. Unelte noi: calendar pentru programări, documente încărcate (PDF) ca sursă de cunoștințe.
+4. Conturi și echipe, cu Supabase Auth și politici RLS.

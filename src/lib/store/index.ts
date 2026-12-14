@@ -4,19 +4,18 @@ import type { Store } from "../types";
 import { memoryStore } from "./memory";
 import { supabaseStore } from "./supabase";
 
-export const hasSupabase = () =>
-  Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+export const hasSupabase = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-/** Alege Supabase dacă e configurat, altfel modul demo din memorie. */
+/** Supabase dacă e configurat, altfel modul demo din memorie. */
 export function store(): Store {
   return hasSupabase() ? supabaseStore : memoryStore;
 }
 
 /**
- * Citire pentru pagini: așteaptă o cerere reală, ca datele să nu fie
+ * Pentru citirile din pagini: așteaptă o cerere reală, ca datele să nu fie
  * „înghețate” la build (Cache Components prerandează tot ce e sincron).
  */
-export async function readSnapshot() {
+export async function db(): Promise<Store> {
   await connection();
-  return store().snapshot();
+  return store();
 }

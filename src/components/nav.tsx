@@ -2,37 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 const items = [
-  { href: "/", label: "Azi" },
-  { href: "/aprobari", label: "Aprobări" },
-  { href: "/asistent", label: "Asistent" },
-  { href: "/lucrari", label: "Lucrări" },
-  { href: "/clienti", label: "Clienți" },
-  { href: "/facturi", label: "Facturi" },
-  { href: "/rutine", label: "Rutine" },
+  { href: "/", label: "Agenți", match: (p: string) => p === "/" || p.startsWith("/agenti") },
+  { href: "/inbox", label: "Inbox", match: (p: string) => p.startsWith("/inbox") },
 ] as const;
 
-export function Nav({ badges }: { badges?: Partial<Record<string, ReactNode>> }) {
-  const path = usePathname();
+type Badges = Partial<Record<string, ReactNode>>;
+
+/** Pe rutele dinamice, calea e cunoscută doar la cerere: până atunci, meniul apare fără element activ. */
+export function Nav({ badges }: { badges?: Badges }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-      {items.map((it) => {
-        const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
-        return (
-          <Link
-            key={it.href}
-            href={it.href}
-            className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-              active ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
-            }`}
-          >
-            {it.label}
-            {badges?.[it.href]}
-          </Link>
-        );
-      })}
+    <Suspense fallback={<Links path="" badges={badges} />}>
+      <CurrentLinks badges={badges} />
+    </Suspense>
+  );
+}
+
+function CurrentLinks({ badges }: { badges?: Badges }) {
+  return <Links path={usePathname()} badges={badges} />;
+}
+
+function Links({ path, badges }: { path: string; badges?: Badges }) {
+  return (
+    <nav className="flex gap-1 md:flex-col">
+      {items.map((it) => (
+        <Link
+          key={it.href}
+          href={it.href}
+          className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+            it.match(path) ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
+          }`}
+        >
+          {it.label}
+          {badges?.[it.href]}
+        </Link>
+      ))}
     </nav>
   );
 }
