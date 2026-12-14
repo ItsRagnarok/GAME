@@ -38,7 +38,7 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const app = open.find((c) => new URL(c.url).pathname.startsWith("/fulger"));
+      const app = open[0];
       if (app) return app.focus();
       return self.clients.openWindow("/fulger");
     })(),

@@ -6,11 +6,22 @@ const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger; restul duce la el.
+  // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
+  // „/” e chatul, „/intra” e intrarea. Vechile „/fulger…” duc tot aici.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
-  if (host.startsWith("fulger.") && !isFulgerPath(path)) {
+  if (host.startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
-    return NextResponse.redirect(new URL("/fulger", `${proto}://${host}`));
+    const go = (to: string) => NextResponse.redirect(new URL(to + request.nextUrl.search, `${proto}://${host}`), 308);
+    const serve = (to: string) => {
+      const url = request.nextUrl.clone();
+      url.pathname = to;
+      return NextResponse.rewrite(url);
+    };
+    if (path === "/fulger" || path === "/fulger/") return go("/");
+    if (path === "/fulger/intra") return go("/intra");
+    if (path === "/intra") return serve("/fulger/intra");
+    if (path === "/") return (await fulgerAllowed(request)) ? serve("/fulger") : NextResponse.redirect(new URL("/intra", `${proto}://${host}`));
+    if (!isFulgerPath(path)) return NextResponse.redirect(new URL("/", `${proto}://${host}`));
   }
 
   // Chatul public al agenților Atelier (/a/...) e deschis.
