@@ -35,7 +35,8 @@ const SETTINGS_KEY = "fulger-settings-v1";
 const PROFILE_KEY = "fulger-profil-v1";
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", conexiuni: "/conexiuni" };
-const MAX_UNANSWERED = 3;
+/** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
+const MAX_UNANSWERED = 6;
 const ERROR_MARK = "\u0000";
 const TITLE = "Fulger";
 const INBOX = "fulger-inbox";
@@ -53,8 +54,25 @@ type LocalNotif = {
 type Cap = { isNativePlatform?: () => boolean; isPluginAvailable?: (n: string) => boolean; registerPlugin?: (n: string) => unknown };
 const capacitor = () => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
 const NATIVE_NOTIF_KEY = "fulger-notif-nativ";
-const NOTIF_ID = 7;
+const NOTIF_IDS = [7, 8, 9];
 /** Ce i-ar scrie Fulger dacă taci până la următoarea verificare, gândit dinainte (ca să poată veni ca notificare). */
+type Step = { at: number; d: Decision };
+
+/** Aplică o decizie a lui Fulger (scrie sau așteaptă) la momentul „at”. */
+function applyDecision(x: State, d: Decision, at: number): State {
+  const unanswered = x.unanswered + (d.scrie ? 1 : 0);
+  const stop = unanswered >= MAX_UNANSWERED;
+  return {
+    messages: d.scrie ? [...x.messages, { role: "assistant", content: d.mesaj, at, nudge: true }] : x.messages,
+    unanswered,
+    nextCheckAt: stop ? null : at + d.revino_peste_minute * 60_000,
+    note: stop
+      ? `Ți-a scris de ${MAX_UNANSWERED} ori fără răspuns, așa că așteaptă să revii tu.`
+      : d.scrie
+        ? `Ți-a scris pentru că: ${d.motiv}`
+        : `A decis să mai aștepte: ${d.motiv}`,
+  };
+}
 const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.messages.at(-1)?.at ?? 0}:${s.nextCheckAt}`;
 
 const PATIENCE = [
@@ -91,7 +109,7 @@ export function Fulger() {
   const pushKey = useRef<string | null>(null);
   const native = useRef<LocalNotif | null>(null);
   const [isNative, setIsNative] = useState(false);
-  const ahead = useRef<{ key: string; d: Decision | null } | null>(null);
+  const ahead = useRef<{ key: string; steps: Step[] } | null>(null);
   const pushOnRef = useRef(pushOn);
   pushOnRef.current = pushOn;
   const planned = useRef(false);
@@ -196,7 +214,7 @@ export function Fulger() {
         return;
       }
       const n = (native.current = cap.registerPlugin("LocalNotifications") as LocalNotif);
-      void n.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+      void n.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
       n.checkPermissions()
         .then((p) => {
           setNotify(p.display === "denied" ? "denied" : "off");
@@ -284,42 +302,57 @@ export function Fulger() {
   // Aplicația nativă: ce ar scrie Fulger se gândește dinainte, apoi pleacă în telefon ca notificare programată.
   const scheduleNative = useCallback(() => {
     const n = native.current, s = stateRef.current, a = ahead.current;
-    if (!n || !pushOnRef.current || !s.nextCheckAt || !a?.d?.scrie || a.key !== aheadKey(s)) return;
+    if (!n || !pushOnRef.current || !a || a.key !== aheadKey(s)) return;
+    const writes = a.steps.filter((st) => st.d.scrie).slice(0, NOTIF_IDS.length);
+    if (!writes.length) return;
     void n
       .schedule({
-        notifications: [{ id: NOTIF_ID, title: TITLE, body: a.d.mesaj, schedule: { at: new Date(Math.max(s.nextCheckAt, Date.now() + 3000)), allowWhileIdle: true } }],
+        notifications: writes.map((st, i) => ({
+          id: NOTIF_IDS[i],
+          title: TITLE,
+          body: st.d.mesaj,
+          schedule: { at: new Date(Math.max(st.at, Date.now() + 3000)), allowWhileIdle: true },
+        })),
       })
       .catch(() => {});
   }, []);
 
+  // Se gândește dinainte la următoarele lui mesaje (până la 3), fiecare pornind de la cel dinainte,
+  // ca să poată veni ca notificări chiar dacă aplicația e închisă.
   const thinkAhead = useCallback(async () => {
     const s = stateRef.current;
     if (!native.current || !pushOnRef.current || !s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
     const key = aheadKey(s);
     if (ahead.current?.key === key) return;
-    const history = toHistory(s.messages);
-    const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
-    if (!lastUser) return;
-    ahead.current = { key, d: null };
-    try {
-      const res = await fetch("/api/fulger/nudge", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          history,
-          minutesAway: (s.nextCheckAt - lastUser.at) / 60000,
-          unanswered: s.unanswered,
-          at: s.nextCheckAt,
-          profile: profileRef.current,
-        }),
-      });
-      const d: Decision | { error: string } = await res.json();
-      if ("error" in d) throw new Error(d.error);
-      if (ahead.current?.key !== key) return;
-      ahead.current = { key, d };
-      if (document.hidden) scheduleNative();
-    } catch {
-      if (ahead.current?.key === key) ahead.current = null;
+    ahead.current = { key, steps: [] };
+    let sim = s;
+    for (let k = 0; k < 5 && sim.nextCheckAt && sim.unanswered < MAX_UNANSWERED; k++) {
+      if (ahead.current.steps.filter((st) => st.d.scrie).length >= NOTIF_IDS.length) break;
+      const at = sim.nextCheckAt;
+      const lastUser = [...sim.messages].reverse().find((m) => m.role === "user");
+      if (!lastUser) return;
+      try {
+        const res = await fetch("/api/fulger/nudge", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            history: toHistory(sim.messages),
+            minutesAway: (at - lastUser.at) / 60000,
+            unanswered: sim.unanswered,
+            at,
+            profile: profileRef.current,
+          }),
+        });
+        const d: Decision | { error: string } = await res.json();
+        if ("error" in d) throw new Error(d.error);
+        if (ahead.current?.key !== key) return; // s-a schimbat ceva între timp
+        ahead.current = { key, steps: [...ahead.current.steps, { at, d }] };
+        sim = applyDecision(sim, d, at);
+        if (document.hidden) scheduleNative();
+      } catch {
+        if (ahead.current?.key === key && !ahead.current.steps.length) ahead.current = null;
+        return;
+      }
     }
   }, [scheduleNative]);
 
@@ -332,7 +365,7 @@ export function Fulger() {
     if (!isNative) return;
     const onVis = () => {
       if (document.hidden) scheduleNative();
-      else void native.current?.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+      else void native.current?.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
@@ -451,35 +484,27 @@ export function Fulger() {
     }
     const history = toHistory(s.messages);
     if (!history.some((m) => m.role === "user")) return;
+    // Ce s-a gândit dinainte (aplicația nativă): aplică tot ce era de trimis până acum.
+    const a = ahead.current;
+    if (a?.key === aheadKey(s) && a.steps[0] && a.steps[0].at <= Date.now()) {
+      let x = s;
+      for (const st of a.steps) if (st.at <= Date.now()) x = applyDecision(x, st.d, st.at);
+      setState(x);
+      return;
+    }
     busy.current = true;
     setThinking(true);
     const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
     const minutesAway = lastUser ? (Date.now() - lastUser.at) / 60000 : 0;
     try {
-      const ready = ahead.current?.key === aheadKey(s) ? ahead.current.d : null;
-      const d: Decision | { error: string } =
-        ready ??
-        (await fetch("/api/fulger/nudge", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
-        }).then((r) => r.json()));
+      const d: Decision | { error: string } = await fetch("/api/fulger/nudge", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
+      }).then((r) => r.json());
       if ("error" in d) throw new Error(d.error);
       const now = Date.now();
-      setState((x) => {
-        const unanswered = x.unanswered + (d.scrie ? 1 : 0);
-        const stop = unanswered >= MAX_UNANSWERED;
-        return {
-          messages: d.scrie ? [...x.messages, { role: "assistant", content: d.mesaj, at: now, nudge: true }] : x.messages,
-          unanswered,
-          nextCheckAt: stop ? null : now + d.revino_peste_minute * 60_000,
-          note: stop
-            ? `Ți-a scris de ${MAX_UNANSWERED} ori fără răspuns, așa că așteaptă să revii tu.`
-            : d.scrie
-              ? `Ți-a scris pentru că: ${d.motiv}`
-              : `A decis să mai aștepte: ${d.motiv}`,
-        };
-      });
+      setState((x) => applyDecision(x, d, now));
       if (d.scrie && document.hidden) {
         unseen.current += 1;
         document.title = `(${unseen.current}) ${TITLE}`;
@@ -535,7 +560,7 @@ export function Fulger() {
       if (pushOn) {
         localStorage.setItem(NATIVE_NOTIF_KEY, "0");
         setPushOn(false);
-        void n.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
+        void n.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
         return;
       }
       const p = await n.requestPermissions().catch(() => ({ display: "denied" }));
