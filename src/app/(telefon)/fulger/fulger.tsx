@@ -115,6 +115,7 @@ export function Fulger() {
   const pushKey = useRef<string | null>(null);
   const native = useRef<LocalNotif | null>(null);
   const [isNative, setIsNative] = useState(false);
+  const [minApp, setMinApp] = useState(0);
   const ahead = useRef<{ key: string; steps: Step[] } | null>(null);
   const pushOnRef = useRef(pushOn);
   pushOnRef.current = pushOn;
@@ -377,6 +378,31 @@ export function Fulger() {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [isNative, scheduleNative]);
+
+  // Se actualizează singur: când pe server e o versiune nouă a site-ului, pagina se reîncarcă
+  // (doar dacă nu scrii și nu așteaptă un răspuns). Chatul rămâne, e salvat în telefon.
+  useEffect(() => {
+    const mine = process.env.NEXT_PUBLIC_FULGER_VERSIUNE;
+    const look = async () => {
+      const v = await fetch("/api/fulger/versiune", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      if (!v) return;
+      if (typeof v.minApp === "number") setMinApp(v.minApp);
+      const newer = typeof v.site === "string" && v.site !== "local" && mine && mine !== "local" && v.site !== mine;
+      if (!newer || busy.current || inputRef.current.trim() || sessionStorage.getItem("fulger-reincarcat") === v.site) return;
+      sessionStorage.setItem("fulger-reincarcat", v.site);
+      location.reload();
+    };
+    void look();
+    const onVis = () => !document.hidden && void look();
+    document.addEventListener("visibilitychange", onVis);
+    const id = setInterval(look, 10 * 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     if (loaded) localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -654,6 +680,7 @@ export function Fulger() {
         </header>
 
         <Install />
+        {isNative && <AppUpdate minApp={minApp} missing={notify === "update"} />}
 
         {empty ? (
           <Welcome />
@@ -1016,12 +1043,47 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
   );
 }
 
+const appBuild = () => {
+  const m = typeof navigator === "undefined" ? null : navigator.userAgent.match(/FulgerApp\/(\d+)/);
+  return m ? Number(m[1]) : null;
+};
+
+/** Apare doar când aplicația instalată e prea veche pentru ce face site-ul acum. */
+function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
+  const [build, setBuild] = useState<number | null>(null);
+  const [android, setAndroid] = useState(false);
+  useEffect(() => {
+    setBuild(appBuild());
+    setAndroid(/Android/i.test(navigator.userAgent));
+  }, []);
+  const old = missing || (build !== null && build < minApp);
+  if (!old) return null;
+  const url = android
+    ? "https://github.com/ItsRagnarok/GAME/releases/download/android-latest/Fulger.apk"
+    : "https://github.com/ItsRagnarok/GAME/releases/download/ios-latest/Fulger.ipa";
+  return (
+    <div role="status" className="fg-up relative z-10 mx-3 mt-3 rounded-2xl border border-[#C6FF4A]/35 bg-[#171716] p-3.5">
+      <p className="text-[15px] font-semibold">E o versiune nouă a aplicației</p>
+      <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
+        {android
+          ? "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne."
+          : "Descarc-o pe calculator și instaleaz-o cu Sideloadly peste cea de acum. Chatul rămâne."}
+      </p>
+      {android && (
+        <a href={url} className="mt-2.5 inline-flex min-h-10 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+          Descarcă
+        </a>
+      )}
+    </div>
+  );
+}
+
 /** Versiunea site-ului și, în aplicația instalată, numărul aplicației. */
 function Version() {
   const [app, setApp] = useState<string | null>(null);
   useEffect(() => {
-    const m = navigator.userAgent.match(/FulgerApp\/(\S+)/);
-    if (m) setApp(`aplicația #${m[1]}`);
+    const b = appBuild();
+    if (b !== null) setApp(`aplicația #${b}`);
     else if (capacitor()?.isNativePlatform?.()) setApp("aplicația #8 sau mai veche");
   }, []);
   return (
