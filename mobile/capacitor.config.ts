@@ -11,6 +11,8 @@ const config: CapacitorConfig = {
   appName: "Fulger",
   webDir: "www",
   backgroundColor: "#0E0E0D",
+  // Pagina își vede numărul aplicației (îl arată în Setări).
+  appendUserAgent: `FulgerApp/${process.env.FULGER_BUILD || "local"}`,
   // Pornește de la rădăcină: /login, /chat, /setari rămân în aplicație (nu se deschid în browser).
   server: url
     ? { url, allowNavigation: [new URL(url).host], errorPath: "offline.html", cleartext: url.startsWith("http://") }

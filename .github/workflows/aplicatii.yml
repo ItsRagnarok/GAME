@@ -16,6 +16,8 @@ permissions:
 
 env:
   FULGER_URL: https://fulger.electrofield.ro
+  # Numărul aplicației (cel din GitHub Actions, ex. #9), afișat în Setări.
+  FULGER_BUILD: ${{ github.run_number }}
 
 jobs:
   ios:
