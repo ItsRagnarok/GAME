@@ -43,10 +43,14 @@
 .fg-sweep { position: absolute; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 9999px; background: #c6ff4a; animation: fg-sweep 2.6s ease-in-out infinite; }
 @keyframes fg-sweep { 0% { left: 0; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
 .fg-sheet { animation: fg-sheet .35s cubic-bezier(.2, .85, .2, 1) both; }
+.fg-drawer { animation: fg-drawer .3s cubic-bezier(.2, .85, .2, 1) both; }
+@keyframes fg-drawer { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.fg-page { animation: fg-page .3s cubic-bezier(.2, .85, .2, 1) both; }
+@keyframes fg-page { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fg-sheet { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .fg-dust, .fg-sweep, .fg-spark, .fg-dot { display: none; }
-  .fg-mark, .fg-up, .fg-in, .fg-sheet { animation: none; opacity: 1; }
+  .fg-mark, .fg-up, .fg-in, .fg-sheet, .fg-drawer, .fg-page { animation: none; opacity: 1; }
 }
 
 /* Fulger se poartă ca o aplicație: pagina nu se trage, nu se reîncarcă trăgând și nu face zoom. */

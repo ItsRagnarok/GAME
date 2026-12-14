@@ -7,7 +7,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
-  // /login = intrarea, /chat = chatul, /setari = setările peste chat. „/” duce unde trebuie.
+  // /login = intrarea, /chat = chatul, /setari, /personalizare, /conexiuni = panourile peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
   if (host.startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
     if (path === "/login") return serve("/fulger/intra");
     if (path === "/intra" || path === "/fulger/intra") return go("/login");
     if (path === "/fulger" || path === "/fulger/") return go("/chat");
-    if (path === "/" || path === "/chat" || path === "/setari") {
+    if (path === "/" || path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/conexiuni") {
       if (!(await fulgerAllowed(request))) return NextResponse.redirect(new URL("/login", `${proto}://${host}`));
       return path === "/" ? go("/chat") : serve("/fulger");
     }

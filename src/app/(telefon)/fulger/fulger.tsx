@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { renderText } from "@/components/chat";
+import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
+import { Connections, Menu, Personalize, type Page } from "./panouri";
 
 type Msg = {
   role: "user" | "assistant";
@@ -30,6 +32,9 @@ type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_min
 const EMPTY: State = { messages: [], nextCheckAt: null, unanswered: 0, note: null };
 const STATE_KEY = "fulger-v1";
 const SETTINGS_KEY = "fulger-settings-v1";
+const PROFILE_KEY = "fulger-profil-v1";
+/** Pe fulger.* fiecare pagină din meniu are adresa ei. */
+const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", conexiuni: "/conexiuni" };
 const MAX_UNANSWERED = 3;
 const ERROR_MARK = "\u0000";
 const TITLE = "Fulger";
@@ -71,21 +76,31 @@ export function Fulger() {
   const [pushOn, setPushOn] = useState(false);
   const pushKey = useRef<string | null>(null);
   const planned = useRef(false);
-  const [sheet, setSheet] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [page, setPage] = useState<Page | null>(null);
+  const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
-  // Pe fulger.* setările au adresa lor: /setari (peste /chat).
   const ownHost = () => location.hostname.startsWith("fulger.");
-  const openSheet = useCallback(() => {
-    setSheet(true);
-    if (ownHost() && location.pathname !== "/setari") history.pushState(null, "", "/setari");
+  const pageFromPath = (): Page | null =>
+    (Object.keys(PATHS) as Page[]).find((k) => PATHS[k] === location.pathname) ?? null;
+  const openPage = useCallback((p: Page) => {
+    setMenu(false);
+    setPage(p);
+    if (ownHost() && location.pathname !== PATHS[p]) {
+      if (location.pathname === "/chat") history.pushState(null, "", PATHS[p]);
+      else history.replaceState(null, "", PATHS[p]);
+    }
   }, []);
-  const closeSheet = useCallback(() => {
-    setSheet(false);
-    if (ownHost() && location.pathname === "/setari") history.replaceState(null, "", "/chat");
+  const closePage = useCallback(() => {
+    setPage(null);
+    if (ownHost() && location.pathname !== "/chat") history.replaceState(null, "", "/chat");
   }, []);
+  const sheet = page === "setari";
   useEffect(() => {
-    if (ownHost() && location.pathname === "/setari") setSheet(true);
-    const onPop = () => setSheet(ownHost() && location.pathname === "/setari");
+    if (ownHost()) setPage(pageFromPath());
+    const onPop = () => ownHost() && setPage(pageFromPath());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -113,6 +128,8 @@ export function Fulger() {
         const v = JSON.parse(p);
         if (typeof v.patience === "number") setPatience(v.patience);
       }
+      const pr = localStorage.getItem(PROFILE_KEY);
+      if (pr) setProfile(cleanProfile(JSON.parse(pr)));
     } catch {}
     setLoaded(true);
     fetch("/api/auth/eu")
@@ -210,6 +227,7 @@ export function Fulger() {
             history,
             lastUserAt: lastUser?.at ?? Date.now(),
             unanswered: s.unanswered,
+            profile: profileRef.current,
             delaySec: Math.max(5, (s.nextCheckAt! - Date.now()) / 1000),
           });
         while (body().length > 60_000 && history.length > 2) history = history.slice(2);
@@ -297,7 +315,7 @@ export function Fulger() {
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history: toHistory(messages), fast: true }),
+          body: JSON.stringify({ history: toHistory(messages), fast: true, profile: profileRef.current }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
@@ -348,7 +366,7 @@ export function Fulger() {
       const res = await fetch("/api/fulger/nudge", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered }),
+        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
       });
       const d: Decision | { error: string } = await res.json();
       if ("error" in d) throw new Error(d.error);
@@ -471,10 +489,17 @@ export function Fulger() {
         </div>
 
         {/* Antet: arată ca un contact, nu ca un produs. */}
-        <header className="relative z-10 flex items-center gap-3 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-3 pb-3 pl-4 backdrop-blur">
-          {empty ? (
-            <div className="flex-1" />
-          ) : (
+        <header className="relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur">
+          <button
+            onClick={() => setMenu(true)}
+            aria-label="Meniu"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h10" />
+            </svg>
+          </button>
+          {!empty && (
             <>
               <Avatar size={42} />
               <div className="min-w-0 flex-1">
@@ -485,17 +510,6 @@ export function Fulger() {
               </div>
             </>
           )}
-          <button
-            onClick={openSheet}
-            aria-label="Setări"
-            className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <circle cx="12" cy="5" r="1" />
-              <circle cx="12" cy="12" r="1" />
-              <circle cx="12" cy="19" r="1" />
-            </svg>
-          </button>
         </header>
 
         <Install />
@@ -604,9 +618,38 @@ export function Fulger() {
           </div>
         </form>
 
+        {menu && (
+          <Menu
+            onClose={() => setMenu(false)}
+            onOpen={openPage}
+            onNew={
+              msgs.length > 0 && !streaming
+                ? () => {
+                    setState(EMPTY);
+                    setMenu(false);
+                  }
+                : null
+            }
+            focusLabel={FOCUS.find((f) => f.id === profile.focus)?.label ?? "General"}
+            status={patience > 0 ? "Activ · îți scrie și singur" : "Activ · îți răspunde când îi scrii"}
+          />
+        )}
+        {page === "personalizare" && (
+          <Personalize
+            profile={profile}
+            onBack={closePage}
+            onSave={(p) => {
+              const clean = cleanProfile(p);
+              setProfile(clean);
+              localStorage.setItem(PROFILE_KEY, JSON.stringify(clean));
+              closePage();
+            }}
+          />
+        )}
+        {page === "conexiuni" && <Connections onBack={closePage} />}
         {sheet && (
           <Settings
-            onClose={closeSheet}
+            onClose={closePage}
             patience={patience}
             setPatience={changePatience}
             notify={notify}
@@ -616,7 +659,7 @@ export function Fulger() {
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
               setState(EMPTY);
-              closeSheet();
+              closePage();
             }}
           />
         )}
