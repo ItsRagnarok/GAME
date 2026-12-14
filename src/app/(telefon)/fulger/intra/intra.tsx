@@ -21,11 +21,11 @@ export function Intra({ mode }: { mode: FulgerMode }) {
   }, [mode]);
 
   return (
-    <div className="fixed inset-0 flex justify-center bg-[#0B0B0A]">
+    <div className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
       <main className="flex h-dvh w-full max-w-[480px] flex-col items-center justify-center gap-6 bg-[#0E0E0D] px-8 font-sans text-[#F4F4F1]">
-        <div role="img" aria-label="Fulger" className="grid size-24 place-items-center rounded-[28px] bg-[#C6FF4A] text-[#0E0E0D]">
+        <div role="img" aria-label="Fulger" className="grid size-24 place-items-center rounded-[28px] border-[1.5px] border-[#2A2A28] bg-[#141413] text-[#C6FF4A]">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-            <path d="M13.2 2 4.6 13.4h6.1L9.8 22l8.6-11.6h-6.1L13.2 2z" />
+            <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />
           </svg>
         </div>
         <div className="text-center">

@@ -48,3 +48,28 @@
   .fg-dust, .fg-sweep, .fg-spark, .fg-dot { display: none; }
   .fg-mark, .fg-up, .fg-in, .fg-sheet { animation: none; opacity: 1; }
 }
+
+/* Fulger se poartă ca o aplicație: pagina nu se trage, nu se reîncarcă trăgând și nu face zoom. */
+html:has(.fg-app),
+html:has(.fg-app) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0e0e0d;
+}
+.fg-app {
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Textul mesajelor și câmpurile rămân selectabile. */
+.fg-app .fg-text,
+.fg-app input,
+.fg-app textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

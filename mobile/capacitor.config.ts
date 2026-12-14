@@ -13,7 +13,8 @@ const config: CapacitorConfig = {
   backgroundColor: "#0E0E0D",
   server: url ? { url: `${url}/fulger`, errorPath: "offline.html", cleartext: url.startsWith("http://") } : undefined,
   android: { allowMixedContent: false },
-  ios: { contentInset: "never", scrollEnabled: true },
+  // Pagina însăși nu se trage (fără „elastic”); listele din aplicație derulează normal.
+  ios: { contentInset: "never", scrollEnabled: false },
   plugins: {
     SplashScreen: { launchShowDuration: 500, backgroundColor: "#0E0E0D", showSpinner: false },
     StatusBar: { style: "DARK", backgroundColor: "#0E0E0D", overlaysWebView: false },

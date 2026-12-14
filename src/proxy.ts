@@ -1,12 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fulgerAllowed, passwordOk } from "@/lib/auth";
 
+const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") || p.startsWith("/api/fulger") || p.startsWith("/api/auth/");
+
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
+  // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger; restul duce la el.
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
+  if (host.startsWith("fulger.") && !isFulgerPath(path)) {
+    const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
+    return NextResponse.redirect(new URL("/fulger", `${proto}://${host}`));
+  }
+
+  // Chatul public al agenților Atelier (/a/...) e deschis.
+  if (path.startsWith("/a/")) return NextResponse.next();
+
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
   if (path === "/fulger/intra" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
-  if (path.startsWith("/fulger") || path.startsWith("/api/fulger")) {
+  if (isFulgerPath(path)) {
     if (await fulgerAllowed(request)) return NextResponse.next();
     if (path.startsWith("/api/")) return new NextResponse("Neautorizat", { status: 401 });
     return NextResponse.redirect(new URL("/fulger/intra", request.url));
@@ -19,7 +31,7 @@ export async function proxy(request: NextRequest) {
   });
 }
 
-// Chatul public (/a/...) și iconițele aplicației nu cer parolă.
+// Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!a/|_next/static|_next/image|favicon.ico|manifest.webmanifest|fulger.svg|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|fulger.svg|fulger/icon|fulger/apple-icon).*)"],
 };

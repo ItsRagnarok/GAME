@@ -42,11 +42,9 @@ const PATIENCE = [
   [0, "Niciodată", ""],
 ] as const;
 
-const SUGGESTIONS = ["Ce gătesc diseară?", "Ajută-mă să scriu un mesaj", "Planifică-mi ziua de mâine"];
 
 const LIME = "#C6FF4A";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-const secs = (ms: number) => `${(ms / 1000).toLocaleString("ro-RO", { maximumFractionDigits: 2, minimumFractionDigits: ms < 10000 ? 2 : 1 })} s`;
 const toHistory = (messages: Msg[]) =>
   messages.filter((m) => !m.error && m.content.trim()).map(({ role, content }) => ({ role, content }));
 
@@ -61,7 +59,6 @@ type Vars = CSSProperties & Record<`--${string}`, string>;
 export function Fulger() {
   const [state, setState] = useState<State>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [fast, setFast] = useState(true);
   const [patience, setPatience] = useState(120);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -90,7 +87,6 @@ export function Fulger() {
       const p = localStorage.getItem(SETTINGS_KEY);
       if (p) {
         const v = JSON.parse(p);
-        if (typeof v.fast === "boolean") setFast(v.fast);
         if (typeof v.patience === "number") setPatience(v.patience);
       }
     } catch {}
@@ -106,8 +102,8 @@ export function Fulger() {
     if (loaded) localStorage.setItem(STATE_KEY, JSON.stringify(state));
   }, [state, loaded]);
   useEffect(() => {
-    if (loaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ fast, patience }));
-  }, [fast, patience, loaded]);
+    if (loaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ patience }));
+  }, [patience, loaded]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -120,6 +116,17 @@ export function Fulger() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   }, [input]);
+
+  // Safari pe iPhone ignoră uneori blocarea zoom-ului din meta; oprim și gestul de „ciupit”.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    document.addEventListener("gesturestart", stop);
+    document.addEventListener("gesturechange", stop);
+    return () => {
+      document.removeEventListener("gesturestart", stop);
+      document.removeEventListener("gesturechange", stop);
+    };
+  }, []);
 
   // Când revii în aplicație, titlul revine la normal.
   useEffect(() => {
@@ -161,7 +168,7 @@ export function Fulger() {
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history: toHistory(messages), fast }),
+          body: JSON.stringify({ history: toHistory(messages), fast: true }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
@@ -191,7 +198,7 @@ export function Fulger() {
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
-    [fast, patience],
+    [patience],
   );
 
   const check = useCallback(async () => {
@@ -299,10 +306,9 @@ export function Fulger() {
   const last = msgs.at(-1);
   const waiting = streaming && last?.role === "assistant" && !last.content;
   const empty = loaded && msgs.length === 0;
-  const lastTimed = [...msgs].reverse().find((m) => m.ttft !== undefined);
 
   return (
-    <div className="fixed inset-0 flex justify-center bg-[#0B0B0A]">
+    <div className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
       <div className="relative flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1]">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {dust.map((style, i) => (
@@ -339,7 +345,7 @@ export function Fulger() {
         </header>
 
         {empty ? (
-          <Welcome onPick={(s) => void send(s)} />
+          <Welcome />
         ) : (
           <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 pb-2" aria-live="polite">
             <div className="flex min-h-full flex-col justify-end gap-1">
@@ -366,7 +372,7 @@ export function Fulger() {
                               : "bg-[#1E1E1D]"
                       }`}
                     >
-                      {mine ? <p className="whitespace-pre-wrap">{m.content}</p> : <div className="space-y-1.5 break-words">{renderText(m.content)}</div>}
+                      {mine ? <p className="fg-text whitespace-pre-wrap">{m.content}</p> : <div className="fg-text space-y-1.5 break-words">{renderText(m.content)}</div>}
                     </div>
                     {m.error && (
                       <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[#C6FF4A] disabled:opacity-40">
@@ -445,8 +451,6 @@ export function Fulger() {
         {sheet && (
           <Settings
             onClose={() => setSheet(false)}
-            fast={fast}
-            setFast={setFast}
             patience={patience}
             setPatience={changePatience}
             notify={notify}
@@ -457,13 +461,6 @@ export function Fulger() {
               setState(EMPTY);
               setSheet(false);
             }}
-            info={[
-              lastTimed?.ttft !== undefined
-                ? `Ultimul răspuns: primul cuvânt în ${secs(lastTimed.ttft)}${lastTimed.total !== undefined ? `, gata în ${secs(lastTimed.total)}` : ""}.`
-                : null,
-              thinking ? "Se gândește acum dacă să-ți scrie." : state.nextCheckAt ? `Se uită din nou la ${clock(state.nextCheckAt)}.` : null,
-              state.note,
-            ]}
           />
         )}
       </div>
@@ -471,12 +468,12 @@ export function Fulger() {
   );
 }
 
-const BOLT = "M13.2 2 4.6 13.4h6.1L9.8 22l8.6-11.6h-6.1L13.2 2z";
+const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
 function Avatar({ size }: { size: number }) {
   return (
-    <div role="img" aria-label="Fulger" className="grid shrink-0 place-items-center rounded-full bg-[#C6FF4A] text-[#0E0E0D]" style={{ width: size, height: size }}>
-      <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <div role="img" aria-label="Fulger" className="grid shrink-0 place-items-center rounded-full border border-[#2A2A28] bg-[#141413] text-[#C6FF4A]" style={{ width: size, height: size }}>
+      <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
         <path d={BOLT} />
       </svg>
     </div>
@@ -521,20 +518,20 @@ function Burst({ seed }: { seed: number }) {
 }
 
 /** Prima deschidere: punctele se adună în semnul fulgerului. */
-function Welcome({ onPick }: { onPick: (s: string) => void }) {
+function Welcome() {
   const dots = useMemo(() => {
     const S = 112, k = rng(11);
     const pts: [number, number, string][] = [];
     for (let a = 0; a < 36; a++) {
       const t = (a / 36) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
-      pts.push([S / 2 + Math.sign(c) * Math.sqrt(Math.abs(c)) * (S / 2 - 1), S / 2 + Math.sign(s) * Math.sqrt(Math.abs(s)) * (S / 2 - 1), LIME]);
+      pts.push([S / 2 + Math.sign(c) * Math.sqrt(Math.abs(c)) * (S / 2 - 1), S / 2 + Math.sign(s) * Math.sqrt(Math.abs(s)) * (S / 2 - 1), "#3A3A38"]);
     }
-    const sc = 56 / 24, off = (S - 56) / 2;
-    const bolt = [[13.2, 2], [4.6, 13.4], [10.7, 13.4], [9.8, 22], [18.4, 10.4], [12.3, 10.4], [13.2, 2]].map(([x, y]) => [off + x * sc, off + y * sc]);
+    const sc = 60 / 24, off = (S - 60) / 2;
+    const bolt = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3], [15.6, 1]].map(([x, y]) => [off + x * sc, off + y * sc]);
     for (let i = 0; i < bolt.length - 1; i++) {
       const [x1, y1] = bolt[i], [x2, y2] = bolt[i + 1];
       const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 7));
-      for (let j = 0; j < n; j++) pts.push([x1 + ((x2 - x1) * j) / n, y1 + ((y2 - y1) * j) / n, "#FFFFFF"]);
+      for (let j = 0; j < n; j++) pts.push([x1 + ((x2 - x1) * j) / n, y1 + ((y2 - y1) * j) / n, LIME]);
     }
     return pts.map(([x, y, c]) => {
       const ang = k() * Math.PI * 2, dist = (170 + k() * 60) * (S / 160), sz = 2 + k() * 1.5;
@@ -554,8 +551,8 @@ function Welcome({ onPick }: { onPick: (s: string) => void }) {
               <span key={i} className="fg-dot" style={style} />
             ))}
           </span>
-          <span className="fg-mark absolute inset-0 grid place-items-center rounded-[32px] bg-[#C6FF4A] text-[#0E0E0D]">
-            <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+          <span className="fg-mark absolute inset-0 grid place-items-center rounded-[32px] border-[1.5px] border-[#2A2A28] bg-[#141413] text-[#C6FF4A]">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d={BOLT} />
             </svg>
           </span>
@@ -565,22 +562,10 @@ function Welcome({ onPick }: { onPick: (s: string) => void }) {
             Fulger
           </h1>
           <p className="fg-up text-base leading-normal text-[#A3A39C]" style={{ animationDelay: "2.05s" }}>
-            Scrie-i orice. De obicei răspunde pe loc.
+            Scrie-i ceva.
           </p>
         </div>
       </main>
-      <div className="relative flex flex-col items-end gap-2 px-3.5 pb-3.5">
-        {SUGGESTIONS.map((s, i) => (
-          <button
-            key={s}
-            onClick={() => onPick(s)}
-            className="fg-up min-h-11 rounded-[20px_20px_6px_20px] border border-[#2A2A28] bg-[#171716] px-4 py-2.5 text-[15px] text-[#F4F4F1] hover:border-[#C6FF4A]"
-            style={{ animationDelay: `${2.2 + i * 0.1}s` }}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
     </>
   );
 }
@@ -603,8 +588,6 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
 
 function Settings(props: {
   onClose: () => void;
-  fast: boolean;
-  setFast: (v: boolean) => void;
   patience: number;
   setPatience: (v: number) => void;
   notify: NotificationPermission | "unsupported";
@@ -612,7 +595,6 @@ function Settings(props: {
   account: string | null;
   canClear: boolean;
   onClear: () => void;
-  info: (string | null)[];
 }) {
   const { onClose } = props;
   const [confirmClear, setConfirmClear] = useState(false);
@@ -633,7 +615,6 @@ function Settings(props: {
       : props.notify === "unsupported"
         ? "Telefonul nu permite notificări aici. Adaugă aplicația pe ecranul principal."
         : "Afli când îți scrie, chiar dacă nu ești în aplicație.";
-  const info = props.info.filter(Boolean);
 
   return (
     <div className="absolute inset-0 z-20">
@@ -656,14 +637,6 @@ function Settings(props: {
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-        </div>
-
-        <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-          <div className="flex-1">
-            <p className="font-medium">Răspunsuri instant</p>
-            <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">Răspunde mai repede, costă puțin mai mult.</p>
-          </div>
-          <Switch on={props.fast} onChange={() => props.setFast(!props.fast)} label="Răspunsuri instant" />
         </div>
 
         <div className="border-b border-[#242422] py-4">
@@ -699,13 +672,6 @@ function Settings(props: {
           )}
         </div>
 
-        {info.length > 0 && (
-          <div className="space-y-1 py-3.5 text-[13px] leading-snug text-[#8A8A83]">
-            {info.map((t) => (
-              <p key={t}>{t}</p>
-            ))}
-          </div>
-        )}
 
         {props.account && (
           <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
