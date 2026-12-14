@@ -1,7 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { passwordOk } from "@/lib/auth";
+import { fulgerAllowed, passwordOk } from "@/lib/auth";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+
+  // Fulger (și API-ul lui) folosește codul de acces din cookie, ca să meargă și în aplicațiile native.
+  if (path === "/fulger/intra" || path === "/api/fulger/intra") return NextResponse.next();
+  if (path.startsWith("/fulger") || path.startsWith("/api/fulger")) {
+    if (await fulgerAllowed(request)) return NextResponse.next();
+    if (path.startsWith("/api/")) return new NextResponse("Neautorizat", { status: 401 });
+    return NextResponse.redirect(new URL("/fulger/intra", request.url));
+  }
+
   if (passwordOk(request.headers.get("authorization"))) return NextResponse.next();
   return new NextResponse("Autentificare necesară", {
     status: 401,

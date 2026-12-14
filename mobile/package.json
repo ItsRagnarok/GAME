@@ -1,0 +1,20 @@
+{
+  "name": "fulger-mobile",
+  "private": true,
+  "description": "Aplicațiile Android și iOS pentru Fulger: o fereastră nativă care deschide Fulger de pe server.",
+  "scripts": {
+    "sync": "cap sync",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "^5.9.3"
+  }
+}

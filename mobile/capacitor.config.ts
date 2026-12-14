@@ -1,0 +1,23 @@
+import type { CapacitorConfig } from "@capacitor/cli";
+
+// Aplicația nativă e o fereastră care deschide Fulger de pe server.
+// Cheia Claude rămâne pe server; în aplicație nu ajunge nimic secret.
+// Adresa se dă la build: FULGER_URL=https://adresa-ta.ro npm run sync
+const url = process.env.FULGER_URL?.replace(/\/+$/, "");
+if (!url) console.warn("\n[fulger] Lipsește FULGER_URL: aplicația va arăta doar pagina „fără conexiune”.\n");
+
+const config: CapacitorConfig = {
+  appId: "ro.fulger.app",
+  appName: "Fulger",
+  webDir: "www",
+  backgroundColor: "#0E0E0D",
+  server: url ? { url: `${url}/fulger`, errorPath: "offline.html", cleartext: url.startsWith("http://") } : undefined,
+  android: { allowMixedContent: false },
+  ios: { contentInset: "never", scrollEnabled: true },
+  plugins: {
+    SplashScreen: { launchShowDuration: 500, backgroundColor: "#0E0E0D", showSpinner: false },
+    StatusBar: { style: "DARK", backgroundColor: "#0E0E0D", overlaysWebView: false },
+  },
+};
+
+export default config;

@@ -1,11 +1,11 @@
-import { passwordOk } from "@/lib/auth";
+import { fulgerAllowed } from "@/lib/auth";
 import { cleanHistory, explain, streamReply } from "@/lib/fulger";
 
 export const maxDuration = 120;
 
 /** Răspunsul lui Fulger, ca text simplu trimis pe bucăți, imediat ce apare. */
 export async function POST(request: Request) {
-  if (!passwordOk(request.headers.get("authorization"))) return new Response("Neautorizat", { status: 401 });
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
   if (!history.length || history.at(-1)!.role !== "user") return new Response("Scrie un mesaj.", { status: 400 });
