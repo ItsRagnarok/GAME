@@ -1,5 +1,6 @@
 import { fulgerAllowed } from "@/lib/auth";
 import { cleanHistory } from "@/lib/fulger";
+import { cleanProfile } from "@/lib/fulger-profil";
 import { cancelWakes, isPushSub, MAX_UNANSWERED, originOf, pushReady, scheduleWake, vapidKeys } from "@/lib/push";
 
 /** Cheia publică pentru abonarea la notificări și dacă serverul le poate trimite. */
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     }
     const id = await scheduleWake(
       `${originOf(request)}/api/fulger/trezire`,
-      { sub: body.sub, history, lastUserAt, unanswered },
+      { sub: body.sub, history, lastUserAt, unanswered, profile: cleanProfile(body?.profile) },
       delaySec,
     );
     return Response.json({ ok: true, id });

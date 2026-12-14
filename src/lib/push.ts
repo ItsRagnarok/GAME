@@ -1,6 +1,7 @@
 import { createECDH, createHash, createHmac, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 import type { FulgerTurn } from "./fulger";
+import type { Profile } from "./fulger-profil";
 
 // Notificări reale: când închizi aplicația, serverul programează (prin QStash) o „trezire”.
 // La trezire, Fulger decide dacă îți scrie; dacă da, primești o notificare push pe telefon.
@@ -18,6 +19,8 @@ export type WakePlan = {
   /** Când a scris omul ultima oară (ms). */
   lastUserAt: number;
   unanswered: number;
+  /** Cum l-a configurat omul din meniu. */
+  profile?: Profile;
   /** De câte ori s-a trezit deja, ca lanțul să nu meargă la nesfârșit. */
   wakes?: number;
 };
