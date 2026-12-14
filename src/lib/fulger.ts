@@ -49,8 +49,11 @@ export function explain(err: unknown): string {
   if (err instanceof Anthropic.AuthenticationError) return "Cheia Claude nu e validă.";
   if (err instanceof Anthropic.RateLimitError) return "Prea multe cereri deodată. Mai încearcă peste câteva secunde.";
   if (err instanceof Anthropic.APIConnectionError) return "Nu ajung la Claude. Verifică conexiunea.";
-  if (err instanceof Anthropic.APIError) return `Claude a răspuns cu o eroare (${err.status ?? "?"}).`;
-  return "Ceva n-a mers. Încearcă din nou.";
+  if (err instanceof Anthropic.APIError) {
+    const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message;
+    return `Claude a răspuns cu o eroare (${err.status ?? "?"}): ${String(detail).slice(0, 160)}`;
+  }
+  return err instanceof Error && err.message ? `Ceva n-a mers (${err.message.slice(0, 160)}).` : "Ceva n-a mers. Încearcă din nou.";
 }
 
 /** Păstrează doar mesaje valide, ultimele 40, și asigură că prima e de la om. */
