@@ -153,7 +153,11 @@ export async function decideNudge(
       : "Nu i-ai scris încă din proprie inițiativă."
   }
 
-Decide singur dacă merită să-i scrii acum. Scrie doar dacă ai ceva util de spus: un lucru rămas neterminat, o întrebare la care n-a primit răspuns complet, un pas următor concret, ceva ce a zis că va face, sau o idee nouă legată de ce discutați. Nu scrie doar ca să umpli tăcerea și nu întreba „mai ești acolo?”. Dacă i-ai scris deja și n-a răspuns, fii mult mai reținut: poate e ocupat. Ține cont de oră (noaptea nu deranjezi).
+Omul a pornit singur, din setări, opțiunea ca tu să-i scrii când tace. Vrea asta. ${
+    unanswered === 0
+      ? "Deci acum scrie-i, aproape sigur. Nu scrie doar dacă e noaptea târziu sau dacă și-a luat clar rămas-bun."
+      : "Ți-a ignorat deja mesajul, deci scrie din nou doar dacă ai ceva cu adevărat nou și util."
+  } Mesajul trebuie să aibă rost: continui ce discutați, îi dai o idee nouă legată de asta, un pas următor concret, ceva ce a zis că va face, sau o întrebare care duce discuția mai departe. Nu întreba „mai ești acolo?” și nu repeta ce ai zis deja.
 
 Dacă scrii: un mesaj scurt, natural, ca de la un prieten, care se leagă de discuție. Fără să menționezi nota asta.
 Alege și când să te mai uiți, dacă tot nu răspunde: mai repede dacă era ceva în desfășurare, mult mai târziu dacă discuția s-a încheiat firesc.]`;
