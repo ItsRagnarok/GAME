@@ -15,11 +15,14 @@ Pornești de la un șablon (recepție pentru o firmă de instalații, programăr
 
 `/fulger` e un chat separat, făcut pentru viteză:
 
-- **Răspunde imediat.** Textul apare cuvânt cu cuvânt, cât se scrie. Sub fiecare răspuns vezi în cât timp a apărut primul cuvânt și în cât s-a terminat. Răspunsurile sunt scurte din instrucțiuni, iar modelul gândește puțin (`effort: "low"`).
-- **Mod rapid** (bifat implicit): același model, de până la 2,5 ori mai rapid la generare, la preț dublu. Dacă modul rapid e refuzat (limită atinsă), cererea se reia imediat la viteză normală.
-- **Dacă uiți de el, îți scrie singur.** După o pauză aleasă de tine (30 de secunde, 2 minute, 10 minute, o oră sau niciodată), Fulger citește conversația și decide singur dacă merită să-ți scrie, ce îți scrie și când se mai uită. Îți arată și de ce a decis așa. Dacă îți scrie de trei ori fără răspuns, se oprește până revii tu. Dacă permiți notificările, primești una când îți scrie și tab-ul e în fundal.
+- **Răspunde imediat.** Textul apare cuvânt cu cuvânt. Răspunsurile sunt scurte, ca pe chat, iar modelul gândește puțin (`effort: "low"`).
+- **Mod rapid** mereu pornit: același model, de până la 2,5 ori mai rapid la generare, la preț dublu. Dacă modul rapid e refuzat (limită atinsă), cererea se reia imediat la viteză normală.
+- **Dacă uiți de el, îți scrie singur.** După o pauză aleasă de tine (30 de secunde, 2 minute, 10 minute, o oră sau niciodată), Fulger citește conversația și decide singur dacă merită să-ți scrie, ce îți scrie și când se mai uită. Dacă îți scrie de trei ori fără răspuns, se oprește până revii tu.
+- **Notificări reale, și cu aplicația închisă.** Când ieși din aplicație, serverul programează prin Upstash QStash o „trezire” (`/api/fulger/plan`). La trezire (`/api/fulger/trezire`, verificată cu semnătura QStash) Fulger decide; dacă îți scrie, primești o notificare push (Web Push, `public/sw.js`), iar mesajul apare în conversație când revii. Când revii, trezirile programate se anulează. Nu e nevoie de bază de date: conversația călătorește în mesajul programat. Lanțul se oprește după 3 mesaje fără răspuns, 12 treziri sau 3 zile.
+  - Pe server: integrarea **Upstash QStash** din Vercel Marketplace (pune singură `QSTASH_*`). Cheile VAPID se derivă din `QSTASH_TOKEN`, sau le poți da în `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
+  - Pe iPhone, notificările merg doar după „Adaugă pe ecranul principal” (iOS 16.4+), apoi Setări → Notificări în aplicație.
 
-Limită: Fulger îți poate scrie doar cât pagina e deschisă (și în fundal). Dacă închizi tab-ul, decide imediat ce revii. Conversația stă în browser (`localStorage`).
+Conversația stă pe telefon (`localStorage`).
 
 ## Pornire locală
 
