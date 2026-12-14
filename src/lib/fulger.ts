@@ -4,6 +4,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TIME_ZONE } from "./format";
+import { connPrompt, connTools, runTool } from "./conexiuni";
+import type {
+  BetaMessage,
+  BetaMessageParam,
+  BetaToolResultBlockParam,
+  BetaToolUseBlock,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
 
 // Fulger: un chat care răspunde repede și care, dacă nu mai scrii,
 // decide singur dacă merită să-ți scrie înapoi.
@@ -63,54 +70,82 @@ export function cleanHistory(raw: unknown): FulgerTurn[] {
   return turns;
 }
 
+/** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
+function systemFor(profile?: Profile, withConnections = false) {
+  const blocks = [SYSTEM, profile ? profileText(profile) : "", withConnections ? connPrompt() : ""].filter(Boolean);
+  return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
+}
+
+const MAX_TOOL_ROUNDS = 6;
+
 /**
  * Răspunsul, ca flux de bucăți de text. Mod rapid (speed: "fast") dacă e cerut;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
+ * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-/** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
-function systemFor(profile?: Profile) {
-  const extra = profile ? profileText(profile) : "";
-  return extra ? [{ type: "text" as const, text: SYSTEM }, { type: "text" as const, text: extra }] : SYSTEM;
-}
-
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile): AsyncGenerator<string> {
+  const tools = connTools();
+  const system = systemFor(profile, tools.length > 0);
+  const messages: BetaMessageParam[] = [...history];
   const run = (speed: "fast" | "standard") =>
-    anthropic().beta.messages.stream({
-      betas: [FALLBACK_BETA],
-      fallbacks: "default",
-      model: MODEL,
-      max_tokens: 16000,
-      speed,
-      output_config: { effort: "low" },
-      cache_control: { type: "ephemeral" },
-      system: systemFor(profile),
-      messages: history,
-    },
-    // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
-    { maxRetries: speed === "fast" ? 0 : 2 });
+    anthropic().beta.messages.stream(
+      {
+        betas: [FALLBACK_BETA],
+        fallbacks: "default",
+        model: MODEL,
+        max_tokens: 16000,
+        speed,
+        output_config: { effort: "low" },
+        cache_control: { type: "ephemeral" },
+        system,
+        messages,
+        ...(tools.length ? { tools, tool_choice: { type: "auto" as const } } : {}),
+      },
+      // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
+      { maxRetries: speed === "fast" ? 0 : 2 },
+    );
 
   let speed: "fast" | "standard" = fast ? "fast" : "standard";
-  for (;;) {
+  let sent = false;
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
     const stream = run(speed);
-    let sent = false;
+    let sentNow = false;
+    let final: BetaMessage;
     try {
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          sent = true;
+          // Între o unealtă și text nou punem o pauză de rând, ca să nu se lipească.
+          if (!sentNow && sent && round > 0) yield "\n\n";
+          sent = sentNow = true;
           yield event.delta.text;
         }
       }
-      const final = await stream.finalMessage();
-      if (final.stop_reason === "refusal") yield sent ? "\n\n(M-am oprit aici.)" : "Nu te pot ajuta cu asta.";
-      else if (final.stop_reason === "max_tokens") yield "\n\n(Răspunsul a fost tăiat.)";
-      return;
+      final = await stream.finalMessage();
     } catch (err) {
       const fastRejected =
-        speed === "fast" && !sent && (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.BadRequestError);
+        speed === "fast" && !sentNow && (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.BadRequestError);
       if (!fastRejected) throw err;
       console.warn("Modul rapid nu e disponibil acum, reiau la viteză normală:", (err as Error).message);
       speed = "standard";
+      continue;
     }
+
+    if (final.stop_reason === "refusal") return void (yield sent ? "\n\n(M-am oprit aici.)" : "Nu te pot ajuta cu asta.");
+    if (final.stop_reason === "max_tokens") return void (yield "\n\n(Răspunsul a fost tăiat.)");
+    const calls = final.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");
+    if (final.stop_reason !== "tool_use" || !calls.length) return;
+    if (round === MAX_TOOL_ROUNDS) return void (yield sent ? "" : "M-am încurcat cu aplicațiile. Mai încearcă o dată.");
+
+    // Blocurile modelului se trimit înapoi neschimbate (și cele de gândire).
+    messages.push({ role: "assistant", content: final.content });
+    const results: BetaToolResultBlockParam[] = await Promise.all(
+      calls.map(async (c) => {
+        const r = await runTool(c.name, c.input);
+        return { type: "tool_result" as const, tool_use_id: c.id, content: r.text, is_error: r.error || undefined };
+      }),
+    );
+    messages.push({ role: "user", content: results });
+    round++;
   }
 }
 

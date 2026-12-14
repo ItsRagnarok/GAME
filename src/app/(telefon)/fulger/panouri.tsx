@@ -270,16 +270,20 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
   );
 }
 
-const SERVICES: { name: string; text: string; icon: ReactNode; active?: boolean }[] = [
+type Status = { chatgpt: boolean; calendar: boolean; notion: boolean; calendarEmail: string | null };
+type Key = "claude" | keyof Omit<Status, "calendarEmail">;
+
+const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
   {
+    key: "claude",
     name: "Claude",
     text: "Creierul lui Fulger. Mereu pornit.",
-    active: true,
     icon: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.9 2.9M15.5 15.5l2.9 2.9M5.6 18.4l2.9-2.9M15.5 8.5l2.9-2.9" />,
   },
   {
+    key: "chatgpt",
     name: "ChatGPT",
-    text: "Să-l poată întreba și pe el.",
+    text: "Îl poate întreba și pe el, când îi ceri.",
     icon: (
       <>
         <circle cx="12" cy="12" r="8" />
@@ -288,8 +292,9 @@ const SERVICES: { name: string; text: string; icon: ReactNode; active?: boolean 
     ),
   },
   {
+    key: "calendar",
     name: "Google Calendar",
-    text: "Să-ți vadă programul și să pună întâlniri.",
+    text: "Îți vede programul și pune întâlniri.",
     icon: (
       <>
         <rect x="4" y="5" width="16" height="15" rx="2.5" />
@@ -298,8 +303,9 @@ const SERVICES: { name: string; text: string; icon: ReactNode; active?: boolean 
     ),
   },
   {
+    key: "notion",
     name: "Notion",
-    text: "Să-ți citească și să-ți scrie notițele.",
+    text: "Îți citește și îți scrie notițele.",
     icon: (
       <>
         <rect x="5" y="4" width="14" height="16" rx="2" />
@@ -309,27 +315,86 @@ const SERVICES: { name: string; text: string; icon: ReactNode; active?: boolean 
   },
 ];
 
+function steps(key: Key, st: Status): ReactNode[] {
+  const vercel = "În Vercel: proiectul game → Settings → Environment Variables";
+  if (key === "chatgpt")
+    return [
+      <>Intră pe platform.openai.com/api-keys și apasă „Create new secret key”. (E contul de API, plătit separat de abonamentul ChatGPT.)</>,
+      <>{vercel}: nume OPENAI_API_KEY, valoare cheia copiată.</>,
+      <>Deployments → ultimul → ⋯ → Redeploy.</>,
+    ];
+  if (key === "notion")
+    return [
+      <>Intră pe notion.so/profile/integrations → „New integration”, tip Internal, și copiază „Internal Integration Secret”.</>,
+      <>{vercel}: nume NOTION_TOKEN, valoare cheia copiată. Apoi Redeploy.</>,
+      <>În Notion, pe fiecare pagină pe care s-o vadă: ⋯ → Connections → alege integrarea.</>,
+    ];
+  if (key === "calendar")
+    return [
+      <>Pe console.cloud.google.com: proiect nou → caută „Google Calendar API” → Enable.</>,
+      <>IAM &amp; Admin → Service Accounts → Create. Apoi Keys → Add key → JSON (se descarcă un fișier).</>,
+      <>{vercel}: GOOGLE_SERVICE_ACCOUNT_JSON = tot textul din fișier, și GOOGLE_CALENDAR_ID = adresa ta de Gmail. Apoi Redeploy.</>,
+      <>
+        În Google Calendar → Setări → calendarul tău → „Share with specific people” → adaugă{" "}
+        {st.calendarEmail ? <b className="break-all text-[#F4F4F1]">{st.calendarEmail}</b> : "adresa contului de serviciu"} cu „Make changes to events”.
+      </>,
+    ];
+  return [];
+}
+
 export function Connections(props: { onBack: () => void }) {
+  const [st, setSt] = useState<Status | null>(null);
+  const [open, setOpen] = useState<Key | null>(null);
+  useEffect(() => {
+    fetch("/api/fulger/conexiuni")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setSt)
+      .catch(() => {});
+  }, []);
+
   return (
     <PageShell title="Conexiuni" onBack={props.onBack}>
-      <p className="mb-5 text-[14px] leading-snug text-[#A3A39C]">Aplicațiile pe care Fulger le poate folosi pentru tine.</p>
+      <p className="mb-5 text-[14px] leading-snug text-[#A3A39C]">
+        Aplicațiile pe care Fulger le folosește singur când îi ceri ceva. Cheile stau doar pe server.
+      </p>
       <ul className="flex flex-col gap-2.5">
-        {SERVICES.map((s) => (
-          <li key={s.name} className="flex items-center gap-3.5 rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
-            <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${s.active ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
-              <Icon d={s.icon} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{s.name}</p>
-              <p className="text-[13px] leading-snug text-[#A3A39C]">{s.text}</p>
-            </div>
-            {s.active ? (
-              <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
-            ) : (
-              <span className="rounded-full border border-[#2A2A28] px-3 py-1.5 text-[13px] font-medium text-[#8A8A83]">În curând</span>
-            )}
-          </li>
-        ))}
+        {SERVICES.map((s) => {
+          const on = s.key === "claude" || !!st?.[s.key];
+          const expanded = open === s.key && !on;
+          return (
+            <li key={s.key} className="rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
+              <div className="flex items-center gap-3.5">
+                <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+                  <Icon d={s.icon} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{s.name}</p>
+                  <p className="text-[13px] leading-snug text-[#A3A39C]">{s.text}</p>
+                </div>
+                {on ? (
+                  <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
+                ) : st ? (
+                  <button
+                    onClick={() => setOpen(expanded ? null : s.key)}
+                    aria-expanded={expanded}
+                    className="min-h-11 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#F4F4F1] hover:border-[#C6FF4A]"
+                  >
+                    {expanded ? "Ascunde" : "Pornește"}
+                  </button>
+                ) : (
+                  <span className="text-[13px] text-[#8A8A83]">…</span>
+                )}
+              </div>
+              {expanded && (
+                <ol className="mt-3.5 flex list-decimal flex-col gap-2 border-t border-[#222220] pt-3.5 pl-5 text-[13px] leading-snug text-[#CFCFC8]">
+                  {steps(s.key, st!).map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </PageShell>
   );
