@@ -1,6 +1,7 @@
 # Construiește aplicațiile de telefon ale lui Fulger.
-# iOS: un .ipa nesemnat (pentru iPhone trebuie semnat: vezi mobile/README.md).
-# Android: un .apk care se instalează direct.
+# Link fix, mereu cu ultima versiune (Releases):
+#   iOS:     „ios-latest” → Fulger.ipa (se instalează cu Sideloadly și Apple ID-ul tău)
+#   Android: „android-latest” → Fulger.apk (se instalează direct)
 name: Aplicații mobile
 
 on:
@@ -9,6 +10,9 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/aplicatii.yml"
+
+permissions:
+  contents: write
 
 env:
   FULGER_URL: https://fulger.electrofield.ro
@@ -42,6 +46,19 @@ jobs:
         with:
           name: Fulger-iOS
           path: mobile/Fulger.ipa
+      - name: Publică la „ios-latest”
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Fulger pentru iPhone · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+
+          Descarcă Fulger.ipa de mai jos și instalează-l cu Sideloadly (Windows/Mac) folosind Apple ID-ul tău.
+          Aplicația deschide fulger.electrofield.ro, deci noutățile apar singure, fără reinstalare."
+          gh release view ios-latest >/dev/null 2>&1 \
+            || gh release create ios-latest --title "Fulger iOS (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          gh release edit ios-latest --notes "$NOTES"
+          gh release upload ios-latest Fulger.ipa --clobber
 
   android:
     runs-on: ubuntu-latest
@@ -69,3 +86,15 @@ jobs:
         with:
           name: Fulger-Android
           path: mobile/Fulger.apk
+      - name: Publică la „android-latest”
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Fulger pentru Android · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+
+          Descarcă Fulger.apk pe telefon și deschide-l (permite instalarea din surse necunoscute)."
+          gh release view android-latest >/dev/null 2>&1 \
+            || gh release create android-latest --title "Fulger Android (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          gh release edit android-latest --notes "$NOTES"
+          gh release upload android-latest Fulger.apk --clobber
