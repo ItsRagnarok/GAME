@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
   });
 }
 
-// Chatul public (/a/...) nu cere parolă.
+// Chatul public (/a/...) și iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!a/|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!a/|_next/static|_next/image|favicon.ico|manifest.webmanifest|fulger.svg|fulger/icon|fulger/apple-icon).*)"],
 };
