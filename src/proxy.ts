@@ -34,7 +34,7 @@ export async function proxy(request: NextRequest) {
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
   if (path === "/fulger/intra" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   // Trezirile vin de la QStash, fără cookie; ruta își verifică singură semnătura.
-  if (path === "/api/fulger/trezire") return NextResponse.next();
+  if (path === "/api/fulger/trezire" || path === "/api/fulger/versiune") return NextResponse.next();
   if (isFulgerPath(path)) {
     if (await fulgerAllowed(request)) return NextResponse.next();
     if (path.startsWith("/api/")) return new NextResponse("Neautorizat", { status: 401 });
