@@ -2,7 +2,7 @@ import "server-only";
 import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
 import { CARACTER } from "./caracter";
-import { FUNCTII, IDENTITY } from "./identitate";
+import { FUNCTII, IDENTITY, planText } from "./identitate";
 import type { FulgerTurn } from "./fulger";
 
 // Apelul vocal cu Fulger: vocea și ascultarea le face ElevenLabs (agentul „Fulger”),
@@ -129,7 +129,7 @@ export function callTools(c: { gmail: boolean; calendar: boolean }) {
   ].join("\n");
 }
 
-export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date(), unelte = "") {
+export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date(), unelte = "", pro = false) {
   const when = now.toLocaleString("ro-RO", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -144,6 +144,7 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "",
     .join("\n");
   return [
     VOICE,
+    planText(pro),
     `Acum e ${when} (ora României).`,
     unelte,
     profileText(profile),

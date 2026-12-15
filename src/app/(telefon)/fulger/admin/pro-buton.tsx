@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-/** În admin: pornește sau oprește Fulger Pro (Opus 5.5) pentru un cont, fără plată. */
+/** În admin: pornește sau oprește Fulger Pro pentru un cont, fără plată. */
 export function ProButon({ email, pro: start }: { email: string; pro: boolean }) {
   const [pro, setPro] = useState(start);
   const [busy, setBusy] = useState(false);

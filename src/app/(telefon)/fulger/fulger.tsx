@@ -303,7 +303,7 @@ export function Fulger() {
   const [account, setAccount] = useState<string | null>(null);
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
-  /** E pe Fulger Pro (75 lei, Opus 5.5). */
+  /** E pe Fulger Pro (75 lei). */
   const [pro, setPro] = useState(false);
   /** Prețul Pro de acum și fraza despre lansare (până la 1 februarie). */
   const [proPret, setProPret] = useState({ pret: "75 lei", nota: "" });
