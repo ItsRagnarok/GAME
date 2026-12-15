@@ -1,4 +1,4 @@
-import { fulgerAllowed } from "@/lib/auth";
+import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { ApelError, callPrompt, callToken, greeting } from "@/lib/apel";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
   try {
-    const [{ token }, known] = await Promise.all([callToken(), memories()]);
+    const [{ token }, known] = await Promise.all([callToken(), accountOf(request.headers).then((a) => memories(a))]);
     return Response.json({
       token,
       prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known)),

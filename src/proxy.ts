@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { fulgerAllowed, passwordOk } from "@/lib/auth";
+import { fulgerAllowed, fulgerGate, passwordOk } from "@/lib/auth";
 
 const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") || p.startsWith("/api/fulger") || p.startsWith("/api/auth/");
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+
+  // Conturile și plata își verifică singure sesiunea.
+  if (path.startsWith("/api/cont/") || path.startsWith("/api/plata/")) return NextResponse.next();
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
   // /login = intrarea, /chat = chatul, /setari, /personalizare, /conexiuni = panourile peste chat. „/” duce unde trebuie.
@@ -18,12 +21,33 @@ export async function proxy(request: NextRequest) {
       url.pathname = to;
       return NextResponse.rewrite(url);
     };
-    if (path === "/login") return serve("/fulger/intra");
+    const to = (p: string) => NextResponse.redirect(new URL(p, `${proto}://${host}`));
+    // „/” e pagina de prezentare; aplicația de telefon (deja intrată) merge direct la chat.
+    if (path === "/") {
+      if (/FulgerApp\//.test(request.headers.get("user-agent") ?? "") && (await fulgerAllowed(request))) return go("/chat");
+      return serve("/prezentare.html");
+    }
+    if (path === "/login") {
+      const gate = await fulgerGate(request);
+      if (gate === "ok") return to("/chat");
+      if (gate === "plata") return to("/plata");
+      return serve("/fulger/intra");
+    }
+    if (path === "/plata") {
+      const gate = await fulgerGate(request);
+      if (gate === "ok") return to("/chat");
+      if (gate === "login") return to("/login");
+      return serve("/fulger/plata");
+    }
     if (path === "/intra" || path === "/fulger/intra") return go("/login");
+    if (path === "/fulger/plata") return go("/plata");
     if (path === "/fulger" || path === "/fulger/") return go("/chat");
-    if (path === "/" || path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/conexiuni") {
-      if (!(await fulgerAllowed(request))) return NextResponse.redirect(new URL("/login", `${proto}://${host}`));
-      return path === "/" ? go("/chat") : serve("/fulger");
+    if (path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/conexiuni") {
+      const gate = await fulgerGate(request);
+      if (gate === "login") return to("/login");
+      // Are cont, dar luna plătită a trecut (sau n-a plătit): verificăm din nou la Stripe.
+      if (gate === "plata") return to("/api/plata/verifica");
+      return serve("/fulger");
     }
     if (!isFulgerPath(path)) return go("/", false);
   }
@@ -32,13 +56,14 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith("/a/")) return NextResponse.next();
 
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
-  if (path === "/fulger/intra" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
+  if (path === "/fulger/intra" || path === "/fulger/plata" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   // Trezirile vin de la QStash, fără cookie; ruta își verifică singură semnătura.
   if (path === "/api/fulger/trezire" || path === "/api/fulger/versiune") return NextResponse.next();
   if (isFulgerPath(path)) {
-    if (await fulgerAllowed(request)) return NextResponse.next();
-    if (path.startsWith("/api/")) return new NextResponse("Neautorizat", { status: 401 });
-    return NextResponse.redirect(new URL("/fulger/intra", request.url));
+    const gate = await fulgerGate(request);
+    if (gate === "ok") return NextResponse.next();
+    if (path.startsWith("/api/")) return new NextResponse(gate === "plata" ? "Plata nu e făcută" : "Neautorizat", { status: gate === "plata" ? 402 : 401 });
+    return NextResponse.redirect(new URL(gate === "plata" ? "/fulger/plata" : "/fulger/intra", request.url));
   }
 
   if (passwordOk(request.headers.get("authorization"))) return NextResponse.next();
@@ -50,5 +75,5 @@ export async function proxy(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };

@@ -22,13 +22,13 @@ export async function POST(request: Request) {
   if (!isPushSub(plan.sub) || !Array.isArray(plan.history) || !plan.history.length) return new Response("ok");
 
   const now = Date.now();
-  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), plan.profile ? cleanProfile(plan.profile) : undefined, memoryText(await memories()));
+  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), plan.profile ? cleanProfile(plan.profile) : undefined, memoryText(await memories(plan.account ?? "eu")));
   const origin = originOf(request);
 
   let next: WakePlan = { ...plan, wakes: (plan.wakes ?? 0) + 1 };
   if (d.scrie) {
     const alive = await sendPush(plan.sub, { title: "Fulger", body: d.mesaj, at: now }, origin);
-    await saveOwn(d.mesaj).catch((err) => console.error(err));
+    await saveOwn(plan.account ?? "eu", d.mesaj).catch((err) => console.error(err));
     if (!alive) return new Response("ok"); // telefonul nu mai primește notificări
     next = { ...next, history: [...plan.history, { role: "assistant", content: d.mesaj }], unanswered: plan.unanswered + 1 };
   }

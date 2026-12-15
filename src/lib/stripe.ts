@@ -1,0 +1,84 @@
+import "server-only";
+
+// Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
+// Abonamentul: 15 lei pe lună (se poate schimba din FULGER_PRET_BANI, în bani: 1500 = 15 lei).
+
+export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
+export const PRICE_BANI = Number(process.env.FULGER_PRET_BANI) || 1500;
+export const priceLabel = () => `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei`;
+
+type Params = Record<string, unknown>;
+
+/** { a: { b: [1] } } → a[b][0]=1, cum vrea Stripe. */
+function form(params: Params, prefix = "", out = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null) continue;
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (Array.isArray(v)) v.forEach((x, i) => (typeof x === "object" ? form(x as Params, `${key}[${i}]`, out) : out.append(`${key}[${i}]`, String(x))));
+    else if (typeof v === "object") form(v as Params, key, out);
+    else out.append(key, String(v));
+  }
+  return out;
+}
+
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params: Params = {}): Promise<T> {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key) throw new Error("Lipsește STRIPE_SECRET_KEY.");
+  const body = form(params);
+  const query = body.toString();
+  const url = `https://api.stripe.com/v1/${path}${method === "GET" && query ? `?${query}` : ""}`;
+  const res = await fetch(url, {
+    method,
+    headers: { authorization: `Bearer ${key}`, ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
+    body: method === "POST" ? query : undefined,
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`Stripe ${res.status}: ${data?.error?.message ?? "eroare"}`);
+  return data as T;
+}
+
+export type Sub = { id: string; status: string; customer: string; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
+
+/** Până când e plătit abonamentul (ms), sau 0 dacă nu mai e activ. */
+export function paidUntilOf(sub: Sub | null): number {
+  if (!sub || !["active", "trialing", "past_due"].includes(sub.status)) return 0;
+  const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0;
+  // o zi în plus, cât Stripe încearcă din nou o plată care n-a mers
+  return end ? end * 1000 + 86_400_000 : 0;
+}
+
+export const getSub = (id: string) => stripe<Sub>("GET", `subscriptions/${id}`);
+
+export async function checkout(email: string, origin: string, customer: string | null) {
+  return stripe<{ url: string }>("POST", "checkout/sessions", {
+    mode: "subscription",
+    client_reference_id: email,
+    ...(customer ? { customer } : { customer_email: email }),
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "ron",
+          unit_amount: PRICE_BANI,
+          recurring: { interval: "month" },
+          product_data: { name: "Fulger", description: "Abonament lunar" },
+        },
+      },
+    ],
+    locale: "ro",
+    allow_promotion_codes: true,
+    success_url: `${origin}/api/plata/gata?id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/plata?anulat=1`,
+  });
+}
+
+export const getCheckout = (id: string) =>
+  stripe<{ status: string; client_reference_id: string | null; customer: string | null; subscription: Sub | string | null }>(
+    "GET",
+    `checkout/sessions/${id}`,
+    { expand: ["subscription"] },
+  );
+
+export const portal = (customer: string, back: string) => stripe<{ url: string }>("POST", "billing_portal/sessions", { customer, return_url: back });

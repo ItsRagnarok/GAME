@@ -1,4 +1,5 @@
-import { STATE_COOKIE, emailAllowed, fulgerMode, sessionCookie } from "@/lib/auth";
+import { STATE_COOKIE, fulgerMode, sessionCookie } from "@/lib/auth";
+import { paidUntilFor } from "@/lib/abonament";
 
 /** Google se întoarce aici cu un cod; îl schimbăm pe emailul omului. */
 export async function GET(request: Request) {
@@ -41,12 +42,13 @@ export async function GET(request: Request) {
     if (!issuerOk || claims.aud !== process.env.GOOGLE_CLIENT_ID || !claims.email_verified || typeof claims.email !== "string") {
       return back("google");
     }
-    if (!emailAllowed(claims.email)) return back("nepermis", claims.email);
+    const email = claims.email.toLowerCase();
+    const paidUntil = await paidUntilFor(email).catch(() => 0);
     return new Response(null, {
       status: 303,
       headers: [
-        ["location", new URL("/fulger", url).toString()],
-        ["set-cookie", await sessionCookie(claims.email, url.protocol === "https:")],
+        ["location", new URL("/chat", url).toString()],
+        ["set-cookie", await sessionCookie({ email, paidUntil, remember: true }, url.protocol === "https:")],
         ["set-cookie", `${STATE_COOKIE}=; Path=/api/auth; Max-Age=0`],
       ],
     });
