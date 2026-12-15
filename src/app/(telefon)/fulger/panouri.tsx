@@ -8,7 +8,7 @@ import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
-export type Page = "personalizare" | "chogni" | "conexiuni" | "setari";
+export type Page = "personalizare" | "chogni" | "conexiuni" | "nucleu" | "setari";
 
 function useEscape(onClose: () => void, box: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -41,6 +41,16 @@ const ICONS = {
     <>
       <path d="M9 18h6M10 21h4" />
       <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" />
+    </>
+  ),
+  nucleu: (
+    <>
+      <circle cx="12" cy="12" r="2.2" />
+      <circle cx="5" cy="7" r="1.6" />
+      <circle cx="19" cy="6" r="1.6" />
+      <circle cx="6" cy="18" r="1.6" />
+      <circle cx="18" cy="17" r="1.6" />
+      <path d="M6.3 8l4 2.8M17.6 7.1l-4 3.4M7.3 16.9l3-3.3M16.6 16l-3-2.6" />
     </>
   ),
   conexiuni: (
@@ -177,6 +187,7 @@ export function Menu(props: {
           {item("chat", "Chat", props.onClose, true)}
           {item("personalizare", "Personalizează", () => props.onOpen("personalizare"))}
           {item("chogni", "Chogni", () => props.onOpen("chogni"))}
+          {item("nucleu", "Nucleu memorie", () => props.onOpen("nucleu"))}
           {item("conexiuni", "Conexiuni", () => props.onOpen("conexiuni"))}
           {item("setari", "Setări", () => props.onOpen("setari"))}
         </div>
