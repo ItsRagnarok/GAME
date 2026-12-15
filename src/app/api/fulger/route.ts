@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { fulgerAllowed } from "@/lib/auth";
-import { cleanHistory, explain, streamReply } from "@/lib/fulger";
+import { cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
+import { memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
 
 export const maxDuration = 120;
@@ -12,12 +14,17 @@ export async function POST(request: Request) {
   if (!history.length || history.at(-1)!.role !== "user") return new Response("Scrie un mesaj.", { status: 400 });
   const fast = body?.fast !== false;
   const profile = cleanProfile(body?.profile);
+  const known = await memories();
+  let reply = "";
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const text of streamReply(history, fast, profile)) controller.enqueue(encoder.encode(text));
+        for await (const text of streamReply(history, fast, profile, memoryText(known))) {
+          reply += text;
+          controller.enqueue(encoder.encode(text));
+        }
       } catch (err) {
         console.error(err);
         // Marcaj pe care clientul îl recunoaște ca eroare.
@@ -25,6 +32,18 @@ export async function POST(request: Request) {
       }
       controller.close();
     },
+  });
+  // După răspuns: îl salvează în memorie și, din când în când, învață ceva nou despre om.
+  after(async () => {
+    try {
+      const total = await saveExchange(history.at(-1)!.content, reply);
+      if (total > 0 && total % 8 === 0) {
+        const learned = await learnFromChat([...history, { role: "assistant", content: reply }], known);
+        await updateMemories(learned.add, learned.remove);
+      }
+    } catch (err) {
+      console.error(err);
+    }
   });
   return new Response(stream, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
