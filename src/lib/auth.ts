@@ -107,8 +107,13 @@ export async function sessionEmail(headers: Headers): Promise<string | null> {
   return (await session(headers))?.email ?? null;
 }
 
+/** Conturile proprietarului: intră fără plată și au aceeași memorie ca intrarea cu codul („eu”). */
+const OWNER_EMAILS = ["admin@electrofield.ro"];
+export const isOwnerEmail = (email: string) => OWNER_EMAILS.includes(email.toLowerCase());
+
 /** ALLOWED_EMAILS: emailuri sau domenii (@firma.ro), separate prin virgulă. Ele intră fără plată. */
 export function emailAllowed(email: string): boolean {
+  if (isOwnerEmail(email)) return true;
   const list = (process.env.ALLOWED_EMAILS ?? "")
     .split(/[,\s]+/)
     .map((s) => s.trim().toLowerCase())
@@ -145,5 +150,6 @@ export async function fulgerAllowed(request: { headers: Headers }): Promise<bool
 /** A cui e memoria: emailul contului sau „eu” (proprietarul, intrat cu codul). */
 export async function accountOf(headers: Headers): Promise<string> {
   if (await ownerAccess(headers)) return "eu";
-  return (await sessionEmail(headers))?.toLowerCase() ?? "eu";
+  const email = (await sessionEmail(headers))?.toLowerCase();
+  return !email || isOwnerEmail(email) ? "eu" : email;
 }
