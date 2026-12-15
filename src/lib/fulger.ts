@@ -248,13 +248,14 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
 }
 
 const Learned = z.object({
-  adauga: z.array(z.string()).describe("Lucruri noi și durabile despre om, fiecare o propoziție scurtă, la persoana a treia („Lucrează la…”). Gol dacă nu e nimic nou."),
+  adauga: z.array(z.string()).describe("Lucruri noi despre felul în care vorbește și se poartă omul, fiecare o propoziție scurtă, la persoana a treia („Scrie scurt…”). Gol dacă nu e nimic nou."),
   scoate: z.array(z.string()).describe("Rânduri din memoria existentă, copiate exact, care nu mai sunt adevărate sau sunt înlocuite de unul nou."),
 });
 
 /** După câteva mesaje, Fulger se uită ce merită ținut minte despre om. */
 export async function learnFromChat(history: FulgerTurn[], existing: string[]): Promise<{ add: string[]; remove: string[] }> {
-  const note = `[Notă de sistem, nu de la om. Uită-te la ultimele mesaje și decide ce merită ținut minte pe termen lung despre om: cine e, cu ce se ocupă, proiectele și oamenii din viața lui, ce îi place și ce nu, cum vrea să-i vorbești, planuri și lucruri rămase deschise. Nu ține minte lucruri trecătoare, parole, coduri, date de card sau alte informații secrete, și nici detalii despre sănătate decât dacă omul ți-a cerut explicit să le ții minte.
+  const note = `[Notă de sistem, nu de la om. Uită-te la ultimele mesaje și decide ce merită ținut minte pe termen lung despre FELUL omului, nu despre viața lui: cum vorbește (cuvinte, expresii, cât de scurt scrie, ritm), cum reacționează când se bucură, când e nervos, când se miră, ce îl interesează și cum judecă și ia decizii, cum vrea să-i vorbești. Ții minte DOAR atitudinea și stilul.
+NU ține minte nimic despre ce face: fără firme, proiecte, produse, clienți, nume de oameni, locuri, bani, planuri sau subiecte concrete din conversații. Nici lucruri trecătoare, parole, coduri, date de card sau alte informații secrete, nici detalii despre sănătate. Dacă în memoria existentă e ceva de felul ăsta, pune-l la „scoate”.
 
 Ce ții minte deja:
 ${existing.length ? existing.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}

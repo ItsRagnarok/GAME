@@ -25,7 +25,7 @@ export async function memories(account: string, limit = 80): Promise<string[]> {
 /** Blocul pentru instrucțiuni: ce ții minte despre om. */
 export function memoryText(list: string[]) {
   if (!list.length) return "";
-  return `Ce ții minte despre om din conversațiile voastre de până acum (folosește firesc, când e cazul; nu le înșira și nu spune că „ai în memorie”):\n${list.map((m) => `- ${m}`).join("\n")}`;
+  return `Cum vorbește și cum se poartă omul, din conversațiile voastre (vorbește cu el în felul ăsta; nu le înșira și nu spune că „ai în memorie”):\n${list.map((m) => `- ${m}`).join("\n")}`;
 }
 
 /** Salvează un schimb de mesaje. Întoarce câte mesaje sunt în total (ca să știm când să învețe). */

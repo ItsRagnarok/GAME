@@ -1,7 +1,8 @@
-import { ACCESS_COOKIE, accessToken } from "@/lib/auth";
+import { ACCESS_COOKIE, accessToken, codeLoginOn } from "@/lib/auth";
 
 /** Verifică codul de acces și îl ține minte pe telefon un an. */
 export async function POST(request: Request) {
+  if (!codeLoginOn()) return Response.json({ ok: false, error: "Intră cu emailul și parola contului tău." }, { status: 410 });
   const body = await request.json().catch(() => null);
   const code = typeof body?.code === "string" ? body.code : "";
   const token = await accessToken();

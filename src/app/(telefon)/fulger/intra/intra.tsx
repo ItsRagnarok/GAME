@@ -17,7 +17,7 @@ const input =
 export function Intra({ mode, accounts }: { mode: FulgerMode; accounts: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"intra" | "nou">("intra");
-  const [code, setCode] = useState(!accounts);
+  const [code] = useState(!accounts);
 
   useEffect(() => {
     if (mode === "open" && !accounts) return location.replace("/fulger");
@@ -64,11 +64,6 @@ export function Intra({ mode, accounts }: { mode: FulgerMode; accounts: boolean 
           </>
         )}
 
-        {accounts && (
-          <button onClick={() => setCode(!code)} className="min-h-11 text-sm text-[#8A8A83] underline-offset-4 hover:text-[#CFCFC8] hover:underline">
-            {code ? "Intră cu emailul" : "Ai un cod de acces?"}
-          </button>
-        )}
       </main>
     </div>
   );
