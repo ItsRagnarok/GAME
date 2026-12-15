@@ -137,6 +137,7 @@ export function Fulger() {
   const [siteNou, setSiteNou] = useState<string | null>(null);
   /** Tocmai s-a actualizat singur: arătăm scurt la ce versiune. */
   const [actualizat, setActualizat] = useState<string | null>(null);
+  const [bunVenit, setBunVenit] = useState(false);
   const ahead = useRef<{ key: string; steps: Step[] } | null>(null);
   const pushOnRef = useRef(pushOn);
   pushOnRef.current = pushOn;
@@ -446,6 +447,12 @@ export function Fulger() {
       sessionStorage.setItem("fulger-actualizat", typeof v.ver === "string" ? v.ver : "");
       location.reload();
     };
+    // Tocmai a plătit: îi spunem scurt că i s-a deschis contul și curățăm adresa.
+    if (new URLSearchParams(location.search).has("bun-venit")) {
+      history.replaceState(null, "", location.pathname);
+      setBunVenit(true);
+      setTimeout(() => setBunVenit(false), 5000);
+    }
     const just = sessionStorage.getItem("fulger-actualizat");
     if (just !== null) {
       sessionStorage.removeItem("fulger-actualizat");
@@ -762,6 +769,13 @@ export function Fulger() {
             >
               Reîncarcă
             </button>
+          </div>
+        )}
+        {bunVenit && (
+          <div role="status" className="fg-up pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-30 flex justify-center px-4">
+            <span className="rounded-full border border-[#C6FF4A]/35 bg-[#171716] px-4 py-2 text-[14px] font-medium shadow-lg">
+              Bine ai venit! Contul tău e deschis.
+            </span>
           </div>
         )}
         {actualizat !== null && (
