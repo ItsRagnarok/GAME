@@ -91,6 +91,25 @@ html{scroll-behavior:smooth}
 .shadow3{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.4),0 18px 40px -12px rgba(0,0,0,.75),0 60px 120px -40px rgba(0,0,0,.9)}
 @media (max-width:760px){.stagewrap{height:480px!important}.stage{transform:scale(.62);transform-origin:top center}.hide-s{display:none!important}}
 @media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
+
+.foot{border-top:1px solid #1E1E1D}
+.foot-in{max-width:1240px;margin:0 auto;padding:28px 24px 32px;display:grid;grid-template-columns:1fr auto;gap:18px 24px;align-items:center;font-size:13px;color:#8C8C85}
+.foot-brand{display:flex;align-items:center;gap:8px;color:#F4F4F1;font-weight:600;font-size:15px}
+.foot-ver{justify-self:end;font-variant-numeric:tabular-nums}
+.foot-sal{display:inline-flex;align-items:center;gap:10px;width:250px;height:50px;box-sizing:border-box;padding:0 12px;border-radius:8px;background:#F4F4F1;color:#10305C;text-decoration:none}
+.foot-sal b{font-size:17px;font-weight:800;letter-spacing:.02em}
+.foot-sal i{width:1px;height:28px;background:#10305C;opacity:.3}
+.foot-sal span{font-size:11px;font-weight:600;line-height:1.2;text-align:left}
+.foot-legal{justify-self:end;display:flex;flex-wrap:wrap;gap:0 6px;font-variant-numeric:tabular-nums;color:#6E6E68}
+.foot-legal span+span::before{content:"·";margin-right:6px}
+@media (max-width:640px){
+  .foot-in{grid-template-columns:1fr;justify-items:center;text-align:center;gap:14px;padding:32px 20px 40px}
+  .foot-ver,.foot-legal{justify-self:center}
+  .foot-legal{flex-direction:column;gap:2px}
+  .foot-legal span+span::before{content:none}
+  .foot-sal{margin:6px 0}
+  .cta-sec{padding-bottom:44px!important}
+}
 </style>
 
 <script>if('scrollRestoration' in history)history.scrollRestoration='manual';if(location.hash)history.replaceState(null,'',location.pathname+location.search);function sus(){window.scrollTo({top:0,left:0,behavior:'instant'})}sus();addEventListener('DOMContentLoaded',sus);addEventListener('load',sus);addEventListener('pageshow',function(e){if(e.persisted)sus()});</script>
@@ -341,7 +360,7 @@ html{scroll-behavior:smooth}
     </div>
   </section>
 
-  <section style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 96px">
+  <section class="cta-sec" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 96px">
     <div class="rv shadow3" style="position: relative; border-radius: 40px; background: #C6FF4A; color: #0E0E0D; padding: clamp(36px, 7vw, 96px) clamp(28px, 6vw, 80px); overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 22px">
       <span aria-hidden="true" style="position: absolute; right: -60px; bottom: -120px; color: rgba(14,14,13,.08); transform: rotate(12deg)"><svg width="420" height="420" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>
       <h2 style="position: relative; margin: 0; font-size: clamp(42px, 6vw, 84px); font-weight: 700; line-height: .98; letter-spacing: -0.045em">Gata?<br>Pornește-l.</h2>
@@ -350,23 +369,19 @@ html{scroll-behavior:smooth}
       <a href="/login?cont=nou" class="go" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
         <a href="/descarca/android" id="apk" class="store" aria-label="Descarcă aplicația Fulger pentru Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Descarcă pentru</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
-        <span style="font-size: 14px; color: #2B3A05">Aplicația de telefon<span id="apk-ver"> · v0.4.1</span></span>
+        <span style="font-size: 14px; color: #2B3A05">Aplicația de telefon<span id="apk-ver"> · v0.4.2</span></span>
       </div>
     </div>
   </section>
 
-  <footer style="border-top: 1px solid #1E1E1D">
-    <div style="max-width: 1240px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: 14px; color: #A3A39C">
-      <span style="display: flex; align-items: center; gap: 8px; color: #F4F4F1; font-weight: 600"><span style="color: #C6FF4A"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>Fulger</span>
-      <span style="font-variant-numeric: tabular-nums">Aplicația <span class="av">v0.4.1</span> · Model Fulger <span class="fv">v0.1.4</span></span>
-    </div>
-    <div style="max-width: 1240px; margin: 0 auto; padding: 0 24px 28px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; font-size: 13px; color: #6E6E68">
-      <a href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener nofollow" aria-label="ANPC: soluționarea alternativă a litigiilor" style="display: inline-flex; align-items: center; gap: 10px; width: 250px; height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; background: #F4F4F1; color: #10305C; text-decoration: none">
-        <b style="font-size: 17px; font-weight: 800; letter-spacing: .02em">ANPC</b>
-        <span style="width: 1px; height: 28px; background: #10305C; opacity: .3"></span>
-        <span style="font-size: 11px; font-weight: 600; line-height: 1.2">SAL · Soluționarea alternativă<br>a litigiilor</span>
+  <footer class="foot">
+    <div class="foot-in">
+      <span class="foot-brand"><span style="color: #C6FF4A"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>Fulger</span>
+      <span class="foot-ver">Aplicația <span class="av">v0.4.2</span> · Model Fulger <span class="fv">v0.1.4</span></span>
+      <a class="foot-sal" href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener nofollow" aria-label="ANPC: soluționarea alternativă a litigiilor">
+        <b>ANPC</b><i></i><span>SAL · Soluționarea alternativă<br>a litigiilor</span>
       </a>
-      <span style="font-variant-numeric: tabular-nums">© 2026 Fulger · CUI 55851462 · Reg. Com. F2026050162004</span>
+      <span class="foot-legal"><span>© 2026 Fulger</span><span>CUI 55851462</span><span>Reg. Com. F2026050162004</span></span>
     </div>
   </footer>
 </div>
