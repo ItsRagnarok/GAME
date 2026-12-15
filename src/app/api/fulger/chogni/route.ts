@@ -1,17 +1,18 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanSetari, loadChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
 import { cleanProfile } from "@/lib/fulger-profil";
-import { memoryOn } from "@/lib/memorie";
+import { memoryOn, wipedAt } from "@/lib/memorie";
 import { isPushSub, originOf } from "@/lib/push";
 
 /** Setările lui Chogni pentru contul tău. */
 export async function GET(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   if (!memoryOn()) return Response.json({ error: "Chogni are nevoie de baza de date." }, { status: 503 });
-  const s = await loadChogni(await accountOf(request.headers));
+  const account = await accountOf(request.headers);
+  const [s, sters] = await Promise.all([loadChogni(account), wipedAt(account)]);
   const { sub, profile, ...setari } = s;
   void profile;
-  return Response.json({ ...setari, notificari: !!sub });
+  return Response.json({ ...setari, notificari: !!sub, sters });
 }
 
 /** Salvezi setările: le ținem minte și programăm trezirea zilnică. */

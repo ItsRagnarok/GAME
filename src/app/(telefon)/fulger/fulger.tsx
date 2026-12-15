@@ -42,6 +42,15 @@ type ConvId = "main" | "a2";
 const CONVS_KEY = "fulger-convs-v1";
 const CHOGNI_KEY = "fulger-chogni-v1";
 const INBOX_SINCE_KEY = "fulger-inbox-since";
+/** Până când a fost ștearsă fiecare conversație (de pe orice dispozitiv): ce e mai vechi nu mai apare. */
+const WIPED_KEY = "fulger-sters-v1";
+function readWiped(): Partial<Record<ConvId, number>> {
+  try {
+    return JSON.parse(localStorage.getItem(WIPED_KEY) || "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
 const stateKey = (c: ConvId) => (c === "main" ? STATE_KEY : `${STATE_KEY}:${c}`);
 function readState(c: ConvId): State {
   try {
@@ -160,6 +169,30 @@ export function Fulger() {
   /** Conversația cealaltă are un mesaj nou de la el. */
   const [unread, setUnread] = useState<ConvId | null>(null);
   const [searching, setSearching] = useState(false);
+  const [kb, setKb] = useState(false);
+  const appRef = useRef<HTMLDivElement>(null);
+
+  // iPhone în browser: tastatura nu micșorează pagina. Ținem chatul exact cât partea vizibilă,
+  // ca bara de scris să stea lipită de tastatură, fără gol dedesubt.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => {
+      const el = appRef.current;
+      if (!el) return;
+      const open = window.innerHeight - vv.height > 120;
+      el.style.height = open ? `${vv.height}px` : "";
+      el.style.transform = open && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : "";
+      setKb(open);
+      if (open && window.scrollY) window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, []);
   /** Mesajul găsit prin căutare, scos în evidență câteva secunde. */
   const [flash, setFlash] = useState<number | null>(null);
   const [input, setInput] = useState("");
@@ -264,6 +297,21 @@ export function Fulger() {
         const v = cleanChogniForm(d);
         setChogni(v);
         localStorage.setItem(CHOGNI_KEY, JSON.stringify(v));
+        // conversație ștearsă de pe alt telefon/browser (sau de pe server): o golim și aici
+        const seen = readWiped();
+        for (const c of ["main", "a2"] as ConvId[]) {
+          const t = Number(d.sters?.[c]) || 0;
+          if (!t || t <= (seen[c] ?? 0)) continue;
+          seen[c] = t;
+          const st = readState(c);
+          const kept = st.messages.filter((m) => m.at > t);
+          if (kept.length !== st.messages.length) {
+            const nx = { ...st, messages: kept, unanswered: 0, nextCheckAt: null, note: null };
+            localStorage.setItem(stateKey(c), JSON.stringify(nx));
+            if (c === convRef.current) setState(nx);
+          }
+        }
+        localStorage.setItem(WIPED_KEY, JSON.stringify(seen));
       })
       .catch(() => {});
     // semn de viață pentru admin (bulina de online): la deschidere și la fiecare minut cât e pe ecran
@@ -290,9 +338,13 @@ export function Fulger() {
   const pullInbox = useCallback(async () => {
     try {
       const got: (Msg & { conv: ConvId })[] = [];
+      const wiped = readWiped();
       const add = (m: { content?: unknown; at?: unknown; conv?: unknown } | null) => {
-        if (m && typeof m.content === "string" && m.content)
-          got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true, conv: m.conv === "a2" ? "a2" : "main" });
+        if (!m || typeof m.content !== "string" || !m.content) return;
+        const c: ConvId = m.conv === "a2" ? "a2" : "main";
+        const at = Number(m.at) || Date.now();
+        if (at <= (wiped[c] ?? 0)) return; // din înainte de ștergere
+        got.push({ role: "assistant", content: m.content, at, nudge: true, conv: c });
       };
       if (typeof caches !== "undefined") {
         const cache = await caches.open(INBOX);
@@ -881,7 +933,13 @@ export function Fulger() {
   /** Șterge conversația de tot: din telefon și din memoria de pe server. */
   function removeConv(c: ConvId) {
     if (busy.current) return;
-    void fetch("/api/fulger/conversatie", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ conv: c }) }).catch(() => {});
+    void fetch("/api/fulger/conversatie", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ conv: c }) })
+      .then((r) => r.json())
+      .then((d) => {
+        // ștergerea asta e a noastră: nu mai golim încă o dată ce scrii de acum
+        if (typeof d?.sters === "number") localStorage.setItem(WIPED_KEY, JSON.stringify({ ...readWiped(), [c]: d.sters }));
+      })
+      .catch(() => {});
     planned.current = false;
     ahead.current = null;
     localStorage.removeItem(stateKey(c));
@@ -964,8 +1022,8 @@ export function Fulger() {
   const empty = loaded && msgs.length === 0;
 
   return (
-    <div className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
-      <div className="relative flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1]">
+    <div ref={appRef} className="fg-app fixed inset-x-0 top-0 flex h-dvh justify-center bg-[#0B0B0A]">
+      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1]">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {dust.map((style, i) => (
             <span key={i} className="fg-dust" style={style} />
@@ -1111,7 +1169,7 @@ export function Fulger() {
         )}
 
         <form
-          className="relative z-10 flex items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] backdrop-blur"
+          className={`relative z-10 flex items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);

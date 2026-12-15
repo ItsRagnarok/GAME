@@ -34,9 +34,34 @@ export type Conv = (typeof CONVS)[number];
 export const cleanConv = (v: unknown): Conv => (v === "a2" ? "a2" : "main");
 
 /** Șterge tot ce ține de o conversație (mesajele ei). Stilul învățat rămâne, el ține de om, nu de conversație. */
-export async function deleteConv(account: string, conv: Conv) {
-  if (!memoryOn()) return;
+export async function deleteConv(account: string, conv: Conv): Promise<number> {
+  if (!memoryOn()) return 0;
   await q("DELETE FROM messages WHERE account = ? AND conv = ?", [account, conv]);
+  return markWiped(account, conv);
+}
+
+/** Când a fost ștearsă ultima oară fiecare conversație: telefoanele și browserele șterg și ele ce au mai vechi. */
+export async function wipedAt(account: string): Promise<Partial<Record<Conv, number>>> {
+  if (!memoryOn()) return {};
+  try {
+    const [row] = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND key = 'sters'", [account]);
+    const v = row ? JSON.parse(row.value) : {};
+    const out: Partial<Record<Conv, number>> = {};
+    for (const c of CONVS) if (typeof v?.[c] === "number") out[c] = v[c];
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function markWiped(account: string, conv: Conv): Promise<number> {
+  const at = Date.now();
+  const v = { ...(await wipedAt(account)), [conv]: at };
+  await q(
+    "INSERT INTO settings (account, key, value) VALUES (?, 'sters', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value",
+    [account, JSON.stringify(v)],
+  );
+  return at;
 }
 
 /** Salvează un schimb de mesaje. Întoarce câte mesaje sunt în total (ca să știm când să învețe). */

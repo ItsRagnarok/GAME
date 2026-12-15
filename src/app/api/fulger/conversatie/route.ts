@@ -8,9 +8,9 @@ export async function DELETE(request: Request) {
   const body = await request.json().catch(() => null);
   const account = await accountOf(request.headers);
   try {
-    await deleteConv(account, cleanConv(body?.conv));
+    const sters = await deleteConv(account, cleanConv(body?.conv));
     await cancelWakes(account).catch(() => {});
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, sters });
   } catch (err) {
     console.error("Ștergere conversație:", err);
     return Response.json({ error: "Nu am putut șterge acum. Mai încearcă." }, { status: 502 });
