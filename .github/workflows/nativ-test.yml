@@ -1,0 +1,46 @@
+# Pornește ultimul Fulger.apk nativ pe un telefon Android virtual și arată de ce cade (dacă cade).
+name: Test aplicația nativă (Android)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/nativ-test.yml"
+
+jobs:
+  porneste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Activează KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Descarcă APK-ul
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download nativ-android-latest -R "$GITHUB_REPOSITORY" -p Fulger.apk -D .
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r Fulger.apk
+            adb logcat -c
+            adb shell monkey -p ro.fulger.nativ -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell pidof ro.fulger.nativ && echo "APLICATIA RULEAZA" || echo "APLICATIA A CAZUT"
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d '*:E' > erori.txt || true
+            adb logcat -d -s ReactNativeJS:V ReactNative:V > js.txt || true
+            echo "===== CRASH =====" ; cat crash.txt | head -120
+            echo "===== JS =====" ; cat js.txt | head -80
+            echo "===== ERORI (fulger) =====" ; grep -iE "fulger|livekit|webrtc|expo|FATAL|AndroidRuntime" erori.txt | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: loguri
+          path: "*.txt"
