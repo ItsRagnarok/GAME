@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Scanteie } from "./scanteie";
 
-const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const CHECK = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-0.5 shrink-0">
     <path d="M5 12.5 10 17 19 7" />
@@ -12,7 +12,7 @@ const PLANS = {
   fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "Bun pentru zi cu zi"] },
   pro: {
     name: "Fulger Pro",
-    what: ["Model mult mai puternic: gândește mai adânc", "Pentru lucruri grele: planuri, cod, texte, calcule", "Răspunde și mai repede"],
+    what: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar"],
   },
 } as const;
 type Plan = keyof typeof PLANS;
@@ -46,13 +46,13 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
   const card = (id: Plan) => {
     const on = plan === id;
     const pro = id === "pro";
-    return (
+    const el = (
       <button
         type="button"
         role="radio"
         aria-checked={on}
         onClick={() => setPlan(id)}
-        className={`fg-up relative overflow-hidden rounded-[28px] p-5 text-left transition-[border-color,background-color] ${
+        className={`fg-up relative w-full overflow-hidden rounded-[28px] p-5 text-left transition-[border-color,background-color] ${
           pro
             ? on
               ? "border-2 border-[#C6FF4A] bg-[#1A2208]"
@@ -63,18 +63,13 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
         }`}
         style={pro ? { boxShadow: on ? "0 0 48px -12px rgba(198,255,74,.55)" : undefined } : undefined}
       >
-        {pro && (
-          <svg width="170" height="170" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden className="pointer-events-none absolute -top-8 -right-8 rotate-12 opacity-[.14]">
-            <path d={BOLT} />
-          </svg>
-        )}
+        {pro && <Scanteie on={on} />}
         <span className="relative flex items-center gap-2">
           <span aria-hidden className={`grid size-5 place-items-center rounded-full border-2 ${on ? (pro ? "border-[#C6FF4A]" : "border-[#F4F4F1]") : "border-[#4A4A46]"}`}>
             {on && <span className={`size-2.5 rounded-full ${pro ? "bg-[#C6FF4A]" : "bg-[#F4F4F1]"}`} />}
           </span>
           <span className="text-[17px] font-bold">{pro ? "Fulger" : PLANS[id].name}</span>
           {pro && <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>}
-          {pro && <span className="ml-auto rounded-full bg-[#C6FF4A] px-2.5 py-0.5 text-[12px] font-bold text-[#0E0E0D]">Cel mai puternic</span>}
         </span>
         <span className="relative mt-3 block text-[38px] leading-none font-bold tracking-tight">
           {pro ? proPrice : price}
@@ -90,6 +85,13 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           ))}
         </span>
       </button>
+    );
+    if (!pro) return el;
+    return (
+      <div className="relative mt-3">
+        {el}
+        <span className="fg-up pointer-events-none absolute -top-3 left-5 z-10 rounded-full bg-[#C6FF4A] px-3 py-0.5 text-[12px] font-bold text-[#0E0E0D]">Cel mai puternic</span>
+      </div>
     );
   };
 
