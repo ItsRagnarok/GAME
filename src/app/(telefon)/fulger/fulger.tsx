@@ -1237,7 +1237,7 @@ export function Fulger() {
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
 
   return (
-    <div ref={appRef} className="fg-app fixed inset-x-0 top-0 flex h-dvh justify-center bg-[#0B0B0A]">
+    <div ref={appRef} className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
       <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1]">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {dust.map((style, i) => (
@@ -1403,7 +1403,7 @@ export function Fulger() {
         )}
 
         <form
-          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
+          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             submit();

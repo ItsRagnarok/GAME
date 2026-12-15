@@ -239,7 +239,7 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
 
   return (
     <div className="fg-call fixed inset-0 z-50 flex justify-center bg-[#0B0B0A]" role="dialog" aria-label="Apel cu Fulger">
-      <div className="relative flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] text-[#F4F4F1]">
+      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] text-[#F4F4F1]">
         <header className="relative flex items-center gap-2 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-2">
           <span className="size-11 shrink-0" />
           <div className="flex-1 text-center">
@@ -395,7 +395,7 @@ function NoMic({ onBack }: { onBack: () => void }) {
   const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-[#0B0B0A]" role="dialog" aria-label="Microfon blocat">
-      <div className="relative flex h-dvh w-full max-w-[480px] flex-col bg-[#0E0E0D] text-[#F4F4F1]">
+      <div className="relative flex h-full w-full max-w-[480px] flex-col bg-[#0E0E0D] text-[#F4F4F1]">
         <header className="flex items-center px-3 pt-[max(16px,env(safe-area-inset-top))] pb-2">
           <button onClick={onBack} aria-label="Înapoi în chat" className="grid size-11 place-items-center rounded-full text-[#CFCFC8]">
             <CallIcon name="back" />
