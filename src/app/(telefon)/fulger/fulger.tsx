@@ -172,25 +172,49 @@ export function Fulger() {
   const [kb, setKb] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
 
-  // iPhone în browser: tastatura nu micșorează pagina. Ținem chatul exact cât partea vizibilă,
-  // ca bara de scris să stea lipită de tastatură, fără gol dedesubt.
+  // iPhone în browser: tastatura nu micșorează pagina, iar Safari o mai și împinge în sus.
+  // Ținem chatul exact peste partea vizibilă: îl măsurăm și îl corectăm până se potrivește.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     const fit = () => {
       const el = appRef.current;
       if (!el) return;
-      const open = window.innerHeight - vv.height > 120;
-      el.style.height = open ? `${vv.height}px` : "";
-      el.style.transform = open && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : "";
-      setKb(open);
-      if (open && window.scrollY) window.scrollTo(0, 0);
+      const open = Math.max(window.innerHeight, document.documentElement.clientHeight) - vv.height > 120;
+      if (!open) {
+        el.style.height = "";
+        el.style.transform = "";
+        el.dataset.ty = "0";
+        setKb(false);
+        return;
+      }
+      el.style.height = `${vv.height}px`;
+      const cur = Number(el.dataset.ty) || 0;
+      let ty = cur + (vv.offsetTop - el.getBoundingClientRect().top);
+      if (!Number.isFinite(ty) || Math.abs(ty) > window.innerHeight) ty = vv.offsetTop;
+      el.dataset.ty = String(ty);
+      el.style.transform = Math.abs(ty) > 0.5 ? `translateY(${ty}px)` : "";
+      setKb(true);
     };
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
+    const run = () => requestAnimationFrame(fit);
+    // tastatura de pe iPhone vine animat și nu anunță mereu sfârșitul: mai verificăm de câteva ori
+    const later = () => {
+      run();
+      for (const ms of [120, 300, 600, 1000]) timers.push(setTimeout(run, ms));
+    };
+    vv.addEventListener("resize", run);
+    vv.addEventListener("scroll", run);
+    window.addEventListener("scroll", run);
+    document.addEventListener("focusin", later);
+    document.addEventListener("focusout", later);
     return () => {
-      vv.removeEventListener("resize", fit);
-      vv.removeEventListener("scroll", fit);
+      vv.removeEventListener("resize", run);
+      vv.removeEventListener("scroll", run);
+      window.removeEventListener("scroll", run);
+      document.removeEventListener("focusin", later);
+      document.removeEventListener("focusout", later);
+      timers.forEach(clearTimeout);
     };
   }, []);
   /** Mesajul găsit prin căutare, scos în evidență câteva secunde. */
