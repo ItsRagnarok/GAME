@@ -1,0 +1,66 @@
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, useFonts } from "@expo-google-fonts/geist";
+import * as Notifications from "expo-notifications";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { loadCode } from "@/lib/api";
+import { check, setupNotifications, thinkAhead } from "@/lib/brain";
+import { load, set, useStore } from "@/lib/store";
+import { C } from "@/lib/theme";
+
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function Layout() {
+  const [fonts] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const [, code] = await Promise.all([load(), loadCode(), setupNotifications().catch(() => {})]);
+      set({ authed: !!code });
+      setReady(true);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (ready && fonts) void SplashScreen.hideAsync().catch(() => {});
+  }, [ready, fonts]);
+
+  // Bucla care „nu uită de tine”: cât e deschisă aplicația, verifică des dacă a venit momentul.
+  useEffect(() => {
+    if (!ready) return;
+    const tick = () => AppState.currentState === "active" && void check();
+    const id = setInterval(tick, 2000);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") return;
+      // Ce ți-a scris cât a fost închisă apare acum și în chat; notificările vechi dispar.
+      void Notifications.dismissAllNotificationsAsync().catch(() => {});
+      tick();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [ready]);
+
+  // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.
+  const key = useStore((a) => `${a.settings.notif}:${a.streaming}:${a.chat.nextCheckAt}:${a.chat.messages.length}:${a.chat.unanswered}:${a.ahead ? 1 : 0}`);
+  useEffect(() => {
+    if (ready) void thinkAhead();
+  }, [ready, key]);
+
+  if (!ready || !fonts) return null;
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: "slide_from_right" }}>
+        <Stack.Screen name="index" options={{ animation: "none" }} />
+        <Stack.Screen name="login" options={{ animation: "fade" }} />
+        <Stack.Screen name="chat" options={{ animation: "fade" }} />
+      </Stack>
+    </SafeAreaProvider>
+  );
+}
