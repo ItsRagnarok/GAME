@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
 import { CadouButon } from "./cadou-buton";
+import { StergeButon } from "./sterge-buton";
 import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
@@ -147,6 +148,7 @@ async function Content() {
                   Vezi în Stripe →
                 </a>
               )}
+              {!emailAllowed(u.email) && <StergeButon email={u.email} platit={!!u.stripe_sub && (s.tone === "on" || s.label === "Se oprește" || s.label === "Plată eșuată")} />}
             </article>
           ))}
         </section>

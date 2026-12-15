@@ -28,7 +28,7 @@ function form(params: Params, prefix = "", out = new URLSearchParams()) {
 }
 
 export async function stripe<T = Record<string, unknown>>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   params: Params = {},
 ): Promise<T> {
