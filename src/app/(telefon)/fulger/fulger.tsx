@@ -131,6 +131,12 @@ export function Fulger() {
   /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */
   const [exactOff, setExactOff] = useState(false);
   const [minApp, setMinApp] = useState(0);
+  /** Ultima aplicație de telefon publicată (Android/iPhone), ca să știm când e una nouă. */
+  const [latest, setLatest] = useState<{ android: number | null; ios: number | null; ver: string | null }>({ android: null, ios: null, ver: null });
+  /** E o versiune nouă a site-ului, dar nu am reîncărcat ca să nu-ți tăiem ce scrii. */
+  const [siteNou, setSiteNou] = useState<string | null>(null);
+  /** Tocmai s-a actualizat singur: arătăm scurt la ce versiune. */
+  const [actualizat, setActualizat] = useState<string | null>(null);
   const ahead = useRef<{ key: string; steps: Step[] } | null>(null);
   const pushOnRef = useRef(pushOn);
   pushOnRef.current = pushOn;
@@ -423,11 +429,24 @@ export function Fulger() {
         .catch(() => null);
       if (!v) return;
       if (typeof v.minApp === "number") setMinApp(v.minApp);
+      const a = v.aplicatii;
+      if (a) setLatest({ android: a.android?.build ?? null, ios: a.ios?.build ?? null, ver: a.android?.ver ?? a.ios?.ver ?? null });
       const newer = typeof v.site === "string" && v.site !== "local" && mine && mine !== "local" && v.site !== mine;
-      if (!newer || busy.current || inputRef.current.trim() || sessionStorage.getItem("fulger-reincarcat") === v.site) return;
+      if (!newer || sessionStorage.getItem("fulger-reincarcat") === v.site) return;
+      if (busy.current || inputRef.current.trim()) {
+        setSiteNou(typeof v.ver === "string" ? v.ver : "");
+        return;
+      }
       sessionStorage.setItem("fulger-reincarcat", v.site);
+      sessionStorage.setItem("fulger-actualizat", typeof v.ver === "string" ? v.ver : "");
       location.reload();
     };
+    const just = sessionStorage.getItem("fulger-actualizat");
+    if (just !== null) {
+      sessionStorage.removeItem("fulger-actualizat");
+      setActualizat(just || (process.env.NEXT_PUBLIC_FULGER_VER ?? ""));
+      setTimeout(() => setActualizat(null), 4500);
+    }
     void look();
     const onVis = () => !document.hidden && void look();
     document.addEventListener("visibilitychange", onVis);
@@ -722,7 +741,34 @@ export function Fulger() {
         </header>
 
         <Install />
-        {isNative && <AppUpdate minApp={minApp} missing={notify === "update"} />}
+        {isNative && <AppUpdate minApp={minApp} missing={notify === "update"} latest={latest} />}
+        {siteNou !== null && (
+          <div role="status" className="fg-up relative z-10 mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-[#C6FF4A]/35 bg-[#171716] p-3.5">
+            <p className="flex-1 text-[14px] leading-snug">
+              <span className="font-semibold">E o versiune nouă{siteNou ? ` (v${siteNou})` : ""}.</span>{" "}
+              <span className="text-[#A3A39C]">Chatul rămâne.</span>
+            </p>
+            <button
+              onClick={() => {
+                sessionStorage.setItem("fulger-actualizat", siteNou);
+                location.reload();
+              }}
+              className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
+            >
+              Reîncarcă
+            </button>
+          </div>
+        )}
+        {actualizat !== null && (
+          <div role="status" className="fg-up pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-30 flex justify-center">
+            <span className="rounded-full border border-[#C6FF4A]/35 bg-[#171716] px-3.5 py-2 text-[13px] font-medium shadow-lg">
+              <svg width="12" height="12" viewBox="0 0 24 24" className="mr-1 inline -translate-y-px" aria-hidden>
+                <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" fill="#C6FF4A" />
+              </svg>
+              Fulger s-a actualizat{actualizat ? ` la v${actualizat}` : ""}
+            </span>
+          </div>
+        )}
 
         {empty ? (
           <Welcome />
@@ -1156,8 +1202,8 @@ const appVer = () => {
   return m ? m[1] : null;
 };
 
-/** Apare doar când aplicația instalată e prea veche pentru ce face site-ul acum. */
-function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
+/** Apare când a apărut o aplicație nouă sau când cea instalată e prea veche pentru site. */
+function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boolean; latest: { android: number | null; ios: number | null; ver: string | null } }) {
   const [build, setBuild] = useState<number | null>(null);
   const [android, setAndroid] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -1166,8 +1212,10 @@ function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
     setAndroid(/Android/i.test(navigator.userAgent));
     setHidden(sessionStorage.getItem("fulger-update-ascuns") === "1");
   }, []);
-  const old = missing || (build !== null && build < minApp);
-  if (!old || hidden) return null;
+  const newest = android ? latest.android : latest.ios;
+  const needed = missing || (build !== null && build < minApp);
+  const old = needed || (build !== null && newest !== null && newest > build);
+  if (!old || (hidden && !needed)) return null;
   const url = android
     ? "https://github.com/ItsRagnarok/GAME/releases/download/android-latest/Fulger.apk"
     : "https://github.com/ItsRagnarok/GAME/releases/download/ios-latest/Fulger.ipa";
@@ -1185,7 +1233,9 @@ function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       </button>
-      <p className="pr-10 text-[15px] font-semibold">E o versiune nouă a aplicației</p>
+      <p className="pr-10 text-[15px] font-semibold">
+        E o versiune nouă a aplicației{latest.ver && !needed ? ` (v${latest.ver})` : ""}
+      </p>
       <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
         {android
           ? "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne."

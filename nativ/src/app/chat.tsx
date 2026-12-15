@@ -9,6 +9,7 @@ import { FOCUS } from "@/lib/profil";
 import { useStore, type Msg } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon, ICONS } from "@/ui/Bolt";
+import { Actualizare } from "@/ui/Actualizare";
 import { Dust } from "@/ui/Dust";
 import { T } from "@/ui/kit";
 
@@ -262,6 +263,7 @@ export default function Chat() {
           <Icon d={CALL_ICONS.phone} size={21} />
         </Pressable>
       </View>
+      <Actualizare />
 
       <FlatList
         inverted

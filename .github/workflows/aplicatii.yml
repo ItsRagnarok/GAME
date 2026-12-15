@@ -68,6 +68,9 @@ jobs:
             || gh release create ios-latest --title "Fulger iOS (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           gh release edit ios-latest --title "Fulger iPhone v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload ios-latest Fulger.ipa --clobber
+          # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
+          printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
+          gh release upload ios-latest versiune.json --clobber
 
   android:
     runs-on: ubuntu-latest
@@ -111,3 +114,6 @@ jobs:
             || gh release create android-latest --title "Fulger Android (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           gh release edit android-latest --title "Fulger Android v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload android-latest Fulger.apk --clobber
+          # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
+          printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
+          gh release upload android-latest versiune.json --clobber
