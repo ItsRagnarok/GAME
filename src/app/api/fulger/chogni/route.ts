@@ -33,3 +33,20 @@ export async function POST(request: Request) {
     return Response.json({ error: "Nu am putut salva acum. Mai încearcă." }, { status: 502 });
   }
 }
+
+/** Aplicația își trimite singură adresa de notificări (de ex. după un update), fără să schimbe setările. */
+export async function PUT(request: Request) {
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  if (!memoryOn()) return Response.json({ ok: false });
+  const body = await request.json().catch(() => null);
+  if (!isPushSub(body?.sub)) return Response.json({ error: "Lipsește abonamentul." }, { status: 400 });
+  const account = await accountOf(request.headers);
+  try {
+    const old = await loadChogni(account);
+    if (JSON.stringify(old.sub) !== JSON.stringify(body.sub)) await saveChogni(account, { ...old, sub: body.sub });
+    return Response.json({ ok: true });
+  } catch (err) {
+    console.error("Chogni abonament:", err);
+    return Response.json({ error: "Nu am putut salva acum." }, { status: 502 });
+  }
+}
