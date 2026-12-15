@@ -126,6 +126,8 @@ export function Menu(props: {
           <span className="size-2 rounded-full bg-[#C6FF4A]" aria-hidden />
           {props.status}
         </p>
+        {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
+        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Fulger v{process.env.NEXT_PUBLIC_FULGER_VER}</p>
       </nav>
     </div>
   );
