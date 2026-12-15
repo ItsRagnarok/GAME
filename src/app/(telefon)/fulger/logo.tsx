@@ -1,0 +1,222 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+type Pt = [number, number];
+type Ramura = { pts: Pt[]; w: number; from?: number };
+type Arc = { from: Pt; to: Pt; born: number; life: number; rough: number; crawl: boolean; pts: Ramura[] | null; sparked?: boolean };
+type Spark = { x: number; y: number; vx: number; vy: number; born: number; life: number };
+
+const BOLT: Pt[] = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3]];
+
+/** Logo-ul din chatul gol: un trăsnet lovește din lateral, apare fulgerul și din el sar descărcări electrice. */
+export function Trasnet({ height = 300 }: { height?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let seed = (Math.random() * 1e9) | 0;
+    const rnd = () => {
+      let t = (seed += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const bolt = (x1: number, y1: number, x2: number, y2: number, rough: number, depth: number, branches: boolean): Ramura[] => {
+      let pts: Pt[] = [[x1, y1], [x2, y2]];
+      let off = rough;
+      for (let g = 0; g < depth; g++) {
+        const np: Pt[] = [pts[0]];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+          const k = (rnd() - 0.5) * off;
+          np.push([(a[0] + b[0]) / 2 - (dy / len) * k, (a[1] + b[1]) / 2 + (dx / len) * k], b);
+        }
+        pts = np;
+        off *= 0.55;
+      }
+      const out: Ramura[] = [{ pts, w: 1 }];
+      if (branches) {
+        for (let i = 4; i < pts.length - 6; i++) {
+          if (rnd() > 0.07) continue;
+          const a = pts[i], end = pts[pts.length - 1];
+          const ang = Math.atan2(end[1] - a[1], end[0] - a[0]) + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6);
+          const L = Math.hypot(end[0] - a[0], end[1] - a[1]) * (0.25 + rnd() * 0.3);
+          const sub = bolt(a[0], a[1], a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L, rough * 0.35, depth - 1, false);
+          out.push({ pts: sub[0].pts, w: 0.5, from: i / pts.length });
+        }
+      }
+      return out;
+    };
+
+    const stroke = (pts: Pt[], frac: number, alpha: number, width: number) => {
+      const n = Math.max(2, Math.floor(pts.length * frac));
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowColor = "rgba(198,255,74,0.9)";
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = `rgba(198,255,74,${(0.35 * alpha).toFixed(3)})`;
+      ctx.lineWidth = width * 5;
+      ctx.stroke();
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = `rgba(244,255,224,${alpha.toFixed(3)})`;
+      ctx.lineWidth = width * 1.6;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    };
+
+    let W = 0, H = 0;
+    const resize = () => {
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width;
+      H = r.height;
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(cv);
+
+    const t0 = performance.now();
+    let last = 0, raf = 0, next = 1.1;
+    let strike: Ramura[] | null = null;
+    let arcs: Arc[] = [];
+    let sparks: Spark[] = [];
+
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      if (!W) return;
+      const el = still ? 10 : (t - t0) / 1000;
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
+      last = t;
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, cy = H / 2, S = Math.min(4.1, H / 75);
+      const poly = BOLT.map(([x, y]) => [cx + (x - 12.05) * S, cy + (y - 12) * S] as Pt);
+      const edge = (): Pt => {
+        const i = Math.floor(rnd() * poly.length), a = poly[i], b = poly[(i + 1) % poly.length], u = rnd();
+        return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+      };
+
+      // trăsnetul care lovește, de două ori
+      const T1 = 0.25, T2 = 0.55;
+      if (!strike) strike = bolt(W + 30, 10 + rnd() * 40, cx + 2, cy - 4, 150, 7, true);
+      const show = (start: number, grow: number, hold: number, fade: number): [number, number] => {
+        if (el < start) return [0, 0];
+        const g = Math.min(1, (el - start) / grow);
+        if (el < start + grow + hold) return [g, 1];
+        const f = 1 - (el - start - grow - hold) / fade;
+        return f > 0 ? [1, f] : [0, 0];
+      };
+      for (const [frac, alpha] of [show(T1 - 0.1, 0.1, 0.06, 0.22), show(T2, 0.02, 0.05, 0.3)]) {
+        if (alpha <= 0) continue;
+        ctx.globalCompositeOperation = "lighter";
+        for (const b of strike) {
+          const f = b.from === undefined ? frac : Math.max(0, (frac - b.from) / (1 - b.from));
+          if (f > 0.02) stroke(b.pts, f, alpha * (b.w < 1 ? 0.6 : 1), b.w * 1.4);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      }
+      let flash = 0;
+      if (el > T1) flash = Math.max(flash, 0.45 * Math.exp(-(el - T1) * 7));
+      if (el > T2) flash = Math.max(flash, 0.25 * Math.exp(-(el - T2) * 8));
+
+      // fulgerul apare unde a lovit
+      const k = Math.min(1, Math.max(0, (el - T1) / 0.35));
+      if (k > 0) {
+        const pop = 1 + 0.18 * (1 - k) * (1 - k);
+        const glow = 0.5 + 0.12 * Math.sin(el * 2.2) + (arcs.length ? 0.25 : 0) + Math.max(0, 1.2 - (el - T1) * 1.5);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pop, pop);
+        ctx.translate(-cx, -cy);
+        ctx.beginPath();
+        poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        ctx.globalAlpha = k;
+        ctx.shadowColor = "rgba(198,255,74,1)";
+        ctx.shadowBlur = 26 + 30 * Math.min(1, glow);
+        ctx.fillStyle = "#C6FF4A";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        const hot = Math.max(0, 1 - (el - T1) * 1.4);
+        if (hot > 0) {
+          ctx.fillStyle = `rgba(250,255,235,${(hot * 0.85).toFixed(3)})`;
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      // descărcările care sar din el
+      if (!still && el > 0.95) {
+        next -= dt;
+        if (next <= 0) {
+          const n = rnd() < 0.3 ? 2 : 1;
+          for (let j = 0; j < n; j++) {
+            const p = edge();
+            const ang = Math.atan2(p[1] - cy, p[0] - cx) + (rnd() - 0.5) * 1.1;
+            const crawl = rnd() < 0.25;
+            const L = 40 + rnd() * 85;
+            const to: Pt = crawl ? edge() : [p[0] + Math.cos(ang) * L, p[1] + Math.sin(ang) * L];
+            arcs.push({ from: p, to, born: el, life: 0.16 + rnd() * 0.22, rough: crawl ? 18 : L * 0.45, pts: null, crawl });
+          }
+          next = 0.35 + rnd() * 1.1;
+        }
+      }
+      ctx.globalCompositeOperation = "lighter";
+      arcs = arcs.filter((a) => el - a.born < a.life);
+      for (const a of arcs) {
+        if (!a.pts || rnd() < 0.45) a.pts = bolt(a.from[0], a.from[1], a.to[0], a.to[1], a.rough, 5, !a.crawl && rnd() < 0.5);
+        const life = 1 - (el - a.born) / a.life;
+        const fl = (0.55 + 0.45 * rnd()) * Math.min(1, life * 2.5);
+        for (const b of a.pts) stroke(b.pts, 1, fl * (b.w < 1 ? 0.55 : 1), b.w * (a.crawl ? 0.7 : 0.9));
+        if (!a.sparked && !a.crawl) {
+          a.sparked = true;
+          for (let i = 0; i < 6; i++) {
+            const g = rnd() * 6.283, v = 30 + rnd() * 70;
+            sparks.push({ x: a.to[0], y: a.to[1], vx: Math.cos(g) * v, vy: Math.sin(g) * v, born: el, life: 0.3 + rnd() * 0.35 });
+          }
+        }
+      }
+      sparks = sparks.filter((s) => el - s.born < s.life);
+      for (const s of sparks) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 60 * dt;
+        ctx.fillStyle = `rgba(220,255,150,${(1 - (el - s.born) / s.life).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 1.3, 0, 6.283);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+
+      if (flash > 0.01) {
+        const R = Math.min(W, H) / 2;
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+        g.addColorStop(0, `rgba(236,255,200,${flash.toFixed(3)})`);
+        g.addColorStop(1, "rgba(236,255,200,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  return <canvas ref={ref} aria-hidden className="pointer-events-none block w-full" style={{ height }} />;
+}

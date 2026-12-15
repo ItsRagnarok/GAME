@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Nucleu } from "./nucleu";
+import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
@@ -1580,51 +1581,19 @@ function Burst({ seed }: { seed: number }) {
   );
 }
 
-/** Prima deschidere: punctele se adună în semnul fulgerului. */
+/** Chatul gol: trăsnetul lovește și apare fulgerul. */
 function Welcome() {
-  const dots = useMemo(() => {
-    const S = 112, k = rng(11);
-    const pts: [number, number, string][] = [];
-    for (let a = 0; a < 36; a++) {
-      const t = (a / 36) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
-      pts.push([S / 2 + Math.sign(c) * Math.sqrt(Math.abs(c)) * (S / 2 - 1), S / 2 + Math.sign(s) * Math.sqrt(Math.abs(s)) * (S / 2 - 1), "#3A3A38"]);
-    }
-    const sc = 60 / 24, off = (S - 60) / 2;
-    const bolt = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3], [15.6, 1]].map(([x, y]) => [off + x * sc, off + y * sc]);
-    for (let i = 0; i < bolt.length - 1; i++) {
-      const [x1, y1] = bolt[i], [x2, y2] = bolt[i + 1];
-      const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 7));
-      for (let j = 0; j < n; j++) pts.push([x1 + ((x2 - x1) * j) / n, y1 + ((y2 - y1) * j) / n, LIME]);
-    }
-    return pts.map(([x, y, c]) => {
-      const ang = k() * Math.PI * 2, dist = (170 + k() * 60) * (S / 160), sz = 2 + k() * 1.5;
-      return {
-        left: `${(x - sz / 2).toFixed(1)}px`, top: `${(y - sz / 2).toFixed(1)}px`, width: `${sz.toFixed(1)}px`, height: `${sz.toFixed(1)}px`, background: c,
-        "--dx": `${(Math.cos(ang) * dist).toFixed(0)}px`, "--dy": `${(Math.sin(ang) * dist).toFixed(0)}px`, "--d": `${(k() * 0.45).toFixed(2)}s`,
-      } as Vars;
-    });
-  }, []);
-
   return (
     <>
-      <main className="relative flex flex-1 flex-col items-center justify-center gap-6 px-8 py-6 text-center">
-        <div className="relative size-28">
-          <span aria-hidden className="absolute inset-0">
-            {dots.map((style, i) => (
-              <span key={i} className="fg-dot" style={style} />
-            ))}
-          </span>
-          <span className="fg-mark absolute inset-0 grid place-items-center rounded-[32px] border-[1.5px] border-[#2A2A28] bg-[#141413] text-[#C6FF4A]">
-            <svg width="60" height="60" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d={BOLT} />
-            </svg>
-          </span>
+      <main className="relative flex flex-1 flex-col items-center justify-center gap-2 px-8 py-6 text-center">
+        <div className="-mx-8 -mt-10 w-[calc(100%+4rem)]">
+          <Trasnet height={300} />
         </div>
-        <div className="flex flex-col gap-2">
-          <h1 className="fg-up text-3xl font-bold tracking-tight" style={{ animationDelay: "1.95s" }}>
+        <div className="-mt-10 flex flex-col gap-2">
+          <h1 className="fg-up text-3xl font-bold tracking-tight" style={{ animationDelay: ".7s" }}>
             Fulger
           </h1>
-          <p className="fg-up text-base leading-normal text-[#A3A39C]" style={{ animationDelay: "2.05s" }}>
+          <p className="fg-up text-base leading-normal text-[#A3A39C]" style={{ animationDelay: ".8s" }}>
             Scrie-i ceva.
           </p>
         </div>
