@@ -3,11 +3,24 @@
 import { useEffect, useState } from "react";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
-const WHAT = ["Răspunde pe loc, ca un om", "Îl suni și vorbești cu el", "Îți scrie primul când e ceva de spus", "Ține minte ce v-ați spus"];
+const CHECK = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-0.5 shrink-0">
+    <path d="M5 12.5 10 17 19 7" />
+  </svg>
+);
+const PLANS = {
+  fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "Bun pentru zi cu zi"] },
+  pro: {
+    name: "Fulger Pro",
+    what: ["Model mult mai puternic: gândește mai adânc", "Pentru lucruri grele: planuri, cod, texte, calcule", "Răspunde și mai repede"],
+  },
+} as const;
+type Plan = keyof typeof PLANS;
 
-export function Plata({ email, price, note, ready }: { email: string | null; price: string; note?: string; ready: boolean }) {
+export function Plata({ email, price, proPrice, note, ready }: { email: string | null; price: string; proPrice: string; note?: string; ready: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [plan, setPlan] = useState<Plan>("pro");
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -19,9 +32,10 @@ export function Plata({ email, price, note, ready }: { email: string | null; pri
     setBusy(true);
     setMsg("");
     try {
-      const res = await fetch("/api/plata/start", { method: "POST" });
+      const res = await fetch(plan === "pro" ? "/api/plata/pro" : "/api/plata/start", { method: "POST" });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.url) return location.assign(data.url);
+      if (res.ok && data?.pro) return location.assign("/chat");
       setMsg(data?.error ?? "Nu am putut deschide plata. Mai încearcă.");
     } catch {
       setMsg("Nu m-am putut conecta. Mai încearcă.");
@@ -29,37 +43,71 @@ export function Plata({ email, price, note, ready }: { email: string | null; pri
     setBusy(false);
   }
 
-  return (
-    <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
-      <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center gap-6 bg-[#0E0E0D] px-7 py-10 font-sans text-[#F4F4F1]">
-        <div className="fg-up relative overflow-hidden rounded-[32px] bg-[#C6FF4A] p-7 text-[#0E0E0D]">
-          <svg width="220" height="220" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="absolute -right-10 -bottom-14 rotate-12 opacity-[.08]">
+  const card = (id: Plan) => {
+    const on = plan === id;
+    const pro = id === "pro";
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        onClick={() => setPlan(id)}
+        className={`fg-up relative overflow-hidden rounded-[28px] p-5 text-left transition-[border-color,background-color] ${
+          pro
+            ? on
+              ? "border-2 border-[#C6FF4A] bg-[#1A2208]"
+              : "border-2 border-[#C6FF4A]/40 bg-[#151A0A]"
+            : on
+              ? "border-2 border-[#F4F4F1] bg-[#171716]"
+              : "border-2 border-[#2A2A28] bg-[#141413]"
+        }`}
+        style={pro ? { boxShadow: on ? "0 0 48px -12px rgba(198,255,74,.55)" : undefined } : undefined}
+      >
+        {pro && (
+          <svg width="170" height="170" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden className="pointer-events-none absolute -top-8 -right-8 rotate-12 opacity-[.14]">
             <path d={BOLT} />
           </svg>
-          <p className="text-sm font-semibold opacity-70">Fulger</p>
-          <p className="mt-3 text-[56px] leading-none font-bold tracking-tight">
-            {price}
-            <span className="text-xl font-semibold opacity-70"> / lună</span>
+        )}
+        <span className="relative flex items-center gap-2">
+          <span aria-hidden className={`grid size-5 place-items-center rounded-full border-2 ${on ? (pro ? "border-[#C6FF4A]" : "border-[#F4F4F1]") : "border-[#4A4A46]"}`}>
+            {on && <span className={`size-2.5 rounded-full ${pro ? "bg-[#C6FF4A]" : "bg-[#F4F4F1]"}`} />}
+          </span>
+          <span className="text-[17px] font-bold">{pro ? "Fulger" : PLANS[id].name}</span>
+          {pro && <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>}
+          {pro && <span className="ml-auto rounded-full bg-[#C6FF4A] px-2.5 py-0.5 text-[12px] font-bold text-[#0E0E0D]">Cel mai puternic</span>}
+        </span>
+        <span className="relative mt-3 block text-[38px] leading-none font-bold tracking-tight">
+          {pro ? proPrice : price}
+          <span className="text-base font-semibold text-[#A3A39C]"> / lună</span>
+        </span>
+        {pro && <span className="relative mt-3 block text-[13px] font-semibold text-[#C6FF4A]">Tot ce are Fulger, plus:</span>}
+        <span className={`relative flex flex-col gap-1.5 text-[14px] font-medium ${pro ? "mt-2 text-[#F4F4F1]" : "mt-3 text-[#CFCFC8]"}`}>
+          {PLANS[id].what.map((w) => (
+            <span key={w} className="flex items-start gap-2">
+              <span className={pro ? "text-[#C6FF4A]" : "text-[#8C8C85]"}>{CHECK}</span>
+              {w}
+            </span>
+          ))}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
+      <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center gap-5 bg-[#0E0E0D] px-7 py-10 font-sans text-[#F4F4F1]">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold tracking-tight">Alege-ți Fulger</h1>
+          <p className="mt-1.5 text-[15px] leading-snug text-[#A3A39C]">
+            Contul tău{email ? ` (${email})` : ""} se deschide imediat după plată.
           </p>
-          {note && <p className="relative mt-3 text-[14px] leading-snug font-semibold opacity-75">{note}</p>}
-          <ul className="relative mt-5 flex flex-col gap-2 text-[15px] font-medium">
-            {WHAT.map((w) => (
-              <li key={w} className="flex items-center gap-2.5">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M5 12.5 10 17 19 7" />
-                </svg>
-                {w}
-              </li>
-            ))}
-          </ul>
         </div>
 
-        <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Mai e un pas</h1>
-          <p className="mt-1.5 text-[15px] leading-snug text-[#A3A39C]">
-            Contul tău{email ? ` (${email})` : ""} se deschide imediat după plată. Te oprești oricând, din Setări.
-          </p>
+        <div role="radiogroup" aria-label="Abonamentul" className="flex flex-col gap-3">
+          {card("pro")}
+          {card("fulger")}
         </div>
+        {note && <p className="-mt-2 text-center text-[13px] leading-snug text-[#A3A39C]">{note}</p>}
 
         <p role="alert" className="min-h-5 text-center text-sm text-[#FF9C8F]">
           {ready ? msg : "Plata nu e pornită încă. Revino puțin mai târziu."}
@@ -71,9 +119,9 @@ export function Plata({ email, price, note, ready }: { email: string | null; pri
           className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#C6FF4A] text-[17px] font-bold text-[#0E0E0D] disabled:opacity-50"
         >
           {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-[#0E0E0D]/30 border-t-[#0E0E0D]" />}
-          {busy ? "Deschid plata…" : `Plătește ${price}`}
+          {busy ? "Deschid plata…" : plan === "pro" ? `Ia Fulger Pro · ${proPrice}` : `Ia Fulger · ${price}`}
         </button>
-        <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Plata e făcută prin Stripe. Noi nu vedem datele cardului.</p>
+        <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări. Plata e prin Stripe; noi nu vedem cardul.</p>
 
         <button
           onClick={async () => {
