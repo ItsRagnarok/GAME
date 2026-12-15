@@ -40,6 +40,9 @@ export async function proxy(request: NextRequest) {
       if (gate === "login") return to("/login");
       return serve("/fulger/plata");
     }
+    // Paginile legale, publice (le cere și Google pentru intrarea cu Google).
+    if (path === "/termeni") return serve("/termeni.html");
+    if (path === "/confidentialitate") return serve("/confidentialitate.html");
     // Descărcarea aplicației, de pe adresa noastră (fără GitHub la vedere).
     if (path === "/descarca/android" || path === "/descarca") return serve("/api/fulger/descarca/android");
     if (path === "/admin") {
@@ -84,5 +87,5 @@ export async function proxy(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|termeni.html|confidentialitate.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };
