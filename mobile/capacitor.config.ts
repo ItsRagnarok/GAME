@@ -23,6 +23,8 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: { launchShowDuration: 500, backgroundColor: "#0E0E0D", showSpinner: false },
     StatusBar: { style: "DARK", backgroundColor: "#0E0E0D", overlaysWebView: false },
+    // Android: fulgerul în bara de notificări, colorat verde-lime.
+    LocalNotifications: { smallIcon: "ic_stat_fulger", iconColor: "#C6FF4A" },
   },
 };
 
