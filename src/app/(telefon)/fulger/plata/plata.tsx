@@ -99,7 +99,7 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
       <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center gap-5 bg-[#0E0E0D] px-7 py-10 font-sans text-[#F4F4F1]">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Alege-ți fulgerul</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Alege-ți Fulgerul</h1>
           <p className="mt-1.5 text-[15px] leading-snug text-[#A3A39C]">
             Contul tău{email ? ` (${email})` : ""} se deschide imediat după plată.
           </p>
