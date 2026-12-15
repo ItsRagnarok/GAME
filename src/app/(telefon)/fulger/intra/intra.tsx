@@ -225,6 +225,11 @@ function GoogleButton({ error }: { error: string | null }) {
         Continuă cu Google
       </a>
       {astept && <p className="text-center text-[14px] leading-snug text-[#A3A39C]">Alege contul în browser, apoi întoarce-te aici. Intri singur.</p>}
+      <p className="text-center text-[12.5px] leading-snug text-[#6E6E68]">
+        Continuând, ești de acord cu{" "}
+        <a href="/termeni" className="underline underline-offset-2 hover:text-[#C6FF4A]">Termenii</a> și{" "}
+        <a href="/confidentialitate" className="underline underline-offset-2 hover:text-[#C6FF4A]">Confidențialitatea</a>.
+      </p>
     </div>
   );
 }
