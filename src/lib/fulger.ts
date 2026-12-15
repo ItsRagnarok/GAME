@@ -18,7 +18,9 @@ import type {
 // Fulger: un chat care răspunde repede și care, dacă nu mai scrii,
 // decide singur dacă merită să-ți scrie înapoi.
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
+/** Modul rapid există doar pe Opus; pe Sonnet răspundem la viteză normală. */
+const FAST_OK = false;
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
@@ -111,8 +113,9 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         fallbacks: "default",
         model: MODEL,
         max_tokens: 16000,
-        speed,
-        output_config: { effort: "low" },
+        // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
+        ...(speed === "fast" ? { speed } : {}),
+        output_config: { effort: "medium" },
         cache_control: { type: "ephemeral" },
         system,
         messages,
@@ -123,7 +126,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
       { maxRetries: speed === "fast" ? 0 : 2 },
     );
 
-  let speed: "fast" | "standard" = fast ? "fast" : "standard";
+  let speed: "fast" | "standard" = fast && FAST_OK ? "fast" : "standard";
   let sent = false;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
     const stream = run(speed);
@@ -246,7 +249,7 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     fallbacks: "default",
     model: MODEL,
     max_tokens: 4000,
-    output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
+    output_config: { effort: "medium", format: betaZodOutputFormat(Decision) },
     cache_control: { type: "ephemeral" },
     system: systemFor(profile, false, memory),
     messages: [...history, { role: "user", content: note }],
@@ -286,7 +289,7 @@ Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de țin
     fallbacks: "default",
     model: MODEL,
     max_tokens: 4000,
-    output_config: { effort: "low", format: betaZodOutputFormat(Learned) },
+    output_config: { effort: "medium", format: betaZodOutputFormat(Learned) },
     system: SYSTEM,
     messages: [...recent, { role: "user", content: note }],
   });
@@ -386,7 +389,7 @@ ${text || "(goale)"}`;
     fallbacks: "default",
     model: MODEL,
     max_tokens: 6000,
-    output_config: { effort: "low", format: betaZodOutputFormat(NucleuOut) },
+    output_config: { effort: "medium", format: betaZodOutputFormat(NucleuOut) },
     messages: [{ role: "user", content: note }],
   });
   const d = res.parsed_output;
