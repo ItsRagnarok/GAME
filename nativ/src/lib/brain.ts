@@ -4,13 +4,13 @@
 import * as Notifications from "expo-notifications";
 import { AppState, Platform } from "react-native";
 import { decide, streamReply, type Decision } from "./api";
-import { EMPTY, get, set, type Chat, type Msg } from "./store";
+import { EMPTY, get, set, type CallResult, type Chat, type Msg } from "./store";
 
 export const MAX_UNANSWERED = 6;
 export const CHANNEL = "mesaje";
 const MAX_NOTIFS = 3;
 
-const toHistory = (messages: Msg[]) =>
+export const toHistory = (messages: Msg[]) =>
   messages.filter((m) => !m.error && m.content.trim()).map(({ role, content }) => ({ role, content }));
 export const aheadKey = (c: Chat) => `${c.messages.length}:${c.unanswered}:${c.messages.at(-1)?.at ?? 0}:${c.nextCheckAt}`;
 
@@ -70,6 +70,13 @@ export async function send(text: string) {
 }
 
 export const stop = () => abort?.abort();
+
+/** Apelul încheiat rămâne în chat, cu tot ce v-ați spus. */
+export function addCall(r: CallResult) {
+  const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
+  const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;
+  set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, { role: "assistant", content, at: Date.now(), call: r }] } }));
+}
 
 export function clearChat() {
   abort?.abort();

@@ -60,6 +60,7 @@ export default function Layout() {
         <Stack.Screen name="index" options={{ animation: "none" }} />
         <Stack.Screen name="login" options={{ animation: "fade" }} />
         <Stack.Screen name="chat" options={{ animation: "fade" }} />
+        <Stack.Screen name="apel" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", gestureEnabled: false }} />
       </Stack>
     </SafeAreaProvider>
   );

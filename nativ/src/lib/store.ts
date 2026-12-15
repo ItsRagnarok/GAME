@@ -11,7 +11,11 @@ export type Msg = {
   /** Scris de el din proprie inițiativă. */
   nudge?: boolean;
   error?: boolean;
+  /** Un apel vocal; „content” ține ce v-ați spus, ca să-și amintească. */
+  call?: CallResult;
 };
+export type CallLine = { who: "tu" | "el"; text: string };
+export type CallResult = { secs: number; lines: CallLine[]; at: number };
 export type Chat = {
   messages: Msg[];
   /** Când se uită din nou dacă nu mai scrii (ms). null = nu se uită. */
