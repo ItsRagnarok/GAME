@@ -378,6 +378,40 @@ export function Fulger() {
       if (pr) setProfile(cleanProfile(JSON.parse(pr)));
     } catch {}
     setLoaded(true);
+    // Dacă telefonul a pierdut conversațiile (aplicația pusă din nou, alt telefon), le aducem înapoi de pe server.
+    fetch("/api/fulger/conversatie", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { conv?: Record<string, { role: string; content: string; kind: string; at: number }[]> } | null) => {
+        if (!d?.conv) return;
+        let list = [...convsRef.current];
+        let goTo: ConvId | null = null;
+        for (const c of ["main", "a2"] as ConvId[]) {
+          const srv = d.conv[c] ?? [];
+          if (!srv.length) continue;
+          const st = c === convRef.current ? stateRef.current : readState(c);
+          const have = new Set(st.messages.map((m) => `${m.role}|${m.content.trim()}`));
+          // doar ce e mai vechi decât tot ce are telefonul: altfel ar dubla mesajele scrise puțin diferit
+          const prim = Math.min(...st.messages.map((m) => m.at), Infinity);
+          const lipsa: Msg[] = srv
+            .filter((m) => (m.role === "user" || m.role === "assistant") && m.at < prim - 2000 && !have.has(`${m.role}|${m.content.trim()}`))
+            .map((m) => ({ role: m.role as Msg["role"], content: m.content, at: m.at, ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}) }));
+          if (!lipsa.length) continue;
+          const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
+          localStorage.setItem(stateKey(c), JSON.stringify(nx));
+          if (c === convRef.current) setState(nx);
+          if (!list.includes(c)) list = [...list, c];
+          // conversația deschisă acum n-are niciun răspuns bun: deschidem pe cea adusă înapoi
+          if (c !== convRef.current && !stateRef.current.messages.some((m) => m.role === "assistant" && !m.error)) goTo = c;
+        }
+        if (list.length !== convsRef.current.length) setConvs(list);
+        if (goTo) {
+          localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+          convRef.current = goTo;
+          setConv(goTo);
+          setState(readState(goTo));
+        }
+      })
+      .catch(() => {});
     fetch("/api/fulger/chogni")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
