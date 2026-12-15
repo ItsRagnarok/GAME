@@ -10,8 +10,22 @@ export async function GET(request: Request) {
     new Response(null, { status: 303, headers: { location: new URL(path, url).toString(), ...(cookie ? { "set-cookie": cookie } : {}) } });
   const s = await session(request.headers);
   const id = url.searchParams.get("id");
-  if (!s) return to("/login");
-  if (!id) return to("/plata");
+  if (!id) return to(s ? "/plata" : "/login");
+  if (!s) {
+    // a plătit din linkul din email, pe un telefon unde nu era logat: deschidem contul și îl logăm
+    try {
+      const c = await getCheckout(id);
+      const email = c.client_reference_id?.toLowerCase();
+      if (c.status !== "complete" || !email) return to("/login");
+      const sub = typeof c.subscription === "object" ? (c.subscription as Sub | null) : null;
+      const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
+      await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
+      return to("/chat?bun-venit=1", await sessionCookie({ email, paidUntil: until, remember: true }, isSecure(request)));
+    } catch (err) {
+      console.error("După plată (din email):", err);
+      return to("/login");
+    }
+  }
   try {
     const c = await getCheckout(id);
     const email = s.email.toLowerCase();

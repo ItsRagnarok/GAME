@@ -77,10 +77,24 @@ export function paidUntilOf(sub: Sub | null): number {
 
 export const getSub = (id: string) => stripe<Sub>("GET", `subscriptions/${id}`);
 
+/** Codul de reducere din Stripe (ex. FULGER-NOW, 20% la prima lună). Dacă nu există, îl facem. */
+export async function promoCode(code: string, percent = 20): Promise<string | null> {
+  const found = await stripe<{ data: { id: string }[] }>("GET", "promotion_codes", { code, active: true, limit: 1 });
+  if (found.data[0]) return found.data[0].id;
+  const coupon = await stripe<{ id: string }>("POST", "coupons", { percent_off: percent, duration: "once", name: `${code} · ${percent}% prima lună` });
+  try {
+    return (await stripe<{ id: string }>("POST", "promotion_codes", { code, coupon: coupon.id })).id;
+  } catch {
+    // versiunile noi de API vor codul legat așa
+    return (await stripe<{ id: string }>("POST", "promotion_codes", { code, promotion: { type: "coupon", coupon: coupon.id } })).id;
+  }
+}
+
 export async function checkout(
   email: string,
   origin: string,
   customer: string | null,
+  promo: string | null = null,
 ) {
   return stripe<{ url: string }>("POST", "checkout/sessions", {
     mode: "subscription",
@@ -101,7 +115,8 @@ export async function checkout(
           },
     ],
     locale: "ro",
-    allow_promotion_codes: true,
+    // cu reducere din email: codul e pus deja; altfel omul își poate scrie singur codul
+    ...(promo ? { discounts: [{ promotion_code: promo }] } : { allow_promotion_codes: true }),
     success_url: `${origin}/api/plata/gata?id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/plata?anulat=1`,
   });
