@@ -1,0 +1,127 @@
+import "server-only";
+import { TIME_ZONE } from "./format";
+import { profileText, type Profile } from "./fulger-profil";
+import type { FulgerTurn } from "./fulger";
+
+// Apelul vocal cu Fulger: vocea și ascultarea le face ElevenLabs (agentul „Fulger”),
+// iar personalitatea, ora și discuția din chat i le dăm noi la fiecare apel.
+
+const API = "https://api.elevenlabs.io/v1/convai";
+const AGENT_NAME = "Fulger";
+
+export class ApelError extends Error {
+  constructor(message: string, readonly status = 502) {
+    super(message);
+  }
+}
+
+function key() {
+  const k = process.env.ELEVENLABS_API_KEY?.trim();
+  if (!k) throw new ApelError("Apelul nu e pornit încă: lipsește cheia ElevenLabs (ELEVENLABS_API_KEY).", 503);
+  return k;
+}
+
+async function el<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    ...init,
+    headers: { "xi-api-key": key(), "content-type": "application/json", ...init.headers },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    console.error("ElevenLabs", path, res.status, text.slice(0, 500));
+    if (res.status === 401 || res.status === 403) throw new ApelError("Cheia ElevenLabs nu e validă sau nu are acces la Agents.");
+    if (res.status === 429) throw new ApelError("ElevenLabs e ocupat acum. Mai încearcă peste un minut.");
+    throw new ApelError(`ElevenLabs a răspuns cu o eroare (${res.status}).`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Setările agentului. Promptul real vine la fiecare apel (override), aici e doar o bază. */
+const AGENT_CONFIG = {
+  conversation_config: {
+    agent: {
+      first_message: "Salut. Te aud, zi.",
+      language: "ro",
+      prompt: { prompt: "Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.", llm: "claude-opus-5-5", reasoning_effort: "low" },
+    },
+    tts: { model_id: "eleven_v4_turbo" },
+  },
+  platform_settings: {
+    // Agent privat: se poate vorbi cu el doar cu un bilet făcut de serverul nostru.
+    auth: { enable_auth: true },
+    overrides: {
+      conversation_config_override: {
+        agent: { first_message: true, language: true, prompt: { prompt: true } },
+      },
+    },
+  },
+};
+
+let agentId: string | null = process.env.ELEVENLABS_AGENT_ID?.trim() || null;
+
+/** Găsește agentul „Fulger” din contul ElevenLabs sau îl creează (o singură dată). */
+async function agent(): Promise<string> {
+  if (agentId) return agentId;
+  const list = await el<{ agents: { agent_id: string; name: string; archived?: boolean }[] }>(
+    `/agents?search=${encodeURIComponent(AGENT_NAME)}&page_size=30`,
+  );
+  const found = list.agents.find((a) => a.name === AGENT_NAME && !a.archived);
+  if (found) {
+    // Ne asigurăm că primește promptul nostru, chiar dacă a fost făcut de mână.
+    await el(`/agents/${found.agent_id}`, { method: "PATCH", body: JSON.stringify({ platform_settings: AGENT_CONFIG.platform_settings }) });
+    return (agentId = found.agent_id);
+  }
+  const made = await el<{ agent_id: string }>("/agents/create", {
+    method: "POST",
+    body: JSON.stringify({ name: AGENT_NAME, ...AGENT_CONFIG }),
+  });
+  return (agentId = made.agent_id);
+}
+
+const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel vocal. Vorbești în română, ca un prieten deștept la telefon.
+
+- Răspunsuri scurte: de obicei una-două propoziții. Omul te poate întrerupe oricând.
+- Totul se aude, nu se citește: fără liste, fără simboluri, fără linkuri, fără emoji. Numerele le spui cum le-ar spune un om.
+- Vorbești firesc, cu pauze naturale. Fără „Sigur!”, „Bună întrebare” sau „Cu plăcere să te ajut”.
+- Dacă n-ai auzit bine, întrebi scurt. Dacă nu știi ceva sigur, spui că nu ești sigur.
+- Nu spui ce ești decât dacă te întreabă direct; atunci spui sincer că ești un AI.
+- Dacă omul tace mult, poți întreba ceva scurt sau poți propune ceva legat de ce vorbeați.`;
+
+/** Promptul complet pentru apel: vocea, ora, ce a setat omul și ce v-ați scris în chat. */
+export function callPrompt(history: FulgerTurn[], profile: Profile, now = new Date()) {
+  const when = now.toLocaleString("ro-RO", {
+    timeZone: TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const chat = history
+    .slice(-30)
+    .map((t) => `${t.role === "user" ? "Omul" : "Tu"}: ${t.content.replace(/\s+/g, " ").slice(0, 600)}`)
+    .join("\n");
+  return [
+    VOICE,
+    `Acum e ${when} (ora României).`,
+    profileText(profile),
+    chat && `Ce v-ați scris în chat înainte de apel (cele mai noi la final). Continuă firesc de acolo, dar nu le repeta:\n${chat}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Primul lucru pe care îl spune, după oră și dacă ați mai vorbit. */
+export function greeting(history: FulgerTurn[], now = new Date()) {
+  const h = Number(now.toLocaleString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hour12: false }));
+  if (history.length) return h >= 22 || h < 5 ? "Salut. Încă treaz? Zi." : "Salut. Te aud, zi.";
+  return h < 11 && h >= 5 ? "Bună dimineața. Te aud." : h >= 22 || h < 5 ? "Salut. Ce te ține treaz?" : "Salut. Te aud, zi.";
+}
+
+/** Biletul pentru un apel (WebRTC), valabil doar pentru agentul nostru. */
+export async function callToken(): Promise<{ token: string; agentId: string }> {
+  const id = await agent();
+  const r = await el<{ token: string }>(`/conversation/token?agent_id=${encodeURIComponent(id)}`);
+  return { token: r.token, agentId: id };
+}
