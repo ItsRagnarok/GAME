@@ -40,6 +40,12 @@ export async function proxy(request: NextRequest) {
       if (gate === "login") return to("/login");
       return serve("/fulger/plata");
     }
+    if (path === "/admin") {
+      const gate = await fulgerGate(request);
+      if (gate === "login") return to("/login");
+      return serve("/fulger/admin");
+    }
+    if (path === "/fulger/admin") return go("/admin");
     if (path === "/intra" || path === "/fulger/intra") return go("/login");
     if (path === "/fulger/plata") return go("/plata");
     if (path === "/fulger" || path === "/fulger/") return go("/chat");

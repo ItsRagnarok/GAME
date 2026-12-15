@@ -1,0 +1,162 @@
+import { connection } from "next/server";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import type { Metadata, Viewport } from "next";
+import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
+import { q } from "@/lib/d1";
+import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
+
+export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
+export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
+
+type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number };
+type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
+type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
+
+const zi = (ms: number) => new Date(ms).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric" });
+const cand = (ms: number) => {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "acum";
+  if (m < 60) return `acum ${m} min`;
+  if (m < 1440) return `acum ${Math.round(m / 60)} h`;
+  return zi(ms);
+};
+
+function stare(u: Row, sub: LiveSub | null | undefined): Stare {
+  if (emailAllowed(u.email)) return { label: isOwnerEmail(u.email) ? "Admin" : "Gratuit", tone: "free", detail: "Intră fără plată" };
+  const end = (sub?.items?.data?.[0]?.current_period_end ?? sub?.current_period_end ?? 0) * 1000 || u.paid_until;
+  if (sub) {
+    if (sub.status === "active" || sub.status === "trialing")
+      return sub.cancel_at_period_end
+        ? { label: "Se oprește", tone: "warn", detail: `Activ până pe ${zi(end)}, apoi se oprește` }
+        : { label: "Activ", tone: "on", detail: `Se reînnoiește pe ${zi(end)}` };
+    if (sub.status === "past_due" || sub.status === "unpaid") return { label: "Plată eșuată", tone: "warn", detail: "Stripe încearcă din nou cardul" };
+    if (sub.status === "canceled") return { label: "Oprit", tone: "off", detail: u.paid_until ? `A fost activ până pe ${zi(u.paid_until)}` : "Abonament oprit" };
+    return { label: sub.status, tone: "off", detail: "Abonament neterminat" };
+  }
+  if (u.paid_until > Date.now()) return { label: "Activ", tone: "on", detail: `Plătit până pe ${zi(u.paid_until)}` };
+  if (u.stripe_sub) return { label: "Necunoscut", tone: "off", detail: "Nu am putut întreba Stripe acum" };
+  return { label: "Neplătit", tone: "off", detail: "Și-a făcut cont, n-a plătit" };
+}
+
+const TONE: Record<Stare["tone"], string> = {
+  on: "bg-[#C6FF4A] text-[#0E0E0D]",
+  warn: "bg-[#3A2A10] text-[#FFB547]",
+  off: "bg-[#242422] text-[#A3A39C]",
+  free: "border border-[#C6FF4A]/50 text-[#C6FF4A]",
+};
+
+async function Content() {
+  await connection();
+  const email = await sessionEmail(await headers());
+  if (!email || !isOwnerEmail(email)) redirect("/login");
+
+  const [users, activity] = await Promise.all([
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until FROM users ORDER BY created_at DESC", [], 6000),
+    q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
+  ]);
+  const subs = new Map<string, LiveSub | null>();
+  if (stripeOn())
+    await Promise.all(
+      users
+        .filter((u) => u.stripe_sub)
+        .map((u) =>
+          stripe<LiveSub>("GET", `subscriptions/${u.stripe_sub}`)
+            .then((s) => subs.set(u.email, s))
+            .catch(() => subs.set(u.email, null)),
+        ),
+    );
+  const act = new Map(activity.map((a) => [a.account, a]));
+  const rows = users.map((u) => {
+    const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
+    const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
+    return { u, s, a };
+  });
+  const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
+  const lei = (active * PRICE_BANI) / 100;
+
+  return (
+    <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
+      <main className="mx-auto min-h-dvh w-full max-w-[880px] px-5 pt-[max(24px,env(safe-area-inset-top))] pb-16 font-sans text-[#F4F4F1]">
+        <header className="flex items-center justify-between gap-3 py-2">
+          <a href="/chat" className="flex min-h-11 items-center gap-2 text-sm text-[#A3A39C] hover:text-[#F4F4F1]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Înapoi
+          </a>
+          <a href="/admin" className="flex min-h-11 items-center rounded-full border border-[#2A2A28] px-4 text-sm font-medium hover:border-[#C6FF4A]">
+            Reîncarcă
+          </a>
+        </header>
+        <h1 className="mt-4 text-3xl font-bold tracking-tight">Admin</h1>
+        <p className="mt-1 text-[15px] text-[#A3A39C]">Cine are cont, ce abonament are și dacă e activ. Starea vine direct de la Stripe.</p>
+
+        <section className="mt-6 grid grid-cols-3 gap-3">
+          {[
+            { n: String(users.length), t: "Conturi" },
+            { n: String(active), t: "Abonamente active" },
+            { n: `${lei.toLocaleString("ro-RO")} lei`, t: "Pe lună" },
+          ].map((x) => (
+            <div key={x.t} className="rounded-3xl border border-[#222220] bg-[#141413] p-4">
+              <p className="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{x.n}</p>
+              <p className="mt-1 text-[13px] text-[#A3A39C]">{x.t}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="mt-6 flex flex-col gap-3">
+          {rows.length === 0 && <p className="rounded-3xl border border-[#222220] bg-[#141413] p-5 text-[#A3A39C]">Niciun cont încă.</p>}
+          {rows.map(({ u, s, a }) => (
+            <article key={u.email} className="rounded-3xl border border-[#222220] bg-[#141413] p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[16px] font-semibold">{u.email}</p>
+                  <p className="mt-0.5 text-[13px] text-[#A3A39C]">{s.detail}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${TONE[s.tone]}`}>{s.label}</span>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#222220] pt-3 text-[13px] sm:grid-cols-4">
+                <div>
+                  <dt className="text-[#8C8C85]">Cont făcut</dt>
+                  <dd className="mt-0.5">{zi(Date.parse(u.created_at))}</dd>
+                </div>
+                <div>
+                  <dt className="text-[#8C8C85]">Abonament</dt>
+                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei / lună` : "Niciunul"}</dd>
+                </div>
+                <div>
+                  <dt className="text-[#8C8C85]">Ultimul mesaj</dt>
+                  <dd className="mt-0.5">{a?.last ? cand(Date.parse(a.last)) : "Niciodată"}</dd>
+                </div>
+                <div>
+                  <dt className="text-[#8C8C85]">Mesaje</dt>
+                  <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
+                </div>
+              </dl>
+              {u.stripe_customer && (
+                <a
+                  href={`https://dashboard.stripe.com/customers/${u.stripe_customer}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-[#C6FF4A] hover:underline"
+                >
+                  Vezi în Stripe →
+                </a>
+              )}
+            </article>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+      <Content />
+    </Suspense>
+  );
+}

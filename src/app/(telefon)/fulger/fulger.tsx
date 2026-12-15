@@ -146,6 +146,7 @@ export function Fulger() {
   const [page, setPage] = useState<Page | null>(null);
   const [calling, setCalling] = useState(false);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  const [admin, setAdmin] = useState(false);
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
@@ -206,6 +207,7 @@ export function Fulger() {
       .then((d) => {
         setAccount(typeof d.email === "string" ? d.email : null);
         setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
+        setAdmin(!!d.admin);
       })
       .catch(() => {});
   }, []);
@@ -963,6 +965,7 @@ export function Fulger() {
             onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
             billing={billing}
+            admin={admin}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
               setState(EMPTY);
@@ -1298,6 +1301,7 @@ function Settings(props: {
   onExact: () => void;
   account: string | null;
   billing: boolean;
+  admin?: boolean;
   canClear: boolean;
   onClear: () => void;
 }) {
@@ -1410,6 +1414,18 @@ function Settings(props: {
             Ieși
           </button>
         </div>
+
+        {props.admin && (
+          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Panou admin</p>
+              <p className="mt-0.5 text-[13px] text-[#A3A39C]">Conturi, abonamente, cine e activ.</p>
+            </div>
+            <a href="/admin" className="flex min-h-11 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+              Deschide
+            </a>
+          </div>
+        )}
 
         {props.billing && <Billing />}
 
