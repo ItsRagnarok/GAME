@@ -59,6 +59,9 @@ function signingSecret(): string {
   return process.env.APP_PASSWORD ? `fulger-sesiuni:${process.env.APP_PASSWORD}` : "";
 }
 
+/** Secretul serverului (pentru criptarea tokenurilor Google salvate). */
+export const serverSecret = () => signingSecret();
+
 async function hmac(data: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingSecret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));

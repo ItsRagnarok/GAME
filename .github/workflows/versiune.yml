@@ -1,0 +1,38 @@
+# La fiecare actualizare (versiuni noi în package.json), pune aceleași versiuni și pe GitHub,
+# în titlurile aplicațiilor de telefon. Fără build nou: aplicația deschide site-ul, deci e deja la zi.
+name: Versiunile pe GitHub
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/frostpunk-style-game-ahzt5r]
+    paths:
+      - "package.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: versiune
+  cancel-in-progress: true
+
+jobs:
+  titluri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pune versiunile în titluri
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APP=$(node -p "require('./package.json').version")
+          MODEL=$(node -p "require('./package.json').fulgerModel")
+          for pair in "ios-latest:iPhone" "android-latest:Android"; do
+            TAG="${pair%%:*}"; NUME="${pair##*:}"
+            gh release view "$TAG" >/dev/null 2>&1 || continue
+            BUILD=$(gh release view "$TAG" --json name -q .name | grep -o '#[0-9]*' | tail -1)
+            gh release edit "$TAG" --title "Fulger $NUME · Aplicația v$APP · Model Fulger v$MODEL${BUILD:+ ($BUILD)}" \
+              --notes "Fulger pentru $NUME · Aplicația v$APP · Model Fulger v$MODEL${BUILD:+ ($BUILD)} · $(date -u '+%d.%m.%Y %H:%M') UTC
+
+          Aplicația deschide fulger.electrofield.ro, deci noutățile apar singure, fără reinstalare."
+          done

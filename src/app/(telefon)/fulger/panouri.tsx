@@ -2,7 +2,7 @@
 
 // Meniul lateral și paginile din el: Personalizează și Conexiuni.
 
-import { FULGER_MODEL } from "@/lib/identitate";
+import { FULGER_APP, FULGER_MODEL } from "@/lib/identitate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
 
@@ -215,7 +215,7 @@ export function Menu(props: {
           {props.status}
         </p>
         {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
-        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Model {FULGER_MODEL}</p>
+        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Aplicația {FULGER_APP} · Model {FULGER_MODEL}</p>
       </nav>
     </div>
   );
@@ -503,26 +503,106 @@ const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
   },
 ];
 
+type GoogleSt = { pornit: boolean; conectat?: boolean; email?: string | null; gmail?: boolean; calendar?: boolean; paza?: boolean };
+
+const GOOGLE_MSG: Record<string, string> = {
+  ok: "Gata, Gmail și Calendar sunt conectate.",
+  partial: "S-a conectat, dar n-ai bifat tot. Conectează din nou și lasă bifate Gmail și Calendar.",
+  anulat: "Conectarea a fost anulată.",
+  eroare: "N-a mers conectarea. Mai încearcă.",
+  oprit: "Conectarea cu Google nu e pornită încă.",
+};
+
 export function Connections(props: { onBack: () => void }) {
   const [st, setSt] = useState<Status | null>(null);
+  const [g, setG] = useState<GoogleSt | null>(null);
+  const [gMsg, setGMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const loadG = () =>
+    fetch("/api/fulger/google", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setG)
+      .catch(() => {});
   useEffect(() => {
     fetch("/api/fulger/conexiuni")
       .then((r) => (r.ok ? r.json() : null))
       .then(setSt)
       .catch(() => {});
+    void loadG();
+    // Din aplicație, Google se deschide în browserul telefonului: când revii, reîncarcă starea.
+    const onBack = () => document.visibilityState === "visible" && void loadG();
+    document.addEventListener("visibilitychange", onBack);
+    const r = new URLSearchParams(location.search).get("google");
+    if (r) {
+      setGMsg(GOOGLE_MSG[r] ?? "");
+      history.replaceState(null, "", location.pathname);
+    }
+    return () => document.removeEventListener("visibilitychange", onBack);
   }, []);
+
+  const gOn = !!g?.conectat;
+  const paza = async (on: boolean) => {
+    setG((v) => (v ? { ...v, paza: on } : v));
+    await fetch("/api/fulger/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ paza: on }) }).catch(() => {});
+  };
+  const scoate = async () => {
+    setBusy(true);
+    await fetch("/api/fulger/google", { method: "DELETE" }).catch(() => {});
+    await loadG();
+    setBusy(false);
+    setGMsg("Google a fost deconectat.");
+  };
 
   return (
     <PageShell title="Conexiuni" onBack={props.onBack}>
       <p className="mb-5 text-[14px] leading-snug text-[#A3A39C]">
         Aplicațiile pe care Fulger le folosește singur când îi ceri ceva.
       </p>
-      <p className="mb-5 rounded-2xl border border-[#3A2A10] bg-[#1A140A] px-3.5 py-3 text-[13px] leading-snug text-[#FFB547]">
-        Gmail, Calendar și Notion nu funcționează încă. Le legăm în curând și le pornești de aici cu un singur buton.
-      </p>
+      {gMsg && <p className="mb-4 rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-[13px] leading-snug text-[#CFCFC8]">{gMsg}</p>}
+
+      <div className={`mb-2.5 rounded-[18px] border p-3.5 ${gOn ? "border-[#C6FF4A]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
+        <div className="flex items-center gap-3.5">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${gOn ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+            <Icon d={SERVICES.find((x) => x.key === "gmail")!.icon} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Gmail și Google Calendar</p>
+            <p className="text-[13px] leading-snug text-[#A3A39C]">
+              {gOn ? `Conectat${g?.email ? `: ${g.email}` : ""}` : "Îți citește mailurile, îți vede programul și pune întâlniri."}
+            </p>
+          </div>
+          {gOn ? (
+            <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
+          ) : g?.pornit ? (
+            <a href="/api/fulger/google/conecteaza" className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
+              Conectează
+            </a>
+          ) : (
+            <span className="rounded-full bg-[#3A2A10] px-2.5 py-1 text-[11px] font-semibold text-[#FFB547]">Urmează</span>
+          )}
+        </div>
+        {gOn && (
+          <div className="mt-3.5 flex flex-col gap-3 border-t border-[#2A2A28] pt-3.5">
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-[14px] leading-snug">
+                Spune-mi când vine un mail important
+                <span className="block text-[12px] text-[#8A8A83]">Se uită la 15 minute. Reclamele și newsletterele nu le zice.</span>
+              </span>
+              <input type="checkbox" checked={!!g?.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[#C6FF4A]" />
+            </label>
+            <p className="text-[12px] leading-snug text-[#8A8A83]">
+              Îl poți întreba de mailuri și de program și în chat, și la telefon. Mailurile doar le citește, nu trimite și nu șterge nimic.
+            </p>
+            <button type="button" disabled={busy} onClick={() => void scoate()} className="self-start text-[13px] font-semibold text-[#FF9C8F] disabled:opacity-50">
+              Deconectează Google
+            </button>
+          </div>
+        )}
+      </div>
+
       <ul className="flex flex-col gap-2.5">
-        {SERVICES.map((s) => {
-          const on = s.key === "claude" || (s.key !== "gmail" && !!st?.[s.key]);
+        {SERVICES.filter((s) => s.key !== "gmail" && s.key !== "calendar").map((s) => {
+          const on = s.key === "claude" || !!st?.[s.key as keyof Status];
           return (
             <li key={s.key} className="rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
               <div className="flex items-center gap-3.5">
@@ -536,14 +616,7 @@ export function Connections(props: { onBack: () => void }) {
                   </p>
                   <p className="text-[13px] leading-snug text-[#A3A39C]">{s.text}</p>
                 </div>
-                {on ? (
-                  <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
-                ) : (
-                  // deocamdată nu face nimic: conectarea pentru fiecare om vine mai târziu
-                  <button type="button" disabled className="min-h-11 shrink-0 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#6E6E68]">
-                    Conectează
-                  </button>
-                )}
+                {on && <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>}
               </div>
             </li>
           );

@@ -4,6 +4,8 @@ import { isPro } from "@/lib/conturi";
 import { cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
+import { toolCtx } from "@/lib/conexiuni";
+import { originOf } from "@/lib/push";
 
 export const maxDuration = 120;
 
@@ -18,14 +20,18 @@ export async function POST(request: Request) {
   const account = await accountOf(request.headers);
   const conv = cleanConv(body?.conv);
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [known, pro] = await Promise.all([profile.invata ? memories(account) : Promise.resolve([]), isPro(await sessionEmail(request.headers))]);
+  const [known, pro, ctx] = await Promise.all([
+    profile.invata ? memories(account) : Promise.resolve([]),
+    sessionEmail(request.headers).then(isPro),
+    toolCtx(account, conv, originOf(request)),
+  ]);
   let reply = "";
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const text of streamReply(history, fast, profile, memoryText(known), pro)) {
+        for await (const text of streamReply(history, fast, profile, memoryText(known), pro, ctx)) {
           reply += text;
           controller.enqueue(encoder.encode(text));
         }

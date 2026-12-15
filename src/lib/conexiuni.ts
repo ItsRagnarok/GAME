@@ -3,6 +3,19 @@ import { createSign } from "node:crypto";
 import { z } from "zod";
 import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { TIME_ZONE } from "./format";
+import * as G from "./google";
+import { cand, programeazaMemento } from "./memento";
+import { pushReady } from "./push";
+import type { Conv } from "./memorie";
+
+/** Cine vorbește cu Fulger acum: contul, conversația, adresa site-ului și ce are conectat. */
+export type ToolCtx = { account: string; conv: Conv; origin: string; gmail: boolean; calendar: boolean };
+
+/** Ce are conectat omul (Google), ca să știm ce unelte îi dăm. */
+export async function toolCtx(account: string, conv: Conv, origin: string): Promise<ToolCtx> {
+  const c = await G.getConn(account).catch(() => null);
+  return { account, conv, origin, gmail: G.hasGmail(c), calendar: G.hasCalendar(c) };
+}
 
 // Conexiunile lui Fulger: ChatGPT, Google Calendar și Notion.
 // Fiecare pornește când are cheia în Vercel (Environment Variables). Cheile stau doar pe server.
@@ -34,9 +47,15 @@ export function connStatus(): ConnStatus {
 }
 
 /** Ce vede modelul: doar conexiunile pornite. */
-export function connPrompt(now = new Date()): string {
+export function connPrompt(ctx?: ToolCtx, now = new Date()): string {
   const s = connStatus();
-  const on = [s.chatgpt && "ChatGPT", s.calendar && "Google Calendar-ul omului", s.notion && "Notion-ul omului"].filter(Boolean);
+  const on = [
+    s.chatgpt && "ChatGPT",
+    ctx?.gmail && "Gmail-ul omului (doar citit: cauți și citești mailuri)",
+    (ctx?.calendar || s.calendar) && "Google Calendar-ul omului",
+    s.notion && "Notion-ul omului",
+    ctx && pushReady() && "mementouri (unealta aminteste)",
+  ].filter(Boolean);
   const when = new Intl.DateTimeFormat("ro-RO", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -47,7 +66,7 @@ export function connPrompt(now = new Date()): string {
     minute: "2-digit",
   }).format(now);
   if (!on.length) return "";
-  return `Acum e ${when} (ora României). Ai acces la: ${on.join(", ")}. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
+  return `Acum e ${when} (ora României). Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
 }
 
 // ---------- Unelte ----------
@@ -64,6 +83,9 @@ const Schemas = {
     descriere: z.string().max(4000).optional(),
     locatie: z.string().max(300).optional(),
   }),
+  gmail_cauta: z.object({ cautare: z.string().max(300), cate: z.number().int().min(1).max(20).optional() }),
+  gmail_citeste: z.object({ id: z.string().min(5).max(100) }),
+  aminteste: z.object({ cand: isoish, mesaj: z.string().min(1).max(600) }),
   notion_cauta: z.object({ text: z.string().max(200) }),
   notion_citeste: z.object({ pagina_id: z.string().min(8).max(100) }),
   notion_adauga: z.object({ pagina_id: z.string().min(8).max(100), text: z.string().min(1).max(8000) }),
@@ -78,16 +100,32 @@ const tool = (name: ToolName, description: string, properties: Record<string, un
   eager_input_streaming: true,
 });
 
-export function connTools(): BetaTool[] {
+export function connTools(ctx?: ToolCtx): BetaTool[] {
   const s = connStatus();
   const t: BetaTool[] = [];
+  if (ctx && pushReady())
+    t.push(
+      tool("aminteste", "Pune un memento: la ora dată îi scrii omului în chat mesajul ăsta și primește notificare. Folosește-l când omul îți cere să-i amintești ceva sau să-i scrii la o anumită oră.", {
+        cand: { type: "string", description: "Când, ISO 8601 cu fus orar (ora României), ex. 2026-12-16T09:00:00+02:00" },
+        mesaj: { type: "string", description: "Ce îi scrii atunci, cu vocea ta, scurt și direct (ex. „E ora: sun-o pe mama.”)" },
+      }, ["cand", "mesaj"]),
+    );
+  if (ctx?.gmail)
+    t.push(
+      tool("gmail_cauta", "Caută în Gmail-ul omului. Întoarce lista (id, dată, de la cine, subiect, primele rânduri). Merge sintaxa Gmail: „is:unread”, „from:ana”, „newer_than:2d”, „subject:factură”. Gol = ultimele din Inbox.", {
+        cautare: { type: "string" },
+        cate: { type: "integer", description: "Câte mailuri (1–20), implicit 10" },
+      }, ["cautare"]),
+      tool("gmail_citeste", "Citește un mail întreg din Gmail, după id-ul primit de la gmail_cauta.", { id: { type: "string" } }, ["id"]),
+    );
+  const calendar = ctx?.calendar || s.calendar;
   if (s.chatgpt)
     t.push(
       tool("intreaba_chatgpt", "Trimite o întrebare la ChatGPT (OpenAI) și primești răspunsul lui. Folosește-l când omul îți cere asta sau vrea o a doua părere.", {
         intrebare: { type: "string", description: "Întrebarea completă, cu tot contextul necesar." },
       }, ["intrebare"]),
     );
-  if (s.calendar)
+  if (calendar)
     t.push(
       tool("calendar_vezi", "Arată evenimentele din Google Calendar-ul omului într-un interval.", {
         de_la: { type: "string", description: "Început, ISO 8601 cu fus orar, ex. 2026-12-15T00:00:00+02:00" },
@@ -122,17 +160,21 @@ export function connTools(): BetaTool[] {
 }
 
 /** Rulează o unealtă. Întoarce textul pentru model și dacă e eroare. */
-export async function runTool(name: string, input: unknown): Promise<{ text: string; error: boolean }> {
+export async function runTool(name: string, input: unknown, ctx?: ToolCtx): Promise<{ text: string; error: boolean }> {
   const schema = Schemas[name as ToolName];
   if (!schema) return { text: `Unealta ${name} nu există.`, error: true };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { text: `Date greșite pentru ${name}: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`, error: true };
   try {
     const d = parsed.data as never;
+    const own = ctx?.calendar;
     const text = await {
       intreaba_chatgpt: askChatGPT,
-      calendar_vezi: calendarList,
-      calendar_adauga: calendarAdd,
+      calendar_vezi: (x: z.infer<typeof Schemas.calendar_vezi>) => (own ? G.calendarVezi(ctx!.account, x.de_la, x.pana_la) : calendarList(x)),
+      calendar_adauga: (x: z.infer<typeof Schemas.calendar_adauga>) => (own ? G.calendarAdauga(ctx!.account, x) : calendarAdd(x)),
+      gmail_cauta: (x: z.infer<typeof Schemas.gmail_cauta>) => (ctx?.gmail ? G.gmailCauta(ctx.account, x.cautare, x.cate) : nope()),
+      gmail_citeste: (x: z.infer<typeof Schemas.gmail_citeste>) => (ctx?.gmail ? G.gmailCiteste(ctx.account, x.id) : nope()),
+      aminteste: (x: z.infer<typeof Schemas.aminteste>) => (ctx ? aminteste(ctx, x) : nope()),
       notion_cauta: notionSearch,
       notion_citeste: notionRead,
       notion_adauga: notionAppend,
@@ -142,6 +184,18 @@ export async function runTool(name: string, input: unknown): Promise<{ text: str
   } catch (e) {
     return { text: e instanceof Error ? e.message : "Nu a mers.", error: true };
   }
+}
+
+const nope = async (): Promise<string> => {
+  throw new Error("Unealta asta nu e pornită pentru omul ăsta.");
+};
+
+async function aminteste(ctx: ToolCtx, x: z.infer<typeof Schemas.aminteste>) {
+  const at = cand(x.cand);
+  if (typeof at === "string") throw new Error(at);
+  await programeazaMemento({ account: ctx.account, at, mesaj: x.mesaj.trim(), conv: ctx.conv }, ctx.origin);
+  const cand2 = new Date(at).toLocaleString("ro-RO", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return `Memento pus pentru ${cand2}. Atunci îi scrii: „${x.mesaj.trim()}”.`;
 }
 
 async function http(url: string, init: RequestInit, who: string) {

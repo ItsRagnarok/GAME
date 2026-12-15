@@ -41,8 +41,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - name: Versiunea (din package.json)
-        run: echo "FULGER_VER=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+      - name: Versiunile (din package.json)
+        run: |
+          echo "FULGER_VER=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+          echo "FULGER_MODEL=$(node -p "require('../package.json').fulgerModel")" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npx cap sync ios
       - name: Construiește
@@ -66,13 +68,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Fulger v$FULGER_VER (#$FULGER_BUILD) pentru iPhone · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+          NOTES="Fulger pentru iPhone · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD) · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
 
           Descarcă Fulger.ipa de mai jos și instalează-l cu Sideloadly (Windows/Mac) folosind Apple ID-ul tău.
           Aplicația deschide fulger.electrofield.ro, deci noutățile apar singure, fără reinstalare."
           gh release view ios-latest >/dev/null 2>&1 \
             || gh release create ios-latest --title "Fulger iOS (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
-          gh release edit ios-latest --title "Fulger iPhone v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
+          gh release edit ios-latest --title "Fulger iPhone · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload ios-latest Fulger.ipa --clobber
           # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
           printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
@@ -95,8 +97,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Versiunea (din package.json)
-        run: echo "FULGER_VER=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+      - name: Versiunile (din package.json)
+        run: |
+          echo "FULGER_VER=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+          echo "FULGER_MODEL=$(node -p "require('../package.json').fulgerModel")" >> "$GITHUB_ENV"
       - run: npm ci
       # Firebase (notificări de la server): fișierul vine din secretul GOOGLE_SERVICES_JSON, dacă e pus.
       - name: google-services.json
@@ -125,12 +129,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Fulger v$FULGER_VER (#$FULGER_BUILD) pentru Android · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+          NOTES="Fulger pentru Android · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD) · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
 
           Descarcă Fulger.apk pe telefon și deschide-l (permite instalarea din surse necunoscute)."
           gh release view android-latest >/dev/null 2>&1 \
             || gh release create android-latest --title "Fulger Android (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
-          gh release edit android-latest --title "Fulger Android v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
+          gh release edit android-latest --title "Fulger Android · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload android-latest Fulger.apk --clobber
           # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
           printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
