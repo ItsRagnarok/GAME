@@ -34,6 +34,8 @@ const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un pri
 - Dacă nu știi ceva sigur, spui scurt că nu ești sigur.
 - Scrii cu diacritice, firesc, ca un prieten deștept.
 
+Ai acces la internet (web_search). Caută singur când omul întreabă de ceva actual sau ce nu știi sigur: știri, prețuri, program, vreme, rezultate, ce s-a mai întâmplat. Nu anunța că urmează să cauți și nu spune „am căutat pe internet”; spui direct, scurt, ce ai aflat, cu cuvintele tale. Fără linkuri și fără liste de surse, decât dacă omul le cere.
+
 Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.
 
 ${CARACTER}
@@ -96,6 +98,8 @@ const MAX_TOOL_ROUNDS = 6;
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = ""): AsyncGenerator<string> {
   const tools = connTools();
   const system = systemFor(profile, tools.length > 0, memory);
+  // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
+  const allTools = [...tools, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
   const messages: BetaMessageParam[] = [...history];
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
@@ -109,7 +113,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         cache_control: { type: "ephemeral" },
         system,
         messages,
-        ...(tools.length ? { tools, tool_choice: { type: "auto" as const } } : {}),
+        tools: allTools,
+        tool_choice: { type: "auto" as const },
       },
       // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
       { maxRetries: speed === "fast" ? 0 : 2 },
@@ -122,10 +127,13 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     let sentNow = false;
     let final: BetaMessage;
     try {
+      let afterSearch = false;
       for await (const event of stream) {
+        if (event.type === "content_block_start" && event.content_block.type === "web_search_tool_result") afterSearch = true;
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          // Între o unealtă și text nou punem o pauză de rând, ca să nu se lipească.
-          if (!sentNow && sent && round > 0) yield "\n\n";
+          // Între o unealtă (sau o căutare) și text nou punem o pauză de rând, ca să nu se lipească.
+          if (sent && ((!sentNow && round > 0) || afterSearch)) yield "\n\n";
+          afterSearch = false;
           sent = sentNow = true;
           yield event.delta.text;
         }
@@ -142,6 +150,12 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
 
     if (final.stop_reason === "refusal") return void (yield sent ? "\n\n(M-am oprit aici.)" : "Nu te pot ajuta cu asta.");
     if (final.stop_reason === "max_tokens") return void (yield "\n\n(Răspunsul a fost tăiat.)");
+    // Căutarea pe internet a luat o pauză (prea multe căutări într-o tură): o lăsăm să continue.
+    if (final.stop_reason === "pause_turn" && round < MAX_TOOL_ROUNDS) {
+      messages.push({ role: "assistant", content: final.content });
+      round++;
+      continue;
+    }
     const calls = final.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");
     if (final.stop_reason !== "tool_use" || !calls.length) return;
     if (round === MAX_TOOL_ROUNDS) return void (yield sent ? "" : "M-am încurcat cu aplicațiile. Mai încearcă o dată.");
