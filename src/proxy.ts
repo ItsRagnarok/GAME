@@ -40,6 +40,8 @@ export async function proxy(request: NextRequest) {
       if (gate === "login") return to("/login");
       return serve("/fulger/plata");
     }
+    // Descărcarea aplicației, de pe adresa noastră (fără GitHub la vedere).
+    if (path === "/descarca/android" || path === "/descarca") return serve("/api/fulger/descarca/android");
     if (path === "/admin") {
       const gate = await fulgerGate(request);
       if (gate === "login") return to("/login");
@@ -65,7 +67,7 @@ export async function proxy(request: NextRequest) {
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
   if (path === "/fulger/intra" || path === "/fulger/plata" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   // Trezirile vin de la QStash, fără cookie; ruta își verifică singură semnătura.
-  if (path === "/api/fulger/trezire" || path === "/api/fulger/versiune") return NextResponse.next();
+  if (path === "/api/fulger/trezire" || path === "/api/fulger/versiune" || path.startsWith("/api/fulger/descarca/")) return NextResponse.next();
   if (isFulgerPath(path)) {
     const gate = await fulgerGate(request);
     if (gate === "ok") return NextResponse.next();
