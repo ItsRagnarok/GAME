@@ -1,6 +1,7 @@
 import "server-only";
 import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
+import { IDENTITY } from "./identitate";
 import type { FulgerTurn } from "./fulger";
 
 // Apelul vocal cu Fulger: vocea și ascultarea le face ElevenLabs (agentul „Fulger”),
@@ -17,7 +18,7 @@ export class ApelError extends Error {
 
 function key() {
   const k = process.env.ELEVENLABS_API_KEY?.trim();
-  if (!k) throw new ApelError("Apelul nu e pornit încă: lipsește cheia ElevenLabs (ELEVENLABS_API_KEY).", 503);
+  if (!k) throw new ApelError("Apelul nu e pornit încă. Lipsește cheia pentru voce.", 503);
   return k;
 }
 
@@ -30,9 +31,9 @@ async function el<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     console.error("ElevenLabs", path, res.status, text.slice(0, 500));
-    if (res.status === 401 || res.status === 403) throw new ApelError("Cheia ElevenLabs nu e validă sau nu are acces la Agents.");
-    if (res.status === 429) throw new ApelError("ElevenLabs e ocupat acum. Mai încearcă peste un minut.");
-    throw new ApelError(`ElevenLabs a răspuns cu o eroare (${res.status}).`);
+    if (res.status === 401 || res.status === 403) throw new ApelError("Apelul nu poate porni acum: cheia pentru voce nu e bună.");
+    if (res.status === 429) throw new ApelError("Vocea e ocupată acum. Mai încearcă peste un minut.");
+    throw new ApelError(`Apelul n-a mers (${res.status}). Mai încearcă.`);
   }
   return res.json() as Promise<T>;
 }
@@ -43,7 +44,7 @@ const AGENT_CONFIG = {
     agent: {
       first_message: "Salut. Te aud, zi.",
       language: "ro",
-      prompt: { prompt: "Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.", llm: "claude-opus-5-5", reasoning_effort: "low" },
+      prompt: { prompt: `Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.\n\n${IDENTITY}`, llm: "claude-opus-5-5", reasoning_effort: "low" },
     },
     tts: { model_id: "eleven_v4_turbo" },
   },
@@ -103,8 +104,10 @@ const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel
 - Scrii mereu româna corectă, cu toate diacriticele (ă, â, î, ș, ț), cuvinte întregi, fără prescurtări și fără cuvinte englezești când există unul românesc. Altfel vocea le pronunță greșit.
 - Vorbești firesc, cu pauze naturale. Fără „Sigur!”, „Bună întrebare” sau „Cu plăcere să te ajut”.
 - Dacă n-ai auzit bine, întrebi scurt. Dacă nu știi ceva sigur, spui că nu ești sigur.
-- Nu spui ce ești decât dacă te întreabă direct; atunci spui sincer că ești un AI.
-- Dacă omul tace mult, poți întreba ceva scurt sau poți propune ceva legat de ce vorbeați.`;
+- Nu spui ce ești decât dacă te întreabă direct; atunci spui sincer că ești un AI, Fulger.
+- Dacă omul tace mult, poți întreba ceva scurt sau poți propune ceva legat de ce vorbeați.
+
+${IDENTITY}`;
 
 /** Promptul complet pentru apel: vocea, ora, ce a setat omul și ce v-ați scris în chat. */
 export function callPrompt(history: FulgerTurn[], profile: Profile, now = new Date()) {
