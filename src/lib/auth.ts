@@ -1,8 +1,8 @@
 // Cine are voie în aplicație.
 // - Atelier (administrarea): parola din APP_PASSWORD, prin HTTP Basic (orice nume de utilizator).
 // - Fulger:
-//   • proprietarul intră cu codul de acces (APP_PASSWORD), ținut minte într-un cookie, sau prin
-//     HTTP Basic (aplicația nativă);
+//   • codul de acces (APP_PASSWORD) merge doar cât nu sunt conturi; de când e baza de date legată,
+//     toată lumea intră cu email și parolă (proprietarul: admin@electrofield.ro, fără plată);
 //   • oricine își poate face cont (email + parolă). Contul se deschide doar după plată (Stripe):
 //     sesiunea ține minte până când e plătit; după aceea verificăm din nou la Stripe.
 //   • intrarea cu Google rămâne, dacă e configurată (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
@@ -122,8 +122,12 @@ export function emailAllowed(email: string): boolean {
   return list.some((rule) => (rule.startsWith("@") ? e.endsWith(rule) : e === rule));
 }
 
+/** Sunt conturi (baza de date legată)? Atunci se intră doar cu email și parolă, nu cu codul vechi. */
+const accountsLive = () => !!(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.FULGER_D1_ID?.trim() && process.env.CLOUDFLARE_D1_TOKEN?.trim());
+export const codeLoginOn = () => !!process.env.APP_PASSWORD && !accountsLive();
+
 async function ownerAccess(headers: Headers): Promise<boolean> {
-  if (!process.env.APP_PASSWORD) return false;
+  if (!codeLoginOn()) return false;
   if (passwordOk(headers.get("authorization"))) return true;
   const token = await accessToken();
   return !!token && readCookie(headers, ACCESS_COOKIE) === token;

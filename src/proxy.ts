@@ -24,7 +24,8 @@ export async function proxy(request: NextRequest) {
     const to = (p: string) => NextResponse.redirect(new URL(p, `${proto}://${host}`));
     // „/” e pagina de prezentare; aplicația de telefon (deja intrată) merge direct la chat.
     if (path === "/") {
-      if (/FulgerApp\//.test(request.headers.get("user-agent") ?? "") && (await fulgerAllowed(request))) return go("/chat");
+      // Aplicația de telefon nu arată prezentarea: intră direct în chat sau la logare.
+      if (/FulgerApp\//.test(request.headers.get("user-agent") ?? "")) return to((await fulgerAllowed(request)) ? "/chat" : "/login");
       return serve("/prezentare.html");
     }
     if (path === "/login") {
