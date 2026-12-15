@@ -33,7 +33,7 @@ export type ChogniSetari = {
 
 type Stored = ChogniSetari & { sub?: PushSub | null; profile?: Profile; ultimulApel?: number };
 
-export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
+export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "interval", ora: "08:30", ore: 1, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
 export const TACERE = [0, 120, 600, 3600] as const;
 
@@ -43,7 +43,7 @@ export function cleanSetari(raw: unknown): ChogniSetari {
   const r = (raw ?? {}) as Partial<ChogniSetari>;
   return {
     on: r.on === true,
-    mod: r.mod === "interval" ? "interval" : "ora",
+    mod: r.mod === "ora" ? "ora" : "interval",
     ora: typeof r.ora === "string" && ORA.test(r.ora) ? r.ora : CHOGNI_DEFAULT.ora,
     ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : CHOGNI_DEFAULT.ore,
     tacere: (TACERE as readonly number[]).includes(Number(r.tacere)) ? Number(r.tacere) : CHOGNI_DEFAULT.tacere,
@@ -89,7 +89,8 @@ function cronFor(s: ChogniSetari, now = new Date()): string {
   const ro = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Bucharest" }));
   const h0 = ro.getHours();
   const hours = [...new Set(Array.from({ length: Math.ceil(24 / s.ore) }, (_, k) => (h0 + k * s.ore) % 24))].sort((a, b) => a - b);
-  return `${ro.getMinutes()} ${s.ore === 1 ? "*" : hours.join(",")} * * *`;
+  // din oră în oră: doar ziua (8–22), noaptea nu are rost să se trezească
+  return `${ro.getMinutes()} ${s.ore === 1 ? "8-22" : hours.join(",")} * * *`;
 }
 
 /** Programează (sau oprește) trezirea în QStash. */
