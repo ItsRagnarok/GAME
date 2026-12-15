@@ -78,28 +78,28 @@ export function Menu(props: {
   onNewConv: (() => void) | null;
   onDelete: (id: ConvItem["id"]) => void;
   busy: boolean;
-  focusLabel: string;
-  status: string;
+  account: string | null;
+  pro: boolean;
+  /** Ex. „pornit · 1 h”; null = oprit. */
+  chogni: string | null;
 }) {
   const box = useRef<HTMLElement>(null);
   const [confirm, setConfirm] = useState<ConvItem["id"] | null>(null);
-  const [confirmOut, setConfirmOut] = useState(false);
   useEscape(props.onClose, box);
-  const item = (key: "chat" | Page, label: string, onClick: () => void, active = false) => (
+  const item = (key: Page, label: string, right?: ReactNode, lime = false) => (
     <button
       key={key}
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={`flex min-h-12 w-full items-center gap-3.5 rounded-[14px] px-3.5 text-left text-[16px] font-medium transition-colors ${
-        active ? "bg-[#1E1E1D] text-[#F4F4F1]" : "text-[#CFCFC8] hover:bg-white/5"
-      }`}
+      onClick={() => props.onOpen(key)}
+      className="flex min-h-[50px] w-full items-center gap-3.5 rounded-[14px] px-2.5 text-left text-[16px] transition-colors hover:bg-white/5"
     >
-      <span className={active ? "text-[#C6FF4A]" : "text-[#A3A39C]"}>
+      <span className={lime ? "text-[#C6FF4A]" : "text-[#A3A39C]"}>
         <Icon d={ICONS[key]} />
       </span>
-      {label}
+      <span className="flex-1">{label}</span>
+      {right}
     </button>
   );
+  const initial = (props.account ?? "F").trim().charAt(0).toUpperCase();
 
   return (
     <div className="absolute inset-0 z-30">
@@ -108,114 +108,103 @@ export function Menu(props: {
         ref={box}
         tabIndex={-1}
         aria-label="Meniu"
-        className="fg-drawer absolute inset-y-0 left-0 flex w-[304px] max-w-[85%] flex-col border-r border-[#222220] bg-[#121211] pt-[max(20px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] outline-none"
+        className="fg-drawer absolute inset-y-0 left-0 flex w-[318px] max-w-[86%] flex-col overflow-y-auto border-r border-[#1F1F1E] bg-[#121211] pt-[max(24px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] outline-none"
       >
-        <div className="flex items-center gap-3 px-5 pb-5">
+        <div className="flex items-center gap-3 px-5 pb-6">
           <div className="grid size-11 place-items-center rounded-[14px] border border-[#2A2A28] bg-[#0E0E0D] text-[#C6FF4A]">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d={BOLT} />
             </svg>
           </div>
-          <div className="min-w-0">
-            <p className="text-[18px] leading-tight font-semibold">Fulger</p>
-            <p className="truncate text-[13px] text-[#A3A39C]">{props.focusLabel}</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[19px] leading-tight font-semibold">Fulger</p>
+            <p className="text-[13px] text-[#8A8A83]">Ce facem azi?</p>
           </div>
+          {props.pro && <span className="rounded-full border border-[#C6FF4A]/40 px-2.5 py-1 text-[12px] font-bold text-[#C6FF4A]">PRO</span>}
         </div>
 
-        <div className="px-4 pb-3">
-          <p className="mb-2 px-1 text-[12px] font-semibold tracking-wide text-[#8C8C85] uppercase">Conversații</p>
-          <ul className="flex flex-col gap-1.5">
-            {props.convs.map((c, i) => (
-              <li key={c.id} className={`rounded-[14px] border ${c.active ? "border-[#C6FF4A]/45 bg-[#1A1A19]" : "border-[#222220]"}`}>
-                {confirm === c.id ? (
-                  <div className="flex flex-col gap-2 p-3">
-                    <p className="text-[14px] leading-snug">Ștergi conversația? Se șterge tot din ea, și din memoria lui.</p>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          setConfirm(null);
-                          props.onDelete(c.id);
-                        }}
-                        className="min-h-11 flex-1 rounded-xl bg-[#FF8A7A] text-[14px] font-semibold text-[#0E0E0D]"
-                      >
-                        Da, șterge
-                      </button>
-                      <button onClick={() => setConfirm(null)} className="min-h-11 flex-1 rounded-xl border border-[#2A2A28] text-[14px] font-medium">
-                        Renunță
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center">
+        <div className="px-3.5 pb-6">
+          <div className="flex items-center justify-between px-1.5 pb-2">
+            <p className="text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Conversații</p>
+            {props.onNewConv && (
+              <button onClick={props.onNewConv} className="-mr-1.5 min-h-9 px-1.5 text-[14px] font-semibold text-[#C6FF4A]">
+                + Nouă
+              </button>
+            )}
+          </div>
+          <ul className="flex flex-col gap-1">
+            {props.convs.map((c, i) =>
+              confirm === c.id ? (
+                <li key={c.id} className="flex flex-col gap-2 rounded-[14px] bg-[#1C1C1B] p-3">
+                  <p className="text-[14px] leading-snug">Ștergi conversația? Se șterge tot din ea, și din memoria lui.</p>
+                  <div className="flex gap-2">
                     <button
-                      onClick={() => (c.active ? props.onClose() : props.onSwitch(c.id))}
-                      disabled={props.busy && !c.active}
-                      aria-current={c.active ? "true" : undefined}
-                      className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 px-3 text-left disabled:opacity-50"
+                      onClick={() => {
+                        setConfirm(null);
+                        props.onDelete(c.id);
+                      }}
+                      className="min-h-11 flex-1 rounded-xl bg-[#FF8A7A] text-[14px] font-semibold text-[#0E0E0D]"
                     >
-                      <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${c.active ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#CFCFC8]"}`}>{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{c.title}</span>
-                      {c.unread && <span aria-label="Mesaj nou" className="size-2.5 shrink-0 rounded-full bg-[#C6FF4A]" />}
+                      Da, șterge
                     </button>
-                    <button
-                      onClick={() => setConfirm(c.id)}
-                      disabled={props.busy}
-                      aria-label={`Șterge conversația ${i + 1}`}
-                      className="grid size-11 shrink-0 place-items-center text-[#8C8C85] hover:text-[#FF8A7A] disabled:opacity-40"
-                    >
-                      <Icon size={19} d={<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />} />
+                    <button onClick={() => setConfirm(null)} className="min-h-11 flex-1 rounded-xl border border-[#2A2A28] text-[14px] font-medium">
+                      Renunță
                     </button>
                   </div>
-                )}
-              </li>
-            ))}
+                </li>
+              ) : (
+                <li key={c.id} className={`group flex items-center rounded-[14px] ${c.active ? "bg-[#1C1C1B]" : ""}`}>
+                  <button
+                    onClick={() => (c.active ? props.onClose() : props.onSwitch(c.id))}
+                    disabled={props.busy && !c.active}
+                    aria-current={c.active ? "true" : undefined}
+                    className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 pl-3 text-left disabled:opacity-50"
+                  >
+                    <span className={`size-2 shrink-0 rounded-full ${c.active ? "bg-[#C6FF4A]" : "bg-[#3A3A37]"}`} />
+                    <span className={`min-w-0 flex-1 truncate text-[15px] ${c.active ? "font-medium text-[#F4F4F1]" : "text-[#A3A39C]"}`}>{c.title}</span>
+                    {c.unread && <span aria-label="Mesaj nou" className="rounded-full bg-[#C6FF4A] px-[7px] text-[11px] leading-[18px] font-semibold text-[#0E0E0D]">nou</span>}
+                  </button>
+                  <button
+                    onClick={() => setConfirm(c.id)}
+                    disabled={props.busy}
+                    aria-label={`Șterge conversația ${i + 1}`}
+                    className="grid size-11 shrink-0 place-items-center text-[#5A5A56] hover:text-[#FF8A7A] disabled:opacity-40"
+                  >
+                    <Icon size={17} d={<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />} />
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
-          {props.onNewConv ? (
-            <button
-              onClick={props.onNewConv}
-              className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D]"
-            >
-              <Icon d={<path d="M12 5v14M5 12h14" />} size={20} />
-              Conversație nouă
-            </button>
-          ) : (
-            props.convs.length >= 2 && <p className="mt-2 px-1 text-[12px] leading-snug text-[#8C8C85]">Poți avea cel mult 2 conversații. Șterge una ca să începi alta.</p>
+          {!props.onNewConv && props.convs.length >= 2 && (
+            <p className="mt-2 px-1.5 text-[12px] leading-snug text-[#6E6E68]">Cel mult 2 conversații. Șterge una ca să începi alta.</p>
           )}
         </div>
 
-        <div className="flex flex-col gap-1 px-3">
-          {item("chat", "Chat", props.onClose, true)}
-          {item("personalizare", "Personalizează", () => props.onOpen("personalizare"))}
-          {item("chogni", "Chogni", () => props.onOpen("chogni"))}
-          {item("nucleu", "Nucleu memorie", () => props.onOpen("nucleu"))}
-          {item("conexiuni", "Conexiuni", () => props.onOpen("conexiuni"))}
-          {item("setari", "Setări", () => props.onOpen("setari"))}
+        <div className="px-3.5">
+          <p className="mb-1 px-1.5 text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Fulger</p>
+          <div className="flex flex-col gap-0.5">
+            {item("chogni", "Chogni", props.chogni ? <span className="text-[12.5px] text-[#C6FF4A]">{props.chogni}</span> : <span className="text-[12.5px] text-[#6E6E68]">oprit</span>, !!props.chogni)}
+            {item("nucleu", "Nucleu memorie")}
+            {item("personalizare", "Stilul tău")}
+            {item("conexiuni", "Conexiuni")}
+          </div>
         </div>
 
-        <div className="mt-auto px-3 pb-4">
-          <button
-            onClick={async () => {
-              if (!confirmOut) return setConfirmOut(true);
-              await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
-              location.replace("/fulger/intra");
-            }}
-            className={`flex min-h-12 w-full items-center gap-3.5 rounded-[14px] px-3.5 text-left text-[16px] font-medium transition-colors hover:bg-white/5 ${
-              confirmOut ? "text-[#FF8A7A]" : "text-[#CFCFC8]"
-            }`}
-          >
-            <span className={confirmOut ? "text-[#FF8A7A]" : "text-[#A3A39C]"}>
-              <Icon d={<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10" />} />
+        <div className="mt-auto px-3.5 pt-6">
+          <button onClick={() => props.onOpen("setari")} className="flex w-full items-center gap-3 rounded-2xl border border-[#1F1F1E] bg-[#171716] p-3 text-left hover:border-[#2A2A28]">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2A3A10] font-bold text-[#C6FF4A]">{initial}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14.5px] font-medium">{props.account ?? "Contul tău"}</span>
+              <span className="text-[12.5px] text-[#8A8A83]">Setări și cont</span>
             </span>
-            {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
+            <span className="text-[#A3A39C]">
+              <Icon size={20} d={ICONS.setari} />
+            </span>
           </button>
+          {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
+          <p className="mt-3 px-1.5 text-[11.5px] text-[#4E4E4A] tabular-nums">Aplicația {FULGER_APP} · Model {FULGER_MODEL}</p>
         </div>
-
-        <p className="flex items-center gap-2 px-5 text-[13px] text-[#8A8A83]">
-          <span className="size-2 rounded-full bg-[#C6FF4A]" aria-hidden />
-          {props.status}
-        </p>
-        {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
-        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Aplicația {FULGER_APP} · Model {FULGER_MODEL}</p>
       </nav>
     </div>
   );
@@ -913,7 +902,7 @@ export function Chogni(props: {
         setNote("Pornit. Se uită acum prima dată…");
         const first = await think(v).catch(() => "");
         setNote(`Pornit, ${when}. ${first}${bell}`.trim());
-      } else setNote(`Salvat. Se trezește ${when}.${bell}`);
+      } else if (bell) setNote(bell.trim());
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Nu am putut salva.");
     } finally {
@@ -934,140 +923,187 @@ export function Chogni(props: {
     }
   }
 
+  // se salvează singur, la o clipă după ultima schimbare
+  useEffect(() => {
+    if (!changed || busy || (cit === "subiect" && !f.subiect.trim())) return;
+    const t = setTimeout(save, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(form), busy, changed]);
+
+  const [open, setOpen] = useState<"" | "cand" | "cit" | "fel" | "tac">("");
+  const next = (() => {
+    const now = new Date();
+    if (form.mod === "ora") {
+      const [h, m] = form.ora.split(":").map(Number);
+      const today = now.getHours() * 60 + now.getMinutes() < h * 60 + m;
+      return `${today ? "azi" : "mâine"}, ${form.ora}`;
+    }
+    if (form.ore !== 1) return `peste cel mult ${form.ore} ore`;
+    const h = now.getHours() + 1;
+    return h >= 8 && h <= 22 ? `${String(h).padStart(2, "0")}:00` : "mâine, 08:00";
+  })();
+  const citLabel = cit === "subiect" ? f.subiect.trim() || "un subiect" : cit === "conv" && two ? props.convs.find((c) => c.id === (f.conv || activeConv))?.title || "o conversație" : "tot ce ați vorbit";
+  const row = (key: typeof open, title: string, value: string, body: ReactNode) => (
+    <div>
+      <button onClick={() => setOpen(open === key ? "" : key)} aria-expanded={open === key} className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left">
+        <span className="flex-1 text-[15.5px]">{title}</span>
+        <span className="max-w-[45%] truncate text-[14px] text-[#A3A39C]">{value}</span>
+        <span className={`text-[#6E6E68] transition-transform ${open === key ? "rotate-90" : ""}`}>
+          <Icon size={18} d={<path d="M9 5l7 7-7 7" />} />
+        </span>
+      </button>
+      {open === key && <div className="px-4 pb-4">{body}</div>}
+    </div>
+  );
+  const chip = (on: boolean, label: string, onClick: () => void) => (
+    <button
+      key={label}
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={`min-h-10 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#1C1C1B] text-[#CFCFC8]"}`}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <PageShell
       title="Chogni"
       onBack={props.onBack}
       footer={
-        <div className="flex flex-col gap-2 border-t border-[#222220] px-[18px] pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
+        <div className="flex flex-col gap-2 px-[18px] pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">
           {(note || err) && (
             <p role="status" className={`text-center text-[13px] leading-snug ${err ? "text-[#FF8A7A]" : "text-[#C6FF4A]"}`}>
               {err || note}
             </p>
           )}
-          <div className="flex gap-2">
+          {f.on && (
             <button
               onClick={tryNow}
               disabled={!!busy}
-              className="min-h-[50px] flex-1 rounded-2xl border border-[#2A2A28] text-[15px] font-semibold text-[#F4F4F1] disabled:text-[#8A8A83]"
+              className="min-h-[52px] rounded-2xl border border-[#2A2A28] bg-[#171716] text-[15px] font-semibold text-[#F4F4F1] disabled:text-[#8A8A83]"
             >
               {busy === "try" ? "Se gândește…" : "Încearcă acum"}
             </button>
-            <button
-              onClick={save}
-              disabled={!!busy || !changed || (cit === "subiect" && !f.subiect.trim())}
-              className="min-h-[50px] flex-1 rounded-2xl bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
-            >
-              {busy === "save" ? "Salvez…" : changed ? "Salvează" : "Salvat"}
-            </button>
-          </div>
+          )}
         </div>
       }
     >
-      <div className="flex min-w-0 flex-col gap-7">
-        <div className="flex items-center gap-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{f.on ? "Pornit" : "Oprit"}</p>
-            <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
-              {f.on
-                ? `Se trezește ${when} și îți scrie singur.`
-                : "Fulger nu-ți scrie și nu te sună niciodată singur. Îți răspunde doar când îi scrii tu."}
-            </p>
+      <div className="flex min-w-0 flex-col gap-6">
+        <div
+          className="relative overflow-hidden rounded-[24px] border border-[#23231F] p-5"
+          style={{ background: f.on ? "radial-gradient(120% 90% at 100% 0%, rgba(198,255,74,.20), rgba(198,255,74,0) 60%), #151514" : "#151514" }}
+        >
+          <div className="flex items-start gap-3.5">
+            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${f.on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#8A8A83]"}`}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <path d={BOLT} />
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[22px] leading-tight font-semibold">{f.on ? "E treaz" : "Doarme"}</p>
+              <p className="mt-1 text-[13.5px] leading-snug text-[#A3A39C]">
+                {f.on ? "Îți scrie singur când are ceva util de spus." : "Nu-ți scrie și nu te sună singur. Îți răspunde doar când îi scrii tu."}
+              </p>
+            </div>
+            <Toggle on={f.on} onChange={() => set({ on: !f.on })} label="Chogni pornit" />
           </div>
-          <Toggle on={f.on} onChange={() => set({ on: !f.on })} label="Chogni pornit" />
+          {f.on && (
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl bg-black/30 p-3.5">
+                <p className="text-[12px] text-[#8A8A83]">Următoarea</p>
+                <p className="mt-0.5 text-[16px] font-semibold tabular-nums">{next}</p>
+              </div>
+              <div className="rounded-2xl bg-black/30 p-3.5">
+                <p className="text-[12px] text-[#8A8A83]">Ritmul</p>
+                <p className="mt-0.5 text-[16px] font-semibold">{form.mod === "ora" ? "o dată pe zi" : `la ${form.ore} ${form.ore === 1 ? "oră" : "ore"}`}</p>
+              </div>
+            </div>
+          )}
         </div>
 
         {f.on && (
-          <>
-            <section className="min-w-0">
-              <Label title="Când se trezește" hint={f.mod === "ora" ? "O dată pe zi, la ora pe care o alegi (ora României)." : "Din câte în câte ore. Pornește de acum."} />
-              <Segment label="Când se trezește" list={MOD} value={f.mod} onPick={(id) => set({ mod: id as ChogniForm["mod"] })} />
-              {f.mod === "ora" ? (
-                <input
-                  type="time"
-                  value={f.ora}
-                  onChange={(e) => e.target.value && set({ ora: e.target.value })}
-                  aria-label="Ora"
-                  className="mt-3 block min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
-                />
-              ) : (
-                <div role="radiogroup" aria-label="La câte ore" className="mt-3 grid grid-cols-4 gap-2">
-                  {ORE.map((h) => {
-                    const on = f.ore === h;
-                    return (
-                      <button
-                        key={h}
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => set({ ore: h })}
-                        className={`min-h-11 rounded-xl border text-sm font-medium ${on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#171716] text-[#F4F4F1]"}`}
-                      >
-                        {h === 1 ? "1 oră" : `${h} ore`}
-                      </button>
-                    );
-                  })}
+          <div>
+            <p className="mb-2 px-1 text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Cum lucrează</p>
+            <div className="divide-y divide-[#222220] overflow-hidden rounded-[20px] border border-[#1F1F1E] bg-[#151514]">
+              {row(
+                "cand",
+                "Se trezește",
+                form.mod === "ora" ? `la ${form.ora}` : `la ${form.ore} ${form.ore === 1 ? "oră" : "ore"}`,
+                <div className="flex flex-col gap-3">
+                  <div role="radiogroup" aria-label="Când se trezește" className="flex flex-wrap gap-2">
+                    {ORE.filter((h) => h <= 8).map((h) => chip(f.mod === "interval" && f.ore === h, h === 1 ? "1 oră" : `${h} ore`, () => set({ mod: "interval", ore: h })))}
+                    {chip(f.mod === "ora", "La o oră fixă", () => set({ mod: "ora" }))}
+                  </div>
+                  {f.mod === "ora" && (
+                    <input
+                      type="time"
+                      value={f.ora}
+                      onChange={(e) => e.target.value && set({ ora: e.target.value })}
+                      aria-label="Ora"
+                      className="block min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
+                    />
+                  )}
+                  <p className="text-[12.5px] leading-snug text-[#8A8A83]">{f.mod === "ora" ? "O dată pe zi, la ora României." : "Noaptea (22–8) doarme."}</p>
+                </div>,
+              )}
+              {row(
+                "cit",
+                "Citește",
+                citLabel,
+                <div className="flex flex-col gap-3">
+                  <div role="radiogroup" aria-label="Ce citește" className="flex flex-wrap gap-2">
+                    {chip(cit === "tot", "Tot", () => setCit("tot"))}
+                    {chip(cit === "subiect", "Un subiect", () => setCit("subiect"))}
+                    {two && chip(cit === "conv", "O conversație", () => setCit("conv"))}
+                  </div>
+                  {cit === "subiect" && (
+                    <input
+                      value={f.subiect}
+                      onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
+                      placeholder="ex: sala, banii, mutarea"
+                      aria-label="Subiectul"
+                      className="block min-h-12 w-full min-w-0 rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
+                    />
+                  )}
+                  {cit === "conv" && two && (
+                    <div role="radiogroup" aria-label="Conversația" className="flex flex-wrap gap-2">
+                      {props.convs.map((c) => chip((f.conv || activeConv) === c.id, c.title, () => set({ conv: c.id })))}
+                    </div>
+                  )}
+                </div>,
+              )}
+              {row(
+                "fel",
+                "Vine cu",
+                FEL.find((x) => x.id === f.fel)?.label ?? "",
+                <div role="radiogroup" aria-label="Cu ce vine" className="flex flex-wrap gap-2">
+                  {FEL.map((x) => chip(f.fel === x.id, x.label, () => set({ fel: x.id })))}
+                </div>,
+              )}
+              {row(
+                "tac",
+                "Când taci",
+                f.tacere ? `după ${TACERE.find((x) => x.id === String(f.tacere))?.label}` : "nu scrie",
+                <div className="flex flex-col gap-3">
+                  <div role="radiogroup" aria-label="Când taci" className="flex flex-wrap gap-2">
+                    {TACERE.map((x) => chip(String(f.tacere) === x.id, x.label, () => set({ tacere: Number(x.id) })))}
+                  </div>
+                  <p className="text-[12.5px] leading-snug text-[#8A8A83]">Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie.</p>
+                </div>,
+              )}
+              <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px]">Te poate suna</p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#8A8A83]">Doar când chiar contează, între 9 și 21, cel mult o dată pe zi.</p>
                 </div>
-              )}
-            </section>
-
-            <section className="min-w-0">
-              <Label title="Ce citește" hint={cit === "tot" ? "Tot ce ați vorbit. De regulă pornește de la ce ați discutat ultima dată." : cit === "subiect" ? "Doar ce ține de subiectul ăsta." : "Doar conversația aleasă. Îți scrie tot acolo."} />
-              <Segment
-                label="Ce citește"
-                list={two ? [{ id: "tot", label: "Tot" }, { id: "subiect", label: "Un subiect" }, { id: "conv", label: "O conversație" }] : [{ id: "tot", label: "Tot" }, { id: "subiect", label: "Un subiect" }]}
-                value={cit}
-                onPick={(id) => setCit(id as Citeste)}
-              />
-              {cit === "subiect" && (
-                <input
-                  value={f.subiect}
-                  onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
-                  placeholder="ex: sala, banii, mutarea"
-                  aria-label="Subiectul"
-                  className="mt-3 block min-h-12 w-full min-w-0 rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
-                />
-              )}
-              {cit === "conv" && two && (
-                <div role="radiogroup" aria-label="Conversația" className="mt-3 flex flex-col gap-2">
-                  {props.convs.map((c, i) => {
-                    const on = (f.conv || activeConv) === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => set({ conv: c.id })}
-                        className={`flex min-h-12 min-w-0 items-center gap-3 rounded-2xl border px-3.5 text-left ${on ? "border-[#C6FF4A] bg-[#C6FF4A]/10" : "border-[#2A2A28] bg-[#171716]"}`}
-                      >
-                        <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#CFCFC8]"}`}>{i + 1}</span>
-                        <span className="min-w-0 flex-1 truncate text-[15px]">{c.title}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            <section className="min-w-0">
-              <Label title="Cu ce vine" hint="Idei noi (și din trecut, dacă merită), întrebări despre ce-ai rezolvat, sau amândouă." />
-              <Segment label="Cu ce vine" list={FEL} value={f.fel} onPick={(id) => set({ fel: id })} />
-            </section>
-
-            <section className="min-w-0">
-              <Label title="Și când taci" hint={f.tacere ? "Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie." : "Nu-ți scrie când taci, doar la orele de mai sus."} />
-              <Segment label="Și când taci" list={TACERE} value={String(f.tacere)} onPick={(id) => set({ tacere: Number(id) })} />
-            </section>
-
-            <div className="flex items-center gap-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">Te poate suna el</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
-                  Doar când chiar are ceva de spus, între 9 și 21, cel mult o dată pe zi. Niciodată noaptea și niciodată cât ești în aplicație.
-                </p>
+                <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna" />
               </div>
-              <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna el" />
             </div>
-          </>
+            <p className="mt-3 px-1 text-[12.5px] text-[#6E6E68]">{busy === "save" ? "Se salvează…" : "Se salvează singur."}</p>
+          </div>
         )}
       </div>
     </PageShell>

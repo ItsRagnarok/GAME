@@ -21,9 +21,11 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [plan, setPlan] = useState<Plan>("pro");
+  const [dinApp, setDinApp] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    setDinApp(q.has("alege"));
     if (q.get("anulat")) setMsg("Plata a fost anulată. Poți încerca oricând.");
     if (q.get("eroare")) setMsg("Nu am putut confirma plata. Dacă ți s-au luat banii, scrie-ne și rezolvăm.");
   }, []);
@@ -125,15 +127,21 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
         </button>
         <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări. Plata e prin Stripe; noi nu vedem cardul.</p>
 
-        <button
-          onClick={async () => {
-            await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
-            location.replace("/");
-          }}
-          className="min-h-11 text-sm text-[#8A8A83] hover:text-[#CFCFC8]"
-        >
-          Ieși din cont
-        </button>
+        {dinApp ? (
+          <a href="/chat" className="grid min-h-11 place-items-center text-sm text-[#8A8A83] hover:text-[#CFCFC8]">
+            Înapoi la chat
+          </a>
+        ) : (
+          <button
+            onClick={async () => {
+              await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+              location.replace("/");
+            }}
+            className="min-h-11 text-sm text-[#8A8A83] hover:text-[#CFCFC8]"
+          >
+            Ieși din cont
+          </button>
+        )}
       </main>
     </div>
   );
