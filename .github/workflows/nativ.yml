@@ -6,13 +6,8 @@ name: Aplicația nativă
 
 on:
   workflow_dispatch:
-  # Doar de pe ramura principală și doar când se schimbă aplicația (nu la fiecare update de site),
-  # ca telefonul să ceară update numai când chiar e o aplicație nouă.
-  push:
-    branches: [claude/frostpunk-style-game-ahzt5r]
-    paths:
-      - "nativ/**"
-      - ".github/workflows/nativ.yml"
+  # Oprită pe moment: aplicația nativă intră doar cu codul vechi, care nu mai merge.
+  # Pornește din nou (push) după ce primește logarea cu email și parolă.
 
 permissions:
   contents: write
