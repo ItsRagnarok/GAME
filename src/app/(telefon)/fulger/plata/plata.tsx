@@ -30,6 +30,29 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
     if (q.get("eroare")) setMsg("Nu am putut confirma plata. Dacă ți s-au luat banii, scrie-ne și rezolvăm.");
   }, []);
 
+  // Dacă primește acces între timp (plată sau acces cadou din admin), intră singur în chat.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("alege")) return;
+    let stop = false;
+    const check = () => {
+      if (document.hidden) return;
+      fetch("/api/plata/acces", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.ok && !stop) location.replace("/chat");
+        })
+        .catch(() => {});
+    };
+    check();
+    const t = setInterval(check, 8000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stop = true;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
   async function pay() {
     setBusy(true);
     setMsg("");
