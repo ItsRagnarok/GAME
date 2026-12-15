@@ -215,7 +215,7 @@ export function Menu(props: {
           {props.status}
         </p>
         {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
-        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Aplicația v{process.env.NEXT_PUBLIC_FULGER_VER} · model {FULGER_MODEL}</p>
+        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Model {FULGER_MODEL}</p>
       </nav>
     </div>
   );
