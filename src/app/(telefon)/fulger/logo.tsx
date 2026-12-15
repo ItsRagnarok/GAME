@@ -113,7 +113,13 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
 
       // trăsnetul care lovește, de două ori
       const T1 = 0.25, T2 = 0.55;
-      if (!strike) strike = bolt(W + 20, cy - H * (0.2 + rnd() * 0.15), cx + 2, cy - 4, Math.max(150, W * 0.4), 8, true);
+      if (!strike) {
+        // de fiecare dată altfel: din dreapta, din stânga sau de sus
+        const din = rnd();
+        const y = cy - H * (0.2 + rnd() * 0.15);
+        const [x0, y0] = din < 0.35 ? [W + 20, y] : din < 0.7 ? [-20, y] : [cx + (rnd() - 0.5) * W * 0.7, -20];
+        strike = bolt(x0, y0, cx + 2, cy - 4, Math.max(150, W * 0.4), 8, true);
+      }
       const show = (start: number, grow: number, hold: number, fade: number): [number, number] => {
         if (el < start) return [0, 0];
         const g = Math.min(1, (el - start) / grow);
