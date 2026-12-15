@@ -84,6 +84,12 @@ const ASSETS = {
       </div>`],
 };
 
+// Aceleași imagini cu prețurile de după 1 februarie (35 lei și 125 lei), pentru prețurile noi din Stripe.
+for (const [nume, vechi, nou] of [["stripe-produs", "25 lei", "35 lei"], ["story", "25 lei", "35 lei"], ["stripe-produs-pro", "75 lei", "125 lei"], ["story-pro", "75 lei", "125 lei"]]) {
+  const [w, h, body] = ASSETS[nume];
+  ASSETS[`${nume}-${parseInt(nou)}`] = [w, h, body.split(vechi).join(nou)];
+}
+
 (async () => {
   const out = process.argv[2];
   fs.mkdirSync(out, { recursive: true });
