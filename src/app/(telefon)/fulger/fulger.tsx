@@ -23,6 +23,8 @@ type Msg = {
   total?: number;
   /** Un apel vocal: în chat apare ca o cartelă; „content” ține ce v-ați spus, ca să-și amintească. */
   call?: CallResult;
+  /** Nota dată de om răspunsului (👍 = 1, 👎 = -1). */
+  nota?: 1 | -1;
 };
 
 type State = {
@@ -1050,6 +1052,43 @@ export function Fulger() {
     }
   }
 
+  /** Acordul pentru îmbunătățirea Fulger: null = neîntrebat; „cere” ține nota care așteaptă răspunsul. */
+  const [acordAntrenare, setAcordAntrenare] = useState<boolean | null | undefined>(undefined);
+  const [cereAcord, setCereAcord] = useState<{ i: number; nota: 1 | -1 } | null>(null);
+  useEffect(() => {
+    fetch("/api/fulger/antrenare")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setAcordAntrenare(d ? d.acord : null))
+      .catch(() => setAcordAntrenare(null));
+  }, []);
+
+  function trimiteNota(i: number, nota: 1 | -1) {
+    const m = state.messages[i];
+    if (!m || m.role !== "assistant") return;
+    const before = state.messages.slice(0, i).filter((x) => !x.call && !x.error && x.content);
+    const intrebare = [...before].reverse().find((x) => x.role === "user")?.content ?? "";
+    setState((x) => ({ ...x, messages: x.messages.map((y, k) => (k === i ? { ...y, nota: y.nota === nota ? undefined : nota } : y)) }));
+    if (m.nota === nota) return; // a doua apăsare doar o scoate
+    void fetch("/api/fulger/antrenare", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })) }),
+    }).catch(() => {});
+  }
+
+  function noteaza(i: number, nota: 1 | -1) {
+    if (acordAntrenare === null) return setCereAcord({ i, nota });
+    trimiteNota(i, nota);
+  }
+
+  async function alegeAcord(da: boolean) {
+    const c = cereAcord;
+    setCereAcord(null);
+    setAcordAntrenare(da);
+    await fetch("/api/fulger/antrenare", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: da }) }).catch(() => {});
+    if (c) trimiteNota(c.i, c.nota);
+  }
+
   function retry(index: number) {
     const msgs = stateRef.current.messages;
     const user = msgs[index - 1];
@@ -1206,8 +1245,14 @@ export function Fulger() {
                       </button>
                     )}
                     {lastOfGroup && !m.error && (
-                      <span className="mx-1.5 mt-1 mb-1.5 text-[11px] text-[#8A8A83]">
+                      <span className="mx-1.5 mt-1 mb-1.5 flex items-center gap-1 text-[11px] text-[#8A8A83]">
                         {mine && next ? `Văzut ${clock(m.at)}` : clock(m.at)}
+                        {!mine && !(streaming && i === msgs.length - 1) && (
+                          <>
+                            <Nota sus on={m.nota === 1} onClick={() => noteaza(i, 1)} />
+                            <Nota on={m.nota === -1} onClick={() => noteaza(i, -1)} />
+                          </>
+                        )}
                       </span>
                     )}
                   </div>
@@ -1390,6 +1435,7 @@ export function Fulger() {
         )}
         {page === "conexiuni" && <Connections onBack={closePage} />}
         {page === "nucleu" && <Nucleu onBack={closePage} invata={profile.invata !== false} />}
+        {cereAcord && <AcordAntrenare onAlege={alegeAcord} onClose={() => setCereAcord(null)} />}
         {sheet && (
           <Settings
             onClose={closePage}
@@ -1870,6 +1916,8 @@ function Settings(props: {
         )}
 
 
+        <AntrenareRow />
+
         <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
           <div className="min-w-0 flex-1">
             <p className="font-medium">Cont</p>
@@ -2010,6 +2058,78 @@ function Billing() {
       >
         {busy ? "…" : "Vezi"}
       </button>
+    </div>
+  );
+}
+
+
+/** Butonul 👍 / 👎 de sub un răspuns. */
+function Nota({ sus, on, onClick }: { sus?: boolean; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={sus ? "Răspuns bun" : "Răspuns slab"}
+      aria-pressed={on}
+      className={`-my-2 grid size-8 place-items-center rounded-full ${on ? "text-[#C6FF4A]" : "text-[#6E6E68] hover:text-[#CFCFC8]"}`}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={sus ? undefined : { transform: "rotate(180deg)" }}>
+        <path d="M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z" />
+      </svg>
+    </button>
+  );
+}
+
+/** Prima dată când dă o notă: îl întrebăm dacă vrea să ajute la îmbunătățirea Fulger. */
+function AcordAntrenare({ onAlege, onClose }: { onAlege: (da: boolean) => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <button aria-label="Închide" onClick={onClose} className="absolute inset-0 bg-black/55" />
+      <section role="dialog" aria-modal="true" aria-labelledby="fg-acord" className="fg-up relative w-full max-w-[480px] rounded-t-[28px] border-t border-[#2A2A28] bg-[#141413] px-5 pt-6 pb-[max(20px,env(safe-area-inset-bottom))]">
+        <h2 id="fg-acord" className="text-xl font-semibold">Ne ajuți să-l facem mai bun?</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-[#CFCFC8]">
+          Când dai o notă, păstrăm mesajul tău și răspunsul lui Fulger, ca să învețe ce merge și ce nu. Fără numele sau contul tău. Mailurile, telefoanele și alte numere le scoatem înainte.
+        </p>
+        <p className="mt-2 text-[13px] leading-snug text-[#8A8A83]">Poți opri oricând din Setări.</p>
+        <div className="mt-5 flex flex-col gap-2">
+          <button onClick={() => onAlege(true)} className="min-h-12 rounded-full bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D]">
+            Da, ajut
+          </button>
+          <button onClick={() => onAlege(false)} className="min-h-12 rounded-full border border-[#2A2A28] text-[15px] font-medium text-[#F4F4F1]">
+            Doar nota, fără mesaje
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** În Setări: pornește sau oprește ajutorul la îmbunătățirea Fulger. */
+function AntrenareRow() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    fetch("/api/fulger/antrenare")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setOn(!!d?.acord))
+      .catch(() => {});
+  }, []);
+  if (on === null) return null;
+  return (
+    <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+      <div className="flex-1">
+        <p className="font-medium">Ajută la îmbunătățirea Fulger</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
+          {on ? "Mesajele la care dai notă se păstrează anonim, ca Fulger să învețe din ele." : "Se păstrează doar notele, fără mesaje."}
+        </p>
+      </div>
+      <Switch
+        on={on}
+        label="Ajută la îmbunătățirea Fulger"
+        onChange={() => {
+          const v = !on;
+          setOn(v);
+          void fetch("/api/fulger/antrenare", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: v }) }).catch(() => {});
+        }}
+      />
     </div>
   );
 }
