@@ -277,7 +277,8 @@ NU ține minte nimic despre ce face: fără firme, proiecte, produse, clienți, 
 Ce ții minte deja:
 ${existing.length ? existing.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}
 
-Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „adauga” și pe cea veche, copiată exact, la „scoate”.]`;
+Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „adauga” și pe cea veche, copiată exact, la „scoate”.
+Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de ținut minte despre felul lui: cât de lung scrie, dacă pune diacritice, ce ton are, ce expresii folosește, cât de repede vrea răspunsul. Adaugă 1–3 lucruri de felul ăsta, chiar dacă par mici; lasă gol doar dacă tot ce ai prins e deja în memorie.]`;
   const recent = history.slice(-16);
   while (recent.length && recent[0].role !== "user") recent.shift();
   const res = await anthropic().beta.messages.parse({
@@ -348,4 +349,47 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus), nu face r
     suna: !!opts.poateSuna && d.suna,
     motiv_apel: d.motiv_apel.trim().slice(0, 160),
   };
+}
+
+// ── Nucleul de memorie: ce știe din conversații și ce ține de ce. Doar pentru desen, nu intră în instrucțiuni. ──
+
+const NucleuOut = z.object({
+  amintiri: z
+    .array(
+      z.object({
+        conv: z.enum(["main", "a2"]).describe("Din ce conversație vine."),
+        titlu: z.string().describe("Ce ține minte, o propoziție scurtă (sub 60 de caractere), la persoana a treia („Caută o cască de oraș.”)."),
+        mesaj: z.number().describe("Numărul mesajului [#n] din care a aflat asta."),
+      }),
+    )
+    .describe("Lucrurile concrete din conversații: ce caută, ce plănuiește, ce preferă. Cel mult 30, cele mai importante."),
+  legaturi: z
+    .array(z.object({ a: z.string(), b: z.string() }))
+    .describe("Perechi de etichete (p0, p1… pentru felul lui, c0, c1… pentru amintirile de mai sus, în ordinea lor) care țin logic una de alta. Doar legături reale, cel mult 40."),
+});
+
+export type NucleuMsg = { n: number; conv: "main" | "a2"; role: "user" | "assistant"; content: string };
+
+export async function mapMemory(msgs: NucleuMsg[], felul: string[]) {
+  const text = msgs
+    .map((m) => `[#${m.n}] (${m.conv === "main" ? "conversația 1" : "conversația 2"}) ${m.role === "user" ? "Omul" : "Fulger"}: ${m.content.replace(/\s+/g, " ").slice(0, 500)}`)
+    .join("\n");
+  const note = `Mai jos sunt cele două conversații ale omului cu Fulger și ce a prins Fulger despre felul lui de a fi. Fă harta memoriei: scoate lucrurile concrete pe care Fulger le știe din conversații și leagă tot ce ține logic de ce (o amintire din conversație cu una din felul lui, sau două amintiri între ele). Fără parole, coduri, date de card sau detalii despre sănătate.
+
+Felul lui:
+${felul.length ? felul.map((f, i) => `p${i}: ${f}`).join("\n") : "(nimic încă)"}
+
+Conversațiile:
+${text || "(goale)"}`;
+  const res = await anthropic().beta.messages.parse({
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    model: MODEL,
+    max_tokens: 6000,
+    output_config: { effort: "low", format: betaZodOutputFormat(NucleuOut) },
+    messages: [{ role: "user", content: note }],
+  });
+  const d = res.parsed_output;
+  if (res.stop_reason === "refusal" || !d) return null;
+  return d;
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
+import { Nucleu } from "./nucleu";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
@@ -83,7 +84,7 @@ function titleOf(messages: Msg[]) {
 const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PROFILE_KEY = "fulger-profil-v1";
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
-const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni" };
+const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
 const MAX_UNANSWERED = 6;
 const ERROR_MARK = "\u0000";
@@ -190,7 +191,9 @@ export function Fulger() {
   // Ținem chatul exact peste partea vizibilă: îl măsurăm și îl corectăm până se potrivește.
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
+    // Doar pe iPhone/iPad: pe Android pagina se micșorează singură cu tastatura (resizes-content).
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!vv || !ios) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const fit = () => {
       const el = appRef.current;
@@ -1370,6 +1373,7 @@ export function Fulger() {
           />
         )}
         {page === "conexiuni" && <Connections onBack={closePage} />}
+        {page === "nucleu" && <Nucleu onBack={closePage} invata={profile.invata !== false} />}
         {sheet && (
           <Settings
             onClose={closePage}

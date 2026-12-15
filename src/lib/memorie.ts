@@ -37,6 +37,8 @@ export const cleanConv = (v: unknown): Conv => (v === "a2" ? "a2" : "main");
 export async function deleteConv(account: string, conv: Conv): Promise<number> {
   if (!memoryOn()) return 0;
   await q("DELETE FROM messages WHERE account = ? AND conv = ?", [account, conv]);
+  // Nucleul de memorie se reface fără ea (stilul rămâne).
+  await q("DELETE FROM settings WHERE account = ? AND key = 'nucleu'", [account]).catch(() => {});
   return markWiped(account, conv);
 }
 
