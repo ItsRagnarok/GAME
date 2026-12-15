@@ -89,7 +89,7 @@ const PROFILE_KEY = "fulger-profil-v1";
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
-const MAX_UNANSWERED = 6;
+const MAX_UNANSWERED = 1;
 const ERROR_MARK = "\u0000";
 const TITLE = "Fulger";
 const INBOX = "fulger-inbox";
@@ -148,7 +148,7 @@ function applyDecision(x: State, d: Decision, at: number): State {
     unanswered,
     nextCheckAt: stop ? null : at + d.revino_peste_minute * 60_000,
     note: stop
-      ? `Ți-a scris de ${MAX_UNANSWERED} ori fără răspuns, așa că așteaptă să revii tu.`
+      ? "Ți-a scris o dată cât ai tăcut. Acum așteaptă să revii tu."
       : d.scrie
         ? `Ți-a scris pentru că: ${d.motiv}`
         : `A decis să mai aștepte: ${d.motiv}`,
@@ -1244,7 +1244,7 @@ export function Fulger() {
                         Reîncearcă
                       </button>
                     )}
-                    {lastOfGroup && !m.error && (
+                    {(lastOfGroup || m.nudge) && !m.error && (
                       <span className="mx-1.5 mt-1 mb-1.5 flex items-center gap-1 text-[11px] text-[#8A8A83]">
                         {mine && next ? `Văzut ${clock(m.at)}` : clock(m.at)}
                         {!mine && !(streaming && i === msgs.length - 1) && (

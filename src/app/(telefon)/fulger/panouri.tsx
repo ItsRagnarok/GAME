@@ -670,15 +670,15 @@ export type ChogniForm = {
   suna: boolean;
 };
 
-export const CHOGNI_UI_DEFAULT: ChogniForm = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
+export const CHOGNI_UI_DEFAULT: ChogniForm = { on: false, mod: "interval", ora: "08:30", ore: 1, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 
 export function cleanChogniForm(d: unknown): ChogniForm {
   const r = (d ?? {}) as Partial<ChogniForm>;
   return {
     on: r.on === true,
-    mod: r.mod === "interval" ? "interval" : "ora",
+    mod: r.mod === "ora" ? "ora" : "interval",
     ora: typeof r.ora === "string" && /^\d\d:\d\d$/.test(r.ora) ? r.ora : "08:30",
-    ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : 4,
+    ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : 1,
     tacere: [0, 120, 600, 3600].includes(Number(r.tacere)) ? Number(r.tacere) : 600,
     subiect: typeof r.subiect === "string" ? r.subiect : "",
     conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",

@@ -8,7 +8,8 @@ import type { Profile } from "./fulger-profil";
 // La trezire, Fulger decide dacă îți scrie; dacă da, primești o notificare push pe telefon.
 // Nu e nevoie de bază de date: tot ce trebuie știut călătorește în mesajul programat.
 
-export const MAX_UNANSWERED = 6;
+/** Când taci: îți scrie o singură dată, apoi așteaptă să revii tu (ideile vin prin Chogni). */
+export const MAX_UNANSWERED = 1;
 const LABEL = "fulger-trezire";
 
 /** Fiecare cont are trezirile lui (ca să le anulăm doar pe ale lui). „eu” păstrează eticheta veche. */
