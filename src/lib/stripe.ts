@@ -1,10 +1,10 @@
 import "server-only";
 
 // Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
-// Abonamentul: 15 lei pe lună (se poate schimba din FULGER_PRET_BANI, în bani: 1500 = 15 lei).
+// Abonamentul: 25 lei pe lună (se poate schimba din FULGER_PRET_BANI, în bani: 2500 = 25 lei).
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
-export const PRICE_BANI = Number(process.env.FULGER_PRET_BANI) || 1500;
+export const PRICE_BANI = Number(process.env.FULGER_PRET_BANI) || 2500;
 export const priceLabel = () =>
   `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei`;
 
@@ -86,7 +86,7 @@ export async function checkout(
     mode: "subscription",
     client_reference_id: email,
     ...(customer ? { customer } : { customer_email: email }),
-    // Prețul din Stripe (STRIPE_PRICE_ID, ex. price_…), dacă l-ai făcut acolo; altfel 15 lei/lună de aici.
+    // Prețul din Stripe (STRIPE_PRICE_ID, ex. price_…), dacă l-ai făcut acolo; altfel 25 lei/lună de aici.
     line_items: [
       process.env.STRIPE_PRICE_ID?.trim()
         ? { quantity: 1, price: process.env.STRIPE_PRICE_ID.trim() }
