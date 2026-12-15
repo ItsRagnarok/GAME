@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const WHAT = ["Răspunde pe loc, ca un om", "Îl suni și vorbești cu el", "Îți scrie primul când e ceva de spus", "Ține minte ce v-ați spus"];
 
-export function Plata({ email, price, ready }: { email: string | null; price: string; ready: boolean }) {
+export function Plata({ email, price, note, ready }: { email: string | null; price: string; note?: string; ready: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -41,6 +41,7 @@ export function Plata({ email, price, ready }: { email: string | null; price: st
             {price}
             <span className="text-xl font-semibold opacity-70"> / lună</span>
           </p>
+          {note && <p className="relative mt-3 text-[14px] leading-snug font-semibold opacity-75">{note}</p>}
           <ul className="relative mt-5 flex flex-col gap-2 text-[15px] font-medium">
             {WHAT.map((w) => (
               <li key={w} className="flex items-center gap-2.5">

@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { sessionEmail } from "@/lib/auth";
-import { priceLabel, stripeOn } from "@/lib/stripe";
+import { lansareNota, priceLabel, stripeOn } from "@/lib/stripe";
 import { Plata } from "./plata";
 
 export const metadata: Metadata = { title: "Fulger · Plată", robots: { index: false } };
@@ -11,7 +11,7 @@ export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover",
 
 async function Content() {
   await connection();
-  return <Plata email={await sessionEmail(await headers())} price={priceLabel()} ready={stripeOn()} />;
+  return <Plata email={await sessionEmail(await headers())} price={priceLabel()} note={lansareNota()} ready={stripeOn()} />;
 }
 
 export default function PlataPage() {
