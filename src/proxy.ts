@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
     }
     if (path === "/plata") {
       const gate = await fulgerGate(request);
-      if (gate === "ok") return to("/chat");
+      // „?alege=1”: din Setări, cine are doar acces cadou își poate alege abonamentul oricând.
+      if (gate === "ok" && !request.nextUrl.searchParams.has("alege")) return to("/chat");
       if (gate === "login") return to("/login");
       return serve("/fulger/plata");
     }

@@ -305,6 +305,8 @@ export function Fulger() {
   const [account, setAccount] = useState<string | null>(null);
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
+  /** Are doar acces de probă (sau a expirat): poate alege abonamentul din Setări. */
+  const [canBuy, setCanBuy] = useState(false);
   /** E pe Fulger Pro (75 lei). */
   const [pro, setPro] = useState(false);
   /** Prețul Pro de acum și fraza despre lansare (până la 1 februarie). */
@@ -372,6 +374,7 @@ export function Fulger() {
       .then((d) => {
         setAccount(typeof d.email === "string" ? d.email : null);
         setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
+        setCanBuy(!!d.plata && typeof d.email === "string" && !(d.paidUntil > 0) && !d.admin && !d.pro);
         setAdmin(!!d.admin);
         setPro(!!d.pro);
         if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "" });
@@ -1391,8 +1394,9 @@ export function Fulger() {
             onNewConv={convs.length < 2 && !streaming ? newConv : null}
             onDelete={removeConv}
             busy={streaming}
-            focusLabel={FOCUS.find((f) => f.id === profile.focus)?.label ?? "General"}
-            status={chogni.on ? "Chogni pornit · îți scrie și singur" : "Îți răspunde când îi scrii"}
+            account={account}
+            pro={pro}
+            chogni={chogni.on ? (chogni.mod === "ora" ? `pornit · ${chogni.ora}` : `pornit · ${chogni.ore} h`) : null}
           />
         )}
         {page === "personalizare" && (
@@ -1439,22 +1443,6 @@ export function Fulger() {
         {sheet && (
           <Settings
             onClose={closePage}
-            chogniOn={chogni.on}
-            onChogni={() => openPage("chogni")}
-            lastCheck={
-              patience === 0
-                ? null
-                : [
-                    state.note,
-                    state.nextCheckAt
-                      ? `Următoarea verificare: ${state.nextCheckAt <= Date.now() ? "acum" : `la ${new Date(state.nextCheckAt).toLocaleTimeString("ro-RO")}`}.`
-                      : state.messages.length
-                        ? "Nu mai verifică până îi scrii tu."
-                        : "Începe după primul tău mesaj.",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-            }
             notify={notify}
             notifyOn={pushOn}
             onNotify={toggleNotify}
@@ -1462,15 +1450,11 @@ export function Fulger() {
             onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
             billing={billing}
+            canBuy={canBuy}
             pro={pro}
             proPret={proPret}
             onPro={() => setPro(true)}
             admin={admin}
-            canClear={msgs.length > 0 && !streaming}
-            onClear={() => {
-              removeConv(conv);
-              closePage();
-            }}
           />
         )}
       </div>
@@ -1814,11 +1798,37 @@ function Version() {
   );
 }
 
+const ROW = "flex min-h-[58px] items-center gap-3.5 px-4 py-3";
+const GRP = "overflow-hidden rounded-[20px] border border-[#1F1F1E] bg-[#141413] divide-y divide-[#1F1F1E]";
+const SEC = "mb-2 px-1.5 text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase";
+
+function RowIcon({ d, lime }: { d: React.ReactNode; lime?: boolean }) {
+  return (
+    <span className={`grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#1E1E1D] ${lime ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {d}
+      </svg>
+    </span>
+  );
+}
+
+function RowText({ title, sub }: { title: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15.5px] font-medium">{title}</span>
+      {sub && <span className="mt-0.5 block text-[13px] leading-snug text-[#8A8A83]">{sub}</span>}
+    </span>
+  );
+}
+
+const Chev = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-[#4A4A46]">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
 function Settings(props: {
   onClose: () => void;
-  chogniOn: boolean;
-  onChogni: () => void;
-  lastCheck: string | null;
   notify: NotifyKind;
   notifyOn: boolean;
   onNotify: () => void;
@@ -1826,15 +1836,14 @@ function Settings(props: {
   onExact: () => void;
   account: string | null;
   billing: boolean;
+  canBuy: boolean;
   pro: boolean;
   proPret: { pret: string; nota: string };
   onPro: () => void;
   admin?: boolean;
-  canClear: boolean;
-  onClear: () => void;
 }) {
   const { onClose } = props;
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -1845,122 +1854,118 @@ function Settings(props: {
   }, [onClose]);
 
   const notifText = {
-    off: props.notifyOn ? "Îți vin mesajele lui și cu aplicația închisă." : "Află când îți scrie, chiar dacă aplicația e închisă.",
-    denied: "Blocate. Le poți porni din setările telefonului.",
-    install: "Pe iPhone merg doar după ce adaugi aplicația pe ecranul principal.",
+    off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
+    denied: "Blocate. Le pornești din setările telefonului.",
+    install: "Pe iPhone merg după ce adaugi aplicația pe ecranul principal.",
     server: "Încă nu sunt pornite pe server.",
     unsupported: "Telefonul nu permite notificări aici.",
-    update: "Instalează din nou aplicația (versiunea nouă) ca să meargă notificările.",
+    update: "Instalează versiunea nouă a aplicației ca să meargă.",
   }[props.notify];
+  const initial = (props.account ?? "F").trim().charAt(0).toUpperCase();
 
   return (
-    <div className="absolute inset-0 z-20">
-      <button aria-label="Închide setările" onClick={onClose} className="absolute inset-0 bg-black/55" />
-      <section
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="fg-setari"
-        className="fg-sheet absolute inset-x-0 bottom-0 max-h-[90%] overflow-y-auto rounded-t-[28px] border-t border-[#2A2A28] bg-[#171716] px-5 pt-2.5 pb-[max(28px,env(safe-area-inset-bottom))] outline-none"
-      >
-        <div aria-hidden className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-[#3A3A38]" />
-        <div className="flex items-center justify-between">
-          <h2 id="fg-setari" className="text-xl font-semibold">
-            Setări
-          </h2>
-          <button onClick={onClose} aria-label="Închide" className="-mr-2.5 grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
+    <section
+      ref={panel}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="fg-setari"
+      className="fg-page absolute inset-0 z-20 flex flex-col overflow-y-auto bg-[#0E0E0D] outline-none"
+    >
+      <div className="flex items-center gap-1.5 px-3 pt-[max(14px,env(safe-area-inset-top))] pb-2">
+        <button onClick={onClose} aria-label="Înapoi" className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </button>
+        <h2 id="fg-setari" className="text-[20px] font-semibold tracking-tight">
+          Setări
+        </h2>
+      </div>
+
+      <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 px-4 pt-1 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-3.5 px-1.5 pt-1">
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-[#2A3A10] text-[20px] font-bold text-[#C6FF4A]">{initial}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[16px] font-semibold">{props.account ?? "Intrat cu codul de acces"}</span>
+            <span className={`text-[13px] ${props.pro ? "text-[#C6FF4A]" : "text-[#8A8A83]"}`}>
+              {props.pro ? "Fulger Pro · activ" : props.billing ? "Fulger · activ" : props.canBuy ? "Acces de probă" : "Fulger"}
+            </span>
+          </span>
         </div>
 
-        <div className="border-b border-[#242422] py-3.5">
-          <div className="flex items-center gap-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">Mesaje de la el</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
-                {props.chogniOn ? "Chogni e pornit: îți scrie și singur." : "Îți scrie singur doar dacă pornești Chogni."}
-              </p>
-            </div>
-            <button onClick={props.onChogni} className="min-h-11 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
-              Chogni
-            </button>
-          </div>
-          {props.chogniOn && props.lastCheck && <p className="mt-2.5 text-[12px] leading-snug text-[#8A8A83]">{props.lastCheck}</p>}
-        </div>
-
-        <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-          <div className="flex-1">
-            <p className="font-medium">Notificări</p>
-            <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">{notifText}</p>
-          </div>
-          {props.notify === "off" && (
-            <Switch on={props.notifyOn} onChange={props.onNotify} label="Notificări" />
-          )}
-        </div>
-        {props.exactOff && (
-          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-            <div className="flex-1">
-              <p className="font-medium">Să vină la timp</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">Fără asta, Android poate întârzia mesajele lui câteva minute.</p>
-            </div>
-            <button
-              onClick={props.onExact}
-              className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
-            >
-              Permite
-            </button>
+        {(props.billing || props.canBuy || (!props.pro && props.billing)) && (
+          <div className={GRP}>
+            {props.canBuy && (
+              <a href="/plata?alege=1" className={ROW}>
+                <RowIcon lime d={<path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />} />
+                <RowText title="Alege abonamentul" sub="Fulger sau Fulger Pro, ca să rămâi cu el" />
+                <Chev />
+              </a>
+            )}
+            {props.billing && !props.pro && <ProRow pro={false} pret={props.proPret} onPro={props.onPro} />}
+            {props.billing && <Billing />}
           </div>
         )}
 
-
-        <AntrenareRow />
-
-        <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium">Cont</p>
-            <p className="mt-0.5 truncate text-[13px] text-[#A3A39C]">{props.account ?? "Intrat cu codul de acces"}</p>
+        <div>
+          <p className={SEC}>Notificări</p>
+          <div className={GRP}>
+            <div className={ROW}>
+              <RowIcon d={<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />} />
+              <RowText title="Notificări" sub={notifText} />
+              {props.notify === "off" && <Switch on={props.notifyOn} onChange={props.onNotify} label="Notificări" />}
+            </div>
+            {props.exactOff && (
+              <div className={ROW}>
+                <RowIcon d={<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></>} />
+                <RowText title="Să vină la timp" sub="Fără asta, Android le poate întârzia" />
+                <button onClick={props.onExact} className="min-h-10 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+                  Permite
+                </button>
+              </div>
+            )}
           </div>
-          <button
-            onClick={async () => {
-              await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
-              location.replace("/fulger/intra");
-            }}
-            className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A]"
-          >
-            Ieși
-          </button>
+        </div>
+
+        <div>
+          <p className={SEC}>Datele tale</p>
+          <div className={GRP}>
+            <AntrenareRow />
+            <a href="/confidentialitate" className={ROW}>
+              <RowIcon d={<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />} />
+              <RowText title="Confidențialitate și termeni" />
+              <Chev />
+            </a>
+          </div>
         </div>
 
         {props.admin && (
-          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">Panou admin</p>
-              <p className="mt-0.5 text-[13px] text-[#A3A39C]">Conturi, abonamente, cine e activ.</p>
-            </div>
-            <a href="/admin" className="flex min-h-11 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
-              Deschide
+          <div className={GRP}>
+            <a href="/admin" className={ROW}>
+              <RowIcon lime d={<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />} />
+              <RowText title="Panou admin" sub="Doar pentru tine" />
+              <Chev />
             </a>
           </div>
         )}
 
-        {props.billing && <Billing />}
-        {(props.billing || props.pro) && <ProRow pro={props.pro} pret={props.proPret} onPro={props.onPro} />}
+        <button
+          onClick={async () => {
+            if (!confirmOut) return setConfirmOut(true);
+            await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+            location.replace("/login");
+          }}
+          className="min-h-12 text-[15px] font-medium text-[#FF8A7A]"
+        >
+          {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
+        </button>
 
-        {props.canClear && (
-          <button
-            onClick={() => (confirmClear ? props.onClear() : setConfirmClear(true))}
-            className="mt-3 min-h-12 w-full rounded-[14px] border border-[#3A2522] text-[15px] font-medium text-[#FF8A7A]"
-          >
-            {confirmClear ? "Sigur? Atinge din nou ca să ștergi" : "Șterge conversația"}
-          </button>
-        )}
-
-        <Version />
-      </section>
-    </div>
+        <div className="mt-auto">
+          <Version />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -1971,7 +1976,7 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
   const [msg, setMsg] = useState("");
   if (pro)
     return (
-      <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+      <div className={ROW}>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-medium">
             Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
@@ -1981,13 +1986,14 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
       </div>
     );
   return (
-    <div className="border-b border-[#242422] py-3.5">
-      <div className="flex items-center gap-3.5">
+    <div className="px-4 py-3">
+      <div className="flex min-h-[34px] items-center gap-3.5">
+        <RowIcon lime d={<path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />} />
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 font-medium">
+          <p className="flex items-center gap-2 text-[15.5px] font-medium">
             Treci la Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
           </p>
-          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || `Cel mai puternic model, mai deștept la orice. ${pret.pret} pe lună.`}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-[#8A8A83]">{msg || `Mai deștept la orice. ${pret.pret} pe lună.`}</p>
           {!msg && pret.nota && <p className="mt-1 text-[12px] leading-snug font-medium text-[#C6FF4A]">{pret.nota}</p>}
         </div>
         {!ask && (
@@ -2039,12 +2045,7 @@ function Billing() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   return (
-    <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">Abonament</p>
-        <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Plăți, card sau oprire."}</p>
-      </div>
-      <button
+    <button
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -2054,11 +2055,12 @@ function Billing() {
           setMsg(data?.error ?? "Nu s-a deschis. Mai încearcă.");
           setBusy(false);
         }}
-        className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A] disabled:opacity-50"
+        className={`${ROW} w-full text-left disabled:opacity-60`}
       >
-        {busy ? "…" : "Vezi"}
+        <RowIcon d={<><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18" /></>} />
+        <RowText title="Abonament" sub={msg || (busy ? "Se deschide…" : "Plăți, card sau oprire")} />
+        <Chev />
       </button>
-    </div>
   );
 }
 
@@ -2114,13 +2116,9 @@ function AntrenareRow() {
   }, []);
   if (on === null) return null;
   return (
-    <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-      <div className="flex-1">
-        <p className="font-medium">Ajută la îmbunătățirea Fulger</p>
-        <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
-          {on ? "Mesajele la care dai notă se păstrează anonim, ca Fulger să învețe din ele." : "Se păstrează doar notele, fără mesaje."}
-        </p>
-      </div>
+    <div className={ROW}>
+      <RowIcon d={<path d="M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z" />} />
+      <RowText title="Ajută-l să învețe" sub={on ? "Din notele tale, cu mesajul, anonim" : "Se păstrează doar notele, fără mesaje"} />
       <Switch
         on={on}
         label="Ajută la îmbunătățirea Fulger"
