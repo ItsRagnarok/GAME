@@ -64,6 +64,10 @@ async function hmac(data: string): Promise<string> {
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
 }
 
+/** Semnătură pentru linkuri din emailuri (ex. linkul de plată cu reducere). */
+export const signLink = (data: string) => hmac(`link:${data}`).then((h) => h.slice(0, 32));
+export const linkOk = async (data: string, sig: string | null) => !!sig && !!signingSecret() && sig === (await signLink(data));
+
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const unb64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 

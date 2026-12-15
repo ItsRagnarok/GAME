@@ -1,4 +1,8 @@
-import { sessionCookie } from "@/lib/auth";
+import { after } from "next/server";
+import { isOwnerEmail, sessionCookie } from "@/lib/auth";
+import { emailOn, REDUCERE_DUPA_MIN, welcomeEmail } from "@/lib/email";
+import { payLink, pretLei } from "@/lib/plata-link";
+import { originOf, publishLater } from "@/lib/push";
 import { isSecure } from "@/lib/abonament";
 import { accountsOn, cleanEmail, createUser, emailOk } from "@/lib/conturi";
 
@@ -13,6 +17,14 @@ export async function POST(request: Request) {
   try {
     const u = await createUser(email, parola);
     if (!u) return Response.json({ error: "Ai deja cont cu emailul ăsta. Intră cu parola." }, { status: 409 });
+    if (emailOn() && !isOwnerEmail(email) && u.paid_until <= Date.now()) {
+      const origin = originOf(request);
+      after(async () => {
+        await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
+        // la 30 de minute: dacă n-a plătit, primește codul de reducere
+        await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
+      });
+    }
     const cookie = await sessionCookie({ email, paidUntil: u.paid_until, remember: body?.tine !== false }, isSecure(request));
     return Response.json({ ok: true, next: u.paid_until > Date.now() ? "/chat" : "/plata" }, { headers: { "set-cookie": cookie } });
   } catch (err) {

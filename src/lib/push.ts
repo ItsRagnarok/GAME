@@ -87,6 +87,22 @@ export async function scheduleWake(destination: string, plan: WakePlan, delaySec
   return ((await res.json()) as { messageId: string }).messageId;
 }
 
+/** Trimite ceva (prin QStash) spre `destination` peste `delaySec` secunde. */
+export async function publishLater(destination: string, body: unknown, delaySec: number): Promise<void> {
+  if (!process.env.QSTASH_TOKEN) throw new Error("Lipsește QSTASH_TOKEN.");
+  const res = await fetch(`${qstashBase()}/v2/publish/${destination}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${process.env.QSTASH_TOKEN}`,
+      "content-type": "application/json",
+      "Upstash-Delay": `${Math.max(5, Math.round(delaySec))}s`,
+      "Upstash-Retries": "2",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
 /** Anulează toate trezirile programate (ai revenit în aplicație). */
 export async function cancelWakes(account?: string): Promise<void> {
   const res = await fetch(`${qstashBase()}/v2/messages?label=${await labelFor(account)}`, {
