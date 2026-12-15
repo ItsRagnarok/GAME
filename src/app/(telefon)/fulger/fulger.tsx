@@ -213,6 +213,11 @@ export function Fulger() {
       if (pr) setProfile(cleanProfile(JSON.parse(pr)));
     } catch {}
     setLoaded(true);
+    // semn de viață pentru admin (bulina de online): la deschidere și la fiecare minut cât e pe ecran
+    const here = () => document.visibilityState === "visible" && fetch("/api/auth/aici", { method: "POST" }).catch(() => {});
+    here();
+    const beat = setInterval(here, 60_000);
+    document.addEventListener("visibilitychange", here);
     fetch("/api/auth/eu")
       .then((r) => r.json())
       .then((d) => {
@@ -222,6 +227,10 @@ export function Fulger() {
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
       })
       .catch(() => {});
+    return () => {
+      clearInterval(beat);
+      document.removeEventListener("visibilitychange", here);
+    };
   }, []);
 
   // Notificări reale: service worker + abonament push. Serverul îți scrie și cu aplicația închisă.

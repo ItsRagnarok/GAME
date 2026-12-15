@@ -7,16 +7,18 @@ import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
 import { CadouButon } from "./cadou-buton";
 import { StergeButon } from "./sterge-buton";
+import { Reimprospatare } from "./reimprospatare";
 import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
 
-type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number };
+type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; last_seen: number };
 type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
 type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
 
 const zi = (ms: number) => new Date(ms).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric" });
+const ora = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" });
 const cand = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return "acum";
@@ -55,7 +57,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   const [users, activity] = await Promise.all([
-    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until FROM users ORDER BY created_at DESC", [], 6000),
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
   ]);
   const subs = new Map<string, LiveSub | null>();
@@ -75,6 +77,11 @@ async function Content() {
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
     return { u, s, a };
   });
+  // online = a dat semn de viață în ultimele 2 minute; cei online apar primii
+  const ONLINE_MS = 2.5 * 60_000;
+  const isOn = (u: Row) => Date.now() - (u.last_seen || 0) < ONLINE_MS;
+  rows.sort((x, y) => Number(isOn(y.u)) - Number(isOn(x.u)) || (isOn(x.u) ? 0 : (y.u.last_seen || 0) - (x.u.last_seen || 0)));
+  const online = rows.filter((r) => isOn(r.u)).length;
   const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
   const lei = (active * PRICE_BANI) / 100;
 
@@ -95,8 +102,10 @@ async function Content() {
         <h1 className="mt-4 text-3xl font-bold tracking-tight">Admin</h1>
         <p className="mt-1 text-[15px] text-[#A3A39C]">Cine are cont, ce abonament are și dacă e activ. Starea vine direct de la Stripe.</p>
 
-        <section className="mt-6 grid grid-cols-3 gap-3">
+        <Reimprospatare />
+        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
+            { n: String(online), t: "Online acum" },
             { n: String(users.length), t: "Conturi" },
             { n: String(active), t: "Abonamente active" },
             { n: `${lei.toLocaleString("ro-RO")} lei`, t: "Pe lună" },
@@ -114,7 +123,16 @@ async function Content() {
             <article key={u.email} className="rounded-3xl border border-[#222220] bg-[#141413] p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[16px] font-semibold">{u.email}</p>
+                  <p className="flex items-center gap-2 text-[16px] font-semibold">
+                    <span className="relative flex size-2.5 shrink-0" aria-hidden>
+                      {isOn(u) && <span className="absolute inset-0 animate-ping rounded-full bg-[#3DDC84] opacity-70" />}
+                      <span className={`relative size-2.5 rounded-full ${isOn(u) ? "bg-[#3DDC84]" : "bg-[#4A4A46]"}`} />
+                    </span>
+                    <span className="truncate">{u.email}</span>
+                  </p>
+                  <p className={`mt-0.5 text-[13px] font-medium ${isOn(u) ? "text-[#3DDC84]" : "text-[#8C8C85]"}`}>
+                    {isOn(u) ? "Online acum" : u.last_seen ? `Văzut ${cand(u.last_seen)} · ${ora(u.last_seen)}` : "Nevăzut încă"}
+                  </p>
                   <p className="mt-0.5 text-[13px] text-[#A3A39C]">{s.detail}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${TONE[s.tone]}`}>{s.label}</span>
