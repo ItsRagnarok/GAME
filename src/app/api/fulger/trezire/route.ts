@@ -1,6 +1,6 @@
 import { decideNudge } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
-import { memories, memoryText, saveOwn } from "@/lib/memorie";
+import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
 
 export const maxDuration = 60;
@@ -22,13 +22,16 @@ export async function POST(request: Request) {
   if (!isPushSub(plan.sub) || !Array.isArray(plan.history) || !plan.history.length) return new Response("ok");
 
   const now = Date.now();
-  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), plan.profile ? cleanProfile(plan.profile) : undefined, memoryText(await memories(plan.account ?? "eu")));
+  const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
+  const conv = cleanConv(plan.conv);
+  const memory = profile?.invata === false ? "" : memoryText(await memories(plan.account ?? "eu"));
+  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), profile, memory);
   const origin = originOf(request);
 
   let next: WakePlan = { ...plan, wakes: (plan.wakes ?? 0) + 1 };
   if (d.scrie) {
-    const alive = await sendPush(plan.sub, { title: "Fulger", body: d.mesaj, at: now }, origin);
-    await saveOwn(plan.account ?? "eu", d.mesaj).catch((err) => console.error(err));
+    const alive = await sendPush(plan.sub, { title: "Fulger", body: d.mesaj, at: now, conv }, origin);
+    await saveOwn(plan.account ?? "eu", d.mesaj, "nudge", conv).catch((err) => console.error(err));
     if (!alive) return new Response("ok"); // telefonul nu mai primește notificări
     next = { ...next, history: [...plan.history, { role: "assistant", content: d.mesaj }], unanswered: plan.unanswered + 1 };
   }

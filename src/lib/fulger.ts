@@ -299,13 +299,13 @@ export type ChogniFel = "idei" | "intrebari" | "amandoua";
 const ChogniOut = z.object({
   scrie: z.boolean().describe("true dacă ai ceva care chiar merită spus azi; false dacă nu e nimic nou de adus."),
   titlu: z.string().describe("Rândul din notificare: o propoziție scurtă (sub 90 de caractere) care te face să deschizi, fără să fie clickbait."),
-  mesaj: z.string().describe("Mesajul din chat: maxim 3 idei sau întrebări, scurte, fiecare pe rândul ei, în felul tău obișnuit de a vorbi."),
+  mesaj: z.string().describe("Mesajul din chat: maxim 3-4 idei sau întrebări, scurte, fiecare pe rândul ei, în felul tău obișnuit de a vorbi."),
 });
 
 /** Chogni citește conversația (toată sau doar un subiect) și decide ce aduce azi. */
 export async function chogniThink(
   history: FulgerTurn[],
-  opts: { subiect?: string; fel: ChogniFel; now?: Date },
+  opts: { subiect?: string; fel: ChogniFel; now?: Date; cand?: string },
   profile?: Profile,
   memory = "",
 ): Promise<{ scrie: boolean; titlu: string; mesaj: string }> {
@@ -315,9 +315,11 @@ export async function chogniThink(
       : opts.fel === "intrebari"
         ? "Întreabă-l ce s-a întâmplat cu lucrurile rămase deschise: ce a zis că face, ce aștepta, ce trebuia să decidă („ai rezolvat cu…?”)."
         : "Amestecă: o idee nouă sau două și o întrebare despre ce a rămas deschis.";
-  const note = `[Notă de sistem, nu de la om. Ești Chogni, partea lui Fulger care se trezește singură o dată pe zi, la ora aleasă de om. Acum e ${fmtNow(opts.now ?? new Date())}.
-Omul a pornit asta singur: vrea ca o dată pe zi să recitești conversațiile voastre și să vii tu cu ceva bun.
-${opts.subiect ? `Uită-te DOAR la ce ține de subiectul ăsta: „${opts.subiect}”. Ignoră restul conversației.` : "Uită-te la toată conversația, cu accent pe zilele recente."}
+  const note = `[Notă de sistem, nu de la om. Ești Chogni, partea lui Fulger care se trezește singură ${opts.cand ?? "o dată pe zi"}, cum a ales omul. Acum e ${fmtNow(opts.now ?? new Date())}.
+Omul a pornit asta singur: vrea să recitești ce ați vorbit și să vii tu cu ceva bun.
+${opts.subiect ? `Uită-te DOAR la ce ține de subiectul ăsta: „${opts.subiect}”. Ignoră restul.` : "Uită-te la tot ce ați vorbit."}
+De regulă pornești de la ce s-a discutat ultima dată, dar poți readuce și o idee mai veche care merită, dacă acum se leagă de ceva.
+Scrie cum se potrivește: câteva rânduri scurte sau o mică listă, fără titluri și fără formatare grea.
 
 ${fel}
 

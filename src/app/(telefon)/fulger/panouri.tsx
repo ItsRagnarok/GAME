@@ -57,15 +57,22 @@ const ICONS = {
   ),
 };
 
+export type ConvItem = { id: "main" | "a2"; title: string; active: boolean; unread: boolean };
+
 export function Menu(props: {
   onClose: () => void;
   onOpen: (p: Page) => void;
-  onNew: (() => void) | null;
+  convs: ConvItem[];
+  onSwitch: (id: ConvItem["id"]) => void;
+  /** null = nu se mai poate (are deja 2 sau Fulger scrie acum). */
+  onNewConv: (() => void) | null;
+  onDelete: (id: ConvItem["id"]) => void;
+  busy: boolean;
   focusLabel: string;
   status: string;
 }) {
   const box = useRef<HTMLElement>(null);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<ConvItem["id"] | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   useEscape(props.onClose, box);
   const item = (key: "chat" | Page, label: string, onClick: () => void, active = false) => (
@@ -105,23 +112,66 @@ export function Menu(props: {
           </div>
         </div>
 
-        {props.onNew && (
-          <div className="px-4 pb-4">
+        <div className="px-4 pb-3">
+          <p className="mb-2 px-1 text-[12px] font-semibold tracking-wide text-[#8C8C85] uppercase">Conversații</p>
+          <ul className="flex flex-col gap-1.5">
+            {props.convs.map((c, i) => (
+              <li key={c.id} className={`rounded-[14px] border ${c.active ? "border-[#C6FF4A]/45 bg-[#1A1A19]" : "border-[#222220]"}`}>
+                {confirm === c.id ? (
+                  <div className="flex flex-col gap-2 p-3">
+                    <p className="text-[14px] leading-snug">Ștergi conversația? Se șterge tot din ea, și din memoria lui.</p>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => {
+                          setConfirm(null);
+                          props.onDelete(c.id);
+                        }}
+                        className="min-h-11 flex-1 rounded-xl bg-[#FF8A7A] text-[14px] font-semibold text-[#0E0E0D]"
+                      >
+                        Da, șterge
+                      </button>
+                      <button onClick={() => setConfirm(null)} className="min-h-11 flex-1 rounded-xl border border-[#2A2A28] text-[14px] font-medium">
+                        Renunță
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center">
+                    <button
+                      onClick={() => (c.active ? props.onClose() : props.onSwitch(c.id))}
+                      disabled={props.busy && !c.active}
+                      aria-current={c.active ? "true" : undefined}
+                      className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 px-3 text-left disabled:opacity-50"
+                    >
+                      <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${c.active ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#CFCFC8]"}`}>{i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{c.title}</span>
+                      {c.unread && <span aria-label="Mesaj nou" className="size-2.5 shrink-0 rounded-full bg-[#C6FF4A]" />}
+                    </button>
+                    <button
+                      onClick={() => setConfirm(c.id)}
+                      disabled={props.busy}
+                      aria-label={`Șterge conversația ${i + 1}`}
+                      className="grid size-11 shrink-0 place-items-center text-[#8C8C85] hover:text-[#FF8A7A] disabled:opacity-40"
+                    >
+                      <Icon size={19} d={<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />} />
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {props.onNewConv ? (
             <button
-              onClick={() => (confirm ? props.onNew?.() : setConfirm(true))}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D]"
+              onClick={props.onNewConv}
+              className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D]"
             >
-              {confirm ? (
-                "Atinge din nou ca să ștergi chatul"
-              ) : (
-                <>
-                  <Icon d={<path d="M12 5v14M5 12h14" />} size={20} />
-                  Conversație nouă
-                </>
-              )}
+              <Icon d={<path d="M12 5v14M5 12h14" />} size={20} />
+              Conversație nouă
             </button>
-          </div>
-        )}
+          ) : (
+            props.convs.length >= 2 && <p className="mt-2 px-1 text-[12px] leading-snug text-[#8C8C85]">Poți avea cel mult 2 conversații. Șterge una ca să începi alta.</p>
+          )}
+        </div>
 
         <div className="flex flex-col gap-1 px-3">
           {item("chat", "Chat", props.onClose, true)}
@@ -170,7 +220,7 @@ function PageShell(props: { title: string; onBack: () => void; children: ReactNo
       role="dialog"
       aria-modal="true"
       aria-label={props.title}
-      className="fg-page absolute inset-0 z-30 flex flex-col bg-[#0E0E0D] outline-none"
+      className="fg-page absolute inset-0 z-30 flex flex-col overflow-hidden bg-[#0E0E0D] outline-none"
     >
       <header className="flex items-center gap-2 border-b border-[#222220] pt-[max(12px,env(safe-area-inset-top))] pr-3 pb-3 pl-2">
         <button onClick={props.onBack} aria-label="Înapoi" className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
@@ -178,7 +228,7 @@ function PageShell(props: { title: string; onBack: () => void; children: ReactNo
         </button>
         <h2 className="text-xl font-semibold">{props.title}</h2>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px] pt-5 pb-6">{props.children}</div>
+      <div className="min-h-0 w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-5 pb-6">{props.children}</div>
       {props.footer}
     </section>
   );
@@ -219,6 +269,59 @@ function Segment<T extends { id: string; label: string }>(props: { list: readonl
   );
 }
 
+/** Comutator simplu (pornit/oprit). */
+function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? "bg-[#C6FF4A]" : "bg-[#3A3A38]"}`}
+    >
+      <span className={`absolute top-[3px] size-[26px] rounded-full transition-[left] duration-200 ${on ? "left-[23px] bg-[#0E0E0D]" : "left-[3px] bg-[#CFCFC8]"}`} />
+    </button>
+  );
+}
+
+/** Ce a prins Fulger din felul tău de a vorbi, cu buton de „uită tot”. */
+function Learned() {
+  const [list, setList] = useState<string[] | null>(null);
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    fetch("/api/fulger/stil")
+      .then((r) => (r.ok ? r.json() : { list: [] }))
+      .then((d) => setList(Array.isArray(d.list) ? d.list : []))
+      .catch(() => setList([]));
+  }, []);
+  if (!list) return null;
+  if (!list.length) return <p className="mt-3 text-[13px] text-[#8C8C85]">Încă n-a prins nimic. Vorbiți puțin și începe să sune ca tine.</p>;
+  return (
+    <div className="mt-3 rounded-2xl border border-[#222220] bg-[#0E0E0D] p-3.5">
+      <p className="mb-2 text-[13px] font-semibold text-[#CFCFC8]">Ce a prins până acum</p>
+      <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-[#A3A39C]">
+        {list.slice(0, 8).map((t) => (
+          <li key={t} className="flex gap-2">
+            <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[#C6FF4A]" />
+            <span className="min-w-0 break-words">{t}</span>
+          </li>
+        ))}
+      </ul>
+      <button
+        onClick={async () => {
+          if (!sure) return setSure(true);
+          const r = await fetch("/api/fulger/stil", { method: "DELETE" }).catch(() => null);
+          if (r?.ok) setList([]);
+          setSure(false);
+        }}
+        className="mt-2 min-h-11 text-[13px] font-medium text-[#FF8A7A]"
+      >
+        {sure ? "Sigur? Atinge din nou" : "Uită tot ce a învățat"}
+      </button>
+    </div>
+  );
+}
+
 export function Personalize(props: { profile: Profile; onSave: (p: Profile) => void; onBack: () => void }) {
   const [p, setP] = useState(props.profile);
   const set = (patch: Partial<Profile>) => setP((x) => ({ ...x, ...patch }));
@@ -242,6 +345,20 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
       }
     >
       <div className="flex flex-col gap-7">
+        <section className="rounded-[18px] border border-[#C6FF4A]/30 bg-[#141413] p-4">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold">Învață cum vorbești</p>
+              <p className="mt-1 text-[13px] leading-snug text-[#A3A39C]">
+                Fulger se personalizează singur după cum vorbești cu el: preia tonul tău, cuvintele tale, cât de scurt scrii și felul în care
+                reacționezi. Cu cât vorbiți mai mult, cu atât sună mai mult ca tine.
+              </p>
+            </div>
+            <Toggle on={p.invata !== false} onChange={() => set({ invata: p.invata === false })} label="Învață cum vorbești" />
+          </div>
+          {p.invata !== false ? <Learned /> : <p className="mt-3 text-[13px] text-[#8C8C85]">Oprit: nu mai învață și nu folosește ce a prins.</p>}
+        </section>
+
         <section>
           <Label id="fg-focus" title="Pe ce e specializat" hint={focus.hint} />
           <div role="radiogroup" aria-labelledby="fg-focus" className="flex flex-wrap gap-2">
@@ -320,7 +437,7 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
 }
 
 type Status = { chatgpt: boolean; calendar: boolean; notion: boolean; calendarEmail: string | null };
-type Key = "claude" | keyof Omit<Status, "calendarEmail">;
+type Key = "claude" | "gmail" | keyof Omit<Status, "calendarEmail">;
 
 const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
   {
@@ -337,6 +454,17 @@ const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
       <>
         <circle cx="12" cy="12" r="8" />
         <path d="M8.5 12h7M12 8.5v7" />
+      </>
+    ),
+  },
+  {
+    key: "gmail",
+    name: "Gmail",
+    text: "Îți citește mailurile și scrie răspunsuri.",
+    icon: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+        <path d="M3.5 6.5 12 13l8.5-6.5" />
       </>
     ),
   },
@@ -378,9 +506,12 @@ export function Connections(props: { onBack: () => void }) {
       <p className="mb-5 text-[14px] leading-snug text-[#A3A39C]">
         Aplicațiile pe care Fulger le folosește singur când îi ceri ceva.
       </p>
+      <p className="mb-5 rounded-2xl border border-[#3A2A10] bg-[#1A140A] px-3.5 py-3 text-[13px] leading-snug text-[#FFB547]">
+        Gmail, Calendar și Notion nu funcționează încă. Le legăm în curând și le pornești de aici cu un singur buton.
+      </p>
       <ul className="flex flex-col gap-2.5">
         {SERVICES.map((s) => {
-          const on = s.key === "claude" || !!st?.[s.key];
+          const on = s.key === "claude" || (s.key !== "gmail" && !!st?.[s.key]);
           return (
             <li key={s.key} className="rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
               <div className="flex items-center gap-3.5">
@@ -388,14 +519,17 @@ export function Connections(props: { onBack: () => void }) {
                   <Icon d={s.icon} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{s.name}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+                    {s.name}
+                    {!on && <span className="rounded-full bg-[#3A2A10] px-2 py-0.5 text-[11px] font-semibold text-[#FFB547]">Urmează</span>}
+                  </p>
                   <p className="text-[13px] leading-snug text-[#A3A39C]">{s.text}</p>
                 </div>
                 {on ? (
                   <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
                 ) : (
                   // deocamdată nu face nimic: conectarea pentru fiecare om vine mai târziu
-                  <button type="button" className="min-h-11 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#F4F4F1] hover:border-[#C6FF4A]">
+                  <button type="button" disabled className="min-h-11 shrink-0 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#6E6E68]">
                     Conectează
                   </button>
                 )}
@@ -414,54 +548,146 @@ const FEL = [
   { id: "amandoua", label: "Amândouă" },
 ] as const;
 
-type ChogniForm = { on: boolean; ora: string; subiect: string; fel: string };
+const MOD = [
+  { id: "ora", label: "La o oră" },
+  { id: "interval", label: "Din când în când" },
+] as const;
 
-/** Chogni: se trezește singur în fiecare zi, la ora aleasă, recitește conversația și vine cu idei sau întrebări. */
-export function Chogni(props: { onBack: () => void; getSub: () => Promise<unknown>; profile: Profile; onMessage: (text: string) => void }) {
-  const [saved, setSaved] = useState<ChogniForm | null>(null);
-  const [f, setF] = useState<ChogniForm>({ on: false, ora: "08:30", subiect: "", fel: "amandoua" });
-  const [tot, setTot] = useState(true);
+const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
+
+const TACERE = [
+  { id: "0", label: "Nu" },
+  { id: "120", label: "2 min" },
+  { id: "600", label: "10 min" },
+  { id: "3600", label: "1 oră" },
+] as const;
+
+export type ChogniForm = {
+  on: boolean;
+  mod: "ora" | "interval";
+  ora: string;
+  ore: number;
+  /** Îți scrie și când taci: după câte secunde (0 = nu). */
+  tacere: number;
+  subiect: string;
+  conv: "" | "main" | "a2";
+  scrieIn: "main" | "a2";
+  fel: string;
+};
+
+export const CHOGNI_UI_DEFAULT: ChogniForm = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua" };
+
+export function cleanChogniForm(d: unknown): ChogniForm {
+  const r = (d ?? {}) as Partial<ChogniForm>;
+  return {
+    on: r.on === true,
+    mod: r.mod === "interval" ? "interval" : "ora",
+    ora: typeof r.ora === "string" && /^\d\d:\d\d$/.test(r.ora) ? r.ora : "08:30",
+    ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : 4,
+    tacere: [0, 120, 600, 3600].includes(Number(r.tacere)) ? Number(r.tacere) : 600,
+    subiect: typeof r.subiect === "string" ? r.subiect : "",
+    conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
+    scrieIn: r.scrieIn === "a2" ? "a2" : "main",
+    fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
+  };
+}
+
+type Citeste = "tot" | "subiect" | "conv";
+
+/**
+ * Chogni: comutatorul mare pentru tot ce-ți scrie Fulger singur.
+ * Se trezește la o oră sau din câte în câte ore, citește tot, un subiect sau o conversație, și vine cu idei sau întrebări.
+ */
+export function Chogni(props: {
+  onBack: () => void;
+  getSub: () => Promise<unknown>;
+  profile: Profile;
+  /** Conversațiile existente (cel mult 2) și cea deschisă acum. */
+  convs: ConvItem[];
+  value: ChogniForm;
+  onSaved: (f: ChogniForm) => void;
+  onMessage: (text: string, conv: "main" | "a2") => void;
+}) {
+  const [saved, setSaved] = useState<ChogniForm>(props.value);
+  const [f, setF] = useState<ChogniForm>(props.value);
+  const [cit, setCit] = useState<Citeste>(props.value.conv && props.convs.length > 1 ? "conv" : props.value.subiect ? "subiect" : "tot");
   const [busy, setBusy] = useState<"" | "save" | "try">("");
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const set = (patch: Partial<ChogniForm>) => setF((x) => ({ ...x, ...patch }));
+  const two = props.convs.length > 1;
+  const activeConv = props.convs.find((c) => c.active)?.id ?? "main";
 
   useEffect(() => {
     fetch("/api/fulger/chogni")
       .then((r) => (r.ok ? r.json() : r.json().then((d) => Promise.reject(d?.error))))
       .then((d) => {
-        const v = { on: !!d.on, ora: d.ora || "08:30", subiect: d.subiect || "", fel: d.fel || "amandoua" };
+        const v = cleanChogniForm(d);
+        if (v.conv && !props.convs.some((c) => c.id === v.conv)) v.conv = "";
         setF(v);
         setSaved(v);
-        setTot(!v.subiect);
+        setCit(v.conv && props.convs.length > 1 ? "conv" : v.subiect ? "subiect" : "tot");
       })
       .catch((e) => setErr(typeof e === "string" ? e : "Nu am putut încărca setările."));
+    // doar la deschidere
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const form = { ...f, subiect: tot ? "" : f.subiect.trim() };
-  const changed = !saved || JSON.stringify(form) !== JSON.stringify(saved);
+  const pickedConv = cit === "conv" && two ? f.conv || activeConv : "";
+  const form: ChogniForm = {
+    ...f,
+    subiect: cit === "subiect" ? f.subiect.trim() : "",
+    conv: pickedConv,
+    scrieIn: pickedConv || (f.conv === "" ? f.scrieIn : activeConv),
+  };
+  const changed = JSON.stringify(form) !== JSON.stringify(saved);
+  const when = form.mod === "interval" ? `din ${form.ore} în ${form.ore} ${form.ore === 1 ? "oră" : "ore"}` : `zilnic la ${form.ora}`;
+
+  async function think(v: ChogniForm) {
+    const r = await fetch("/api/fulger/chogni/acum", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(v),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d?.error || "Nu a mers acum.");
+    if (d.scrie && d.mesaj) {
+      props.onMessage(d.mesaj, d.conv === "a2" ? "a2" : "main");
+      return "Ți-a scris în chat.";
+    }
+    return d.motiv === "gol" ? "Încă nu aveți o conversație. Vorbește puțin cu Fulger întâi." : "Acum n-a găsit nimic nou de spus.";
+  }
 
   async function save() {
     setBusy("save");
     setErr("");
     setNote("");
+    const v = { ...form, scrieIn: form.conv || activeConv };
+    const starting = v.on && (!saved.on || v.mod !== saved.mod || v.ora !== saved.ora || v.ore !== saved.ore);
     try {
-      const sub = form.on ? await props.getSub().catch(() => null) : null;
+      const sub = v.on ? await props.getSub().catch(() => null) : null;
       const r = await fetch("/api/fulger/chogni", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, sub, profile: props.profile }),
+        body: JSON.stringify({ ...v, sub, profile: props.profile }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d?.error || "Nu am putut salva.");
-      setSaved(form);
-      setNote(
-        !form.on
-          ? "Chogni e oprit."
-          : d.notificari
-            ? `Gata. Mâine la ${form.ora} se trezește și îți scrie.`
-            : `Gata. Se trezește la ${form.ora}. Pornește notificările din Setări ca să afli când îți scrie.`,
-      );
+      setSaved(v);
+      setF(v);
+      props.onSaved(v);
+      if (!v.on) {
+        setNote("Chogni e oprit. Fulger nu-ți mai scrie singur.");
+        return;
+      }
+      const bell = d.notificari ? "" : " Pornește notificările din Setări ca să afli când îți scrie.";
+      // pornește de acum: prima privire o face pe loc, nu de mâine
+      if (starting) {
+        setBusy("try");
+        setNote("Pornit. Se uită acum prima dată…");
+        const first = await think(v).catch(() => "");
+        setNote(`Pornit, ${when}. ${first}${bell}`.trim());
+      } else setNote(`Salvat. Se trezește ${when}.${bell}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Nu am putut salva.");
     } finally {
@@ -474,17 +700,7 @@ export function Chogni(props: { onBack: () => void; getSub: () => Promise<unknow
     setErr("");
     setNote("");
     try {
-      const r = await fetch("/api/fulger/chogni/acum", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d?.error || "Nu a mers acum.");
-      if (d.scrie && d.mesaj) {
-        props.onMessage(d.mesaj);
-        setNote("Ți-a scris în chat.");
-      } else setNote(d.motiv === "gol" ? "Încă nu aveți o conversație. Vorbește puțin cu Fulger întâi." : "Acum n-a găsit nimic nou de spus.");
+      setNote(await think({ ...form, scrieIn: form.conv || activeConv }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Nu a mers acum.");
     } finally {
@@ -499,21 +715,21 @@ export function Chogni(props: { onBack: () => void; getSub: () => Promise<unknow
       footer={
         <div className="flex flex-col gap-2 border-t border-[#222220] px-[18px] pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
           {(note || err) && (
-            <p role="status" className={`text-center text-[13px] ${err ? "text-[#FF8A7A]" : "text-[#C6FF4A]"}`}>
+            <p role="status" className={`text-center text-[13px] leading-snug ${err ? "text-[#FF8A7A]" : "text-[#C6FF4A]"}`}>
               {err || note}
             </p>
           )}
           <div className="flex gap-2">
             <button
               onClick={tryNow}
-              disabled={!!busy || !saved}
+              disabled={!!busy}
               className="min-h-[50px] flex-1 rounded-2xl border border-[#2A2A28] text-[15px] font-semibold text-[#F4F4F1] disabled:text-[#8A8A83]"
             >
               {busy === "try" ? "Se gândește…" : "Încearcă acum"}
             </button>
             <button
               onClick={save}
-              disabled={!!busy || !changed || (!tot && !f.subiect.trim())}
+              disabled={!!busy || !changed || (cit === "subiect" && !f.subiect.trim())}
               className="min-h-[50px] flex-1 rounded-2xl bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
             >
               {busy === "save" ? "Salvez…" : changed ? "Salvează" : "Salvat"}
@@ -522,62 +738,101 @@ export function Chogni(props: { onBack: () => void; getSub: () => Promise<unknow
         </div>
       }
     >
-      <div className="flex flex-col gap-7">
-        <p className="text-[14px] leading-snug text-[#A3A39C]">
-          Se trezește singur în fiecare zi, citește ce ați vorbit și vine cu idei sau te întreabă ce-ai rezolvat.
-        </p>
+      <div className="flex min-w-0 flex-col gap-7">
+        <div className="flex items-center gap-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{f.on ? "Pornit" : "Oprit"}</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
+              {f.on
+                ? `Se trezește ${when} și îți scrie singur.`
+                : "Fulger nu-ți scrie și nu te sună niciodată singur. Îți răspunde doar când îi scrii tu."}
+            </p>
+          </div>
+          <Toggle on={f.on} onChange={() => set({ on: !f.on })} label="Chogni pornit" />
+        </div>
 
-        <button
-          role="switch"
-          aria-checked={f.on}
-          onClick={() => set({ on: !f.on })}
-          className="flex min-h-14 items-center justify-between rounded-[18px] border border-[#222220] bg-[#141413] px-4 text-left"
-        >
-          <span>
-            <span className="block font-semibold">{f.on ? "Pornit" : "Oprit"}</span>
-            <span className="block text-[13px] text-[#A3A39C]">{f.on ? `În fiecare zi la ${f.ora}` : "Nu se trezește singur"}</span>
-          </span>
-          <span className={`relative h-7 w-12 rounded-full transition-colors ${f.on ? "bg-[#C6FF4A]" : "bg-[#2A2A28]"}`}>
-            <span className={`absolute top-1 size-5 rounded-full bg-[#0E0E0D] transition-all ${f.on ? "left-6" : "left-1 bg-[#8A8A83]"}`} />
-          </span>
-        </button>
+        {f.on && (
+          <>
+            <section className="min-w-0">
+              <Label title="Când se trezește" hint={f.mod === "ora" ? "O dată pe zi, la ora pe care o alegi (ora României)." : "Din câte în câte ore. Pornește de acum."} />
+              <Segment label="Când se trezește" list={MOD} value={f.mod} onPick={(id) => set({ mod: id as ChogniForm["mod"] })} />
+              {f.mod === "ora" ? (
+                <input
+                  type="time"
+                  value={f.ora}
+                  onChange={(e) => e.target.value && set({ ora: e.target.value })}
+                  aria-label="Ora"
+                  className="mt-3 block min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
+                />
+              ) : (
+                <div role="radiogroup" aria-label="La câte ore" className="mt-3 grid grid-cols-4 gap-2">
+                  {ORE.map((h) => {
+                    const on = f.ore === h;
+                    return (
+                      <button
+                        key={h}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => set({ ore: h })}
+                        className={`min-h-11 rounded-xl border text-sm font-medium ${on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#171716] text-[#F4F4F1]"}`}
+                      >
+                        {h === 1 ? "1 oră" : `${h} ore`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-        <label className="block">
-          <Label title="La ce oră" hint="Ora României." />
-          <input
-            type="time"
-            value={f.ora}
-            onChange={(e) => e.target.value && set({ ora: e.target.value })}
-            className="min-h-12 w-full rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
-          />
-        </label>
+            <section className="min-w-0">
+              <Label title="Ce citește" hint={cit === "tot" ? "Tot ce ați vorbit. De regulă pornește de la ce ați discutat ultima dată." : cit === "subiect" ? "Doar ce ține de subiectul ăsta." : "Doar conversația aleasă. Îți scrie tot acolo."} />
+              <Segment
+                label="Ce citește"
+                list={two ? [{ id: "tot", label: "Tot" }, { id: "subiect", label: "Un subiect" }, { id: "conv", label: "O conversație" }] : [{ id: "tot", label: "Tot" }, { id: "subiect", label: "Un subiect" }]}
+                value={cit}
+                onPick={(id) => setCit(id as Citeste)}
+              />
+              {cit === "subiect" && (
+                <input
+                  value={f.subiect}
+                  onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
+                  placeholder="ex: sala, banii, mutarea"
+                  aria-label="Subiectul"
+                  className="mt-3 block min-h-12 w-full min-w-0 rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
+                />
+              )}
+              {cit === "conv" && two && (
+                <div role="radiogroup" aria-label="Conversația" className="mt-3 flex flex-col gap-2">
+                  {props.convs.map((c, i) => {
+                    const on = (f.conv || activeConv) === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => set({ conv: c.id })}
+                        className={`flex min-h-12 min-w-0 items-center gap-3 rounded-2xl border px-3.5 text-left ${on ? "border-[#C6FF4A] bg-[#C6FF4A]/10" : "border-[#2A2A28] bg-[#171716]"}`}
+                      >
+                        <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#CFCFC8]"}`}>{i + 1}</span>
+                        <span className="min-w-0 flex-1 truncate text-[15px]">{c.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-        <section>
-          <Label title="Ce citește" hint={tot ? "Toată conversația." : "Doar ce ține de subiectul ăsta."} />
-          <Segment
-            label="Ce citește"
-            list={[
-              { id: "tot", label: "Tot" },
-              { id: "unul", label: "Un subiect" },
-            ]}
-            value={tot ? "tot" : "unul"}
-            onPick={(id) => setTot(id === "tot")}
-          />
-          {!tot && (
-            <input
-              value={f.subiect}
-              onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
-              placeholder="ex: sala, banii, mutarea"
-              aria-label="Subiectul"
-              className="mt-3 min-h-12 w-full rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
-            />
-          )}
-        </section>
+            <section className="min-w-0">
+              <Label title="Cu ce vine" hint="Idei noi (și din trecut, dacă merită), întrebări despre ce-ai rezolvat, sau amândouă." />
+              <Segment label="Cu ce vine" list={FEL} value={f.fel} onPick={(id) => set({ fel: id })} />
+            </section>
 
-        <section>
-          <Label title="Cu ce vine" hint="Idei noi, întrebări despre ce-ai rezolvat, sau amândouă." />
-          <Segment label="Cu ce vine" list={FEL} value={f.fel} onPick={(id) => set({ fel: id })} />
-        </section>
+            <section className="min-w-0">
+              <Label title="Și când taci" hint={f.tacere ? "Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie." : "Nu-ți scrie când taci, doar la orele de mai sus."} />
+              <Segment label="Și când taci" list={TACERE} value={String(f.tacere)} onPick={(id) => set({ tacere: Number(id) })} />
+            </section>
+          </>
+        )}
       </div>
     </PageShell>
   );

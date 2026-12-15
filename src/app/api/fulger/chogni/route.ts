@@ -9,7 +9,9 @@ export async function GET(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   if (!memoryOn()) return Response.json({ error: "Chogni are nevoie de baza de date." }, { status: 503 });
   const s = await loadChogni(await accountOf(request.headers));
-  return Response.json({ on: s.on, ora: s.ora, subiect: s.subiect, fel: s.fel, notificari: !!s.sub });
+  const { sub, profile, ...setari } = s;
+  void profile;
+  return Response.json({ ...setari, notificari: !!sub });
 }
 
 /** Salvezi setările: le ținem minte și programăm trezirea zilnică. */

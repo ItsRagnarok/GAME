@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
-import { Chogni, Connections, Menu, Personalize, type Page } from "./panouri";
+import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 
@@ -36,7 +36,27 @@ type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_min
 
 const EMPTY: State = { messages: [], nextCheckAt: null, unanswered: 0, note: null };
 const STATE_KEY = "fulger-v1";
-const SETTINGS_KEY = "fulger-settings-v1";
+/** Cel mult două conversații: „main” (prima, în cheia veche) și „a2”. */
+type ConvId = "main" | "a2";
+const CONVS_KEY = "fulger-convs-v1";
+const CHOGNI_KEY = "fulger-chogni-v1";
+const INBOX_SINCE_KEY = "fulger-inbox-since";
+const stateKey = (c: ConvId) => (c === "main" ? STATE_KEY : `${STATE_KEY}:${c}`);
+function readState(c: ConvId): State {
+  try {
+    const s = localStorage.getItem(stateKey(c));
+    return s ? { ...EMPTY, ...JSON.parse(s) } : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+/** Titlul din meniu: începutul primului tău mesaj. */
+function titleOf(messages: Msg[]) {
+  const first = messages.find((m) => m.role === "user" && !m.call)?.content.trim();
+  return first ? (first.length > 38 ? `${first.slice(0, 38)}…` : first) : "Conversație nouă";
+}
+/** Fără diacritice și mari/mici, ca să găsească „mancare” și în „mâncare”. */
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PROFILE_KEY = "fulger-profil-v1";
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni" };
@@ -100,13 +120,7 @@ function applyDecision(x: State, d: Decision, at: number): State {
 }
 const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.messages.at(-1)?.at ?? 0}:${s.nextCheckAt}`;
 
-const PATIENCE = [
-  [30, "30 s", "30 de secunde"],
-  [120, "2 min", "2 minute"],
-  [600, "10 min", "10 minute"],
-  [3600, "1 oră", "o oră"],
-  [0, "Niciodată", ""],
-] as const;
+
 
 
 const LIME = "#C6FF4A";
@@ -125,7 +139,20 @@ type Vars = CSSProperties & Record<`--${string}`, string>;
 export function Fulger() {
   const [state, setState] = useState<State>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [patience, setPatience] = useState(120);
+  /** Chogni: fără el nu-ți scrie niciodată singur; „tacere” = după cât timp de liniște. */
+  const [chogni, setChogni] = useState<ChogniForm>(CHOGNI_UI_DEFAULT);
+  const patience = chogni.on ? chogni.tacere : 0;
+  const [convs, setConvs] = useState<ConvId[]>(["main"]);
+  const [conv, setConv] = useState<ConvId>("main");
+  const convRef = useRef(conv);
+  convRef.current = conv;
+  const convsRef = useRef(convs);
+  convsRef.current = convs;
+  /** Conversația cealaltă are un mesaj nou de la el. */
+  const [unread, setUnread] = useState<ConvId | null>(null);
+  const [searching, setSearching] = useState(false);
+  /** Mesajul găsit prin căutare, scos în evidență câteva secunde. */
+  const [flash, setFlash] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -202,17 +229,29 @@ export function Fulger() {
   // Încarcă conversația și setările din telefon.
   useEffect(() => {
     try {
-      const s = localStorage.getItem(STATE_KEY);
-      if (s) setState({ ...EMPTY, ...JSON.parse(s) });
-      const p = localStorage.getItem(SETTINGS_KEY);
-      if (p) {
-        const v = JSON.parse(p);
-        if (typeof v.patience === "number") setPatience(v.patience);
-      }
+      const cv = JSON.parse(localStorage.getItem(CONVS_KEY) || "null");
+      const list: ConvId[] = Array.isArray(cv?.list) ? cv.list.filter((x: unknown) => x === "main" || x === "a2") : [];
+      const all: ConvId[] = list.length ? list : ["main"];
+      const act: ConvId = all.includes(cv?.active) ? cv.active : all[0];
+      convRef.current = act;
+      setConvs(all);
+      setConv(act);
+      setState(readState(act));
+      const ch = localStorage.getItem(CHOGNI_KEY);
+      if (ch) setChogni(cleanChogniForm(JSON.parse(ch)));
       const pr = localStorage.getItem(PROFILE_KEY);
       if (pr) setProfile(cleanProfile(JSON.parse(pr)));
     } catch {}
     setLoaded(true);
+    fetch("/api/fulger/chogni")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const v = cleanChogniForm(d);
+        setChogni(v);
+        localStorage.setItem(CHOGNI_KEY, JSON.stringify(v));
+      })
+      .catch(() => {});
     // semn de viață pentru admin (bulina de online): la deschidere și la fiecare minut cât e pe ecran
     const here = () => document.visibilityState === "visible" && fetch("/api/auth/aici", { method: "POST" }).catch(() => {});
     here();
@@ -235,26 +274,44 @@ export function Fulger() {
 
   // Notificări reale: service worker + abonament push. Serverul îți scrie și cu aplicația închisă.
   const pullInbox = useCallback(async () => {
-    if (typeof caches === "undefined") return;
     try {
-      const got: Msg[] = [];
-      const cache = await caches.open(INBOX);
-      for (const k of await cache.keys()) {
-        const r = await cache.match(k);
-        const m = r ? await r.json().catch(() => null) : null;
-        if (m && typeof m.content === "string" && m.content) got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true });
-        await cache.delete(k);
+      const got: (Msg & { conv: ConvId })[] = [];
+      const add = (m: { content?: unknown; at?: unknown; conv?: unknown } | null) => {
+        if (m && typeof m.content === "string" && m.content)
+          got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true, conv: m.conv === "a2" ? "a2" : "main" });
+      };
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open(INBOX);
+        for (const k of await cache.keys()) {
+          const r = await cache.match(k);
+          add(r ? await r.json().catch(() => null) : null);
+          await cache.delete(k);
+        }
       }
       // ce a scris serverul cât ai lipsit (Chogni, mesaje singur), chiar dacă notificarea s-a pierdut
-      const since = Math.max(0, ...stateRef.current.messages.map((m) => m.at)) || Date.now() - 864e5;
+      const since = Number(localStorage.getItem(INBOX_SINCE_KEY)) || Math.max(0, ...stateRef.current.messages.map((m) => m.at)) || Date.now() - 864e5;
       const srv = await fetch(`/api/fulger/inbox?since=${since}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-      for (const m of srv?.msgs ?? []) if (typeof m?.content === "string" && m.content) got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true });
-      if (!got.length) return;
+      if (srv) localStorage.setItem(INBOX_SINCE_KEY, String(Date.now() - 60_000));
+      for (const m of srv?.msgs ?? []) add(m);
+      // ce e pentru cealaltă conversație intră direct acolo, cu bulină în meniu
+      for (const c of convsRef.current) {
+        if (c === convRef.current) continue;
+        const theirs = got.filter((g) => g.conv === c);
+        if (!theirs.length) continue;
+        const st = readState(c);
+        const seen = new Set(st.messages.slice(-60).map((m) => m.content));
+        const fresh = theirs.filter((g) => !seen.has(g.content) && (seen.add(g.content), true)).map(({ conv: _c, ...m }) => (void _c, m));
+        if (!fresh.length) continue;
+        localStorage.setItem(stateKey(c), JSON.stringify({ ...st, messages: [...st.messages, ...fresh].sort((a, b) => a.at - b.at) }));
+        setUnread(c);
+      }
+      const mine = got.filter((g) => g.conv === convRef.current).map(({ conv: _c, ...m }) => (void _c, m));
+      if (!mine.length) return;
       setState((x) => {
         const seen = new Set(x.messages.slice(-60).map((m) => m.content));
-        const fresh = got.filter((g) => !seen.has(g.content) && (seen.add(g.content), true));
+        const fresh = mine.filter((g) => !seen.has(g.content) && (seen.add(g.content), true));
         if (!fresh.length) return x;
         const unanswered = Math.min(MAX_UNANSWERED, x.unanswered + fresh.length);
         return {
@@ -394,6 +451,7 @@ export function Fulger() {
         lastUserAt: lastUser?.at ?? Date.now(),
         unanswered: s.unanswered,
         profile: profileRef.current,
+        conv: convRef.current,
         delaySec: Math.max(5, (s.nextCheckAt! - Date.now()) / 1000),
       });
     while (body().length > 60_000 && history.length > 2) history = history.slice(2);
@@ -448,6 +506,7 @@ export function Fulger() {
             unanswered: sim.unanswered,
             at,
             profile: profileRef.current,
+            conv: convRef.current,
           }),
         });
         const d: Decision | { error: string } = await res.json();
@@ -530,11 +589,11 @@ export function Fulger() {
   }, []);
 
   useEffect(() => {
-    if (loaded) localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    if (loaded) localStorage.setItem(stateKey(convRef.current), JSON.stringify(state));
   }, [state, loaded]);
   useEffect(() => {
-    if (loaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ patience }));
-  }, [patience, loaded]);
+    if (loaded) localStorage.setItem(CONVS_KEY, JSON.stringify({ list: convs, active: conv }));
+  }, [convs, conv, loaded]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -599,7 +658,7 @@ export function Fulger() {
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history: toHistory(messages), fast: true, profile: profileRef.current }),
+          body: JSON.stringify({ history: toHistory(messages), fast: true, profile: profileRef.current, conv: convRef.current }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
@@ -658,7 +717,7 @@ export function Fulger() {
       const d: Decision | { error: string } = await fetch("/api/fulger/nudge", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current }),
+        body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current, conv: convRef.current }),
       }).then((r) => r.json());
       if ("error" in d) throw new Error(d.error);
       const now = Date.now();
@@ -702,13 +761,70 @@ export function Fulger() {
     return () => clearInterval(id);
   }, [loaded, check]);
 
-  function changePatience(sec: number) {
-    setPatience(sec);
+  /** Chogni salvat: mesajele singure pornesc sau se opresc de acum. */
+  function chogniSaved(v: ChogniForm) {
+    setChogni(v);
+    localStorage.setItem(CHOGNI_KEY, JSON.stringify(v));
+    const sec = v.on ? v.tacere : 0;
+    if (!sec && planned.current) {
+      planned.current = false;
+      fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
+    }
     setState((s) => {
       if (!s.messages.length) return s;
       const lastAt = s.messages.at(-1)!.at;
       return { ...s, nextCheckAt: sec > 0 && s.unanswered < MAX_UNANSWERED ? Math.max(Date.now(), lastAt + sec * 1000) : null };
     });
+  }
+
+  function switchConv(c: ConvId) {
+    if (busy.current || c === convRef.current) return;
+    abort.current?.abort();
+    ahead.current = null;
+    localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+    convRef.current = c;
+    setConv(c);
+    setState(readState(c));
+    if (unread === c) setUnread(null);
+    setSearching(false);
+    setMenu(false);
+  }
+
+  function newConv() {
+    if (busy.current || convsRef.current.length >= 2) return;
+    const id: ConvId = convsRef.current.includes("main") ? "a2" : "main";
+    localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+    localStorage.removeItem(stateKey(id));
+    ahead.current = null;
+    convRef.current = id;
+    setConvs([...convsRef.current, id]);
+    setConv(id);
+    setState(EMPTY);
+    setMenu(false);
+  }
+
+  /** Șterge conversația de tot: din telefon și din memoria de pe server. */
+  function removeConv(c: ConvId) {
+    if (busy.current) return;
+    void fetch("/api/fulger/conversatie", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ conv: c }) }).catch(() => {});
+    planned.current = false;
+    ahead.current = null;
+    localStorage.removeItem(stateKey(c));
+    const rest = convsRef.current.filter((x) => x !== c);
+    const next: ConvId = rest[0] ?? "main";
+    if (unread === c) setUnread(null);
+    setConvs(rest.length ? rest : ["main"]);
+    if (c === convRef.current || !rest.length) {
+      convRef.current = next;
+      setConv(next);
+      setState(rest.length ? readState(next) : EMPTY);
+    }
+    // Chogni citea sau scria în ea: trece pe ce a rămas
+    if (chogni.conv === c || chogni.scrieIn === c) {
+      const v: ChogniForm = { ...chogni, conv: "", scrieIn: next };
+      chogniSaved(v);
+      void fetch("/api/fulger/chogni", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) }).catch(() => {});
+    }
   }
 
   async function toggleNotify() {
@@ -786,11 +902,12 @@ export function Fulger() {
           <button
             onClick={() => setMenu(true)}
             aria-label="Meniu"
-            className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
+            className="relative grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M4 7h16M4 12h16M4 17h10" />
             </svg>
+            {unread && <span aria-label="Mesaj nou în cealaltă conversație" className="absolute top-2 right-2 size-2.5 rounded-full bg-[#C6FF4A] ring-2 ring-[#0E0E0D]" />}
           </button>
           {!empty && (
             <>
@@ -804,11 +921,23 @@ export function Fulger() {
             </>
           )}
           {gift > 0 && <Cadou until={gift} />}
+          {!empty && (
+            <button
+              onClick={() => setSearching(true)}
+              aria-label="Caută în conversație"
+              className={`${gift > 0 ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]`}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m20 20-4.2-4.2" />
+              </svg>
+            </button>
+          )}
           <button
             onClick={() => setCalling(true)}
             disabled={streaming}
             aria-label="Sună-l pe Fulger"
-            className={`${gift > 0 ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40`}
+            className={`${gift > 0 || !empty ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40`}
           >
             <CallIcon name="phone" size={21} />
           </button>
@@ -866,11 +995,11 @@ export function Fulger() {
                 if (m.call) return <CallCard key={i} call={m.call} onAgain={() => setCalling(true)} />;
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
-                  <div key={i} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
+                  <div key={i} id={`fg-m-${i}`} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
                     {newBlock && <Divider label={`Mesaje noi · ${clock(m.at)}`} />}
                     <div
                       style={{ borderRadius: radius }}
-                      className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] ${
+                      className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] transition-shadow duration-500 ${flash === i ? "shadow-[0_0_0_3px_#C6FF4A]" : ""} ${
                         mine
                           ? "bg-[#C6FF4A] font-medium text-[#0E0E0D]"
                           : m.error
@@ -956,6 +1085,18 @@ export function Fulger() {
           </div>
         </form>
 
+        {searching && (
+          <Search
+            messages={msgs}
+            onClose={() => setSearching(false)}
+            onPick={(i) => {
+              setSearching(false);
+              setFlash(i);
+              setTimeout(() => document.getElementById(`fg-m-${i}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+              setTimeout(() => setFlash((f) => (f === i ? null : f)), 2600);
+            }}
+          />
+        )}
         {calling && (
           <Call
             history={toHistory(msgs)}
@@ -974,16 +1115,18 @@ export function Fulger() {
           <Menu
             onClose={() => setMenu(false)}
             onOpen={openPage}
-            onNew={
-              msgs.length > 0 && !streaming
-                ? () => {
-                    setState(EMPTY);
-                    setMenu(false);
-                  }
-                : null
-            }
+            convs={convs.map((c) => ({
+              id: c,
+              title: titleOf(c === conv ? msgs : readState(c).messages),
+              active: c === conv,
+              unread: unread === c,
+            }))}
+            onSwitch={switchConv}
+            onNewConv={convs.length < 2 && !streaming ? newConv : null}
+            onDelete={removeConv}
+            busy={streaming}
             focusLabel={FOCUS.find((f) => f.id === profile.focus)?.label ?? "General"}
-            status={patience > 0 ? "Activ · îți scrie și singur" : "Activ · îți răspunde când îi scrii"}
+            status={chogni.on ? "Chogni pornit · îți scrie și singur" : "Îți răspunde când îi scrii"}
           />
         )}
         {page === "personalizare" && (
@@ -1002,26 +1145,34 @@ export function Fulger() {
           <Chogni
             onBack={closePage}
             profile={profile}
+            value={chogni}
+            onSaved={chogniSaved}
+            convs={convs.map((c) => ({ id: c, title: titleOf(c === conv ? msgs : readState(c).messages), active: c === conv, unread: false }))}
             getSub={async () => {
               if (fcm.current) return { fcm: fcm.current };
               if (!("serviceWorker" in navigator)) return null;
               const reg = await navigator.serviceWorker.getRegistration();
               return (await reg?.pushManager.getSubscription())?.toJSON() ?? null;
             }}
-            onMessage={(text) =>
-              setState((x) =>
-                x.messages.slice(-60).some((m) => m.content === text)
-                  ? x
-                  : { ...x, messages: [...x.messages, { role: "assistant", content: text, at: Date.now(), nudge: true }] },
-              )
-            }
+            onMessage={(text, c) => {
+              const m: Msg = { role: "assistant", content: text, at: Date.now(), nudge: true };
+              if (c !== convRef.current) {
+                if (!convsRef.current.includes(c)) return;
+                const st = readState(c);
+                if (!st.messages.slice(-60).some((x) => x.content === text)) localStorage.setItem(stateKey(c), JSON.stringify({ ...st, messages: [...st.messages, m] }));
+                setUnread(c);
+                return;
+              }
+              setState((x) => (x.messages.slice(-60).some((y) => y.content === text) ? x : { ...x, messages: [...x.messages, m] }));
+            }}
           />
         )}
         {page === "conexiuni" && <Connections onBack={closePage} />}
         {sheet && (
           <Settings
             onClose={closePage}
-            patience={patience}
+            chogniOn={chogni.on}
+            onChogni={() => openPage("chogni")}
             lastCheck={
               patience === 0
                 ? null
@@ -1036,7 +1187,6 @@ export function Fulger() {
                     .filter(Boolean)
                     .join(" ")
             }
-            setPatience={changePatience}
             notify={notify}
             notifyOn={pushOn}
             onNotify={toggleNotify}
@@ -1047,7 +1197,7 @@ export function Fulger() {
             admin={admin}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
-              setState(EMPTY);
+              removeConv(conv);
               closePage();
             }}
           />
@@ -1058,6 +1208,75 @@ export function Fulger() {
 }
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
+
+/** Caută în conversația deschisă (pe telefon, instant): atingi un rezultat și sari la mesaj. */
+function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () => void; onPick: (i: number) => void }) {
+  const [q, setQ] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const needle = fold(q.trim());
+  const hits = needle.length < 2 ? [] : messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.error && m.content && fold(m.content).includes(needle)).reverse().slice(0, 40);
+  const snippet = (text: string) => {
+    const at = fold(text).indexOf(needle);
+    const from = Math.max(0, at - 40);
+    const cut = text.slice(from, at + needle.length + 70);
+    const k = at - from;
+    return (
+      <>
+        {from > 0 && "…"}
+        {cut.slice(0, k)}
+        <mark className="rounded bg-[#C6FF4A] px-0.5 text-[#0E0E0D]">{cut.slice(k, k + needle.length)}</mark>
+        {cut.slice(k + needle.length)}
+        {at + needle.length + 70 < text.length && "…"}
+      </>
+    );
+  };
+  const day = (ms: number) => new Date(ms).toLocaleString("ro-RO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Caută în conversație" className="absolute inset-0 z-30 flex flex-col bg-[#0E0E0D]">
+      <div className="flex items-center gap-2 border-b border-[#222220] pt-[max(12px,env(safe-area-inset-top))] pr-3 pb-3 pl-2">
+        <button onClick={onClose} aria-label="Înapoi" className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <input
+          ref={field}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Caută în conversație"
+          enterKeyHint="search"
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#8A8A83] outline-none focus:border-[#C6FF4A]"
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3">
+        {needle.length < 2 ? (
+          <p className="px-1 pt-2 text-[14px] text-[#8A8A83]">Scrie un cuvânt și găsești pe loc unde ați vorbit despre el.</p>
+        ) : hits.length === 0 ? (
+          <p className="px-1 pt-2 text-[14px] text-[#8A8A83]">Nimic despre „{q.trim()}” în conversația asta.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {hits.map(({ m, i }) => (
+              <li key={i}>
+                <button onClick={() => onPick(i)} className="w-full rounded-2xl border border-[#222220] bg-[#141413] p-3.5 text-left hover:border-[#C6FF4A]/50">
+                  <p className="mb-1 text-[12px] font-medium text-[#8C8C85]">
+                    {m.role === "user" ? "Tu" : "Fulger"} · {day(m.at)}
+                  </p>
+                  <p className="text-[14px] leading-snug break-words text-[#E4E4DF]">{snippet(m.content)}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function Avatar({ size }: { size: number }) {
   return (
@@ -1370,9 +1589,9 @@ function Version() {
 
 function Settings(props: {
   onClose: () => void;
-  patience: number;
+  chogniOn: boolean;
+  onChogni: () => void;
   lastCheck: string | null;
-  setPatience: (v: number) => void;
   notify: NotifyKind;
   notifyOn: boolean;
   onNotify: () => void;
@@ -1395,8 +1614,6 @@ function Settings(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const p = PATIENCE.find(([v]) => v === props.patience);
-  const hint = props.patience === 0 ? "Nu-ți scrie primul. Răspunde doar când îi scrii tu." : `Dacă nu mai răspunzi ${p?.[2] ?? "o vreme"}, decide singur dacă merită să-ți scrie.`;
   const notifText = {
     off: props.notifyOn ? "Îți vin mesajele lui și cu aplicația închisă." : "Află când îți scrie, chiar dacă aplicația e închisă.",
     denied: "Blocate. Le poți porni din setările telefonului.",
@@ -1429,28 +1646,19 @@ function Settings(props: {
           </button>
         </div>
 
-        <div className="border-b border-[#242422] py-4">
-          <p className="font-medium" id="fg-tac">
-            Îmi scrie când tac
-          </p>
-          <p className="mt-0.5 mb-3 text-[13px] leading-snug text-[#A3A39C]">{hint}</p>
-          <div role="radiogroup" aria-labelledby="fg-tac" className="flex gap-1 rounded-2xl bg-[#0E0E0D] p-1">
-            {PATIENCE.map(([v, short]) => {
-              const on = props.patience === v;
-              return (
-                <button
-                  key={v}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => props.setPatience(v)}
-                  className={`min-h-11 flex-1 rounded-xl px-1 text-[13px] font-medium transition-colors ${on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "text-[#CFCFC8] hover:bg-white/5"}`}
-                >
-                  {short}
-                </button>
-              );
-            })}
+        <div className="border-b border-[#242422] py-3.5">
+          <div className="flex items-center gap-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Mesaje de la el</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
+                {props.chogniOn ? "Chogni e pornit: îți scrie și singur." : "Îți scrie singur doar dacă pornești Chogni."}
+              </p>
+            </div>
+            <button onClick={props.onChogni} className="min-h-11 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+              Chogni
+            </button>
           </div>
-          {props.lastCheck && <p className="mt-2.5 text-[12px] leading-snug text-[#8A8A83]">{props.lastCheck}</p>}
+          {props.chogniOn && props.lastCheck && <p className="mt-2.5 text-[12px] leading-snug text-[#8A8A83]">{props.lastCheck}</p>}
         </div>
 
         <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">

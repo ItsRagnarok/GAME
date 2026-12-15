@@ -8,9 +8,9 @@ export async function GET(request: Request) {
   if (!memoryOn()) return Response.json({ msgs: [] });
   const since = Number(new URL(request.url).searchParams.get("since")) || Date.now() - 3 * 86_400_000;
   const account = await accountOf(request.headers);
-  const rows = await q<{ content: string; kind: string; created_at: string }>(
-    "SELECT content, kind, created_at FROM messages WHERE account = ? AND role = 'assistant' AND kind IN ('nudge','chogni') AND created_at > ? ORDER BY id LIMIT 20",
+  const rows = await q<{ content: string; kind: string; conv: string; created_at: string }>(
+    "SELECT content, kind, conv, created_at FROM messages WHERE account = ? AND role = 'assistant' AND kind IN ('nudge','chogni') AND created_at > ? ORDER BY id LIMIT 20",
     [account, new Date(Math.max(since, Date.now() - 7 * 86_400_000)).toISOString()],
   ).catch(() => []);
-  return Response.json({ msgs: rows.map((r) => ({ content: r.content, kind: r.kind, at: Date.parse(r.created_at) })) });
+  return Response.json({ msgs: rows.map((r) => ({ content: r.content, kind: r.kind, conv: r.conv, at: Date.parse(r.created_at) })) });
 }

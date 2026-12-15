@@ -77,9 +77,11 @@ export type Profile = {
   extra: string;
   /** Stilul meu: cum vorbește, se bucură, ceartă, se miră, judecă. */
   style: Style;
+  /** Învață singur din cum vorbește omul cu el și preia felul lui de a fi. */
+  invata: boolean;
 };
 
-export const DEFAULT_PROFILE: Profile = { focus: "general", about: "", length: "normal", tone: "prietenos", extra: "", style: {} };
+export const DEFAULT_PROFILE: Profile = { focus: "general", about: "", length: "normal", tone: "prietenos", extra: "", style: {}, invata: true };
 
 const pick = <T extends { id: string }>(list: readonly T[], id: unknown, fallback: string) =>
   list.find((x) => x.id === id)?.id ?? fallback;
@@ -94,6 +96,7 @@ export function cleanProfile(raw: unknown): Profile {
     tone: pick(TONE, r.tone, "prietenos"),
     extra: text(r.extra),
     style: cleanStyle(r.style),
+    invata: r.invata !== false,
   };
 }
 
