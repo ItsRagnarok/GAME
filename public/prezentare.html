@@ -15,6 +15,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#0E0E0D}
@@ -111,6 +113,24 @@ html{scroll-behavior:smooth}
   .foot-legal span+span::before{content:none}
   .foot-sal{margin:6px 0}
   .cta-sec{padding-bottom:44px!important}
+}
+
+/* Telefon: mai strâns, fără goluri mari, buton „Pornește” mereu la îndemână */
+.sbar{display:none}
+@media (max-width:640px){
+  .frow{padding:26px 0!important;gap:26px!important}
+  .vis{height:250px!important}
+  .vis.notif3{height:210px!important}
+  .par{animation:none!important;transform:none!important}
+  #ce-face{padding-top:48px!important}
+  #urmeaza{padding-top:56px!important}
+  .cta-sec{padding-top:48px!important}
+  .sbar{font-family:Geist,system-ui,sans-serif;display:flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,20,19,.88);border:1px solid #2A2A28;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.85,.2,1)}
+  .sbar.on{transform:none}
+  .sbar span{flex:1;font-size:14px;color:#CFCFC8}
+  .sbar b{color:#F4F4F1;font-weight:600}
+  .sbar a{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;background:#C6FF4A;color:#0E0E0D;text-decoration:none;font-size:16px;font-weight:600}
+  .foot-legal{flex-direction:row;justify-content:center;gap:2px 12px}
 }
 </style>
 
@@ -230,13 +250,13 @@ html{scroll-behavior:smooth}
   <section id="ce-face" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 64px 24px 24px">
     <h2 class="rv" style="margin: 0; font-size: clamp(40px, 5.6vw, 76px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; max-width: 900px">Ce face deja.<br><span style="color: #55554F">Fără să-i explici de două ori.</span></h2>
 
-    <div style="display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0">
+    <div style="display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0" class="frow">
       <div class="rv" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
         <span style="font-size: 15px; font-weight: 600; color: #8C8C85; font-variant-numeric: tabular-nums">01 <span style="color: #C6FF4A">/ Scrie</span></span>
         <h3 style="margin: 0; font-size: clamp(32px, 4vw, 54px); font-weight: 700; line-height: 1.02; letter-spacing: -0.035em">Scrie ca un om, nu ca un robot.</h3>
         <p style="margin: 0; font-size: 18px; line-height: 1.55; color: #A3A39C; max-width: 470px">Scurt, la obiect, fără „Sigur!” și fără liste. Îți scrie și mesajele pentru alții, pe tonul tău.</p>
       </div>
-      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div style="position: relative; width: min(100%, 420px); height: 300px">
+      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div class="vis" style="position: relative; width: min(100%, 420px); height: 300px">
         <div class="shadow3" style="position: absolute; left: 30px; right: 0; top: 0; height: 250px; border-radius: 28px; background: #141413; border: 1px solid #262624; transform: rotate(3deg)"></div>
         <div class="shadow3" style="position: absolute; left: 0; right: 30px; top: 30px; border-radius: 28px; background: #1A1A19; border: 1px solid #2E2E2C; padding: 22px; display: flex; flex-direction: column; gap: 10px">
           <p style="margin: 0; align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 18px 18px 5px 18px; background: #C6FF4A; color: #0E0E0D; font-size: 15px">Scrie-i ceva scurt lui Mihai că întârzii.</p>
@@ -245,13 +265,13 @@ html{scroll-behavior:smooth}
         </div>
       </div></div>
     </div>
-    <div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0">
+    <div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0" class="frow">
       <div class="rv" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
         <span style="font-size: 15px; font-weight: 600; color: #8C8C85; font-variant-numeric: tabular-nums">02 <span style="color: #C6FF4A">/ Sună</span></span>
         <h3 style="margin: 0; font-size: clamp(32px, 4vw, 54px); font-weight: 700; line-height: 1.02; letter-spacing: -0.035em">Îl suni. Răspunde în română.</h3>
         <p style="margin: 0; font-size: 18px; line-height: 1.55; color: #A3A39C; max-width: 470px">Voce caldă, fără cuvinte stâlcite. Îl întrerupi când vrei, iar apelul rămâne în chat ca să-l citești după.</p>
       </div>
-      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div class="shadow3" style="position: relative; width: min(100%, 420px); height: 300px; border-radius: 32px; background: radial-gradient(circle at 50% 45%, #1C2410, #0B0B0A 65%); border: 1px solid #262624; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; overflow: hidden">
+      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div class="shadow3 vis" style="position: relative; width: min(100%, 420px); height: 300px; border-radius: 32px; background: radial-gradient(circle at 50% 45%, #1C2410, #0B0B0A 65%); border: 1px solid #262624; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; overflow: hidden">
         <div style="position: relative; width: 130px; height: 130px">
           <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #C6FF4A; animation: wave 2.4s ease-out infinite"></span>
           <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #C6FF4A; animation: wave 2.4s ease-out .8s infinite"></span>
@@ -261,13 +281,13 @@ html{scroll-behavior:smooth}
         <div aria-hidden="true" style="height: 34px; display: flex; align-items: center; gap: 3px"><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.7s ease-in-out 0.0s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.8s ease-in-out -0.9s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.9s ease-in-out -0.7s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.0s ease-in-out -0.5s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.1s ease-in-out -0.3s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.2s ease-in-out -0.1s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.3s ease-in-out -1.0s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.4s ease-in-out -0.8s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.5s ease-in-out -0.6s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.7s ease-in-out -0.4s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.8s ease-in-out -0.2s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 0.9s ease-in-out 0.0s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.0s ease-in-out -0.9s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.1s ease-in-out -0.7s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.2s ease-in-out -0.5s infinite"></span><span style="width: 4px; height: 34px; border-radius: 2px; background: #C6FF4A; animation: eq 1.3s ease-in-out -0.3s infinite"></span></div>
       </div></div>
     </div>
-    <div style="display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0">
+    <div style="display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0" class="frow">
       <div class="rv" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
         <span style="font-size: 15px; font-weight: 600; color: #8C8C85; font-variant-numeric: tabular-nums">03 <span style="color: #C6FF4A">/ Revine</span></span>
         <h3 style="margin: 0; font-size: clamp(32px, 4vw, 54px); font-weight: 700; line-height: 1.02; letter-spacing: -0.035em">Când taci, se gândește.</h3>
         <p style="margin: 0; font-size: 18px; line-height: 1.55; color: #A3A39C; max-width: 470px">Dacă nu mai scrii, decide singur dacă are ceva de spus și îți trimite notificare. Tu alegi după cât timp.</p>
       </div>
-      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div style="position: relative; width: min(100%, 420px); height: 300px">
+      <div class="par" style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center"><div class="vis notif3" style="position: relative; width: min(100%, 420px); height: 300px">
         <div class="shadow3" style="position: absolute; left: 36px; right: 36px; top: 0; height: 74px; border-radius: 20px; background: #161615; border: 1px solid #262624; opacity: .55"></div>
         <div class="shadow3" style="position: absolute; left: 18px; right: 18px; top: 18px; height: 74px; border-radius: 20px; background: #1A1A19; border: 1px solid #2A2A28; opacity: .8"></div>
         <div class="shadow3" style="position: absolute; left: 0; right: 0; top: 38px; padding: 16px; border-radius: 22px; background: #212120; border: 1px solid #333331; display: flex; gap: 12px; animation: stackin 6s infinite both">
@@ -277,7 +297,7 @@ html{scroll-behavior:smooth}
         <p style="position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 14px; color: #8C8C85">Ai tăcut 30 de minute. A decis că merită.</p>
       </div></div>
     </div>
-    <div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0">
+    <div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: clamp(32px, 6vw, 88px); padding: 56px 0" class="frow">
       <div class="rv" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
         <span style="font-size: 15px; font-weight: 600; color: #8C8C85; font-variant-numeric: tabular-nums">04 <span style="color: #C6FF4A">/ Ora</span></span>
         <h3 style="margin: 0; font-size: clamp(32px, 4vw, 54px); font-weight: 700; line-height: 1.02; letter-spacing: -0.035em">Știe când e.</h3>
@@ -340,9 +360,9 @@ html{scroll-behavior:smooth}
 
       <article class="deck lift shadow3" style="--r: 3deg; --r2: 0deg; position: relative; padding: 26px; border-radius: 28px; background: #161615; color: #F4F4F1; border: 1px solid #2A2A28; display: flex; flex-direction: column; gap: 10px; min-height: 230px; overflow: hidden">
         <span aria-hidden="true" style="position: absolute; right: -6px; top: -26px; font-size: 140px; font-weight: 700; letter-spacing: -0.06em; line-height: 1; color: rgba(255,255,255,.035)">04</span>
-        <span style="position: relative; align-self: flex-start; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #262624; color: #E4E4DF">În curând</span>
-        <h3 style="position: relative; margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1">Gmail și Calendar</h3>
-        <p style="position: relative; margin: 0; font-size: 16px; line-height: 1.5; color: #A3A39C">Vine un mail important? Îți spune pe scurt ce e în el, fără să-l deschizi. Știe ce ai în program și îți pune întâlnirile.</p>
+        <span style="position: relative; align-self: flex-start; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #C6FF4A; color: #0E0E0D">Acum în Fulger</span>
+        <h3 style="position: relative; margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1">Mail și Calendar</h3>
+        <p style="position: relative; margin: 0; font-size: 16px; line-height: 1.5; color: #A3A39C">Gmail sau mailul de firmă. Vine un mail important? Îți spune pe scurt ce e în el, fără să-l deschizi. Știe ce ai în program și îți pune întâlnirile.</p>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px">
             <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #1A1A19; border: 1px solid #2A2A28; animation: mailin 10s infinite both">
               <span style="color: #CFCFC8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></span><b style="font-size: 13px; font-weight: 600">Ofertă nouă: [FIRMA X]</b>
@@ -371,7 +391,7 @@ html{scroll-behavior:smooth}
       <a href="/login?cont=nou" class="go" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
         <a href="/descarca/android" id="apk" class="store" aria-label="Descarcă aplicația Fulger pentru Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Descarcă pentru</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
-        <span style="font-size: 14px; color: #2B3A05">Aplicația de telefon<span id="apk-ver"> · v0.5.1</span></span>
+        <span style="font-size: 14px; color: #2B3A05">Aplicația de telefon<span id="apk-ver"> · v0.5.2</span></span>
       </div>
     </div>
   </section>
@@ -379,7 +399,7 @@ html{scroll-behavior:smooth}
   <footer class="foot">
     <div class="foot-in">
       <span class="foot-brand"><span style="color: #C6FF4A"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>Fulger</span>
-      <span class="foot-ver">Aplicația <span class="av">v0.5.1</span> · Model Fulger <span class="fv">v0.1.6</span></span>
+      <span class="foot-ver">Aplicația <span class="av">v0.5.2</span> · Model Fulger <span class="fv">v0.1.6</span></span>
       <a class="foot-sal" href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener nofollow" aria-label="ANPC: soluționarea alternativă a litigiilor">
         <b>ANPC</b><i></i><span>SAL · Soluționarea alternativă<br>a litigiilor</span>
       </a>
@@ -471,7 +491,7 @@ html{scroll-behavior:smooth}
   // După 1 februarie 2027 (ora României) se termină prețurile de lansare.
   if (Date.now() >= Date.parse("2027-02-01T00:00:00+02:00")) {
     document.querySelectorAll(".pret").forEach(function (e) { e.textContent = "35 lei pe lună"; });
-    document.querySelectorAll(".pret-cta").forEach(function (e) { e.textContent = "35 lei"; });
+    document.querySelectorAll(".pret-cta,.pret-bar").forEach(function (e) { e.textContent = "35 lei"; });
     document.querySelectorAll(".lans").forEach(function (e) { e.textContent = "Fulger Pro, cel mai puternic: 125 lei pe lună."; });
   }
 </script>
@@ -508,5 +528,7 @@ html{scroll-behavior:smooth}
   (function loop(){if(!document.hidden){strike();if(Math.random()<.35)setTimeout(strike,120+Math.random()*260);}setTimeout(loop,900+Math.random()*1900);})();
 })();
 </script>
+<div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span class="pret-bar">25 lei</span>/lună</span><a href="/login?cont=nou" tabindex="-1">Pornește <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);if(cta)new IntersectionObserver(function(e){end=e[0].isIntersecting;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
 </body>
 </html>
