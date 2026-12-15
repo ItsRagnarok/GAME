@@ -45,7 +45,7 @@ const AGENT_CONFIG = {
     agent: {
       first_message: "Salut. Te aud, zi.",
       language: "ro",
-      prompt: { prompt: `Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.\n\n${IDENTITY}`, llm: "claude-opus-5-5", reasoning_effort: "low" },
+      prompt: { prompt: `Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.\n\n${IDENTITY}`, llm: "claude-sonnet-5-5", reasoning_effort: "low" },
     },
     tts: { model_id: "eleven_v4_turbo" },
   },
