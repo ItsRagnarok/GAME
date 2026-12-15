@@ -8,7 +8,9 @@ import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
+import { cleanImages } from "./poze";
 import type {
+  BetaContentBlockParam,
   BetaMessage,
   BetaMessageParam,
   BetaToolResultBlockParam,
@@ -24,7 +26,7 @@ const MODEL_PRO = "claude-opus-5-5";
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
-export type FulgerTurn = { role: "user" | "assistant"; content: string };
+export type FulgerTurn = { role: "user" | "assistant"; content: string; /** Poze (data URL), doar pe ultimul mesaj al omului. */ images?: string[] };
 
 // Neschimbat de la o cerere la alta, ca să rămână în cache.
 const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un prieten: răspunzi imediat, scurt și natural.
@@ -73,20 +75,34 @@ export function explain(err: unknown): string {
 }
 
 /** Păstrează doar mesaje valide, ultimele 40, și asigură că prima e de la om. */
-export function cleanHistory(raw: unknown): FulgerTurn[] {
+export function cleanHistory(raw: unknown, withImages = false): FulgerTurn[] {
   if (!Array.isArray(raw)) return [];
-  const turns = raw
+  const last = raw.at(-1) as { role?: unknown; images?: unknown } | undefined;
+  const images = withImages && last?.role === "user" ? cleanImages(last.images) : [];
+  const turns: FulgerTurn[] = raw
     .filter(
-      (t): t is FulgerTurn =>
+      (t, i): t is FulgerTurn =>
         !!t &&
         (t.role === "user" || t.role === "assistant") &&
         typeof t.content === "string" &&
-        t.content.trim().length > 0,
+        (t.content.trim().length > 0 || (i === raw.length - 1 && images.length > 0)),
     )
     .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }))
     .slice(-40);
   while (turns.length && turns[0].role !== "user") turns.shift();
+  if (images.length && turns.at(-1)?.role === "user") turns[turns.length - 1].images = images;
   return turns;
+}
+
+/** Mesajul pentru model: pozele (dacă sunt) și textul. */
+function toParam(t: FulgerTurn): BetaMessageParam {
+  if (!t.images?.length) return { role: t.role, content: t.content };
+  const blocks: BetaContentBlockParam[] = t.images.map((url) => {
+    const [, media, data] = /^data:(image\/[a-z]+);base64,(.*)$/.exec(url)!;
+    return { type: "image" as const, source: { type: "base64" as const, media_type: media as "image/jpeg", data } };
+  });
+  blocks.push({ type: "text", text: t.content.trim() || "(Ți-a trimis doar poza, fără text. Spune-i scurt ce vezi și ce ți se pare important.)" });
+  return { role: t.role, content: blocks };
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
@@ -107,7 +123,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const system = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
   const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
-  const messages: BetaMessageParam[] = [...history];
+  const messages: BetaMessageParam[] = history.map(toParam);
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
       {

@@ -6,6 +6,7 @@ import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@
 import { cleanProfile } from "@/lib/fulger-profil";
 import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
+import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 
 export const maxDuration = 120;
 
@@ -13,7 +14,7 @@ export const maxDuration = 120;
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const body = await request.json().catch(() => null);
-  const history = cleanHistory(body?.history);
+  const history = cleanHistory(body?.history, true);
   if (!history.length || history.at(-1)!.role !== "user") return new Response("Scrie un mesaj.", { status: 400 });
   const fast = body?.fast !== false;
   const profile = cleanProfile(body?.profile);
@@ -25,6 +26,19 @@ export async function POST(request: Request) {
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
   ]);
+  // Pozele: Fulger 5 pe zi, Fulger Pro 30 pe zi (proprietarul fără limită).
+  const images = history.at(-1)!.images ?? [];
+  if (images.length && account !== "eu" && !(await iaPoze(account, images.length, pro).catch(() => false))) {
+    const lim = limitaPoze(pro);
+    return new Response(
+      pro
+        ? `Ai trimis azi toate cele ${lim} poze. De la miezul nopții poți trimite iar.`
+        : `Ai trimis azi toate cele ${lim} poze. Cu Fulger Pro poți trimite ${limitaPoze(true)} pe zi, altfel de la miezul nopții poți iar.`,
+      { status: 429 },
+    );
+  }
+  const said = (t: { content: string; images?: string[] }) =>
+    t.images?.length ? `[a trimis ${t.images.length === 1 ? "o poză" : `${t.images.length} poze`}]${t.content.trim() ? ` ${t.content}` : ""}` : t.content;
   let reply = "";
 
   const encoder = new TextEncoder();
@@ -39,6 +53,7 @@ export async function POST(request: Request) {
         console.error(err);
         // Marcaj pe care clientul îl recunoaște ca eroare.
         controller.enqueue(encoder.encode(`\u0000${explain(err)}`));
+        if (images.length && !reply && account !== "eu") await daInapoiPoze(account, images.length);
       }
       controller.close();
     },
@@ -46,9 +61,9 @@ export async function POST(request: Request) {
   // După răspuns: îl salvează în memorie și, din când în când, învață ceva nou despre om.
   after(async () => {
     try {
-      const total = await saveExchange(account, history.at(-1)!.content, reply, "chat", conv);
+      const total = await saveExchange(account, said(history.at(-1)!), reply, "chat", conv);
       if (profile.invata && total > 0 && (total % 8 < 2 || (known.length === 0 && total >= 4))) {
-        const learned = await learnFromChat([...history, { role: "assistant", content: reply }], known);
+        const learned = await learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known);
         await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
       }

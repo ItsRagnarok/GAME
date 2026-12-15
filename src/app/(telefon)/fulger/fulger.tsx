@@ -25,7 +25,35 @@ type Msg = {
   call?: CallResult;
   /** Nota dată de om răspunsului (👍 = 1, 👎 = -1). */
   nota?: 1 | -1;
+  /** Pozele trimise de om (micșorate, ca să încapă în telefon). */
+  images?: string[];
 };
+
+/** O poză aleasă: varianta de trimis și una mică, de ținut în chat. */
+type Poza = { full: string; thumb: string };
+const POZE_PE_MESAJ = 4;
+
+/** Micșorează o poză în browser (JPEG), ca să plece repede și să nu umple telefonul. */
+async function shrink(file: Blob, max: number, quality: number): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", quality);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+const pozeText = (n: number) => (n === 1 ? "o poză" : `${n} poze`);
 
 type State = {
   messages: Msg[];
@@ -161,8 +189,13 @@ const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.message
 
 const LIME = "#C6FF4A";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-const toHistory = (messages: Msg[]) =>
-  messages.filter((m) => !m.error && m.content.trim()).map(({ role, content }) => ({ role, content }));
+const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] =>
+  messages
+    .filter((m) => !m.error && (m.content.trim() || m.images?.length))
+    .map(({ role, content, images }) => ({
+      role,
+      content: images?.length ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}` : content,
+    }));
 
 /** Generator pseudo-aleator cu seed, ca particulele să fie la fel pe server și în browser. */
 function rng(seed: number) {
@@ -240,6 +273,11 @@ export function Fulger() {
   /** Mesajul găsit prin căutare, scos în evidență câteva secunde. */
   const [flash, setFlash] = useState<number | null>(null);
   const [input, setInput] = useState("");
+  const [attach, setAttach] = useState<Poza[]>([]);
+  const [pozeNote, setPozeNote] = useState("");
+  const [pozeInfo, setPozeInfo] = useState<{ folosite: number; limita: number | null } | null>(null);
+  const [zoom, setZoom] = useState<string | null>(null);
+  const pickRef = useRef<HTMLInputElement>(null);
   const [streaming, setStreaming] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [notify, setNotify] = useState<NotifyKind>("off");
@@ -810,15 +848,18 @@ export function Fulger() {
   }, []);
 
   const send = useCallback(
-    async (text: string, base?: Msg[]) => {
+    async (text: string, base?: Msg[], imgs?: Poza[]) => {
       const content = text.trim();
-      if (!content || busy.current) return;
+      if ((!content && !imgs?.length) || busy.current) return;
       busy.current = true;
       setStreaming(true);
       setInput("");
       setBurst((n) => n + 1);
       const start = Date.now();
-      const messages: Msg[] = [...(base ?? stateRef.current.messages), { role: "user", content, at: start }];
+      const userMsg: Msg = { role: "user", content, at: start, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}) };
+      const messages: Msg[] = [...(base ?? stateRef.current.messages), userMsg];
+      const history = toHistory(messages);
+      if (imgs?.length) history[history.length - 1] = { role: "user", content, images: imgs.map((p) => p.full) };
       setState({ messages: [...messages, { role: "assistant", content: "", at: start }], nextCheckAt: null, unanswered: 0, note: null });
 
       const update = (patch: Partial<Msg>) =>
@@ -837,7 +878,7 @@ export function Fulger() {
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history: toHistory(messages), fast: true, profile: profileRef.current, conv: convRef.current }),
+          body: JSON.stringify({ history, fast: true, profile: profileRef.current, conv: convRef.current }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
@@ -857,6 +898,7 @@ export function Fulger() {
           update({ content: reply, ttft });
         }
         if (reply) update({ content: reply, ttft, total: performance.now() - t0, at: Date.now() });
+        if (reply && imgs?.length) setPozeInfo((x) => (x ? { ...x, folosite: x.folosite + imgs.length } : x));
       } catch (e) {
         if (controller.signal.aborted) update({ content: reply || "(oprit)", total: performance.now() - t0 });
         else update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
@@ -869,6 +911,53 @@ export function Fulger() {
     },
     [patience],
   );
+
+  // Pozele: câte a trimis azi (Fulger 5, Fulger Pro 30), ca să-i spunem dinainte.
+  const loadPozeInfo = useCallback(async () => {
+    const d = await fetch("/api/fulger/poze", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (d && typeof d.folosite === "number") setPozeInfo({ folosite: d.folosite, limita: typeof d.limita === "number" ? d.limita : null });
+  }, []);
+  useEffect(() => {
+    if (loaded) void loadPozeInfo();
+  }, [loaded, loadPozeInfo]);
+
+  const pickPoze = async (files: FileList | File[] | null) => {
+    const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name));
+    if (!list.length) return;
+    setPozeNote("");
+    let loc = POZE_PE_MESAJ - attach.length;
+    if (pozeInfo?.limita != null) {
+      const ramase = pozeInfo.limita - pozeInfo.folosite - attach.length;
+      if (ramase <= 0) {
+        setPozeNote(
+          pozeInfo.limita < 30
+            ? `Azi ai trimis toate cele ${pozeInfo.limita} poze. Cu Fulger Pro poți trimite 30 pe zi.`
+            : `Azi ai trimis toate cele ${pozeInfo.limita} poze. De la miezul nopții poți iar.`,
+        );
+        return;
+      }
+      loc = Math.min(loc, ramase);
+    }
+    if (loc <= 0) return setPozeNote(`Cel mult ${POZE_PE_MESAJ} poze într-un mesaj.`);
+    const take = list.slice(0, loc);
+    if (list.length > take.length) setPozeNote(`Am luat doar ${pozeText(take.length)}.`);
+    try {
+      const out = await Promise.all(take.map(async (f) => ({ full: await shrink(f, 1568, 0.82), thumb: await shrink(f, 560, 0.72) })));
+      setAttach((a) => [...a, ...out].slice(0, POZE_PE_MESAJ));
+    } catch {
+      setPozeNote("N-am putut deschide poza. Încearcă alta.");
+    }
+  };
+
+  const submit = () => {
+    if (busy.current || thinking || (!input.trim() && !attach.length)) return;
+    const a = attach;
+    setAttach([]);
+    setPozeNote("");
+    void send(input, undefined, a);
+  };
 
   const check = useCallback(async () => {
     const s = stateRef.current;
@@ -1124,7 +1213,7 @@ export function Fulger() {
     const msgs = stateRef.current.messages;
     const user = msgs[index - 1];
     if (!user || user.role !== "user") return;
-    void send(user.content, msgs.slice(0, index - 1));
+    void send(user.content, msgs.slice(0, index - 1), user.images?.map((t) => ({ full: t, thumb: t })));
   }
 
   const dust = useMemo(() => {
@@ -1268,7 +1357,20 @@ export function Fulger() {
                               : "bg-[#1E1E1D]"
                       }`}
                     >
-                      {mine ? <p className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p> : <div className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
+                      {mine ? (
+                        <>
+                          {!!m.images?.length && (
+                            <div className={`-mx-1.5 -mt-1 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""} ${m.content ? "mb-2" : "-mb-1"}`}>
+                              {m.images.map((src, k) => (
+                                <button key={k} type="button" onClick={() => setZoom(src)} aria-label="Mărește poza" className="overflow-hidden rounded-[14px]">
+                                  <img src={src} alt="Poză trimisă" className={`block w-full object-cover ${m.images!.length > 1 ? "aspect-square" : "max-h-72"}`} />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {m.content && <p className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
+                        </>
+                      ) : <div className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
                     {m.error && (
                       <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[#C6FF4A] disabled:opacity-40">
@@ -1301,13 +1403,76 @@ export function Fulger() {
         )}
 
         <form
-          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
+          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
-            void send(input);
+            submit();
           }}
         >
+          {(attach.length > 0 || pozeNote) && (
+            <div className="flex w-full flex-col gap-2 pb-1">
+              {attach.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pt-2 pr-2">
+                  {attach.map((p, k) => (
+                    <div key={k} className="relative size-[68px] shrink-0">
+                      <img src={p.thumb} alt={`Poza ${k + 1}`} className="size-full rounded-[14px] border border-[#2A2A28] object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setAttach((a) => a.filter((_, j) => j !== k))}
+                        aria-label={`Scoate poza ${k + 1}`}
+                        className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full border border-[#2A2A28] bg-[#0E0E0D] text-[#CFCFC8]"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
+                          <path d="M6 6l12 12M18 6 6 18" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                  {pozeInfo?.limita != null && (
+                    <span className="self-end pb-1 text-[11.5px] whitespace-nowrap text-[#8A8A83]">
+                      {pozeInfo.folosite + attach.length} din {pozeInfo.limita} azi
+                    </span>
+                  )}
+                </div>
+              )}
+              {pozeNote && <p className="text-[12.5px] leading-snug text-[#FFB86B]">{pozeNote}</p>}
+            </div>
+          )}
+          <input
+            ref={pickRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              void pickPoze(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              void loadPozeInfo();
+              pickRef.current?.click();
+            }}
+            disabled={streaming || attach.length >= POZE_PE_MESAJ}
+            aria-label="Trimite o poză"
+            className="grid size-[46px] shrink-0 place-items-center rounded-full text-[#A3A39C] transition-colors hover:bg-white/5 hover:text-[#F4F4F1] disabled:opacity-40"
+          >
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <circle cx="9" cy="10" r="1.8" />
+              <path d="m4 18 5.5-5.5 3.5 3.5 2.5-2.5L20 18" />
+            </svg>
+          </button>
           <textarea
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+              if (files.length) {
+                e.preventDefault();
+                void pickPoze(files);
+              }
+            }}
             ref={field}
             onFocus={() => {
               pinUntil.current = Date.now() + 1500;
@@ -1319,7 +1484,7 @@ export function Fulger() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                void send(input);
+                submit();
               }
             }}
             rows={1}
@@ -1341,7 +1506,7 @@ export function Fulger() {
             ) : (
               <button
                 type="submit"
-                disabled={!input.trim() || thinking}
+                disabled={(!input.trim() && !attach.length) || thinking}
                 aria-label="Trimite"
                 className="grid size-[46px] place-items-center rounded-full bg-[#C6FF4A] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
               >
@@ -1355,6 +1520,11 @@ export function Fulger() {
           </div>
         </form>
 
+        {zoom && (
+          <button type="button" onClick={() => setZoom(null)} aria-label="Închide poza" className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4">
+            <img src={zoom} alt="Poză" className="max-h-full max-w-full rounded-2xl object-contain" />
+          </button>
+        )}
         {searching && (
           <Search
             messages={msgs}
