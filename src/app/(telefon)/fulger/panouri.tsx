@@ -574,7 +574,16 @@ export function Connections(props: { onBack: () => void }) {
           {gOn ? (
             <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
           ) : g?.pornit ? (
-            <a href="/api/fulger/google/conecteaza" className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
+            <a
+              href="/api/fulger/google/conecteaza"
+              onClick={async (e) => {
+                // În aplicație, Google se deschide în browserul telefonului (în aplicație Google nu dă voie).
+                if (!/FulgerApp\//.test(navigator.userAgent)) return;
+                e.preventDefault();
+                const r = await fetch("/api/fulger/google/conecteaza?json=1", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+                if (r?.url) location.href = r.url;
+              }}
+              className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
               Conectează
             </a>
           ) : (

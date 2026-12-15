@@ -1,25 +1,20 @@
-import { STATE_COOKIE, fulgerMode } from "@/lib/auth";
+import { signLink } from "@/lib/auth";
+import { googleOn, loginUrl } from "@/lib/google";
+import { originOf } from "@/lib/push";
 
-/** Pornește intrarea cu Google. */
+/**
+ * Intrarea cu Google. ?app=<cod>: din aplicația de telefon. Acolo Google se deschide în browserul telefonului,
+ * iar aplicația află singură când s-a terminat (vezi /api/auth/google/asteapta).
+ * Ce trebuie ținut minte călătorește semnat în „state”, valabil 15 minute.
+ */
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  if (fulgerMode() !== "google") return Response.redirect(new URL("/fulger/intra", url), 303);
-  const state = crypto.randomUUID();
-  const google = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  google.search = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID!,
-    redirect_uri: `${url.origin}/api/auth/google/callback`,
-    response_type: "code",
-    scope: "openid email profile",
-    state,
-    prompt: "select_account",
-  }).toString();
-  const secure = url.protocol === "https:" ? "; Secure" : "";
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: google.toString(),
-      "set-cookie": `${STATE_COOKIE}=${state}; Path=/api/auth; Max-Age=600; HttpOnly; SameSite=Lax${secure}`,
-    },
-  });
+  const origin = originOf(request);
+  if (!googleOn()) return new URL(request.url).searchParams.get("json") ? Response.json({ url: null }) : Response.redirect(`${origin}/login?eroare=config`, 303);
+  const app = new URL(request.url).searchParams.get("app") ?? "";
+  const payload = Buffer.from(JSON.stringify({ e: Date.now() + 15 * 60_000, app: /^[\w-]{20,64}$/.test(app) ? app : "", n: crypto.randomUUID().slice(0, 8) })).toString("base64url");
+  const state = `${payload}.${await signLink(`intra:${payload}`)}`;
+  const to = loginUrl(origin, state);
+  // Aplicația cere adresa ca s-o deschidă în browserul telefonului.
+  if (new URL(request.url).searchParams.get("json")) return Response.json({ url: to }, { headers: { "cache-control": "no-store" } });
+  return Response.redirect(to, 303);
 }
