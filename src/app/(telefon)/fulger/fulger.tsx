@@ -1081,7 +1081,7 @@ export function Fulger() {
         </div>
 
         {/* Antet: arată ca un contact, nu ca un produs. */}
-        <header className="relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur">
+        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur`}>
           <button
             onClick={() => setMenu(true)}
             aria-label="Meniu"
