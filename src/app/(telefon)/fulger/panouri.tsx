@@ -357,36 +357,8 @@ const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
   },
 ];
 
-function steps(key: Key, st: Status): ReactNode[] {
-  const vercel = "În Vercel: proiectul game → Settings → Environment Variables";
-  if (key === "chatgpt")
-    return [
-      <>Intră pe platform.openai.com/api-keys și apasă „Create new secret key”. (E contul de API, plătit separat de abonamentul ChatGPT.)</>,
-      <>{vercel}: nume OPENAI_API_KEY, valoare cheia copiată.</>,
-      <>Deployments → ultimul → ⋯ → Redeploy.</>,
-    ];
-  if (key === "notion")
-    return [
-      <>Intră pe notion.so/profile/integrations → „New integration”, tip Internal, și copiază „Internal Integration Secret”.</>,
-      <>{vercel}: nume NOTION_TOKEN, valoare cheia copiată. Apoi Redeploy.</>,
-      <>În Notion, pe fiecare pagină pe care s-o vadă: ⋯ → Connections → alege integrarea.</>,
-    ];
-  if (key === "calendar")
-    return [
-      <>Pe console.cloud.google.com: proiect nou → caută „Google Calendar API” → Enable.</>,
-      <>IAM &amp; Admin → Service Accounts → Create. Apoi Keys → Add key → JSON (se descarcă un fișier).</>,
-      <>{vercel}: GOOGLE_SERVICE_ACCOUNT_JSON = tot textul din fișier, și GOOGLE_CALENDAR_ID = adresa ta de Gmail. Apoi Redeploy.</>,
-      <>
-        În Google Calendar → Setări → calendarul tău → „Share with specific people” → adaugă{" "}
-        {st.calendarEmail ? <b className="break-all text-[#F4F4F1]">{st.calendarEmail}</b> : "adresa contului de serviciu"} cu „Make changes to events”.
-      </>,
-    ];
-  return [];
-}
-
 export function Connections(props: { onBack: () => void }) {
   const [st, setSt] = useState<Status | null>(null);
-  const [open, setOpen] = useState<Key | null>(null);
   useEffect(() => {
     fetch("/api/fulger/conexiuni")
       .then((r) => (r.ok ? r.json() : null))
@@ -397,12 +369,11 @@ export function Connections(props: { onBack: () => void }) {
   return (
     <PageShell title="Conexiuni" onBack={props.onBack}>
       <p className="mb-5 text-[14px] leading-snug text-[#A3A39C]">
-        Aplicațiile pe care Fulger le folosește singur când îi ceri ceva. Cheile stau doar pe server.
+        Aplicațiile pe care Fulger le folosește singur când îi ceri ceva.
       </p>
       <ul className="flex flex-col gap-2.5">
         {SERVICES.map((s) => {
           const on = s.key === "claude" || !!st?.[s.key];
-          const expanded = open === s.key && !on;
           return (
             <li key={s.key} className="rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
               <div className="flex items-center gap-3.5">
@@ -415,25 +386,13 @@ export function Connections(props: { onBack: () => void }) {
                 </div>
                 {on ? (
                   <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
-                ) : st ? (
-                  <button
-                    onClick={() => setOpen(expanded ? null : s.key)}
-                    aria-expanded={expanded}
-                    className="min-h-11 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#F4F4F1] hover:border-[#C6FF4A]"
-                  >
-                    {expanded ? "Ascunde" : "Pornește"}
-                  </button>
                 ) : (
-                  <span className="text-[13px] text-[#8A8A83]">…</span>
+                  // deocamdată nu face nimic: conectarea pentru fiecare om vine mai târziu
+                  <button type="button" className="min-h-11 rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-semibold text-[#F4F4F1] hover:border-[#C6FF4A]">
+                    Conectează
+                  </button>
                 )}
               </div>
-              {expanded && (
-                <ol className="mt-3.5 flex list-decimal flex-col gap-2 border-t border-[#222220] pt-3.5 pl-5 text-[13px] leading-snug text-[#CFCFC8]">
-                  {steps(s.key, st!).map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ol>
-              )}
             </li>
           );
         })}
