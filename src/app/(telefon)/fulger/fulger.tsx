@@ -1374,23 +1374,21 @@ function Settings(props: {
         )}
 
 
-        {props.account && (
-          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">Cont</p>
-              <p className="mt-0.5 truncate text-[13px] text-[#A3A39C]">{props.account}</p>
-            </div>
-            <button
-              onClick={async () => {
-                await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
-                location.replace("/fulger/intra");
-              }}
-              className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A]"
-            >
-              Ieși
-            </button>
+        <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Cont</p>
+            <p className="mt-0.5 truncate text-[13px] text-[#A3A39C]">{props.account ?? "Intrat cu codul de acces"}</p>
           </div>
-        )}
+          <button
+            onClick={async () => {
+              await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+              location.replace("/fulger/intra");
+            }}
+            className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A]"
+          >
+            Ieși
+          </button>
+        </div>
 
         {props.canClear && (
           <button

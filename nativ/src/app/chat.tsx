@@ -4,9 +4,10 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, Modal, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { logout } from "@/lib/api";
 import { clearChat, send, stop, ui } from "@/lib/brain";
 import { FOCUS } from "@/lib/profil";
-import { useStore, type Msg } from "@/lib/store";
+import { set, useStore, type Msg } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { Actualizare } from "@/ui/Actualizare";
@@ -146,10 +147,14 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const x = useRef(new Animated.Value(-320)).current;
   const [confirm, setConfirm] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
   const focus = useStore((a) => a.profile.focus);
   useEffect(() => {
     Animated.timing(x, { toValue: open ? 0 : -320, duration: open ? 260 : 200, useNativeDriver: true }).start();
-    if (!open) setConfirm(false);
+    if (!open) {
+      setConfirm(false);
+      setConfirmOut(false);
+    }
   }, [open, x]);
   const go = (path: "/setari" | "/personalizare") => {
     onClose();
@@ -200,6 +205,22 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
         {item("Personalizează", ICONS.sliders, () => go("/personalizare"))}
         {item("Setări", ICONS.gear, () => go("/setari"))}
         <View style={{ flex: 1 }} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={async () => {
+            if (!confirmOut) return setConfirmOut(true);
+            onClose();
+            await logout();
+            set({ authed: false });
+            router.replace("/login");
+          }}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, marginBottom: 12, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
+        >
+          <Icon d={ICONS.out} color={confirmOut ? C.red : C.soft} />
+          <T weight="medium" style={{ fontSize: 16, color: confirmOut ? C.red : C.text }}>
+            {confirmOut ? "Atinge iar ca să ieși" : "Ieși din cont"}
+          </T>
+        </Pressable>
         <T style={{ fontSize: 12, color: "#6E6E68", paddingHorizontal: 8 }}>
           Fulger v{Constants.expoConfig?.version} · aplicație nativă
         </T>

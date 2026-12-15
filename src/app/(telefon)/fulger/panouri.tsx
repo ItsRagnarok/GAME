@@ -60,6 +60,7 @@ export function Menu(props: {
 }) {
   const box = useRef<HTMLElement>(null);
   const [confirm, setConfirm] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
   useEscape(props.onClose, box);
   const item = (key: "chat" | Page, label: string, onClick: () => void, active = false) => (
     <button
@@ -123,7 +124,25 @@ export function Menu(props: {
           {item("setari", "Setări", () => props.onOpen("setari"))}
         </div>
 
-        <p className="mt-auto flex items-center gap-2 px-5 text-[13px] text-[#8A8A83]">
+        <div className="mt-auto px-3 pb-4">
+          <button
+            onClick={async () => {
+              if (!confirmOut) return setConfirmOut(true);
+              await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+              location.replace("/fulger/intra");
+            }}
+            className={`flex min-h-12 w-full items-center gap-3.5 rounded-[14px] px-3.5 text-left text-[16px] font-medium transition-colors hover:bg-white/5 ${
+              confirmOut ? "text-[#FF8A7A]" : "text-[#CFCFC8]"
+            }`}
+          >
+            <span className={confirmOut ? "text-[#FF8A7A]" : "text-[#A3A39C]"}>
+              <Icon d={<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10" />} />
+            </span>
+            {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
+          </button>
+        </div>
+
+        <p className="flex items-center gap-2 px-5 text-[13px] text-[#8A8A83]">
           <span className="size-2 rounded-full bg-[#C6FF4A]" aria-hidden />
           {props.status}
         </p>
