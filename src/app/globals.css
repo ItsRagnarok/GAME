@@ -125,3 +125,11 @@ html:has(.fg-app) body {
 @media (max-width: 760px) { .fgl-stagewrap { height: 430px !important; } .fgl-stage { transform: scale(.62); transform-origin: top center; } .fgl-hide-s { display: none !important; } }
 @media (max-width: 420px) { .fgl-stagewrap { height: 380px !important; } .fgl-stage { transform: scale(.55); } }
 @media (prefers-reduced-motion: reduce) { [class*="fgl-"], [class*="fgl-"] * { animation: none !important; transition: none !important; } }
+
+/* Accesul cadou: anunțul strălucește ușor, finalul pulsează. */
+@keyframes fg-cadou-shine { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+@keyframes fg-cadou-pulse { 50% { transform: scale(1.08); opacity: .8; } }
+.fg-cadou-in { animation: fg-up .4s ease both; }
+.fg-cadou-shine { background: linear-gradient(100deg, transparent 30%, rgba(198,255,74,.18) 50%, transparent 70%); animation: fg-cadou-shine 3.2s ease-in-out infinite; }
+.fg-cadou-pulse { animation: fg-cadou-pulse 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fg-cadou-in, .fg-cadou-shine, .fg-cadou-pulse { animation: none; } }

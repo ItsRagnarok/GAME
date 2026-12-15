@@ -1,8 +1,18 @@
+import { giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
+import { accountsOn } from "@/lib/conturi";
 import { stripeOn } from "@/lib/stripe";
 
-/** Cine e conectat (pentru setări): emailul și până când e plătit. */
+/** Cine e conectat (pentru setări): emailul, până când e plătit și, dacă are, accesul cadou. */
 export async function GET(request: Request) {
   const s = await session(request.headers);
-  return Response.json({ mode: fulgerMode(), email: s?.email ?? null, paidUntil: s?.paidUntil ?? 0, plata: stripeOn(), admin: !!s?.email && isOwnerEmail(s.email) });
+  const giftUntil = s?.email && accountsOn() && !isOwnerEmail(s.email) ? await giftFor(s.email.toLowerCase()) : 0;
+  return Response.json({
+    mode: fulgerMode(),
+    email: s?.email ?? null,
+    paidUntil: s?.paidUntil ?? 0,
+    giftUntil,
+    plata: stripeOn(),
+    admin: !!s?.email && isOwnerEmail(s.email),
+  });
 }
