@@ -62,8 +62,8 @@ html{scroll-behavior:smooth}
 @keyframes clockhand{to{transform:rotate(1turn)}}
 @keyframes stackin{0%,6%{opacity:0;transform:translateY(-30px) scale(.94)}12%,100%{opacity:1;transform:none}}
 @keyframes bgdrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-6%,0,0)}}
-.stage{position:relative;width:640px;height:660px;perspective:1600px;transform-style:preserve-3d}
-.fan{position:absolute;transform-style:preserve-3d}
+.stage{position:relative;width:640px;height:660px;perspective:1600px;transform-style:flat}
+.fan{position:absolute;transform-style:flat;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .deck{animation:deal .9s cubic-bezier(.2,.85,.2,1) both}
 @supports (animation-timeline: view()){.deck{animation-timeline:view();animation-range:entry 0% entry 90%}.par{animation:parY linear both;animation-timeline:view();animation-range:cover 0% cover 100%}}
 @keyframes parY{from{transform:translateY(60px)}to{transform:translateY(-60px)}}
