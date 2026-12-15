@@ -75,5 +75,5 @@ export async function proxy(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };
