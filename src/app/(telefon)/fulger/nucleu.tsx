@@ -84,7 +84,7 @@ function brain(): Brain {
   return (brainCache = { pts, n, cortex, from, delay, size, phase });
 }
 
-type Layout = { seeds: Float32Array; owner: Int16Array; mesh: number[] };
+type Layout = { seeds: Float32Array; owner: Int16Array; near: Int16Array; mesh: number[] };
 
 /** Fiecare amintire își are locul ei pe creier (același de fiecare dată) și ia particulele din jur. */
 function layout(items: Item[]): Layout {
@@ -110,15 +110,19 @@ function layout(items: Item[]): Layout {
     placed.push(k);
   });
   const reach = Math.min(0.034, minD * 0.4);
+  // near = amintirea cea mai apropiată (culoarea la deschidere, ca în varianta 1);
+  // owner = doar particulele din jurul ei, care rămân aprinse după aceea
   const owner = new Int16Array(b.n).fill(-1);
+  const near = new Int16Array(b.n).fill(-1);
   for (let i = 0; i < b.n; i++) {
-    let best = -1, bd = reach;
+    let best = -1, bd = Infinity;
     for (let j = 0; j < m; j++) {
       const dx = b.pts[i * 3] - seeds[j * 3], dy = b.pts[i * 3 + 1] - seeds[j * 3 + 1], dz = b.pts[i * 3 + 2] - seeds[j * 3 + 2];
       const d = dx * dx + dy * dy + dz * dz;
       if (d < bd) { bd = d; best = j; }
     }
-    owner[i] = best;
+    near[i] = best;
+    owner[i] = bd < reach ? best : -1;
   }
   // plasa din interiorul fiecărei amintiri: fiecare particulă cu cele mai apropiate 2 surori
   const groups: number[][] = items.map(() => []);
@@ -137,7 +141,7 @@ function layout(items: Item[]): Layout {
       for (const [j, d] of near) if (i < j && d < 0.012) mesh.push(i, j);
     }
   }
-  return { seeds, owner, mesh };
+  return { seeds, owner, near, mesh };
 }
 
 function when(at: number) {
@@ -281,12 +285,10 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         L.rotY += L.vel * (still ? 0.3 : 1);
         L.vel += (0.0035 - L.vel) * 0.02;
       }
-      // amintirile se aprind după ce s-a format creierul, una după alta, în ordinea în care le-a aflat
-      for (let k = 0; k < m; k++) {
-        const start = 1.2 + (m > 1 ? (k / (m - 1)) * 1.4 : 0);
-        const target = el > start ? 1 : 0;
-        L.alpha[k] += (target - L.alpha[k]) * Math.min(1, dt * 3);
-      }
+      // amintirile sunt aprinse de la început; una nouă (venită între timp) se aprinde treptat
+      for (let k = 0; k < m; k++) L.alpha[k] += (1 - L.alpha[k]) * Math.min(1, dt * 3);
+      // deschiderea (varianta 1): tot creierul colorat; apoi rămân aprinse doar amintirile, legate între ele
+      const intro = still ? 0 : el < 2.4 ? 1 : Math.max(0, 1 - (el - 2.4) / 1.3);
       const A = L.alpha;
       const cy = Math.cos(L.rotY), sy = Math.sin(L.rotY), cx = Math.cos(L.rotX), sx = Math.sin(L.rotX);
       const P = (x: number, y: number, z: number): [number, number, number, number] => {
@@ -330,7 +332,9 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         proj[i * 3 + 1] = Y;
         proj[i * 3 + 2] = persp;
         const depth = 0.45 + 0.55 * (1 - (z2 + 1.1) / 2.2);
-        const a = o >= 0 ? A[o] : 0;
+        const nn = lay ? lay.near[i] : -1;
+        const a = o >= 0 ? Math.max(A[o], intro) : nn >= 0 ? intro : 0;
+        const c = o >= 0 ? o : nn;
         const ghost = 0.12 * depth * (1 - a) * (0.35 + 0.65 * k);
         if (ghost > 0.004) {
           ctx.fillStyle = `rgba(244,244,241,${ghost.toFixed(3)})`;
@@ -338,14 +342,14 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
           ctx.arc(X, Y, Math.max(0.2, b.size[i] * persp * 0.85), 0, 6.283);
           ctx.fill();
         }
-        if (a > 0.01) {
-          const col = items[o].fel === "p" ? LIME : BLUE;
-          const me = L.sel === o;
+        if (a > 0.01 && c >= 0) {
+          const col = items[c].fel === "p" ? LIME : BLUE;
+          const me = L.sel === c && o >= 0;
           const pulse = me ? 0.75 + 0.25 * Math.sin(sec * 5) : 1;
-          const al = Math.min(1, 0.85 * depth * a * dimOf(o) * pulse * (me ? 1.25 : 1));
+          const al = Math.min(1, (o >= 0 ? 0.85 : 0.75) * depth * a * (0.35 + 0.65 * k) * dimOf(c) * pulse * (me ? 1.25 : 1));
           ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${al.toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(X, Y, Math.max(0.2, b.size[i] * persp * ((me ? 1.7 : 1.1) + (1 - a) * 1.4)), 0, 6.283);
+          ctx.arc(X, Y, Math.max(0.2, b.size[i] * persp * (me ? 1.7 : 1.15)), 0, 6.283);
           ctx.fill();
         }
       }
@@ -356,7 +360,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         for (let q = 0; q < lay.mesh.length; q += 2) {
           const i = lay.mesh[q], j = lay.mesh[q + 1];
           const o = lay.owner[i];
-          const a = A[o] * dimOf(o);
+          const a = A[o] * dimOf(o) * (1 - intro);
           if (a < 0.02) continue;
           const col = items[o].fel === "p" ? LIME : BLUE;
           ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(0.22 * a).toFixed(3)})`;
@@ -367,7 +371,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         }
         // legăturile dintre amintiri: arce prin interior, cu un puls de lumină care circulă
         L.rel.forEach(([a, c2], r) => {
-          let k = Math.min(A[a], A[c2]) * Math.min(1, Math.max(0, (el - 2.2 - r * 0.05) / 0.8));
+          let k = Math.min(A[a], A[c2]) * Math.min(1, Math.max(0, (el - 3 - r * 0.05) / 0.8));
           if (L.sel >= 0) k *= a === L.sel || c2 === L.sel ? 1.4 : 0.25;
           k *= Math.max(dimOf(a), dimOf(c2)) > 0.5 ? 1 : 0.3;
           if (k < 0.02) return;
@@ -492,9 +496,9 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
           const L = live.current, d = L.drag;
           if (!d) return;
           const dx = e.clientX - d.x, dy = e.clientY - d.y;
-          L.rotY += dx * 0.01;
-          L.rotX = Math.max(-1.1, Math.min(1.1, L.rotX + dy * 0.008));
-          L.vel = dx * 0.01;
+          L.rotY -= dx * 0.01;
+          L.rotX = Math.max(-1.1, Math.min(1.1, L.rotX - dy * 0.008));
+          L.vel = -dx * 0.01;
           d.x = e.clientX;
           d.y = e.clientY;
         }}
