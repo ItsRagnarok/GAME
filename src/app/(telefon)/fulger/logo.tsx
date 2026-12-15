@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 type Pt = [number, number];
 type Ramura = { pts: Pt[]; w: number; from?: number };
@@ -9,8 +9,9 @@ type Spark = { x: number; y: number; vx: number; vy: number; born: number; life:
 
 const BOLT: Pt[] = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3]];
 
-/** Logo-ul din chatul gol: un trăsnet lovește din lateral, apare fulgerul și din el sar descărcări electrice. */
-export function Trasnet({ height = 300 }: { height?: number }) {
+/** Logo-ul din chatul gol: un trăsnet lovește de la marginea ecranului, apare fulgerul și din el sar descărcări electrice.
+ *  Pânza acoperă tot ecranul; fulgerul stă pe centrul lui `anchor`. */
+export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -102,7 +103,8 @@ export function Trasnet({ height = 300 }: { height?: number }) {
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
       ctx.clearRect(0, 0, W, H);
-      const cx = W / 2, cy = H / 2, S = Math.min(4.1, H / 75);
+      const box = anchor.current?.getBoundingClientRect();
+      const cx = box ? box.left + box.width / 2 : W / 2, cy = box ? box.top + box.height / 2 : H / 2, S = 4.1;
       const poly = BOLT.map(([x, y]) => [cx + (x - 12.05) * S, cy + (y - 12) * S] as Pt);
       const edge = (): Pt => {
         const i = Math.floor(rnd() * poly.length), a = poly[i], b = poly[(i + 1) % poly.length], u = rnd();
@@ -111,7 +113,7 @@ export function Trasnet({ height = 300 }: { height?: number }) {
 
       // trăsnetul care lovește, de două ori
       const T1 = 0.25, T2 = 0.55;
-      if (!strike) strike = bolt(W + 30, 10 + rnd() * 40, cx + 2, cy - 4, 150, 7, true);
+      if (!strike) strike = bolt(W + 20, cy - H * (0.2 + rnd() * 0.15), cx + 2, cy - 4, Math.max(150, W * 0.4), 8, true);
       const show = (start: number, grow: number, hold: number, fade: number): [number, number] => {
         if (el < start) return [0, 0];
         const g = Math.min(1, (el - start) / grow);
@@ -203,7 +205,7 @@ export function Trasnet({ height = 300 }: { height?: number }) {
       ctx.globalCompositeOperation = "source-over";
 
       if (flash > 0.01) {
-        const R = Math.min(W, H) / 2;
+        const R = Math.hypot(W, H) * 0.7;
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
         g.addColorStop(0, `rgba(236,255,200,${flash.toFixed(3)})`);
         g.addColorStop(1, "rgba(236,255,200,0)");
@@ -218,5 +220,5 @@ export function Trasnet({ height = 300 }: { height?: number }) {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none block w-full" style={{ height }} />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-20 h-full w-full" />;
 }

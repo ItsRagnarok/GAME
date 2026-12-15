@@ -1067,6 +1067,9 @@ export function Fulger() {
   const last = msgs.at(-1);
   const waiting = streaming && last?.role === "assistant" && !last.content;
   const empty = loaded && msgs.length === 0;
+  /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
+  const firstEmpty = useRef<boolean | null>(null);
+  if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
 
   return (
     <div ref={appRef} className="fg-app fixed inset-x-0 top-0 flex h-dvh justify-center bg-[#0B0B0A]">
@@ -1216,7 +1219,7 @@ export function Fulger() {
         )}
 
         <form
-          className={`relative z-10 flex items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
+          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(14px,env(safe-area-inset-bottom))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);
@@ -1583,13 +1586,13 @@ function Burst({ seed }: { seed: number }) {
 
 /** Chatul gol: trăsnetul lovește și apare fulgerul. */
 function Welcome() {
+  const mark = useRef<HTMLDivElement>(null);
   return (
     <>
-      <main className="relative flex flex-1 flex-col items-center justify-center gap-2 px-8 py-6 text-center">
-        <div className="-mx-8 -mt-10 w-[calc(100%+4rem)]">
-          <Trasnet height={300} />
-        </div>
-        <div className="-mt-10 flex flex-col gap-2">
+      <main className="relative flex flex-1 flex-col items-center justify-center gap-6 px-8 py-6 text-center">
+        <div ref={mark} className="size-28" />
+        <Trasnet anchor={mark} />
+        <div className="flex flex-col gap-2">
           <h1 className="fg-up text-3xl font-bold tracking-tight" style={{ animationDelay: ".7s" }}>
             Fulger
           </h1>
