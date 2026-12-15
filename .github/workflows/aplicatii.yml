@@ -17,6 +17,11 @@ on:
 permissions:
   contents: write
 
+# Un build nou îl oprește pe cel vechi: rămâne mereu doar ultima versiune.
+concurrency:
+  group: aplicatii
+  cancel-in-progress: true
+
 env:
   FULGER_URL: https://fulger.electrofield.ro
   # Numărul aplicației (cel din GitHub Actions, ex. #9), afișat în Setări.
