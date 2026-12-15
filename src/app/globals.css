@@ -85,3 +85,43 @@ html:has(.fg-app) body {
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+/* Pagina de prezentare (fulger.*/) */
+@keyframes fgl-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes fgl-strike { 0%, 86%, 100% { opacity: 1; filter: none; } 88% { opacity: .35; } 90% { opacity: 1; filter: drop-shadow(0 0 18px #c6ff4a); } 93% { opacity: .6; } 95% { opacity: 1; filter: drop-shadow(0 0 28px #c6ff4a); } }
+@keyframes fgl-flash { 0%, 86%, 100% { opacity: 0; } 90% { opacity: .14; } 95% { opacity: .07; } }
+@keyframes fgl-eq { 0%, 100% { transform: scaleY(.2); } 50% { transform: scaleY(1); } }
+@keyframes fgl-lit { 0%, 100% { color: #a3a39c; border-color: #2a2a28; background: #151514; } 10%, 30% { color: #0e0e0d; border-color: #c6ff4a; background: #c6ff4a; } 40% { color: #a3a39c; border-color: #2a2a28; background: #151514; } }
+@keyframes fgl-notif { 0%, 4% { opacity: 0; transform: translateY(-24px) scale(.96); } 9%, 30% { opacity: 1; transform: none; } 36%, 100% { opacity: 0; transform: translateY(-10px) scale(.98); } }
+@keyframes fgl-mailin { 0% { opacity: 0; transform: translateX(-20px); } 8%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes fgl-bubblein { 0%, 30% { opacity: 0; transform: translateY(12px); } 38%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes fgl-askin { 0%, 55% { opacity: 0; transform: translateY(12px); } 62%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes fgl-floatA { 0%, 100% { transform: translate3d(0, 0, 0) rotateY(-18deg) rotateZ(-4deg); } 50% { transform: translate3d(0, -14px, 0) rotateY(-18deg) rotateZ(-4deg); } }
+@keyframes fgl-floatB { 0%, 100% { transform: translate3d(0, 0, 0) rotateY(18deg) rotateZ(4deg); } 50% { transform: translate3d(0, -18px, 0) rotateY(18deg) rotateZ(4deg); } }
+@keyframes fgl-floatC { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+@keyframes fgl-chipA { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); } 50% { transform: translate3d(6px, -12px, 0) rotate(-1deg); } }
+@keyframes fgl-chipB { 0%, 100% { transform: translate3d(0, 0, 0) rotate(2deg); } 50% { transform: translate3d(-8px, -9px, 0) rotate(4deg); } }
+@keyframes fgl-marq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes fgl-marqR { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@keyframes fgl-deal { from { opacity: 0; transform: translateY(70px) rotate(var(--r, 0deg)) scale(.96); } to { opacity: 1; transform: rotate(var(--r2, 0deg)); } }
+@keyframes fgl-stackin { 0%, 6% { opacity: 0; transform: translateY(-30px) scale(.94); } 12%, 100% { opacity: 1; transform: none; } }
+@keyframes fgl-bgdrift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-6%, 0, 0); } }
+@keyframes fgl-parY { from { transform: translateY(60px); } to { transform: translateY(-60px); } }
+.fgl-h1 { animation: fgl-rise .8s cubic-bezier(.2, .85, .2, 1) both; }
+.fgl-rv { animation: fgl-rise .7s cubic-bezier(.2, .85, .2, 1) both; }
+.fgl-deck { animation: fgl-deal .9s cubic-bezier(.2, .85, .2, 1) both; }
+@supports (animation-timeline: view()) {
+  .fgl-rv { animation-timeline: view(); animation-range: entry 0% entry 100%; }
+  .fgl-deck { animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  .fgl-par { animation: fgl-parY linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+}
+.fgl-go { transition: transform .15s, background .2s; }
+.fgl-go:hover { transform: translateY(-2px); }
+.fgl-lift { transition: transform .35s cubic-bezier(.2, .85, .2, 1), box-shadow .35s; }
+.fgl-lift:hover { transform: translateY(-8px) rotate(0deg) !important; box-shadow: 0 2px 0 rgba(255, 255, 255, .04) inset, 0 40px 80px -20px rgba(0, 0, 0, .9), 0 0 0 1px #c6ff4a; }
+.fgl-shadow { box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 2px 4px rgba(0, 0, 0, .4), 0 18px 40px -12px rgba(0, 0, 0, .75), 0 60px 120px -40px rgba(0, 0, 0, .9); }
+.fgl-stage { position: relative; width: 640px; height: 660px; perspective: 1600px; transform-style: preserve-3d; }
+.fgl-fan { position: absolute; transform-style: preserve-3d; }
+@media (max-width: 760px) { .fgl-stagewrap { height: 430px !important; } .fgl-stage { transform: scale(.62); transform-origin: top center; } .fgl-hide-s { display: none !important; } }
+@media (max-width: 420px) { .fgl-stagewrap { height: 380px !important; } .fgl-stage { transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce) { [class*="fgl-"], [class*="fgl-"] * { animation: none !important; transition: none !important; } }
