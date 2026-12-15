@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TIME_ZONE } from "./format";
+import { CARACTER } from "./caracter";
 import { IDENTITY } from "./identitate";
 import { connPrompt, connTools, runTool } from "./conexiuni";
 import type {
@@ -34,6 +35,8 @@ const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un pri
 - Scrii cu diacritice, firesc, ca un prieten deștept.
 
 Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.
+
+${CARACTER}
 
 ${IDENTITY}`;
 

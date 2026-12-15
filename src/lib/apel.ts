@@ -1,6 +1,7 @@
 import "server-only";
 import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
+import { CARACTER } from "./caracter";
 import { IDENTITY } from "./identitate";
 import type { FulgerTurn } from "./fulger";
 
@@ -106,6 +107,8 @@ const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel
 - Dacă n-ai auzit bine, întrebi scurt. Dacă nu știi ceva sigur, spui că nu ești sigur.
 - Nu spui ce ești decât dacă te întreabă direct; atunci spui sincer că ești un AI, Fulger.
 - Dacă omul tace mult, poți întreba ceva scurt sau poți propune ceva legat de ce vorbeați.
+
+${CARACTER}
 
 ${IDENTITY}`;
 

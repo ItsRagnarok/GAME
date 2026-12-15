@@ -4,7 +4,7 @@
 
 import { FULGER_MODEL } from "@/lib/identitate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { FOCUS, LENGTH, TONE, type Profile } from "@/lib/fulger-profil";
+import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
@@ -274,6 +274,26 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
           <Segment list={LENGTH} value={p.length} onPick={(id) => set({ length: id })} label="Lungime" />
           <p className="mt-4 mb-3 text-[13px] text-[#A3A39C]">Ton</p>
           <Segment list={TONE} value={p.tone} onPick={(id) => set({ tone: id })} label="Ton" />
+        </section>
+
+        <section>
+          <Label title="Stilul meu" hint="Scrie cum ai zice tu. Fulger o să vorbească exact așa, ca tine." />
+          <div className="flex flex-col gap-4">
+            {STYLE.map((st) => (
+              <label key={st.id} className="block">
+                <span className="mb-1.5 block text-sm font-medium text-[#F4F4F1]">{st.label}</span>
+                <span className="mb-2 block text-[12px] text-[#8C8C85]">{st.hint}</span>
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={p.style?.[st.id] ?? ""}
+                  onChange={(e) => set({ style: { ...p.style, [st.id]: e.target.value } })}
+                  placeholder={st.ex}
+                  className={fieldCls}
+                />
+              </label>
+            ))}
+          </div>
         </section>
 
         <label className="block">
