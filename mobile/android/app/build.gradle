@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "ro.fulger.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Numărul și versiunea vin din GitHub Actions (ex. #15, 0.1.8).
+        versionCode (System.getenv("FULGER_BUILD") ?: "1").toInteger()
+        versionName System.getenv("FULGER_VER") ?: "0.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

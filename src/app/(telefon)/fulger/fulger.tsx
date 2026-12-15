@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Connections, Menu, Personalize, type Page } from "./panouri";
@@ -62,7 +63,9 @@ type Cap = {
   /** Pluginurile native din aplicație (isPluginAvailable vede doar ce a fost deja înregistrat din JS). */
   PluginHeaders?: { name: string }[];
 };
-const capacitor = () => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
+// Puntea nativă din aplicație pune doar legătura brută; @capacitor/core adaugă registerPlugin peste ea.
+// Fără el, pagina deschisă în aplicație nu putea folosi notificările native.
+const capacitor = () => (typeof window === "undefined" ? undefined : (Capacitor as unknown as Cap));
 const NATIVE_NOTIF_KEY = "fulger-notif-nativ";
 const NOTIF_IDS = [7, 8, 9];
 /** Canalul Android pentru mesajele lui: importanță mare, ca să apară peste ecran. */
@@ -1076,23 +1079,42 @@ const appBuild = () => {
   const m = typeof navigator === "undefined" ? null : navigator.userAgent.match(/FulgerApp\/(\d+)/);
   return m ? Number(m[1]) : null;
 };
+/** Versiunea aplicației instalate (ex. 0.1.8), de la build-ul #15 încolo. */
+const appVer = () => {
+  const m = typeof navigator === "undefined" ? null : navigator.userAgent.match(/FulgerVer\/([\d.]+)/);
+  return m ? m[1] : null;
+};
 
 /** Apare doar când aplicația instalată e prea veche pentru ce face site-ul acum. */
 function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
   const [build, setBuild] = useState<number | null>(null);
   const [android, setAndroid] = useState(false);
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
     setBuild(appBuild());
     setAndroid(/Android/i.test(navigator.userAgent));
+    setHidden(sessionStorage.getItem("fulger-update-ascuns") === "1");
   }, []);
   const old = missing || (build !== null && build < minApp);
-  if (!old) return null;
+  if (!old || hidden) return null;
   const url = android
     ? "https://github.com/ItsRagnarok/GAME/releases/download/android-latest/Fulger.apk"
     : "https://github.com/ItsRagnarok/GAME/releases/download/ios-latest/Fulger.ipa";
   return (
     <div role="status" className="fg-up relative z-10 mx-3 mt-3 rounded-2xl border border-[#C6FF4A]/35 bg-[#171716] p-3.5">
-      <p className="text-[15px] font-semibold">E o versiune nouă a aplicației</p>
+      <button
+        aria-label="Ascunde"
+        onClick={() => {
+          sessionStorage.setItem("fulger-update-ascuns", "1");
+          setHidden(true);
+        }}
+        className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full text-[#A3A39C] hover:bg-white/5"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+      <p className="pr-10 text-[15px] font-semibold">E o versiune nouă a aplicației</p>
       <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
         {android
           ? "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne."
@@ -1111,13 +1133,13 @@ function AppUpdate({ minApp, missing }: { minApp: number; missing: boolean }) {
 function Version() {
   const [app, setApp] = useState<string | null>(null);
   useEffect(() => {
-    const b = appBuild();
-    if (b !== null) setApp(`aplicația #${b}`);
+    const b = appBuild(), v = appVer();
+    if (b !== null) setApp(v ? `aplicația v${v} (#${b})` : `aplicația #${b}`);
     else if (capacitor()?.isNativePlatform?.()) setApp("aplicația #8 sau mai veche");
   }, []);
   return (
     <p className="pt-3.5 text-center text-[12px] text-[#6E6E68]">
-      Versiunea {process.env.NEXT_PUBLIC_FULGER_VERSIUNE}
+      Fulger v{process.env.NEXT_PUBLIC_FULGER_VER} ({process.env.NEXT_PUBLIC_FULGER_VERSIUNE})
       {app ? ` · ${app}` : ""}
     </p>
   );
