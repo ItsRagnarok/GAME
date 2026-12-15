@@ -149,7 +149,7 @@ async function Content() {
         <section className="mt-3 rounded-3xl border border-[#222220] bg-[#141413] p-4">
           <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
           <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">
-            👍 {invata.bune} · 👎 {invata.slabe} · {invata.cuText} cu mesaj (anonim, cu acord)
+            {invata.bune} bune · {invata.slabe} slabe · {invata.cuText} cu mesaj (anonim, cu acord)
           </p>
         </section>
 
