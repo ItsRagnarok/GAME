@@ -6,6 +6,7 @@ import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Connections, Menu, Personalize, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
+import { Cadou } from "./cadou";
 
 type Msg = {
   role: "user" | "assistant";
@@ -136,6 +137,8 @@ export function Fulger() {
   const fcmPlugin = useRef<PushNotif | null>(null);
   const native = useRef<LocalNotif | null>(null);
   const [isNative, setIsNative] = useState(false);
+  /** Acces cadou din admin: până când (ms). */
+  const [gift, setGift] = useState(0);
   /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */
   const [exactOff, setExactOff] = useState(false);
   const [minApp, setMinApp] = useState(0);
@@ -216,6 +219,7 @@ export function Fulger() {
         setAccount(typeof d.email === "string" ? d.email : null);
         setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
         setAdmin(!!d.admin);
+        if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
       })
       .catch(() => {});
   }, []);
@@ -785,11 +789,12 @@ export function Fulger() {
               </div>
             </>
           )}
+          {gift > 0 && <Cadou until={gift} />}
           <button
             onClick={() => setCalling(true)}
             disabled={streaming}
             aria-label="Sună-l pe Fulger"
-            className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40"
+            className={`${gift > 0 ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40`}
           >
             <CallIcon name="phone" size={21} />
           </button>

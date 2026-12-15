@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
+import { CadouButon } from "./cadou-buton";
 import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
 
-type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number };
+type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number };
 type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
 type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
 
@@ -53,7 +54,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   const [users, activity] = await Promise.all([
-    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until FROM users ORDER BY created_at DESC", [], 6000),
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
   ]);
   const subs = new Map<string, LiveSub | null>();
@@ -135,6 +136,7 @@ async function Content() {
                   <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
                 </div>
               </dl>
+              {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
               {u.stripe_customer && (
                 <a
                   href={`https://dashboard.stripe.com/customers/${u.stripe_customer}`}

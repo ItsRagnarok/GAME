@@ -90,3 +90,20 @@ ${button(link, "Activează cu 20% reducere")}
   const text = `Ai rămas la un pas.\n\nPrima lună de Fulger e cu 20% mai puțin: ${nou} în loc de ${vechi}.\nCodul tău: ${REDUCERE_COD}\n\nActivează aici: ${link}\n\nCodul se pune singur. Dacă nu apare, scrie ${REDUCERE_COD} la „Adaugă cod promoțional” pe pagina de plată.`;
   return send(email, "Ți-am ținut locul. Ai 20% reducere", html, text);
 }
+
+export function giftEmail(email: string, link: string, until: number, minute: number) {
+  const ora = new Date(until).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" });
+  const html = frame(
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.1;color:#F2F2EE">Ți-am deschis Fulger.</h1>
+<p style="margin:0 0 14px;color:#c9c9c1">Ai acces complet, gratis, ${minute} de minute. Scrie-i, sună-l, lasă-l să-ți scrie singur.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px;border:1.5px dashed #C6FF4A;border-radius:16px"><tr><td align="center" style="padding:14px">
+<div style="font-size:40px;line-height:1;font-weight:700;color:#C6FF4A">${minute}:00</div>
+<div style="font-size:13px;color:#9a9a92;margin-top:4px">pornește de acum, până la ${ora}</div>
+</td></tr></table>
+${button(link, "Intră acum")}
+<p style="margin:0;font-size:13px;color:#77776f">Te loghezi cu ${esc(email)} și parola ta.</p>`,
+    email,
+  );
+  const text = `Ți-am deschis Fulger.\n\nAi acces complet, gratis, ${minute} de minute, până la ${ora}.\n\nIntră acum: ${link}\n\nTe loghezi cu ${email} și parola ta.`;
+  return send(email, `Ai ${minute} de minute de Fulger, din partea noastră`, html, text);
+}
