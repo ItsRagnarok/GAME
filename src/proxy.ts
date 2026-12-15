@@ -10,7 +10,7 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith("/api/cont/") || path.startsWith("/api/plata/")) return NextResponse.next();
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
-  // /login = intrarea, /chat = chatul, /setari, /personalizare, /conexiuni = panourile peste chat. „/” duce unde trebuie.
+  // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni = panourile peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
   if (host.startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
@@ -51,7 +51,7 @@ export async function proxy(request: NextRequest) {
     if (path === "/intra" || path === "/fulger/intra") return go("/login");
     if (path === "/fulger/plata") return go("/plata");
     if (path === "/fulger" || path === "/fulger/") return go("/chat");
-    if (path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/conexiuni") {
+    if (path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/chogni" || path === "/conexiuni") {
       const gate = await fulgerGate(request);
       if (gate === "login") return to("/login");
       // Are cont, dar luna plătită a trecut (sau n-a plătit): verificăm din nou la Stripe.
@@ -67,7 +67,7 @@ export async function proxy(request: NextRequest) {
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
   if (path === "/fulger/intra" || path === "/fulger/plata" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   // Trezirile vin de la QStash, fără cookie; ruta își verifică singură semnătura.
-  if (path === "/api/fulger/trezire" || path === "/api/fulger/versiune" || path.startsWith("/api/fulger/descarca/")) return NextResponse.next();
+  if (path === "/api/fulger/trezire" || path === "/api/fulger/chogni/trezire" || path === "/api/fulger/versiune" || path.startsWith("/api/fulger/descarca/")) return NextResponse.next();
   if (isFulgerPath(path)) {
     const gate = await fulgerGate(request);
     if (gate === "ok") return NextResponse.next();

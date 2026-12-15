@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
-import { Connections, Menu, Personalize, type Page } from "./panouri";
+import { Chogni, Connections, Menu, Personalize, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 
@@ -39,7 +39,7 @@ const STATE_KEY = "fulger-v1";
 const SETTINGS_KEY = "fulger-settings-v1";
 const PROFILE_KEY = "fulger-profil-v1";
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
-const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", conexiuni: "/conexiuni" };
+const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
 const MAX_UNANSWERED = 6;
 const ERROR_MARK = "\u0000";
@@ -228,19 +228,24 @@ export function Fulger() {
   const pullInbox = useCallback(async () => {
     if (typeof caches === "undefined") return;
     try {
-      const cache = await caches.open(INBOX);
-      const keys = await cache.keys();
-      if (!keys.length) return;
       const got: Msg[] = [];
-      for (const k of keys) {
+      const cache = await caches.open(INBOX);
+      for (const k of await cache.keys()) {
         const r = await cache.match(k);
         const m = r ? await r.json().catch(() => null) : null;
         if (m && typeof m.content === "string" && m.content) got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true });
         await cache.delete(k);
       }
+      // ce a scris serverul cât ai lipsit (Chogni, mesaje singur), chiar dacă notificarea s-a pierdut
+      const since = Math.max(0, ...stateRef.current.messages.map((m) => m.at)) || Date.now() - 864e5;
+      const srv = await fetch(`/api/fulger/inbox?since=${since}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      for (const m of srv?.msgs ?? []) if (typeof m?.content === "string" && m.content) got.push({ role: "assistant", content: m.content, at: Number(m.at) || Date.now(), nudge: true });
       if (!got.length) return;
       setState((x) => {
-        const fresh = got.filter((g) => !x.messages.some((m) => m.at === g.at && m.content === g.content));
+        const seen = new Set(x.messages.slice(-60).map((m) => m.content));
+        const fresh = got.filter((g) => !seen.has(g.content) && (seen.add(g.content), true));
         if (!fresh.length) return x;
         const unanswered = Math.min(MAX_UNANSWERED, x.unanswered + fresh.length);
         return {
@@ -982,6 +987,25 @@ export function Fulger() {
               localStorage.setItem(PROFILE_KEY, JSON.stringify(clean));
               closePage();
             }}
+          />
+        )}
+        {page === "chogni" && (
+          <Chogni
+            onBack={closePage}
+            profile={profile}
+            getSub={async () => {
+              if (fcm.current) return { fcm: fcm.current };
+              if (!("serviceWorker" in navigator)) return null;
+              const reg = await navigator.serviceWorker.getRegistration();
+              return (await reg?.pushManager.getSubscription())?.toJSON() ?? null;
+            }}
+            onMessage={(text) =>
+              setState((x) =>
+                x.messages.slice(-60).some((m) => m.content === text)
+                  ? x
+                  : { ...x, messages: [...x.messages, { role: "assistant", content: text, at: Date.now(), nudge: true }] },
+              )
+            }
           />
         )}
         {page === "conexiuni" && <Connections onBack={closePage} />}

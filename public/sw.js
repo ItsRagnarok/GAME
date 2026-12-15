@@ -12,7 +12,8 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const msg = { content: String(data.body || ""), at: Number(data.at) || Date.now() };
+  // „content” = mesajul întreg din chat (Chogni); „body” = rândul scurt din notificare.
+  const msg = { content: String(data.content || data.body || ""), at: Number(data.at) || Date.now() };
   event.waitUntil(
     (async () => {
       if (msg.content) {
@@ -22,7 +23,7 @@ self.addEventListener("push", (event) => {
       const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       open.forEach((c) => c.postMessage({ type: "fulger-inbox" }));
       await self.registration.showNotification(data.title || "Fulger", {
-        body: msg.content,
+        body: String(data.body || msg.content),
         icon: "/fulger-192.png",
         badge: "/fulger-192.png",
         tag: "fulger",

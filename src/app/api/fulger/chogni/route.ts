@@ -1,0 +1,32 @@
+import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { cleanSetari, loadChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
+import { cleanProfile } from "@/lib/fulger-profil";
+import { memoryOn } from "@/lib/memorie";
+import { isPushSub, originOf } from "@/lib/push";
+
+/** Setările lui Chogni pentru contul tău. */
+export async function GET(request: Request) {
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  if (!memoryOn()) return Response.json({ error: "Chogni are nevoie de baza de date." }, { status: 503 });
+  const s = await loadChogni(await accountOf(request.headers));
+  return Response.json({ on: s.on, ora: s.ora, subiect: s.subiect, fel: s.fel, notificari: !!s.sub });
+}
+
+/** Salvezi setările: le ținem minte și programăm trezirea zilnică. */
+export async function POST(request: Request) {
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  if (!memoryOn()) return Response.json({ error: "Chogni are nevoie de baza de date." }, { status: 503 });
+  const body = await request.json().catch(() => null);
+  const account = await accountOf(request.headers);
+  const old = await loadChogni(account);
+  const s = cleanSetari(body);
+  const sub = isPushSub(body?.sub) ? body.sub : old.sub ?? null;
+  try {
+    await scheduleChogni(account, s, `${originOf(request)}/api/fulger/chogni/trezire`);
+    await saveChogni(account, { ...s, sub, profile: body?.profile ? cleanProfile(body.profile) : old.profile });
+    return Response.json({ ok: true, notificari: !!sub });
+  } catch (err) {
+    console.error("Chogni setări:", err);
+    return Response.json({ error: "Nu am putut salva acum. Mai încearcă." }, { status: 502 });
+  }
+}

@@ -8,7 +8,7 @@ import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
-export type Page = "personalizare" | "conexiuni" | "setari";
+export type Page = "personalizare" | "chogni" | "conexiuni" | "setari";
 
 function useEscape(onClose: () => void, box: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -35,6 +35,12 @@ const ICONS = {
       <circle cx="16" cy="6" r="2" />
       <circle cx="10" cy="12" r="2" />
       <circle cx="18" cy="18" r="2" />
+    </>
+  ),
+  chogni: (
+    <>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" />
     </>
   ),
   conexiuni: (
@@ -120,6 +126,7 @@ export function Menu(props: {
         <div className="flex flex-col gap-1 px-3">
           {item("chat", "Chat", props.onClose, true)}
           {item("personalizare", "Personalizează", () => props.onOpen("personalizare"))}
+          {item("chogni", "Chogni", () => props.onOpen("chogni"))}
           {item("conexiuni", "Conexiuni", () => props.onOpen("conexiuni"))}
           {item("setari", "Setări", () => props.onOpen("setari"))}
         </div>
@@ -397,6 +404,181 @@ export function Connections(props: { onBack: () => void }) {
           );
         })}
       </ul>
+    </PageShell>
+  );
+}
+
+const FEL = [
+  { id: "idei", label: "Idei" },
+  { id: "intrebari", label: "Întrebări" },
+  { id: "amandoua", label: "Amândouă" },
+] as const;
+
+type ChogniForm = { on: boolean; ora: string; subiect: string; fel: string };
+
+/** Chogni: se trezește singur în fiecare zi, la ora aleasă, recitește conversația și vine cu idei sau întrebări. */
+export function Chogni(props: { onBack: () => void; getSub: () => Promise<unknown>; profile: Profile; onMessage: (text: string) => void }) {
+  const [saved, setSaved] = useState<ChogniForm | null>(null);
+  const [f, setF] = useState<ChogniForm>({ on: false, ora: "08:30", subiect: "", fel: "amandoua" });
+  const [tot, setTot] = useState(true);
+  const [busy, setBusy] = useState<"" | "save" | "try">("");
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const set = (patch: Partial<ChogniForm>) => setF((x) => ({ ...x, ...patch }));
+
+  useEffect(() => {
+    fetch("/api/fulger/chogni")
+      .then((r) => (r.ok ? r.json() : r.json().then((d) => Promise.reject(d?.error))))
+      .then((d) => {
+        const v = { on: !!d.on, ora: d.ora || "08:30", subiect: d.subiect || "", fel: d.fel || "amandoua" };
+        setF(v);
+        setSaved(v);
+        setTot(!v.subiect);
+      })
+      .catch((e) => setErr(typeof e === "string" ? e : "Nu am putut încărca setările."));
+  }, []);
+
+  const form = { ...f, subiect: tot ? "" : f.subiect.trim() };
+  const changed = !saved || JSON.stringify(form) !== JSON.stringify(saved);
+
+  async function save() {
+    setBusy("save");
+    setErr("");
+    setNote("");
+    try {
+      const sub = form.on ? await props.getSub().catch(() => null) : null;
+      const r = await fetch("/api/fulger/chogni", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...form, sub, profile: props.profile }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.error || "Nu am putut salva.");
+      setSaved(form);
+      setNote(
+        !form.on
+          ? "Chogni e oprit."
+          : d.notificari
+            ? `Gata. Mâine la ${form.ora} se trezește și îți scrie.`
+            : `Gata. Se trezește la ${form.ora}. Pornește notificările din Setări ca să afli când îți scrie.`,
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Nu am putut salva.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function tryNow() {
+    setBusy("try");
+    setErr("");
+    setNote("");
+    try {
+      const r = await fetch("/api/fulger/chogni/acum", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.error || "Nu a mers acum.");
+      if (d.scrie && d.mesaj) {
+        props.onMessage(d.mesaj);
+        setNote("Ți-a scris în chat.");
+      } else setNote(d.motiv === "gol" ? "Încă nu aveți o conversație. Vorbește puțin cu Fulger întâi." : "Acum n-a găsit nimic nou de spus.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Nu a mers acum.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <PageShell
+      title="Chogni"
+      onBack={props.onBack}
+      footer={
+        <div className="flex flex-col gap-2 border-t border-[#222220] px-[18px] pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
+          {(note || err) && (
+            <p role="status" className={`text-center text-[13px] ${err ? "text-[#FF8A7A]" : "text-[#C6FF4A]"}`}>
+              {err || note}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={tryNow}
+              disabled={!!busy || !saved}
+              className="min-h-[50px] flex-1 rounded-2xl border border-[#2A2A28] text-[15px] font-semibold text-[#F4F4F1] disabled:text-[#8A8A83]"
+            >
+              {busy === "try" ? "Se gândește…" : "Încearcă acum"}
+            </button>
+            <button
+              onClick={save}
+              disabled={!!busy || !changed || (!tot && !f.subiect.trim())}
+              className="min-h-[50px] flex-1 rounded-2xl bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
+            >
+              {busy === "save" ? "Salvez…" : changed ? "Salvează" : "Salvat"}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-7">
+        <p className="text-[14px] leading-snug text-[#A3A39C]">
+          Se trezește singur în fiecare zi, citește ce ați vorbit și vine cu idei sau te întreabă ce-ai rezolvat.
+        </p>
+
+        <button
+          role="switch"
+          aria-checked={f.on}
+          onClick={() => set({ on: !f.on })}
+          className="flex min-h-14 items-center justify-between rounded-[18px] border border-[#222220] bg-[#141413] px-4 text-left"
+        >
+          <span>
+            <span className="block font-semibold">{f.on ? "Pornit" : "Oprit"}</span>
+            <span className="block text-[13px] text-[#A3A39C]">{f.on ? `În fiecare zi la ${f.ora}` : "Nu se trezește singur"}</span>
+          </span>
+          <span className={`relative h-7 w-12 rounded-full transition-colors ${f.on ? "bg-[#C6FF4A]" : "bg-[#2A2A28]"}`}>
+            <span className={`absolute top-1 size-5 rounded-full bg-[#0E0E0D] transition-all ${f.on ? "left-6" : "left-1 bg-[#8A8A83]"}`} />
+          </span>
+        </button>
+
+        <label className="block">
+          <Label title="La ce oră" hint="Ora României." />
+          <input
+            type="time"
+            value={f.ora}
+            onChange={(e) => e.target.value && set({ ora: e.target.value })}
+            className="min-h-12 w-full rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
+          />
+        </label>
+
+        <section>
+          <Label title="Ce citește" hint={tot ? "Toată conversația." : "Doar ce ține de subiectul ăsta."} />
+          <Segment
+            label="Ce citește"
+            list={[
+              { id: "tot", label: "Tot" },
+              { id: "unul", label: "Un subiect" },
+            ]}
+            value={tot ? "tot" : "unul"}
+            onPick={(id) => setTot(id === "tot")}
+          />
+          {!tot && (
+            <input
+              value={f.subiect}
+              onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
+              placeholder="ex: sala, banii, mutarea"
+              aria-label="Subiectul"
+              className="mt-3 min-h-12 w-full rounded-2xl border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
+            />
+          )}
+        </section>
+
+        <section>
+          <Label title="Cu ce vine" hint="Idei noi, întrebări despre ce-ai rezolvat, sau amândouă." />
+          <Segment label="Cu ce vine" list={FEL} value={f.fel} onPick={(id) => set({ fel: id })} />
+        </section>
+      </div>
     </PageShell>
   );
 }
