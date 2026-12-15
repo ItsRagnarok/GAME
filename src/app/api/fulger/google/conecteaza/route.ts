@@ -13,5 +13,7 @@ export async function GET(request: Request) {
   if (!googleOn()) return Response.redirect(`${origin}/conexiuni?google=oprit`, 303);
   const payload = Buffer.from(JSON.stringify({ a: await accountOf(request.headers), e: Date.now() + 15 * 60_000, n: crypto.randomUUID().slice(0, 8) })).toString("base64url");
   const state = `${payload}.${await signLink(`google:${payload}`)}`;
-  return Response.redirect(authUrl(origin, state, (await sessionEmail(request.headers)) ?? undefined), 303);
+  const to = authUrl(origin, state, (await sessionEmail(request.headers)) ?? undefined);
+  if (new URL(request.url).searchParams.get("json")) return Response.json({ url: to }, { headers: { "cache-control": "no-store" } });
+  return Response.redirect(to, 303);
 }

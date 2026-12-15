@@ -1,59 +1,64 @@
-import { STATE_COOKIE, fulgerMode, sessionCookie } from "@/lib/auth";
-import { paidUntilFor } from "@/lib/abonament";
+import { after } from "next/server";
+import { emailAllowed, isOwnerEmail, linkOk, sessionCookie } from "@/lib/auth";
+import { isSecure, paidUntilFor } from "@/lib/abonament";
+import { appGata, googleOn, loginEmail } from "@/lib/google";
+import { findUser } from "@/lib/conturi";
+import { q } from "@/lib/d1";
+import { emailOn, REDUCERE_DUPA_MIN, welcomeEmail } from "@/lib/email";
+import { payLink, pretLei } from "@/lib/plata-link";
+import { originOf, publishLater } from "@/lib/push";
 
-/** Google se întoarce aici cu un cod; îl schimbăm pe emailul omului. */
+const pagina = (titlu: string, text: string) =>
+  new Response(
+    `<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fulger</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0E0E0D;color:#F4F4F1;font:500 17px/1.45 system-ui,sans-serif;text-align:center;padding:24px"><div><svg width="56" height="56" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg><p style="margin:18px 0 6px;font-size:20px;font-weight:700">${titlu}</p><p style="margin:0;color:#A3A39C">${text}</p></div></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8" } },
+  );
+
+/** Google se întoarce aici. Facem contul dacă nu există, apoi: chat dacă e plătit, altfel plata. */
 export async function GET(request: Request) {
+  const origin = originOf(request);
   const url = new URL(request.url);
-  const back = (eroare: string, email?: string) => {
-    const to = new URL("/fulger/intra", url);
-    to.searchParams.set("eroare", eroare);
-    if (email) to.searchParams.set("email", email);
-    return Response.redirect(to, 303);
-  };
-  if (fulgerMode() !== "google") return back("config");
+  const back = (e: string) => Response.redirect(`${origin}/login?eroare=${e}`, 303);
+  if (!googleOn()) return back("config");
 
-  const state = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${STATE_COOKIE}=`))
-    ?.slice(STATE_COOKIE.length + 1);
   const code = url.searchParams.get("code");
-  if (!code || !state || state !== url.searchParams.get("state")) return back("anulat");
+  const [payload, sig] = (url.searchParams.get("state") ?? "").split(".");
+  let app = "";
+  let ok = false;
+  try {
+    const s = JSON.parse(Buffer.from(payload ?? "", "base64url").toString("utf8"));
+    ok = !!code && Number(s.e) > Date.now() && (await linkOk(`intra:${payload}`, sig ?? null));
+    app = typeof s.app === "string" ? s.app : "";
+  } catch {}
+  if (!ok) return app ? pagina("Intrarea a fost anulată.", "Întoarce-te în Fulger și mai încearcă.") : back("anulat");
 
   try {
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        code,
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `${url.origin}/api/auth/google/callback`,
-        grant_type: "authorization_code",
-      }),
-    });
-    const tokens = await res.json();
-    if (!res.ok || typeof tokens.id_token !== "string") throw new Error(tokens.error ?? `HTTP ${res.status}`);
-    // Tokenul vine direct de la Google, prin HTTPS, în schimbul secretului nostru;
-    // verificăm totuși cui e destinat și cine l-a emis.
-    const part = tokens.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), "=")));
-    const issuerOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
-    if (!issuerOk || claims.aud !== process.env.GOOGLE_CLIENT_ID || !claims.email_verified || typeof claims.email !== "string") {
-      return back("google");
+    const email = await loginEmail(origin, code!);
+    if (!email) return app ? pagina("Google n-a confirmat contul.", "Întoarce-te în Fulger și mai încearcă.") : back("google");
+
+    // Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit.
+    if (!(await findUser(email))) {
+      await q("INSERT OR IGNORE INTO users (email, pass) VALUES (?, '')", [email]);
+      if (emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
+        after(async () => {
+          await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
+          await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
+        });
+      }
     }
-    const email = claims.email.toLowerCase();
+
+    if (app) {
+      await appGata(app, email);
+      return pagina("Gata, ai intrat.", "Întoarce-te în aplicația Fulger.");
+    }
     const paidUntil = await paidUntilFor(email).catch(() => 0);
+    const next = paidUntil > Date.now() || emailAllowed(email) ? "/chat" : "/plata";
     return new Response(null, {
       status: 303,
-      headers: [
-        ["location", new URL("/chat", url).toString()],
-        ["set-cookie", await sessionCookie({ email, paidUntil, remember: true }, url.protocol === "https:")],
-        ["set-cookie", `${STATE_COOKIE}=; Path=/api/auth; Max-Age=0`],
-      ],
+      headers: { location: `${origin}${next}`, "set-cookie": await sessionCookie({ email, paidUntil, remember: true }, isSecure(request)) },
     });
   } catch (err) {
     console.error("Intrare Google:", err);
-    return back("google");
+    return app ? pagina("N-a mers intrarea.", "Întoarce-te în Fulger și mai încearcă.") : back("google");
   }
 }

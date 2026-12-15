@@ -14,8 +14,10 @@ const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const input =
   "min-h-12 w-full rounded-3xl border border-[#2A2A28] bg-[#171716] px-5 text-base text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[#C6FF4A] focus:outline-none";
 
-export function Intra({ mode, accounts }: { mode: FulgerMode; accounts: boolean }) {
+export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: boolean; google: boolean }) {
   const [error, setError] = useState<string | null>(null);
+  /** Cu Google pornit: doar butonul Google; parola rămâne doar pentru conturile vechi, după un clic. */
+  const [parola, setParola] = useState(false);
   const [tab, setTab] = useState<"intra" | "nou">("intra");
   const [code] = useState(!accounts);
 
@@ -36,14 +38,34 @@ export function Intra({ mode, accounts }: { mode: FulgerMode; accounts: boolean 
           </svg>
         </a>
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">{code ? "Cod de acces" : tab === "nou" ? "Fă-ți cont" : "Intră în Fulger"}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{code ? "Cod de acces" : google && !parola ? "Intră în Fulger" : tab === "nou" ? "Fă-ți cont" : "Intră în Fulger"}</h1>
           <p className="mt-1.5 text-[15px] text-[#A3A39C]">
-            {code ? "Scrie codul de acces." : tab === "nou" ? "Email și parolă. Apoi plătești și intri." : "Cu emailul și parola contului tău."}
+            {code
+              ? "Scrie codul de acces."
+              : google && !parola
+                ? "Cu contul tău Google. Dacă e prima dată, contul se face singur."
+                : tab === "nou"
+                  ? "Email și parolă. Apoi plătești și intri."
+                  : "Cu emailul și parola contului tău."}
           </p>
         </div>
 
         {code ? (
           <CodeForm />
+        ) : google && !parola ? (
+          <>
+            <GoogleButton error={error} />
+            <button onClick={() => setParola(true)} className="min-h-11 px-3 text-[14px] font-medium text-[#8A8A83] hover:text-[#F4F4F1]">
+              Am cont vechi, cu parolă
+            </button>
+          </>
+        ) : google ? (
+          <>
+            <AccountForm tab="intra" />
+            <button onClick={() => setParola(false)} className="min-h-11 px-3 text-[14px] font-medium text-[#8A8A83] hover:text-[#F4F4F1]">
+              Înapoi la Google
+            </button>
+          </>
         ) : (
           <>
             <div role="tablist" aria-label="Cont" className="flex w-full gap-1 rounded-3xl border border-[#222220] bg-[#121211] p-1">
@@ -60,7 +82,6 @@ export function Intra({ mode, accounts }: { mode: FulgerMode; accounts: boolean 
               ))}
             </div>
             <AccountForm key={tab} tab={tab} />
-            {mode === "google" && <GoogleButton error={error} />}
           </>
         )}
 
@@ -140,15 +161,61 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
   );
 }
 
+/** Pe telefon (aplicația): Google se deschide în browser; aplicația întreabă din 2 în 2 secunde dacă s-a terminat. */
 function GoogleButton({ error }: { error: string | null }) {
+  const [astept, setAstept] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!astept) return;
+    const n = sessionStorage.getItem("fulger-intra-app");
+    if (!n) return;
+    let stop = false;
+    const verifica = async () => {
+      const r = await fetch(`/api/auth/google/asteapta?n=${n}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+      if (!stop && r?.gata) {
+        stop = true;
+        sessionStorage.removeItem("fulger-intra-app");
+        location.replace(r.next);
+      }
+    };
+    const t = setInterval(verifica, 2000);
+    const vis = () => document.visibilityState === "visible" && void verifica();
+    document.addEventListener("visibilitychange", vis);
+    const gata = setTimeout(() => {
+      setAstept(false);
+      setMsg("A durat prea mult. Mai încearcă.");
+    }, 15 * 60_000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+      clearTimeout(gata);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, [astept]);
+
+  async function porneste(e: React.MouseEvent) {
+    const inApp = /FulgerApp\//.test(navigator.userAgent);
+    if (!inApp) return; // în browser: linkul normal
+    e.preventDefault();
+    const n = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
+    sessionStorage.setItem("fulger-intra-app", n);
+    const r = await fetch(`/api/auth/google?app=${n}&json=1`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (!r?.url) return setMsg("Intrarea cu Google nu e pornită încă.");
+    setMsg(null);
+    setAstept(true);
+    location.href = r.url; // adresă Google: aplicația o deschide în browserul telefonului
+  }
+
+  const err = msg ?? error;
   return (
     <div className="flex w-full flex-col gap-3">
-      {error && (
+      {err && (
         <p role="alert" className="text-center text-sm text-[#FF9C8F]">
-          {error}
+          {err}
         </p>
       )}
-      <a href="/api/auth/google" className="flex min-h-12 items-center justify-center gap-3 rounded-3xl bg-white text-base font-semibold text-[#1F1F1F]">
+      <a href="/api/auth/google" onClick={porneste} className="flex min-h-14 items-center justify-center gap-3 rounded-3xl bg-white text-[17px] font-semibold text-[#1F1F1F]">
         <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -157,6 +224,7 @@ function GoogleButton({ error }: { error: string | null }) {
         </svg>
         Continuă cu Google
       </a>
+      {astept && <p className="text-center text-[14px] leading-snug text-[#A3A39C]">Alege contul în browser, apoi întoarce-te aici. Intri singur.</p>}
     </div>
   );
 }

@@ -246,3 +246,47 @@ export async function calendarAdauga(
   });
   return `Adăugat în calendar: ${j.summary} (${j.start?.dateTime ?? j.start?.date}).`;
 }
+
+// ---------- intrarea în Fulger cu Google (doar emailul; Gmail și Calendar se cer separat) ----------
+
+export const loginRedirect = (origin: string) => `${origin}/api/auth/google/callback`;
+
+export function loginUrl(origin: string, state: string) {
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.search = new URLSearchParams({
+    client_id: ID(),
+    redirect_uri: loginRedirect(origin),
+    response_type: "code",
+    scope: "openid email profile",
+    prompt: "select_account",
+    state,
+  }).toString();
+  return u.toString();
+}
+
+/** Schimbă codul de la Google pe emailul confirmat al omului (null dacă ceva nu se potrivește). */
+export async function loginEmail(origin: string, code: string): Promise<string | null> {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: ID(), client_secret: SECRET(), redirect_uri: loginRedirect(origin), grant_type: "authorization_code" }),
+  });
+  const t = (await res.json().catch(() => null)) as { id_token?: string; error?: string } | null;
+  if (!res.ok || typeof t?.id_token !== "string") throw new Error(t?.error ?? `HTTP ${res.status}`);
+  // Tokenul vine direct de la Google, prin HTTPS, în schimbul secretului; verificăm totuși cui e și cine l-a dat.
+  const c = JSON.parse(Buffer.from(t.id_token.split(".")[1], "base64url").toString("utf8"));
+  const issuerOk = c.iss === "https://accounts.google.com" || c.iss === "accounts.google.com";
+  if (!issuerOk || c.aud !== ID() || !c.email_verified || typeof c.email !== "string") return null;
+  return c.email.toLowerCase();
+}
+
+/** Aplicația de telefon: Google se deschide în browser; aplicația întreabă din 2 în 2 secunde dacă s-a terminat. */
+export async function appGata(nonce: string, email: string) {
+  await q("INSERT OR REPLACE INTO intrare_app (nonce, email, at) VALUES (?, ?, ?)", [nonce, email, Date.now()]);
+}
+export async function appIa(nonce: string): Promise<string | null> {
+  const [r] = await q<{ email: string; at: number }>("SELECT email, at FROM intrare_app WHERE nonce = ?", [nonce]);
+  if (!r) return null;
+  await q("DELETE FROM intrare_app WHERE nonce = ? OR at < ?", [nonce, Date.now() - 15 * 60_000]);
+  return Number(r.at) > Date.now() - 15 * 60_000 ? r.email : null;
+}
