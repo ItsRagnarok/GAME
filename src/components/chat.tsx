@@ -9,15 +9,40 @@ import { button } from "./ui";
 type Msg = ChatTurn & { note?: string; error?: boolean };
 
 /** Markdown minimal: paragrafe, liste, **îngroșat** și linkuri [text](url). */
-export function renderText(text: string): ReactNode {
+/** Text de chat: **bold**, liste, [linkuri](https://…), adrese simple și poze ![descriere](https://…).
+ *  `imageSrc` poate trece poza prin server (unele site-uri nu lasă afișarea directă). */
+export function renderText(text: string, opts: { imageSrc?: (url: string) => string } = {}): ReactNode {
+  const URL_RE = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
   const inline = (s: string) =>
-    s.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g).map((part, i) => {
+    s.split(URL_RE).map((part, i) => {
+      if (!part) return null;
+      const img = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+      if (img)
+        return (
+          <a key={i} href={img[2]} target="_blank" rel="noreferrer noopener" className="my-1.5 block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={opts.imageSrc ? opts.imageSrc(img[2]) : img[2]}
+              alt={img[1] || "Poză"}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="max-h-80 w-auto max-w-full rounded-xl bg-white/5 object-contain"
+              onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = "none")}
+            />
+          </a>
+        );
       if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
       const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
       if (link)
         return (
-          <a key={i} href={link[2]} target="_blank" rel="noreferrer noopener" className="underline">
+          <a key={i} href={link[2]} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
             {link[1]}
+          </a>
+        );
+      if (/^https?:\/\//.test(part))
+        return (
+          <a key={i} href={part} target="_blank" rel="noreferrer noopener" className="break-all underline underline-offset-2">
+            {part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
           </a>
         );
       return <Fragment key={i}>{part}</Fragment>;
