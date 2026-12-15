@@ -16,7 +16,16 @@ export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: f
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
 
 type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; last_seen: number; pro: number };
-type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number; price?: { unit_amount?: number | null } }[] } };
+type LiveSub = { status: string; start_date?: number; cancel_at_period_end?: boolean; cancel_at?: number | null; current_period_end?: number; items?: { data?: { current_period_end?: number; price?: { unit_amount?: number | null } }[] } };
+/** O factură din Stripe: prima plată, reînnoire sau diferența la trecerea pe Pro. */
+type Inv = { id: string; created: number; total: number; amount_paid: number; status: string | null; billing_reason: string | null };
+const MOTIV: Record<string, string> = {
+  subscription_create: "Prima plată",
+  subscription_cycle: "Reînnoire lunară",
+  subscription_update: "Schimbare de abonament",
+};
+const motiv = (i: Inv) => (i.billing_reason === "subscription_update" && i.total > 0 ? "Upgrade la Pro (diferența)" : MOTIV[i.billing_reason ?? ""] ?? "Plată");
+const leiDin = (bani: number) => `${(bani / 100).toLocaleString("ro-RO", { maximumFractionDigits: 2 })} lei`;
 type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
 
 const zi = (ms: number) => new Date(ms).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric" });
@@ -73,13 +82,25 @@ async function Content() {
             .catch(() => subs.set(u.email, null)),
         ),
     );
+  // istoricul plăților fiecăruia, din Stripe (ultimele 24)
+  const invs = new Map<string, Inv[]>();
+  if (stripeOn())
+    await Promise.all(
+      users
+        .filter((u) => u.stripe_customer)
+        .map((u) =>
+          stripe<{ data: Inv[] }>("GET", "invoices", { customer: u.stripe_customer, limit: 24 })
+            .then((r) => invs.set(u.email, r.data.filter((i) => i.status !== "draft")))
+            .catch(() => invs.set(u.email, [])),
+        ),
+    );
   const act = new Map(activity.map((a) => [a.account, a]));
   const rows = users.map((u) => {
     const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
     // cât plătește de fapt: prețul din abonamentul lui (cine a intrat la lansare îl păstrează)
     const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.lansare : PRET.fulger.lansare);
-    return { u, s, a, bani };
+    return { u, s, a, bani, sub: subs.get(u.email) ?? null, inv: invs.get(u.email) ?? [] };
   });
   // online = a dat semn de viață în ultimele 2 minute; cei online apar primii
   const ONLINE_MS = 2.5 * 60_000;
@@ -125,7 +146,7 @@ async function Content() {
 
         <section className="mt-6 flex flex-col gap-3">
           {rows.length === 0 && <p className="rounded-3xl border border-[#222220] bg-[#141413] p-5 text-[#A3A39C]">Niciun cont încă.</p>}
-          {rows.map(({ u, s, a, bani }) => (
+          {rows.map(({ u, s, a, bani, sub, inv }) => (
             <article key={u.email} className="rounded-3xl border border-[#222220] bg-[#141413] p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -162,6 +183,7 @@ async function Content() {
                   <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
                 </div>
               </dl>
+              {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
               {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
               <ProButon email={u.email} pro={u.pro === 1} />
               {u.stripe_customer && (
@@ -188,5 +210,60 @@ export default function AdminPage() {
     <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
       <Content />
     </Suspense>
+  );
+}
+
+/** Abonamentul clientului: ce are, de când, când îi trage banii data viitoare și tot ce a plătit (cu upgrade-uri). */
+function Abonament({ pro, bani, sub, inv }: { pro: boolean; bani: number; sub: LiveSub | null; inv: Inv[] }) {
+  const viu = !!sub && ["active", "trialing", "past_due"].includes(sub.status);
+  const end = (sub?.items?.data?.[0]?.current_period_end ?? sub?.current_period_end ?? 0) * 1000;
+  const prima = sub?.start_date ? sub.start_date * 1000 : inv.length ? inv[inv.length - 1].created * 1000 : 0;
+  const lansare = bani === (pro ? PRET.pro.lansare : PRET.fulger.lansare);
+  const upgrade = inv.find((i) => i.billing_reason === "subscription_update" && i.total > 0);
+  return (
+    <div className="mt-3 border-t border-[#222220] pt-3 text-[13px]">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+        <div>
+          <dt className="text-[#8C8C85]">Are acum</dt>
+          <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 font-semibold">
+            {pro ? "Fulger Pro" : "Fulger"} · {leiDin(bani)}
+            {lansare && <span className="rounded-md bg-[#232321] px-1.5 text-[11px] leading-[18px] font-medium text-[#C6FF4A]">preț de lansare</span>}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[#8C8C85]">Abonat prima dată</dt>
+          <dd className="mt-0.5">{prima ? `${zi(prima)} · ${ora(prima)}` : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-[#8C8C85]">Următoarea plată</dt>
+          <dd className="mt-0.5">{!viu ? "Niciuna (oprit)" : sub?.cancel_at_period_end ? `Niciuna: se oprește pe ${zi(end)}` : end ? `${zi(end)} · ${leiDin(bani)}` : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-[#8C8C85]">Upgrade</dt>
+          <dd className="mt-0.5">{upgrade ? `La Pro pe ${zi(upgrade.created * 1000)}` : pro ? "Pro de la început" : "Niciunul"}</dd>
+        </div>
+      </dl>
+      {inv.length > 0 && (
+        <details className="mt-3">
+          <summary className="min-h-11 cursor-pointer py-2.5 font-medium text-[#CFCFC8]">Istoric plăți ({inv.length})</summary>
+          <ul className="flex flex-col divide-y divide-[#222220] rounded-2xl border border-[#222220]">
+            {inv.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 px-3.5 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{motiv(i)}</span>
+                  <span className="block text-[#8C8C85]">
+                    {zi(i.created * 1000)} · {ora(i.created * 1000)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block font-semibold">{leiDin(i.status === "paid" ? i.amount_paid : i.total)}</span>
+                  {i.status !== "paid" && <span className="block text-[12px] text-[#FF8A7A]">{i.status === "open" ? "neplătită încă" : i.status === "void" ? "anulată" : i.status}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
