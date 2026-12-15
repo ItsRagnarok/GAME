@@ -568,7 +568,9 @@ export function Connections(props: { onBack: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Gmail și Google Calendar</p>
             <p className="text-[13px] leading-snug text-[#A3A39C]">
-              {gOn ? `Conectat${g?.email ? `: ${g.email}` : ""}` : "Îți citește mailurile, îți vede programul și pune întâlniri."}
+              {gOn
+                ? `Conectat${g?.email ? `: ${g.email}` : ""}${g?.gmail === false ? " · doar Calendar (contul ăsta n-are Gmail)" : ""}`
+                : "Îți citește mailurile, îți vede programul și pune întâlniri."}
             </p>
           </div>
           {gOn ? (
@@ -609,6 +611,8 @@ export function Connections(props: { onBack: () => void }) {
         )}
       </div>
 
+      <MailFirma />
+
       <ul className="flex flex-col gap-2.5">
         {SERVICES.filter((s) => s.key !== "gmail" && s.key !== "calendar").map((s) => {
           const on = s.key === "claude" || !!st?.[s.key as keyof Status];
@@ -632,6 +636,132 @@ export function Connections(props: { onBack: () => void }) {
         })}
       </ul>
     </PageShell>
+  );
+}
+
+type MailSt = { pornit: boolean; conectat?: boolean; email?: string | null; server?: string | null; paza?: boolean };
+
+/** Mailul de firmă (IMAP): adresă și parolă, pe serverul firmei. */
+function MailFirma() {
+  const [m, setM] = useState<MailSt | null>(null);
+  const [deschis, setDeschis] = useState(false);
+  const [email, setEmail] = useState("");
+  const [parola, setParola] = useState("");
+  const [server, setServer] = useState("");
+  const [avansat, setAvansat] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = () =>
+    fetch("/api/fulger/mail", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setM)
+      .catch(() => {});
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!m?.pornit) return null;
+  const on = !!m.conectat;
+
+  const conecteaza = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg("");
+    const r = await fetch("/api/fulger/mail", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, parola, server: avansat ? server : "" }),
+    })
+      .then((x) => x.json())
+      .catch(() => null);
+    setBusy(false);
+    if (!r?.ok) {
+      setMsg(r?.mesaj ?? "N-a mers. Mai încearcă.");
+      if (/server/i.test(r?.mesaj ?? "")) setAvansat(true);
+      return;
+    }
+    setParola("");
+    setDeschis(false);
+    setMsg("Gata, mailul e conectat.");
+    void load();
+  };
+  const paza = async (v: boolean) => {
+    setM((x) => (x ? { ...x, paza: v } : x));
+    await fetch("/api/fulger/mail", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ paza: v }) }).catch(() => {});
+  };
+  const scoate = async () => {
+    setBusy(true);
+    await fetch("/api/fulger/mail", { method: "DELETE" }).catch(() => {});
+    await load();
+    setBusy(false);
+    setMsg("Mailul a fost deconectat.");
+  };
+
+  return (
+    <div className={`mb-2.5 rounded-[18px] border p-3.5 ${on ? "border-[#C6FF4A]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
+      <div className="flex items-center gap-3.5">
+        <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+          <Icon
+            d={
+              <>
+                <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                <path d="M3.5 6.5 12 13l8.5-6.5" />
+                <path d="M16 16h3" />
+              </>
+            }
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Mail de firmă</p>
+          <p className="truncate text-[13px] leading-snug text-[#A3A39C]">{on ? `Conectat: ${m.email}` : "Adresa ta de firmă (ex. nume@firma.ro), cu parola."}</p>
+        </div>
+        {on ? (
+          <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
+        ) : (
+          !deschis && (
+            <button type="button" onClick={() => setDeschis(true)} className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
+              Conectează
+            </button>
+          )
+        )}
+      </div>
+      {msg && <p className="mt-3 text-[13px] leading-snug text-[#CFCFC8]">{msg}</p>}
+      {!on && deschis && (
+        <form onSubmit={conecteaza} className="mt-3.5 flex flex-col gap-2.5 border-t border-[#2A2A28] pt-3.5">
+          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@firma.ro" className={fieldCls} />
+          <input type="password" required autoComplete="current-password" value={parola} onChange={(e) => setParola(e.target.value)} placeholder="Parola mailului" className={fieldCls} />
+          {avansat ? (
+            <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="Server (ex. mail.firma.ro)" className={fieldCls} />
+          ) : (
+            <button type="button" onClick={() => setAvansat(true)} className="self-start text-[12.5px] text-[#8A8A83]">
+              Știu serverul de mail
+            </button>
+          )}
+          <p className="text-[12px] leading-snug text-[#8A8A83]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile. Nu trimite și nu șterge nimic.</p>
+          <div className="flex items-center gap-3">
+            <button disabled={busy} className="grid min-h-11 place-items-center rounded-full bg-[#C6FF4A] px-5 text-[14px] font-bold text-[#0E0E0D] disabled:opacity-50">
+              {busy ? "Verific…" : "Conectează"}
+            </button>
+            <button type="button" onClick={() => setDeschis(false)} className="text-[13px] text-[#8A8A83]">
+              Renunță
+            </button>
+          </div>
+        </form>
+      )}
+      {on && (
+        <div className="mt-3.5 flex flex-col gap-3 border-t border-[#2A2A28] pt-3.5">
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-[14px] leading-snug">
+              Spune-mi când vine un mail important
+              <span className="block text-[12px] text-[#8A8A83]">Se uită la 15 minute. Reclamele și newsletterele nu le zice.</span>
+            </span>
+            <input type="checkbox" checked={!!m.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[#C6FF4A]" />
+          </label>
+          <button type="button" disabled={busy} onClick={() => void scoate()} className="self-start text-[13px] font-semibold text-[#FF9C8F] disabled:opacity-50">
+            Deconectează mailul
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

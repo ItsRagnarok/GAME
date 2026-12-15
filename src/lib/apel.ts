@@ -122,7 +122,7 @@ export function callTools(c: { gmail: boolean; calendar: boolean }) {
     "- aminteste: pune un memento; la ora aia îi scrii în chat și primește notificare. Merge oricând îți cere.",
     c.gmail
       ? "- gmail_cauta și gmail_citeste: îi cauți și îi citești mailurile. La telefon spui pe scurt de la cine e și despre ce, nu citești tot mailul."
-      : "- Gmail nu e conectat. Dacă te întreabă de mailuri, spune-i că îl conectează din meniu, la Conexiuni, și după aia i le poți citi.",
+      : "- Mailul nu e conectat. Dacă te întreabă de mailuri, spune-i că îl conectează din meniu, la Conexiuni (Gmail sau mailul de firmă), și după aia i le poți citi.",
     c.calendar
       ? "- calendar_vezi și calendar_adauga: îi vezi programul și îi pui întâlniri (doar dacă chiar asta vrea)."
       : "- Calendarul nu e conectat. Dacă te întreabă de program, spune-i că îl conectează din meniu, la Conexiuni.",

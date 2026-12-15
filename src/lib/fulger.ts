@@ -411,7 +411,7 @@ export async function mailImportant(
   mails: { de: string; subiect: string; cand: string; fragment: string }[],
 ): Promise<{ important: boolean; titlu: string; mesaj: string }> {
   const list = mails.map((m, i) => `${i + 1}. ${m.cand} · de la ${m.de} · ${m.subiect}\n   ${m.fragment}`).join("\n");
-  const note = `[Notă de sistem, nu de la om. Omul ți-a dat voie să te uiți în Gmail-ul lui și să-i spui când vine ceva important. Acum e ${fmtNow(new Date())}. Au venit mailurile astea noi:
+  const note = `[Notă de sistem, nu de la om. Omul ți-a dat voie să te uiți în mailul lui și să-i spui când vine ceva important. Acum e ${fmtNow(new Date())}. Au venit mailurile astea noi:
 ${list}
 
 Anunță-l DOAR dacă e chiar important pentru el: cineva care îi scrie personal și așteaptă răspuns, bani (facturi, plăți, rambursări, probleme la cont), termene, întâlniri sau programări, livrări de azi, documente oficiale, coduri de securitate sau alerte de cont pe care nu le-a cerut el. Newslettere, reclame, notificări obișnuite și confirmări banale: nu.

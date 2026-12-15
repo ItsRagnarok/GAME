@@ -39,6 +39,9 @@ function seal(text: string) {
   const ct = Buffer.concat([c.update(text, "utf8"), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64");
 }
+/** Aceeași cutie criptată, pentru alte chei ale omului (ex. parola de la mailul profesional). */
+export const sealText = (t: string) => seal(t);
+export const openText = (b: string) => open(b);
 function open(box: string) {
   const b = Buffer.from(box, "base64");
   const d = createDecipheriv("aes-256-gcm", key(), b.subarray(0, 12));
