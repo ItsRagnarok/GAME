@@ -291,3 +291,47 @@ Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „ad
   const clean = (xs: string[]) => xs.map((x) => x.trim()).filter((x) => x.length > 2 && x.length <= 400);
   return { add: clean(d.adauga), remove: clean(d.scoate).filter((x) => existing.includes(x)) };
 }
+
+// ── Chogni: se trezește la ora setată, recitește conversația și vine cu idei sau întrebări. ──
+
+export type ChogniFel = "idei" | "intrebari" | "amandoua";
+
+const ChogniOut = z.object({
+  scrie: z.boolean().describe("true dacă ai ceva care chiar merită spus azi; false dacă nu e nimic nou de adus."),
+  titlu: z.string().describe("Rândul din notificare: o propoziție scurtă (sub 90 de caractere) care te face să deschizi, fără să fie clickbait."),
+  mesaj: z.string().describe("Mesajul din chat: maxim 3 idei sau întrebări, scurte, fiecare pe rândul ei, în felul tău obișnuit de a vorbi."),
+});
+
+/** Chogni citește conversația (toată sau doar un subiect) și decide ce aduce azi. */
+export async function chogniThink(
+  history: FulgerTurn[],
+  opts: { subiect?: string; fel: ChogniFel; now?: Date },
+  profile?: Profile,
+  memory = "",
+): Promise<{ scrie: boolean; titlu: string; mesaj: string }> {
+  const fel =
+    opts.fel === "idei"
+      ? "Vino cu idei noi: lucruri la care s-a gândit mai puțin, legături, unghiuri, pași concreți care l-ar ajuta."
+      : opts.fel === "intrebari"
+        ? "Întreabă-l ce s-a întâmplat cu lucrurile rămase deschise: ce a zis că face, ce aștepta, ce trebuia să decidă („ai rezolvat cu…?”)."
+        : "Amestecă: o idee nouă sau două și o întrebare despre ce a rămas deschis.";
+  const note = `[Notă de sistem, nu de la om. Ești Chogni, partea lui Fulger care se trezește singură o dată pe zi, la ora aleasă de om. Acum e ${fmtNow(opts.now ?? new Date())}.
+Omul a pornit asta singur: vrea ca o dată pe zi să recitești conversațiile voastre și să vii tu cu ceva bun.
+${opts.subiect ? `Uită-te DOAR la ce ține de subiectul ăsta: „${opts.subiect}”. Ignoră restul conversației.` : "Uită-te la toată conversația, cu accent pe zilele recente."}
+
+${fel}
+
+Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus), nu face rezumate, nu începe cu „Bună dimineața” sau cu salutări lungi, nu spune că ești o funcție sau că ai „analizat”. Dacă nu e nimic nou care să merite, pune scrie = false.]`;
+  const res = await anthropic().beta.messages.parse({
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    model: MODEL,
+    max_tokens: 6000,
+    output_config: { effort: "medium", format: betaZodOutputFormat(ChogniOut) },
+    system: systemFor(profile, false, memory),
+    messages: [...history, { role: "user", content: note }],
+  });
+  const d = res.parsed_output;
+  if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "" };
+  return { scrie: d.scrie && d.mesaj.trim().length > 0, titlu: d.titlu.trim().slice(0, 140), mesaj: d.mesaj.trim().slice(0, 2500) };
+}

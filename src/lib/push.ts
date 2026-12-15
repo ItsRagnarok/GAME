@@ -43,7 +43,7 @@ export type WakePlan = {
 export const MAX_WAKES = 40;
 export const MAX_AWAY_MS = 10 * 24 * 3600 * 1000;
 
-const qstashBase = () => (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
+export const qstashBase = () => (process.env.QSTASH_URL || "https://qstash.upstash.io").replace(/\/+$/, "");
 
 /** Cheile VAPID: din variabile, sau derivate stabil din tokenul QStash (ca să nu mai fie un secret de pus în Vercel). */
 export function vapidKeys(): { publicKey: string; privateKey: string } | null {
@@ -144,7 +144,8 @@ export function verifyQstash(signature: string | null, body: string): boolean {
   }
 }
 
-export type PushPayload = { title: string; body: string; at: number };
+/** body = rândul din notificare; content = mesajul întreg pentru chat (dacă e altul decât body). */
+export type PushPayload = { title: string; body: string; at: number; content?: string };
 
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
