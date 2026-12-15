@@ -13,6 +13,9 @@ export const priceBani = () => Number(process.env.FULGER_PRET_BANI) || (lansare(
 /** Cât plătește acum cine se abonează la Fulger Pro (în bani). */
 export const proBani = () => (lansare() ? PRET.pro.lansare : PRET.pro.nou);
 const lei = (bani: number) => `${(bani / 100).toLocaleString("ro-RO")} lei`;
+/** Pe pagina de plată, pentru ambele abonamente; goală după 1 februarie. */
+export const lansareNotaAmbele = () =>
+  lansare() ? `Prețuri de lansare până la 1 februarie, apoi ${lei(PRET.fulger.nou)} și ${lei(PRET.pro.nou)}. Dacă intri acum, le păstrezi.` : "";
 /** Fraza despre prețul de lansare; goală după 1 februarie. */
 export const lansareNota = (pro = false) =>
   lansare() ? `Preț de lansare până la 1 februarie, apoi ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, îl păstrezi.` : "";
