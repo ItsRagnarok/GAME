@@ -92,6 +92,7 @@ html{scroll-behavior:smooth}
 @media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
 </style>
 
+<script>if('scrollRestoration' in history)history.scrollRestoration='manual';if(location.hash)history.replaceState(null,'',location.pathname+location.search);function sus(){window.scrollTo({top:0,left:0,behavior:'instant'})}sus();addEventListener('DOMContentLoaded',sus);addEventListener('load',sus);addEventListener('pageshow',function(e){if(e.persisted)sus()});</script>
 </head>
 <body>
 
