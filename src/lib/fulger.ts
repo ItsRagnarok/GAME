@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TIME_ZONE } from "./format";
 import { CARACTER } from "./caracter";
-import { FUNCTII, IDENTITY } from "./identitate";
+import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
 import type {
@@ -90,8 +90,8 @@ export function cleanHistory(raw: unknown): FulgerTurn[] {
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
-function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx) {
-  const blocks = [SYSTEM, profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
+function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, pro?: boolean) {
+  const blocks = [SYSTEM, pro === undefined ? "" : planText(pro), profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
   return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
 }
 
@@ -104,7 +104,7 @@ const MAX_TOOL_ROUNDS = 6;
  */
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx): AsyncGenerator<string> {
   const tools = connTools(ctx);
-  const system = systemFor(profile, tools.length > 0, memory, ctx);
+  const system = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
   const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
   const messages: BetaMessageParam[] = [...history];
