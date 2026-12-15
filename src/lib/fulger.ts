@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchCuConsum, noteazaCost } from "./consum";
 import { profileText, type Profile } from "./fulger-profil";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -56,7 +57,7 @@ function anthropic() {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     throw new FulgerError("Fulger nu e pornit încă. Lipsește cheia.");
   }
-  return (client ??= new Anthropic());
+  return (client ??= new Anthropic({ fetch: fetchCuConsum }));
 }
 
 export class FulgerError extends Error {}
@@ -69,6 +70,7 @@ export function explain(err: unknown): string {
   if (err instanceof Anthropic.APIError) {
     const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message;
     console.error("Fulger API", err.status, String(detail).slice(0, 500));
+    if (/credit balance is too low/i.test(String(detail))) return "Fulger ia o pauză scurtă. Revine imediat.";
     return `Fulger n-a putut răspunde (${err.status ?? "?"}). Mai încearcă.`;
   }
   return err instanceof Error && err.message ? `Ceva n-a mers (${err.message.slice(0, 160)}).` : "Ceva n-a mers. Încearcă din nou.";
@@ -163,6 +165,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         }
       }
       final = await stream.finalMessage();
+      await noteazaCost(final.model, final.usage);
     } catch (err) {
       const fastRejected =
         speed === "fast" && !sentNow && (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.BadRequestError);
