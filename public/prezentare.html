@@ -82,6 +82,7 @@ html{scroll-behavior:smooth}
 .pick button:hover{color:#F4F4F1}
 .pick button.on{background:#C6FF4A;color:#0E0E0D}
 .pick button:focus-visible{outline:2px solid #C6FF4A;outline-offset:2px}
+.store{display:inline-flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 16px;border-radius:14px;background:#0E0E0D;color:#F4F4F1;text-decoration:none;border:1px solid #3A3A38;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);transition:transform .2s,box-shadow .2s}.store:hover{transform:translateY(-2px);box-shadow:0 16px 36px -12px rgba(0,0,0,.7)}
 .deck{animation:deal .9s cubic-bezier(.2,.85,.2,1) both}
 @supports (animation-timeline: view()){.deck{animation-timeline:view();animation-range:entry 0% entry 90%}.par{animation:parY linear both;animation-timeline:view();animation-range:cover 0% cover 100%}}
 @keyframes parY{from{transform:translateY(60px)}to{transform:translateY(-60px)}}
@@ -124,7 +125,6 @@ html{scroll-behavior:smooth}
         <a href="/login?cont=nou" class="go shadow3" style="display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #C6FF4A; color: #0E0E0D; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <a href="#ce-face" style="display: inline-flex; align-items: center; height: 60px; padding: 0 22px; color: #F4F4F1; text-decoration: none; font-size: 16px; font-weight: 600">Vezi ce face</a>
       </div>
-      <a href="/descarca/android" class="h1 apk-link" style="display: inline-flex; align-items: center; gap: 8px; color: #A3A39C; text-decoration: none; font-size: 15px; font-weight: 500; animation-delay: .3s"><svg width="18" height="18" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span>Ai Android? <b style="color: #F4F4F1; font-weight: 600">Descarcă aplicația</b><span class="apk-ver"></span></span></a>
     </div>
     <div class="h1 stagewrap" style="position: relative; flex: 1 1 560px; min-width: 0; height: 705px; display: flex; justify-content: center; animation-delay: .2s">
       <div class="stage">
@@ -345,7 +345,10 @@ html{scroll-behavior:smooth}
       <h2 style="position: relative; margin: 0; font-size: clamp(42px, 6vw, 84px); font-weight: 700; line-height: .98; letter-spacing: -0.045em">Gata?<br>Pornește-l.</h2>
       <p style="position: relative; margin: 0; font-size: 19px; line-height: 1.5; max-width: 460px; color: #2B3A05">Îți faci cont, plătești 25 lei pe lună și intri. Te oprești oricând, dintr-un clic.</p>
       <a href="/login?cont=nou" class="go" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <a href="/descarca/android" id="apk" style="position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 10px 22px 10px 16px; border-radius: 18px; border: 1.5px solid rgba(14,14,13,.35); color: #0E0E0D; text-decoration: none"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.2"><b style="font-size: 16px; font-weight: 700">Descarcă pentru Android</b><span style="font-size: 13px; color: #2B3A05">Mereu ultima versiune<span id="apk-ver"></span></span></span></a>
+      <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
+        <a href="/descarca/android" id="apk" class="store" aria-label="Descarcă aplicația Fulger pentru Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Descarcă pentru</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
+        <span style="font-size: 14px; color: #2B3A05">Aplicația de telefon<span id="apk-ver"></span></span>
+      </div>
     </div>
   </section>
 
@@ -435,6 +438,6 @@ html{scroll-behavior:smooth}
   mark();plan(HOLD.chat);
 })();
 </script>
-<script>fetch('/api/fulger/versiune').then(function(r){return r.json()}).then(function(v){if(v.ver)document.getElementById('ver').textContent='v'+v.ver;var a=v.aplicatii&&v.aplicatii.android;if(a&&a.ver)document.getElementById('apk-ver').textContent=' · v'+a.ver;[].forEach.call(document.querySelectorAll('.apk-ver'),function(e){e.textContent=' · v'+a.ver});}).catch(function(){})</script>
+<script>fetch('/api/fulger/versiune').then(function(r){return r.json()}).then(function(v){if(v.ver)document.getElementById('ver').textContent='v'+v.ver;var a=v.aplicatii&&v.aplicatii.android;if(a&&a.ver)document.getElementById('apk-ver').textContent=' · v'+a.ver;}).catch(function(){})</script>
 </body>
 </html>
