@@ -1,6 +1,6 @@
 {
   "name": "atelier",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,6 +11,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "@capacitor/core": "^9.2.0",
+    "@elevenlabs/react": "^1.26.4",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
     "react": "19.3.1",

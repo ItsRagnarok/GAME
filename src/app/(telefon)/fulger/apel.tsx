@@ -1,0 +1,392 @@
+"use client";
+
+import { ConversationProvider, useConversation } from "@elevenlabs/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Profile } from "@/lib/fulger-profil";
+
+// Apelul vocal cu Fulger: ecranul din mockup („Apel-*”), legat la ElevenLabs.
+
+export type CallLine = { who: "tu" | "el"; text: string };
+export type CallResult = { secs: number; lines: CallLine[]; at: number };
+
+type Phase = "prep" | "connect" | "listen" | "think" | "speak" | "nomic" | "error";
+
+const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
+const ICON = {
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
+  micoff: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18" /></>,
+  phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
+  cc: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.5 10a2.2 2.2 0 1 0 0 4M17 10a2.2 2.2 0 1 0 0 4" /></>,
+  back: <path d="M15 5l-7 7 7 7" />,
+};
+export function CallIcon({ name, size = 24, style }: { name: keyof typeof ICON; size?: number; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={style}>
+      {ICON[name]}
+    </svg>
+  );
+}
+
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+export function Call(props: { history: { role: "user" | "assistant"; content: string }[]; profile: Profile; auth?: string; onEnd: (r: CallResult | null) => void }) {
+  return (
+    <ConversationProvider>
+      <CallScreen {...props} />
+    </ConversationProvider>
+  );
+}
+
+function CallScreen({ history, profile, auth, onEnd }: Parameters<typeof Call>[0]) {
+  const [phase, setPhase] = useState<Phase>("prep");
+  const [error, setError] = useState("");
+  const [lines, setLines] = useState<CallLine[]>([]);
+  const [secs, setSecs] = useState(0);
+  const [cc, setCc] = useState(true);
+  const [cut, setCut] = useState(false);
+  const [shown, setShown] = useState(0); // câte cuvinte din replica lui curentă se văd
+  const started = useRef<number | null>(null);
+  const linesRef = useRef<CallLine[]>([]);
+  const ended = useRef(false);
+  const mode = useRef<"speaking" | "listening">("listening");
+
+  const finish = useCallback(() => {
+    if (ended.current) return;
+    ended.current = true;
+    const s = started.current ? Math.round((Date.now() - started.current) / 1000) : 0;
+    onEnd(linesRef.current.length || s > 2 ? { secs: s, lines: linesRef.current, at: started.current ?? Date.now() } : null);
+  }, [onEnd]);
+
+  const push = (l: CallLine) => {
+    linesRef.current = [...linesRef.current, l];
+    setLines(linesRef.current);
+  };
+
+  const conv = useConversation({
+    onConnect: () => {
+      started.current = Date.now();
+      setPhase("listen");
+    },
+    onMessage: ({ message, role }) => {
+      if (!message.trim()) return;
+      if (role === "user") {
+        push({ who: "tu", text: message });
+        if (mode.current === "listening") setPhase("think");
+      } else {
+        push({ who: "el", text: message });
+        setShown(0);
+      }
+    },
+    onModeChange: ({ mode: m }) => {
+      mode.current = m;
+      if (m === "speaking") setPhase("speak");
+      else setPhase(linesRef.current.at(-1)?.who === "tu" ? "think" : "listen");
+    },
+    onInterruption: () => {
+      setCut(true);
+      setTimeout(() => setCut(false), 2200);
+      const last = linesRef.current.at(-1);
+      if (last?.who === "el") {
+        linesRef.current = [...linesRef.current.slice(0, -1), { ...last, text: last.text + " —" }];
+        setLines(linesRef.current);
+      }
+    },
+    onDisconnect: (d) => {
+      if (d.reason === "error") {
+        setError("S-a întrerupt legătura.");
+        setPhase("error");
+        ended.current || setTimeout(finish, 1800);
+      } else finish();
+    },
+    onError: (message) => {
+      console.error("Apel:", message);
+    },
+  });
+  const convRef = useRef(conv);
+  convRef.current = conv;
+
+  // Pornirea: întâi microfonul, apoi biletul de la server, apoi apelul.
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error("fără microfon"), { name: "NotFoundError" });
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        if (!off) setPhase("nomic");
+        console.warn("Microfon:", e);
+        return;
+      }
+      if (off) return;
+      setPhase("connect");
+      try {
+        const res = await fetch("/api/fulger/apel", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
+          body: JSON.stringify({ history: history.slice(-30), profile }),
+        });
+        const data = await res.json().catch(() => ({ error: res.status === 401 ? "Intră din nou în cont." : "Nu pot porni apelul acum." }));
+        if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");
+        if (off) return;
+        convRef.current.startSession({
+          conversationToken: data.token,
+          connectionType: "webrtc",
+          overrides: { agent: { prompt: { prompt: data.prompt }, firstMessage: data.firstMessage, language: "ro" } },
+        });
+      } catch (e) {
+        if (off) return;
+        setError(e instanceof Error ? e.message : "Nu pot porni apelul acum.");
+        setPhase("error");
+      }
+    })();
+    return () => {
+      off = true;
+      try {
+        convRef.current.endSession();
+      } catch {}
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cronometrul apelului.
+  useEffect(() => {
+    if (phase === "prep" || phase === "connect" || phase === "nomic" || phase === "error") return;
+    const iv = setInterval(() => started.current && setSecs(Math.round((Date.now() - started.current) / 1000)), 500);
+    return () => clearInterval(iv);
+  }, [phase]);
+
+  // Ce spune el apare cuvânt cu cuvânt, cam în ritmul vorbirii.
+  const cur = phase === "speak" && lines.at(-1)?.who === "el" ? lines.at(-1)! : null;
+  const curWords = useMemo(() => (cur ? cur.text.split(/\s+/) : []), [cur]);
+  useEffect(() => {
+    if (!cur) return;
+    if (shown >= curWords.length) return;
+    const t = setTimeout(() => setShown((n) => n + 1), 260);
+    return () => clearTimeout(t);
+  }, [cur, shown, curWords.length]);
+
+  // Barele: ce aude microfonul, în timp real. Fulgerul pulsează după vocea lui.
+  const bars = useRef<(HTMLSpanElement | null)[]>([]);
+  const core = useRef<HTMLButtonElement | null>(null);
+  const muted = conv.isMuted;
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      const c = convRef.current;
+      if (phase === "listen" && !muted) {
+        const f = c.getInputByteFrequencyData();
+        bars.current.forEach((b, i) => {
+          if (!b) return;
+          const v = f.length ? f[Math.floor((i / bars.current.length) * Math.min(f.length, 64))] / 255 : 0;
+          b.style.transform = `scaleY(${(0.12 + v * 0.88).toFixed(3)})`;
+        });
+      }
+      if (phase === "speak" && core.current) {
+        const v = c.getOutputVolume();
+        core.current.style.transform = `scale(${(1 + Math.min(v, 1) * 0.14).toFixed(3)})`;
+      } else if (core.current) core.current.style.transform = "";
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, muted]);
+
+  const hangUp = () => {
+    try {
+      conv.endSession();
+    } catch {}
+    finish();
+  };
+
+  if (phase === "nomic") return <NoMic onBack={() => onEnd(null)} />;
+
+  const history2 = (cur ? lines.slice(0, -1) : lines).slice(-2);
+  const label =
+    phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
+
+  return (
+    <div className="fg-call fixed inset-0 z-50 flex justify-center bg-[#0B0B0A]" role="dialog" aria-label="Apel cu Fulger">
+      <div className="relative flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] text-[#F4F4F1]">
+        <header className="relative flex items-center gap-2 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-2">
+          <span className="size-11 shrink-0" />
+          <div className="flex-1 text-center">
+            <p className="text-[17px] leading-tight font-semibold">Fulger</p>
+            <p className="text-[13px] leading-snug text-[#A3A39C] tabular-nums">{started.current && phase !== "error" ? mmss(secs) : "apel vocal"}</p>
+          </div>
+          <button
+            onClick={() => setCc(!cc)}
+            aria-label="Subtitrări"
+            aria-pressed={cc}
+            className="grid size-11 shrink-0 place-items-center rounded-full"
+            style={{ color: cc ? "#C6FF4A" : "#8A8A83" }}
+          >
+            <CallIcon name="cc" size={22} />
+          </button>
+        </header>
+
+        <main className="relative flex min-h-0 flex-1 flex-col items-center pt-7">
+          <div className="relative size-[250px] shrink-0">
+            {(phase === "prep" || phase === "connect") &&
+              [0, 0.6, 1.2].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ border: "1.5px solid rgba(198,255,74,.55)", animation: `fg-c-ping 1.8s cubic-bezier(.2,.6,.3,1) ${d}s infinite` }} />)}
+            {phase === "speak" &&
+              [0, 0.45, 0.9].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ background: "rgba(198,255,74,.10)", animation: `fg-c-wave 1.35s ease-out ${d}s infinite` }} />)}
+            {phase === "listen" && !muted && (
+              <>
+                <span aria-hidden className="fg-ring" style={{ transform: "scale(1.32)", border: "1px solid #2A2A28" }} />
+                <span aria-hidden className="fg-ring" style={{ transform: "scale(1.7)", border: "1px solid #1C1C1B" }} />
+              </>
+            )}
+            {phase === "think" && (
+              <>
+                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[80px] size-[156px] rounded-full border-2 border-[rgba(198,255,74,.12)] border-t-[#C6FF4A]" style={{ animation: "fg-c-spin 1s linear infinite" }} />
+                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[90px] size-[176px] rounded-full border-2 border-transparent border-b-[rgba(198,255,74,.45)]" style={{ animation: "fg-c-spin 1.7s linear infinite reverse" }} />
+              </>
+            )}
+            <button
+              ref={core}
+              aria-label="Fulger"
+              className="absolute top-1/2 left-1/2 -m-[66px] grid size-[132px] place-items-center rounded-full border bg-[#141413] transition-[color,border-color,box-shadow] duration-300"
+              style={{
+                color: muted && phase === "listen" ? "#55554F" : "#C6FF4A",
+                borderColor: phase === "speak" ? "rgba(198,255,74,.45)" : muted ? "#222220" : "#2A2A28",
+                boxShadow: phase === "speak" ? "0 0 46px rgba(198,255,74,.28)" : "none",
+                animation: phase === "speak" ? undefined : phase === "listen" && muted ? undefined : `fg-c-breathe ${phase === "listen" ? 3.2 : phase === "think" ? 1.4 : 1.8}s ease-in-out infinite`,
+                opacity: phase === "prep" || phase === "connect" ? 0.8 : 1,
+              }}
+            >
+              <svg
+                width="58"
+                height="58"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden
+                style={phase === "speak" ? { filter: "drop-shadow(0 0 10px rgba(198,255,74,.7))" } : phase === "think" ? { animation: "fg-c-glow 1.4s ease-in-out infinite" } : undefined}
+              >
+                <path d={BOLT} />
+              </svg>
+            </button>
+          </div>
+
+          <p className={`mt-1.5 flex items-center gap-1.5 text-[15px] font-medium ${phase === "error" ? "max-w-[300px] text-center leading-snug" : "h-[22px]"}`} style={{ color: phase === "speak" ? "#C6FF4A" : phase === "error" ? "#FF9C8F" : "#A3A39C" }} aria-live="polite">
+            {label}
+            {phase === "think" && (
+              <span className="ml-0.5 inline-flex gap-1">
+                <span className="fg-typing" />
+                <span className="fg-typing" />
+                <span className="fg-typing" />
+              </span>
+            )}
+          </p>
+
+          <div aria-hidden className="mt-3 flex h-11 items-center gap-[3px]">
+            {phase === "listen" &&
+              !muted &&
+              Array.from({ length: 26 }, (_, i) => (
+                <span
+                  key={i}
+                  ref={(el) => {
+                    bars.current[i] = el;
+                  }}
+                  className="block h-11 w-1 origin-center rounded-sm transition-transform duration-75"
+                  style={{ background: i % 5 === 2 ? "#C6FF4A" : "#F4F4F1", opacity: 0.55 + ((i * 37) % 45) / 100, transform: "scaleY(.12)" }}
+                />
+              ))}
+          </div>
+
+          {cut && <div className="fg-in mt-1 rounded-full border border-[#2A2A28] bg-[#1E1E1D] px-3 py-1.5 text-xs font-medium text-[#CFCFC8]">L-ai întrerupt. Zi, te ascultă.</div>}
+          {muted && phase !== "error" && (
+            <div className="fg-in mt-1 rounded-[14px] border border-[#2A2A28] bg-[#1E1E1D] px-3.5 py-2 text-center text-[13px] leading-snug text-[#CFCFC8]">
+              Fulger nu te aude acum.
+              <br />
+              Atinge microfonul ca să vorbești.
+            </div>
+          )}
+          {phase === "error" && (
+            <button onClick={() => onEnd(null)} className="fg-in mt-3 min-h-11 rounded-full bg-[#1E1E1D] px-5 text-sm font-medium text-[#C6FF4A]">
+              Înapoi în chat
+            </button>
+          )}
+
+          {cc && (
+            <div aria-live="polite" className="absolute inset-x-0 bottom-2.5 flex h-[176px] flex-col justify-end gap-3 overflow-hidden px-[26px]">
+              {history2.map((h, i, a) => (
+                <p key={lines.length - a.length + i} className="fg-in text-[15px] leading-snug" style={{ color: i === a.length - 1 && !cur ? "#CFCFC8" : "#7A7A74" }}>
+                  <span className="mb-0.5 block text-[11px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">{h.who === "el" ? "Fulger" : "Tu"}</span>
+                  {h.text}
+                </p>
+              ))}
+              {cur && (
+                <p className="text-[21px] leading-[1.35] font-medium tracking-[-.01em]">
+                  <span className="mb-[3px] block text-[11px] font-semibold tracking-[.06em] text-[#C6FF4A] uppercase">Fulger</span>
+                  {curWords.map((w, i) => (
+                    <span key={i} style={{ color: i < shown ? "#F4F4F1" : "#4A4A46", transition: "color .2s" }}>
+                      {w}{" "}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          )}
+        </main>
+
+        {phase === "speak" && <p className="mb-3 text-center text-xs text-[#8A8A83]" style={{ animation: "fg-c-glow 2.4s ease-in-out infinite" }}>Vorbește peste el ca să-l întrerupi</p>}
+
+        <div className="relative flex justify-center gap-[30px] px-6 pt-2 pb-[max(30px,env(safe-area-inset-bottom))]">
+          <div className="flex flex-col items-center gap-[7px]">
+            <button
+              aria-label="Microfon"
+              aria-pressed={muted}
+              disabled={phase === "prep" || phase === "connect" || phase === "error"}
+              onClick={() => conv.setMuted(!muted)}
+              className="grid size-16 place-items-center rounded-full transition-colors disabled:opacity-40"
+              style={{ background: muted ? "#F4F4F1" : "#1E1E1D", color: muted ? "#0E0E0D" : "#F4F4F1" }}
+            >
+              <CallIcon name={muted ? "micoff" : "mic"} size={26} />
+            </button>
+            <span className="text-xs text-[#A3A39C]">{muted ? "Pornește" : "Microfon"}</span>
+          </div>
+          <div className="flex flex-col items-center gap-[7px]">
+            <button aria-label="Închide apelul" onClick={hangUp} className="grid size-16 place-items-center rounded-full bg-[#E5484D] text-white">
+              <CallIcon name="phone" size={28} style={{ transform: "rotate(135deg)" }} />
+            </button>
+            <span className="text-xs text-[#A3A39C]">Închide</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Microfonul e blocat: explicăm unde se pornește. */
+function NoMic({ onBack }: { onBack: () => void }) {
+  const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center bg-[#0B0B0A]" role="dialog" aria-label="Microfon blocat">
+      <div className="relative flex h-dvh w-full max-w-[480px] flex-col bg-[#0E0E0D] text-[#F4F4F1]">
+        <header className="flex items-center px-3 pt-[max(16px,env(safe-area-inset-top))] pb-2">
+          <button onClick={onBack} aria-label="Înapoi în chat" className="grid size-11 place-items-center rounded-full text-[#CFCFC8]">
+            <CallIcon name="back" />
+          </button>
+        </header>
+        <main className="flex flex-1 flex-col items-center px-8 pt-10 text-center">
+          <div role="img" aria-label="Microfon blocat" className="grid size-[132px] place-items-center rounded-full border border-[#2A2A28] bg-[#141413] text-[#6E6E68]">
+            <CallIcon name="micoff" size={54} />
+          </div>
+          <h2 className="mt-7 text-[22px] font-semibold tracking-tight">Fulger nu te poate auzi</h2>
+          <p className="mt-2.5 text-[15px] leading-normal text-[#A3A39C]">
+            {ios
+              ? "Deschide Configurări › Fulger (sau Safari) și pornește Microfonul. Apoi sună din nou."
+              : "Permite accesul la microfon din setările aplicației sau ale browserului. Apoi sună din nou."}
+          </p>
+        </main>
+        <div className="px-6 pb-[max(30px,env(safe-area-inset-bottom))]">
+          <button onClick={onBack} className="min-h-[52px] w-full rounded-2xl bg-[#C6FF4A] text-base font-semibold text-[#0E0E0D]">
+            Înapoi în chat
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Connections, Menu, Personalize, type Page } from "./panouri";
+import { Call, CallIcon, type CallResult } from "./apel";
 
 type Msg = {
   role: "user" | "assistant";
@@ -16,6 +17,8 @@ type Msg = {
   /** Milisecunde până la primul cuvânt și până la final. */
   ttft?: number;
   total?: number;
+  /** Un apel vocal: în chat apare ca o cartelă; „content” ține ce v-ați spus, ca să-și amintească. */
+  call?: CallResult;
 };
 
 type State = {
@@ -134,6 +137,7 @@ export function Fulger() {
   const planned = useRef(false);
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState<Page | null>(null);
+  const [calling, setCalling] = useState(false);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -707,6 +711,14 @@ export function Fulger() {
               </div>
             </>
           )}
+          <button
+            onClick={() => setCalling(true)}
+            disabled={streaming}
+            aria-label="Sună-l pe Fulger"
+            className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40"
+          >
+            <CallIcon name="phone" size={21} />
+          </button>
         </header>
 
         <Install />
@@ -724,6 +736,7 @@ export function Fulger() {
                 const lastOfGroup = !next || next.role !== m.role || !!next.nudge !== !!m.nudge;
                 const newBlock = m.nudge && !prev?.nudge;
                 if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos
+                if (m.call) return <CallCard key={i} call={m.call} onAgain={() => setCalling(true)} />;
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
                   <div key={i} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
@@ -816,6 +829,20 @@ export function Fulger() {
           </div>
         </form>
 
+        {calling && (
+          <Call
+            history={toHistory(msgs)}
+            profile={profile}
+            onEnd={(r) => {
+              setCalling(false);
+              if (!r) return;
+              const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
+              const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;
+              setState((x) => ({ ...x, messages: [...x.messages, { role: "assistant", content, at: Date.now(), call: r }] }));
+            }}
+          />
+        )}
+
         {menu && (
           <Menu
             onClose={() => setMenu(false)}
@@ -904,6 +931,50 @@ function Divider({ label }: { label: string }) {
       <span className="relative h-px flex-1 bg-[#2A2A28]">
         <span className="fg-sweep" style={{ animationDelay: ".35s" }} />
       </span>
+    </div>
+  );
+}
+
+/** Apelul, în chat: cât a durat și, la cerere, tot ce v-ați spus. */
+function CallCard({ call, onAgain }: { call: CallResult; onAgain: () => void }) {
+  const [open, setOpen] = useState(false);
+  const m = Math.floor(call.secs / 60), s = call.secs % 60;
+  return (
+    <div className="fg-in my-2 w-full self-center">
+      <div className="mx-auto max-w-[88%] rounded-[20px] border border-[#2A2A28] bg-[#161615] p-3.5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#1E1E1D] text-[#C6FF4A]">
+            <CallIcon name="phone" size={19} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold">Apel vocal</p>
+            <p className="text-[13px] text-[#A3A39C] tabular-nums">
+              {clock(call.at)} · {m ? `${m} min ` : ""}
+              {s} s
+            </p>
+          </div>
+          <button onClick={onAgain} aria-label="Sună din nou" className="grid size-11 place-items-center rounded-full text-[#C6FF4A] hover:bg-white/5">
+            <CallIcon name="phone" size={20} />
+          </button>
+        </div>
+        {call.lines.length > 0 && (
+          <>
+            <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 min-h-11 w-full rounded-xl text-left text-[13px] font-medium text-[#C6FF4A]">
+              {open ? "Ascunde" : "Vezi ce v-ați spus"}
+            </button>
+            {open && (
+              <div className="mt-1 space-y-2.5 border-t border-[#222220] pt-3">
+                {call.lines.map((l, i) => (
+                  <p key={i} className="text-[14px] leading-snug text-[#CFCFC8]">
+                    <span className={`mb-0.5 block text-[11px] font-semibold tracking-[.06em] uppercase ${l.who === "el" ? "text-[#C6FF4A]" : "text-[#6E6E68]"}`}>{l.who === "el" ? "Fulger" : "Tu"}</span>
+                    {l.text}
+                  </p>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

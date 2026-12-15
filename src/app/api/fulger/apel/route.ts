@@ -1,0 +1,26 @@
+import { fulgerAllowed } from "@/lib/auth";
+import { ApelError, callPrompt, callToken, greeting } from "@/lib/apel";
+import { cleanHistory } from "@/lib/fulger";
+import { cleanProfile } from "@/lib/fulger-profil";
+
+export const maxDuration = 30;
+
+/** Pornește un apel vocal: biletul ElevenLabs plus ce trebuie să știe Fulger (ora, profilul, chatul). */
+export async function POST(request: Request) {
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const body = await request.json().catch(() => null);
+  const history = cleanHistory(body?.history);
+  try {
+    const { token } = await callToken();
+    return Response.json({
+      token,
+      prompt: callPrompt(history, cleanProfile(body?.profile)),
+      firstMessage: greeting(history),
+    });
+  } catch (err) {
+    console.error(err);
+    const status = err instanceof ApelError ? err.status : 502;
+    const error = err instanceof Error ? err.message : "Nu pot porni apelul acum.";
+    return Response.json({ error }, { status });
+  }
+}
