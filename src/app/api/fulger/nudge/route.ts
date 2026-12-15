@@ -1,7 +1,7 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
-import { memories, memoryText, saveOwn } from "@/lib/memorie";
+import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
 
 export const maxDuration = 60;
 
@@ -18,8 +18,9 @@ export async function POST(request: Request) {
   const at = Number(body?.at);
   const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
-    const d = await decideNudge(history, minutesAway, unanswered, when, cleanProfile(body?.profile), memoryText(await memories(account)));
-    if (d.scrie) await saveOwn(account, d.mesaj).catch((err) => console.error(err));
+    const profile = cleanProfile(body?.profile);
+    const d = await decideNudge(history, minutesAway, unanswered, when, profile, profile.invata ? memoryText(await memories(account)) : "");
+    if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv)).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {
     console.error(err);

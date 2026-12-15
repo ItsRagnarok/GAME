@@ -33,6 +33,8 @@ export type WakePlan = {
   unanswered: number;
   /** Cum l-a configurat omul din meniu. */
   profile?: Profile;
+  /** Conversația în care îi scrie. */
+  conv?: string;
   /** De câte ori s-a trezit deja, ca lanțul să nu meargă la nesfârșit. */
   wakes?: number;
   /** Al cui e (emailul contului sau „eu”), pentru memorie. */
@@ -145,11 +147,12 @@ export function verifyQstash(signature: string | null, body: string): boolean {
 }
 
 /** body = rândul din notificare; content = mesajul întreg pentru chat (dacă e altul decât body). */
-export type PushPayload = { title: string; body: string; at: number; content?: string };
+/** conv = în ce conversație intră mesajul. */
+export type PushPayload = { title: string; body: string; at: number; content?: string; conv?: string };
 
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
-  if (isFcm(sub)) return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at) });
+  if (isFcm(sub)) return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at), conv: payload.conv ?? "main" });
   const keys = vapidKeys();
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {

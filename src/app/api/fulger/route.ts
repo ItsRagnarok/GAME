@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
-import { memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
+import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
 
 export const maxDuration = 120;
@@ -15,7 +15,9 @@ export async function POST(request: Request) {
   const fast = body?.fast !== false;
   const profile = cleanProfile(body?.profile);
   const account = await accountOf(request.headers);
-  const known = await memories(account);
+  const conv = cleanConv(body?.conv);
+  // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
+  const known = profile.invata ? await memories(account) : [];
   let reply = "";
 
   const encoder = new TextEncoder();
@@ -37,8 +39,8 @@ export async function POST(request: Request) {
   // După răspuns: îl salvează în memorie și, din când în când, învață ceva nou despre om.
   after(async () => {
     try {
-      const total = await saveExchange(account, history.at(-1)!.content, reply);
-      if (total > 0 && total % 8 === 0) {
+      const total = await saveExchange(account, history.at(-1)!.content, reply, "chat", conv);
+      if (profile.invata && total > 0 && total % 8 === 0) {
         const learned = await learnFromChat([...history, { role: "assistant", content: reply }], known);
         await updateMemories(account, learned.add, learned.remove);
       }

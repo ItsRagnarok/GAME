@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const s = cleanSetari(body);
   try {
-    const d = await runChogni(await accountOf(request.headers), originOf(request), { push: false, force: { subiect: s.subiect, fel: s.fel } });
+    const d = await runChogni(await accountOf(request.headers), originOf(request), { push: false, force: { subiect: s.subiect, fel: s.fel, conv: s.conv, scrieIn: s.scrieIn, mod: s.mod, ora: s.ora, ore: s.ore } });
     return Response.json(d);
   } catch (err) {
     console.error("Chogni acum:", err);

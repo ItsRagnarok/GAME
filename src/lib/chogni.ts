@@ -3,24 +3,37 @@ import { createHash } from "node:crypto";
 import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
 import { cleanProfile, type Profile } from "./fulger-profil";
-import { memories, memoryText, saveOwn } from "./memorie";
+import { cleanConv, memories, memoryText, saveOwn, type Conv } from "./memorie";
 import { isPushSub, qstashBase, sendPush, type PushSub } from "./push";
 
-// Chogni: o dată pe zi, la ora aleasă de om, QStash îl trezește; recitește conversația din baza de date
+// Chogni: la ora aleasă de om (sau din câte în câte ore), QStash îl trezește; recitește conversația din baza de date
 // și, dacă are ceva bun, îți scrie în chat și primești notificare.
 
 export type ChogniSetari = {
+  /** Comutatorul mare: fără el Fulger nu-ți scrie niciodată singur. */
   on: boolean;
+  /** „ora” = o dată pe zi la ora aleasă; „interval” = din câte în câte ore. */
+  mod: "ora" | "interval";
   /** „08:30”, ora României. */
   ora: string;
-  /** Gol = toată conversația; altfel doar subiectul ăsta. */
+  /** La câte ore, în modul interval. */
+  ore: number;
+  /** Îți scrie și când taci: după câte secunde fără răspuns (0 = nu). */
+  tacere: number;
+  /** Gol = tot; altfel doar subiectul ăsta. */
   subiect: string;
+  /** Ce conversație citește: „” = toate. */
+  conv: "" | Conv;
+  /** Unde scrie când citește tot (prima conversație care există). */
+  scrieIn: Conv;
   fel: ChogniFel;
 };
 
 type Stored = ChogniSetari & { sub?: PushSub | null; profile?: Profile };
 
-export const CHOGNI_DEFAULT: ChogniSetari = { on: false, ora: "08:30", subiect: "", fel: "amandoua" };
+export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua" };
+export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
+export const TACERE = [0, 120, 600, 3600] as const;
 
 const ORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -28,8 +41,13 @@ export function cleanSetari(raw: unknown): ChogniSetari {
   const r = (raw ?? {}) as Partial<ChogniSetari>;
   return {
     on: r.on === true,
+    mod: r.mod === "interval" ? "interval" : "ora",
     ora: typeof r.ora === "string" && ORA.test(r.ora) ? r.ora : CHOGNI_DEFAULT.ora,
+    ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : CHOGNI_DEFAULT.ore,
+    tacere: (TACERE as readonly number[]).includes(Number(r.tacere)) ? Number(r.tacere) : CHOGNI_DEFAULT.tacere,
     subiect: typeof r.subiect === "string" ? r.subiect.trim().slice(0, 120) : "",
+    conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
+    scrieIn: cleanConv(r.scrieIn),
     fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
   };
 }
@@ -54,7 +72,19 @@ export async function saveChogni(account: string, s: Stored) {
 
 const scheduleId = (account: string) => `chogni-${createHash("sha256").update(account).digest("hex").slice(0, 24)}`;
 
-/** Programează (sau oprește) trezirea zilnică în QStash. */
+/** Cron-ul pentru QStash, în ora României. Intervalul pornește de acum: prima trezire e peste „ore” ore. */
+function cronFor(s: ChogniSetari, now = new Date()): string {
+  if (s.mod === "ora") {
+    const [h, m] = s.ora.split(":").map(Number);
+    return `${m} ${h} * * *`;
+  }
+  const ro = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Bucharest" }));
+  const h0 = ro.getHours();
+  const hours = [...new Set(Array.from({ length: Math.ceil(24 / s.ore) }, (_, k) => (h0 + k * s.ore) % 24))].sort((a, b) => a - b);
+  return `${ro.getMinutes()} ${s.ore === 1 ? "*" : hours.join(",")} * * *`;
+}
+
+/** Programează (sau oprește) trezirea în QStash. */
 export async function scheduleChogni(account: string, s: ChogniSetari, destination: string) {
   const token = process.env.QSTASH_TOKEN;
   if (!token) throw new Error("Lipsește QSTASH_TOKEN.");
@@ -64,13 +94,12 @@ export async function scheduleChogni(account: string, s: ChogniSetari, destinati
     if (!r.ok && r.status !== 404) throw new Error(`QStash ${r.status}`);
     return;
   }
-  const [h, m] = s.ora.split(":").map(Number);
   const r = await fetch(`${qstashBase()}/v2/schedules/${destination}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
-      "Upstash-Cron": `CRON_TZ=Europe/Bucharest ${m} ${h} * * *`,
+      "Upstash-Cron": `CRON_TZ=Europe/Bucharest ${cronFor(s)}`,
       "Upstash-Schedule-Id": id,
       "Upstash-Retries": "1",
     },
@@ -79,17 +108,22 @@ export async function scheduleChogni(account: string, s: ChogniSetari, destinati
   if (!r.ok) throw new Error(`QStash ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-/** Conversația din baza de date, ca istoric pentru Claude (cu data la fiecare mesaj al omului). */
-async function historyOf(account: string): Promise<FulgerTurn[]> {
-  const rows = await q<{ role: "user" | "assistant"; content: string; created_at: string }>(
-    "SELECT role, content, created_at FROM (SELECT id, role, content, created_at FROM messages WHERE account = ? ORDER BY id DESC LIMIT 160) ORDER BY id",
-    [account],
+/**
+ * Conversația din baza de date, ca istoric pentru Claude (cu data la fiecare mesaj al omului).
+ * Cu „conv” citește doar conversația aia; fără, pe amândouă, marcând-o pe a doua.
+ */
+async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]> {
+  const rows = await q<{ role: "user" | "assistant"; content: string; conv: string; created_at: string }>(
+    `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ?${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 300) ORDER BY id`,
+    conv ? [account, conv] : [account],
     6000,
   );
+  const two = !conv && new Set(rows.map((r) => r.conv)).size > 1;
   const out: FulgerTurn[] = [];
   for (const r of rows) {
     const when = new Date(r.created_at).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    const content = r.role === "user" ? `[${when}] ${r.content}` : r.content;
+    const text = r.content.length > 1500 ? `${r.content.slice(0, 1500)}…` : r.content;
+    const content = r.role === "user" ? `[${when}${two ? (r.conv === "a2" ? " · conversația 2" : " · conversația 1") : ""}] ${text}` : text;
     const last = out.at(-1);
     if (last && last.role === r.role) last.content += `\n\n${content}`;
     else out.push({ role: r.role, content });
@@ -103,17 +137,20 @@ async function historyOf(account: string): Promise<FulgerTurn[]> {
 /** O trezire: gândește, salvează în conversație, trimite notificarea. */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
-  const history = await historyOf(account);
-  if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const };
-  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel }, s.profile, memoryText(await memories(account)));
-  if (!d.scrie) return { ...d, motiv: "nimic" as const };
-  await saveOwn(account, d.mesaj, "chogni").catch((err) => console.error(err));
+  const history = await historyOf(account, s.conv);
+  if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
+  const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
+  const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
+  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand }, s.profile, memory);
+  const conv = s.conv || s.scrieIn;
+  if (!d.scrie) return { ...d, motiv: "nimic" as const, conv };
+  await saveOwn(account, d.mesaj, "chogni", conv).catch((err) => console.error(err));
   if (opts.push && s.sub) {
-    const alive = await sendPush(s.sub, { title: "Chogni", body: d.titlu || d.mesaj.slice(0, 140), content: d.mesaj, at: Date.now() }, origin).catch((err) => {
+    const alive = await sendPush(s.sub, { title: "Chogni", body: d.titlu || d.mesaj.slice(0, 140), content: d.mesaj, at: Date.now(), conv }, origin).catch((err) => {
       console.error("Chogni push:", err);
       return true;
     });
     if (!alive) await saveChogni(account, { ...s, sub: null });
   }
-  return { ...d, motiv: "ok" as const };
+  return { ...d, motiv: "ok" as const, conv };
 }

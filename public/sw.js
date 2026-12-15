@@ -13,7 +13,7 @@ self.addEventListener("push", (event) => {
     data = { body: event.data ? event.data.text() : "" };
   }
   // „content” = mesajul întreg din chat (Chogni); „body” = rândul scurt din notificare.
-  const msg = { content: String(data.content || data.body || ""), at: Number(data.at) || Date.now() };
+  const msg = { content: String(data.content || data.body || ""), at: Number(data.at) || Date.now(), conv: data.conv === "a2" ? "a2" : "main" };
   event.waitUntil(
     (async () => {
       if (msg.content) {
