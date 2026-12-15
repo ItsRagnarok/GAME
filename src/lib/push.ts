@@ -20,7 +20,8 @@ async function labelFor(account?: string): Promise<string> {
 
 export type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
 /** Aplicația Android: tokenul Firebase în loc de abonamentul web push. */
-export type FcmSub = { fcm: string };
+/** apel = aplicația are ecranul de apel nativ: apelul vine ca mesaj de date și sună pe tot telefonul. */
+export type FcmSub = { fcm: string; apel?: number };
 export type PushSub = WebPushSub | FcmSub;
 const isFcm = (s: PushSub): s is FcmSub => typeof (s as FcmSub).fcm === "string";
 
@@ -153,7 +154,14 @@ export type PushPayload = { title: string; body: string; at: number; content?: s
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
   if (isFcm(sub))
-    return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at), conv: payload.conv ?? "main", ...(payload.apel ? { apel: payload.apel } : {}) }, !!payload.apel);
+    return sendFcm(
+      sub.fcm,
+      payload.title,
+      payload.body,
+      { at: String(payload.at), conv: payload.conv ?? "main", ...(payload.apel ? { apel: payload.apel } : {}) },
+      !!payload.apel,
+      !!payload.apel && sub.apel === 1,
+    );
   const keys = vapidKeys();
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {

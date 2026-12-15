@@ -458,7 +458,12 @@ export function Fulger() {
           .then((info) => {
             if (!info?.fcm) return;
             const p = (fcmPlugin.current = cap.registerPlugin!("PushNotifications") as PushNotif);
-            void p.addListener("registration", (t) => (fcm.current = t.value));
+            void p.addListener("registration", (t) => {
+              fcm.current = t.value;
+              // aplicația cu ecran de apel: serverul află că o poate suna pe tot ecranul
+              if (/FulgerApel\/1/.test(navigator.userAgent))
+                void fetch("/api/fulger/chogni", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: { fcm: t.value, apel: 1 } }) }).catch(() => {});
+            });
             void p.addListener("pushNotificationReceived", (m) => {
               const a = toApel(m.data);
               if (a) ringRef.current(a);
@@ -596,7 +601,7 @@ export function Fulger() {
   // Aplicația nativă: ce ar scrie Fulger se gândește dinainte, apoi pleacă în telefon ca notificare programată.
   const scheduleNative = useCallback(() => {
     if (fcm.current) {
-      if (pushOnRef.current) planOnServer({ fcm: fcm.current });
+      if (pushOnRef.current) planOnServer({ fcm: fcm.current, ...(/FulgerApel\/1/.test(navigator.userAgent) ? { apel: 1 } : {}) });
       return;
     }
     const n = native.current, s = stateRef.current, a = ahead.current;
@@ -938,7 +943,7 @@ export function Fulger() {
   useEffect(() => {
     if (!loaded) return;
     const q = new URLSearchParams(location.search);
-    const a = toApel({ apel: q.get("apel"), conv: q.get("conv"), at: q.get("at"), raspunde: q.get("raspunde") === "1" });
+    const a = toApel({ apel: q.get("apel"), conv: q.get("conv"), at: q.get("at"), raspunde: q.get("raspunde") === "1", respins: q.get("respins") === "1" });
     if (!a) return;
     history.replaceState(null, "", location.pathname);
     void caches?.open("fulger-apel").then((c) => c.delete(`/apel/${a.at}`)).catch(() => {});
@@ -1354,7 +1359,7 @@ export function Fulger() {
             onSaved={chogniSaved}
             convs={convs.map((c) => ({ id: c, title: titleOf(c === conv ? msgs : readState(c).messages), active: c === conv, unread: false }))}
             getSub={async () => {
-              if (fcm.current) return { fcm: fcm.current };
+              if (fcm.current) return { fcm: fcm.current, ...(/FulgerApel\/1/.test(navigator.userAgent) ? { apel: 1 } : {}) };
               if (!("serviceWorker" in navigator)) return null;
               const reg = await navigator.serviceWorker.getRegistration();
               return (await reg?.pushManager.getSubscription())?.toJSON() ?? null;
