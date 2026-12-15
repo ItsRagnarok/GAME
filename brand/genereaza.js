@@ -40,6 +40,27 @@ const ASSETS = {
         <p style="font-size:210px;font-weight:700;letter-spacing:-.06em;line-height:.95;margin-top:10px">Fulger</p>
         <p style="margin-top:34px;display:inline-flex;align-items:baseline;gap:14px;padding:22px 34px;border-radius:999px;background:${LIME};color:${INK};font-size:58px;font-weight:700;letter-spacing:-.03em">25 lei <span style="font-size:36px;font-weight:600;opacity:.7">/ lună</span></p>
       </div>`],
+  // Fulger Pro, imaginea produsului în Stripe (pătrată): același stil, cu eticheta PRO și 75 lei.
+  "stripe-produs-pro": [1200, 1200, `<div class="abs" style="inset:0;background:${glow("72%", "30%", "60%", 0.34)},${INK}"></div>${grain}
+      <div class="abs" style="right:-150px;top:-110px;opacity:.95;transform:rotate(8deg);filter:drop-shadow(0 0 60px rgba(198,255,74,.55))">${bolt(820, LIME)}</div>
+      <div class="abs" style="left:96px;bottom:96px;color:#F4F4F1">
+        <p style="font-size:44px;font-weight:600;color:#A3A39C;letter-spacing:-.01em">Abonament lunar · cel mai puternic</p>
+        <p style="display:flex;align-items:center;gap:30px;font-size:210px;font-weight:700;letter-spacing:-.06em;line-height:.95;margin-top:10px">Fulger
+          <span style="font-size:76px;letter-spacing:.02em;padding:14px 30px 18px;border-radius:26px;border:5px solid ${LIME};color:${LIME}">PRO</span></p>
+        <p style="margin-top:34px;display:inline-flex;align-items:baseline;gap:14px;padding:22px 34px;border-radius:999px;background:${LIME};color:${INK};font-size:58px;font-weight:700;letter-spacing:-.03em">75 lei <span style="font-size:36px;font-weight:600;opacity:.7">/ lună</span></p>
+      </div>`],
+  // Story pentru Fulger Pro: 1080×1920.
+  "story-pro": [1080, 1920, `<div class="abs" style="inset:0;background:${glow("50%", "38%", "52%", 0.32)},${INK}"></div>${grain}
+      <div class="abs" style="left:50%;top:600px;transform:translate(-50%,-50%) rotate(6deg);filter:drop-shadow(0 0 70px rgba(198,255,74,.5))">${bolt(760, LIME)}</div>
+      <div class="abs" style="left:90px;right:90px;bottom:250px;color:#F4F4F1">
+        <p style="display:inline-block;font-size:56px;font-weight:700;letter-spacing:.02em;padding:10px 26px 14px;border-radius:22px;border:5px solid ${LIME};color:${LIME}">PRO</p>
+        <p style="margin-top:40px;font-size:132px;font-weight:700;letter-spacing:-.055em;line-height:.96">Același Fulger.<br><span style="color:${LIME}">Mai deștept.</span></p>
+        <p style="margin-top:46px;font-size:44px;line-height:1.35;color:#A3A39C;font-weight:500">Cel mai puternic model al nostru, pentru tot ce-i scrii.</p>
+      </div>
+      <div class="abs" style="left:90px;right:90px;bottom:110px;display:flex;align-items:center;justify-content:space-between">
+        <span style="display:flex;align-items:center;gap:18px"><span style="width:74px;height:74px;border-radius:20px;background:${LIME};display:grid;place-items:center">${bolt(44, INK)}</span><span style="font-size:50px;font-weight:700;letter-spacing:-.04em;color:#F4F4F1">Fulger Pro</span></span>
+        <span style="font-size:38px;font-weight:600;color:${LIME}">75 lei / lună</span>
+      </div>`],
   // Banner pentru linkuri (WhatsApp, Facebook, Google): 1200×630.
   "banner-distribuire": [1200, 630, `<div class="abs" style="inset:0;background:${glow("80%", "50%", "45%", 0.22)},${INK}"></div>${grain}
       <div class="abs" style="right:-30px;top:50%;transform:translateY(-50%) rotate(8deg)">${bolt(430, LIME)}</div>

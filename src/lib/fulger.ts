@@ -19,8 +19,8 @@ import type {
 // decide singur dacă merită să-ți scrie înapoi.
 
 const MODEL = "claude-sonnet-5-5";
-/** Modul rapid există doar pe Opus; pe Sonnet răspundem la viteză normală. */
-const FAST_OK = false;
+/** Fulger Pro (75 lei): chatul merge pe Opus 5.5, care are și modul rapid. */
+const MODEL_PRO = "claude-opus-5-5";
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
@@ -100,7 +100,7 @@ const MAX_TOOL_ROUNDS = 6;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = ""): AsyncGenerator<string> {
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false): AsyncGenerator<string> {
   const tools = connTools();
   const system = systemFor(profile, tools.length > 0, memory);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
@@ -111,7 +111,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
       {
         betas: [FALLBACK_BETA],
         fallbacks: "default",
-        model: MODEL,
+        model: pro ? MODEL_PRO : MODEL,
         max_tokens: 16000,
         // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
         ...(speed === "fast" ? { speed } : {}),
@@ -126,7 +126,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
       { maxRetries: speed === "fast" ? 0 : 2 },
     );
 
-  let speed: "fast" | "standard" = fast && FAST_OK ? "fast" : "standard";
+  let speed: "fast" | "standard" = fast && pro ? "fast" : "standard";
   let sent = false;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
     const stream = run(speed);

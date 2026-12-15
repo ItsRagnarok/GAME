@@ -1,5 +1,6 @@
 import { after } from "next/server";
-import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
+import { isPro } from "@/lib/conturi";
 import { cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -17,14 +18,14 @@ export async function POST(request: Request) {
   const account = await accountOf(request.headers);
   const conv = cleanConv(body?.conv);
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const known = profile.invata ? await memories(account) : [];
+  const [known, pro] = await Promise.all([profile.invata ? memories(account) : Promise.resolve([]), isPro(await sessionEmail(request.headers))]);
   let reply = "";
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const text of streamReply(history, fast, profile, memoryText(known))) {
+        for await (const text of streamReply(history, fast, profile, memoryText(known), pro)) {
           reply += text;
           controller.enqueue(encoder.encode(text));
         }

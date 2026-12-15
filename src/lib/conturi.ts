@@ -3,7 +3,7 @@ import { d1On, q } from "./d1";
 
 // Conturile oamenilor: email, parola (doar amprenta ei, PBKDF2) și până când e plătit.
 
-export type User = { id: number; email: string; pass: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number };
+export type User = { id: number; email: string; pass: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; pro: number };
 
 export const accountsOn = d1On;
 
@@ -35,7 +35,7 @@ export const cleanEmail = (e: unknown) => (typeof e === "string" ? e.trim().toLo
 export const emailOk = (e: string) => e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 export async function findUser(email: string): Promise<User | null> {
-  const [u] = await q<User>("SELECT id, email, pass, stripe_customer, stripe_sub, paid_until, gift_until FROM users WHERE email = ?", [email]);
+  const [u] = await q<User>("SELECT id, email, pass, stripe_customer, stripe_sub, paid_until, gift_until, pro FROM users WHERE email = ?", [email]);
   return u ?? null;
 }
 
@@ -55,6 +55,18 @@ export async function setPaid(email: string, customer: string | null, sub: strin
     "INSERT INTO users (email, pass, stripe_customer, stripe_sub, paid_until) VALUES (?, '', ?, ?, ?) ON CONFLICT (email) DO UPDATE SET stripe_customer = COALESCE(excluded.stripe_customer, stripe_customer), stripe_sub = COALESCE(excluded.stripe_sub, stripe_sub), paid_until = excluded.paid_until",
     [email, customer, sub, paidUntil],
   );
+}
+
+/** Fulger Pro (75 lei, Opus 5.5): pornit sau oprit pentru cont. */
+export async function setPro(email: string, on: boolean) {
+  await q("UPDATE users SET pro = ? WHERE email = ?", [on ? 1 : 0, email]);
+}
+
+/** E pe Fulger Pro? Proprietarul alege singur din admin, ca oricine. */
+export async function isPro(email: string | null | undefined): Promise<boolean> {
+  if (!email || !d1On()) return false;
+  const [u] = await q<{ pro: number }>("SELECT pro FROM users WHERE email = ?", [email.toLowerCase()]).catch(() => []);
+  return u?.pro === 1;
 }
 
 /** Acces cadou din panoul de admin: până când (ms); 0 îl oprește. */
