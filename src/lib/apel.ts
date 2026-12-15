@@ -2,7 +2,7 @@ import "server-only";
 import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
 import { CARACTER } from "./caracter";
-import { IDENTITY } from "./identitate";
+import { FUNCTII, IDENTITY } from "./identitate";
 import type { FulgerTurn } from "./fulger";
 
 // Apelul vocal cu Fulger: vocea și ascultarea le face ElevenLabs (agentul „Fulger”),
@@ -110,10 +110,26 @@ const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel
 
 ${CARACTER}
 
-${IDENTITY}`;
+${IDENTITY}
+
+${FUNCTII}`;
 
 /** Promptul complet pentru apel: vocea, ora, ce a setat omul și ce v-ați scris în chat. */
-export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date()) {
+/** Ce unelte are în apel, după ce a conectat omul. */
+export function callTools(c: { gmail: boolean; calendar: boolean }) {
+  return [
+    "În apel ai unelte. Înainte să folosești una, zi scurt ceva firesc („stai să mă uit”). Orele le dai în ISO 8601 cu fusul României (iarna +02:00, vara +03:00).",
+    "- aminteste: pune un memento; la ora aia îi scrii în chat și primește notificare. Merge oricând îți cere.",
+    c.gmail
+      ? "- gmail_cauta și gmail_citeste: îi cauți și îi citești mailurile. La telefon spui pe scurt de la cine e și despre ce, nu citești tot mailul."
+      : "- Gmail nu e conectat. Dacă te întreabă de mailuri, spune-i că îl conectează din meniu, la Conexiuni, și după aia i le poți citi.",
+    c.calendar
+      ? "- calendar_vezi și calendar_adauga: îi vezi programul și îi pui întâlniri (doar dacă chiar asta vrea)."
+      : "- Calendarul nu e conectat. Dacă te întreabă de program, spune-i că îl conectează din meniu, la Conexiuni.",
+  ].join("\n");
+}
+
+export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date(), unelte = "") {
   const when = now.toLocaleString("ro-RO", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -129,6 +145,7 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "",
   return [
     VOICE,
     `Acum e ${when} (ora României).`,
+    unelte,
     profileText(profile),
     memory,
     chat && `Ce v-ați scris în chat înainte de apel (cele mai noi la final). Continuă firesc de acolo, dar nu le repeta:\n${chat}`,

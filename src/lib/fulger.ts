@@ -5,8 +5,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TIME_ZONE } from "./format";
 import { CARACTER } from "./caracter";
-import { IDENTITY } from "./identitate";
-import { connPrompt, connTools, runTool } from "./conexiuni";
+import { FUNCTII, IDENTITY } from "./identitate";
+import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
 import type {
   BetaMessage,
@@ -45,7 +45,9 @@ Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie
 
 ${CARACTER}
 
-${IDENTITY}`;
+${IDENTITY}
+
+${FUNCTII}`;
 
 let client: Anthropic | null = null;
 function anthropic() {
@@ -88,8 +90,8 @@ export function cleanHistory(raw: unknown): FulgerTurn[] {
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
-function systemFor(profile?: Profile, withConnections = false, memory = "") {
-  const blocks = [SYSTEM, profile ? profileText(profile) : "", memory, withConnections ? connPrompt() : ""].filter(Boolean);
+function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx) {
+  const blocks = [SYSTEM, profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
   return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
 }
 
@@ -100,9 +102,9 @@ const MAX_TOOL_ROUNDS = 6;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false): AsyncGenerator<string> {
-  const tools = connTools();
-  const system = systemFor(profile, tools.length > 0, memory);
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx): AsyncGenerator<string> {
+  const tools = connTools(ctx);
+  const system = systemFor(profile, tools.length > 0, memory, ctx);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
   const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
   const messages: BetaMessageParam[] = [...history];
@@ -170,7 +172,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     messages.push({ role: "assistant", content: final.content });
     const results: BetaToolResultBlockParam[] = await Promise.all(
       calls.map(async (c) => {
-        const r = c.name === "imagine" ? await imagineDinPagina(c.input) : await runTool(c.name, c.input);
+        const r = c.name === "imagine" ? await imagineDinPagina(c.input) : await runTool(c.name, c.input, ctx);
         return { type: "tool_result" as const, tool_use_id: c.id, content: r.text, is_error: r.error || undefined };
       }),
     );
@@ -395,4 +397,35 @@ ${text || "(goale)"}`;
   const d = res.parsed_output;
   if (res.stop_reason === "refusal" || !d) return null;
   return d;
+}
+
+// ── Mailuri noi: Fulger le citește și îți scrie doar dacă e ceva chiar important. ──
+
+const MailOut = z.object({
+  important: z.boolean().describe("true doar dacă măcar un mail chiar merită să-l anunți acum pe om"),
+  titlu: z.string().describe("Notificarea, foarte scurt (de la cine și despre ce). Gol dacă nu e important."),
+  mesaj: z.string().describe("Ce îi scrii în chat: despre ce e, de ce contează, ce ar avea de făcut. Gol dacă nu e important."),
+});
+
+export async function mailImportant(
+  mails: { de: string; subiect: string; cand: string; fragment: string }[],
+): Promise<{ important: boolean; titlu: string; mesaj: string }> {
+  const list = mails.map((m, i) => `${i + 1}. ${m.cand} · de la ${m.de} · ${m.subiect}\n   ${m.fragment}`).join("\n");
+  const note = `[Notă de sistem, nu de la om. Omul ți-a dat voie să te uiți în Gmail-ul lui și să-i spui când vine ceva important. Acum e ${fmtNow(new Date())}. Au venit mailurile astea noi:
+${list}
+
+Anunță-l DOAR dacă e chiar important pentru el: cineva care îi scrie personal și așteaptă răspuns, bani (facturi, plăți, rambursări, probleme la cont), termene, întâlniri sau programări, livrări de azi, documente oficiale, coduri de securitate sau alerte de cont pe care nu le-a cerut el. Newslettere, reclame, notificări obișnuite și confirmări banale: nu.
+Dacă anunți, scrie scurt, ca un prieten: de la cine e, despre ce e și ce ar avea de făcut. Nu spune că ai „analizat” sau „scanat” ceva.]`;
+  const res = await anthropic().beta.messages.parse({
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    model: MODEL,
+    max_tokens: 3000,
+    output_config: { effort: "low", format: betaZodOutputFormat(MailOut) },
+    system: SYSTEM,
+    messages: [{ role: "user", content: note }],
+  });
+  const d = res.parsed_output;
+  if (res.stop_reason === "refusal" || !d || !d.important || !d.mesaj.trim()) return { important: false, titlu: "", mesaj: "" };
+  return { important: true, titlu: d.titlu.trim().slice(0, 140), mesaj: d.mesaj.trim().slice(0, 2000) };
 }

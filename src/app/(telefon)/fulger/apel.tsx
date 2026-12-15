@@ -33,6 +33,8 @@ export function Call(props: {
   history: { role: "user" | "assistant"; content: string }[];
   profile: Profile;
   auth?: string;
+  /** Conversația din care suni (mementourile puse în apel ajung acolo). */
+  conv?: string;
   /** Te-a sunat el: de ce (el începe apelul cu asta). */
   motiv?: string;
   onEnd: (r: CallResult | null) => void;
@@ -44,7 +46,7 @@ export function Call(props: {
   );
 }
 
-function CallScreen({ history, profile, auth, motiv, onEnd }: Parameters<typeof Call>[0]) {
+function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main" }: Parameters<typeof Call>[0]) {
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
@@ -69,7 +71,29 @@ function CallScreen({ history, profile, auth, motiv, onEnd }: Parameters<typeof 
     setLines(linesRef.current);
   };
 
+  // Uneltele din apel (memento, mailuri, calendar): vocea le cere, telefonul le trimite serverului și îi dă răspunsul.
+  const unealta = (name: string) => async (input: unknown) => {
+    try {
+      const r = await fetch("/api/fulger/unealta", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
+        body: JSON.stringify({ name, input, conv: convId }),
+      });
+      const d = await r.json().catch(() => null);
+      return String(d?.text ?? "Nu a mers acum.");
+    } catch {
+      return "Nu a mers acum: fără conexiune.";
+    }
+  };
   const conv = useConversation({
+    clientTools: {
+      aminteste: unealta("aminteste"),
+      gmail_cauta: unealta("gmail_cauta"),
+      gmail_citeste: unealta("gmail_citeste"),
+      calendar_vezi: unealta("calendar_vezi"),
+      calendar_adauga: unealta("calendar_adauga"),
+    },
     onConnect: () => {
       started.current = Date.now();
       setPhase("listen");

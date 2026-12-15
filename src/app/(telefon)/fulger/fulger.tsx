@@ -1317,6 +1317,7 @@ export function Fulger() {
         )}
         {calling && (
           <Call
+            conv={conv}
             history={toHistory(msgs)}
             profile={profile}
             motiv={callMotiv}
@@ -1758,9 +1759,13 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
   );
 }
 
-/** O singură versiune peste tot: Model Fulger vX. */
+/** Aceleași versiuni peste tot: aplicația și modelul. */
 function Version() {
-  return <p className="pt-3.5 text-center text-[12px] text-[#6E6E68] tabular-nums">Model Fulger v{process.env.NEXT_PUBLIC_FULGER_VER}</p>;
+  return (
+    <p className="pt-3.5 text-center text-[12px] text-[#6E6E68] tabular-nums">
+      Aplicația v{process.env.NEXT_PUBLIC_FULGER_VER} · Model Fulger v{process.env.NEXT_PUBLIC_FULGER_MODEL}
+    </p>
+  );
 }
 
 function Settings(props: {

@@ -15,6 +15,7 @@ export async function GET() {
     {
       site: process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "local",
       ver: process.env.NEXT_PUBLIC_FULGER_VER ?? "",
+      model: process.env.NEXT_PUBLIC_FULGER_MODEL ?? "",
       minApp: MIN_APP,
       aplicatii,
       descarca: DOWNLOAD,

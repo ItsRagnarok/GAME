@@ -1,5 +1,7 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
-import { ApelError, callPrompt, callToken, greeting } from "@/lib/apel";
+import { ApelError, callPrompt, callTools, callToken, greeting } from "@/lib/apel";
+import { toolCtx } from "@/lib/conexiuni";
+import { originOf } from "@/lib/push";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
@@ -12,10 +14,11 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
   try {
-    const [{ token }, known] = await Promise.all([callToken(), accountOf(request.headers).then((a) => memories(a))]);
+    const account = await accountOf(request.headers);
+    const [{ token }, known, ctx] = await Promise.all([callToken(), memories(account), toolCtx(account, "main", originOf(request))]);
     return Response.json({
       token,
-      prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known)),
+      prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx)),
       // te-a sunat el: începe direct cu motivul
       firstMessage: typeof body?.motiv === "string" && body.motiv.trim() ? `Salut, eu sunt. ${body.motiv.trim().slice(0, 200)}` : greeting(history),
     });
