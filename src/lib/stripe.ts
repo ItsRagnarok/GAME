@@ -130,8 +130,22 @@ export const getCheckout = (id: string) =>
     subscription: Sub | string | null;
   }>("GET", `checkout/sessions/${id}`, { expand: ["subscription"] });
 
-export const portal = (customer: string, back: string) =>
-  stripe<{ url: string }>("POST", "billing_portal/sessions", {
-    customer,
-    return_url: back,
-  });
+/** Pagina Stripe a abonamentului. Dacă în Stripe nu e încă setată, o setăm acum (o singură dată). */
+export async function portal(customer: string, back: string) {
+  const open = () => stripe<{ url: string }>("POST", "billing_portal/sessions", { customer, return_url: back });
+  try {
+    return await open();
+  } catch (err) {
+    if (!/configuration/i.test(String(err))) throw err;
+    await stripe("POST", "billing_portal/configurations", {
+      business_profile: { headline: "Fulger: abonamentul tău" },
+      default_return_url: back,
+      features: {
+        invoice_history: { enabled: true },
+        payment_method_update: { enabled: true },
+        subscription_cancel: { enabled: true, mode: "at_period_end" },
+      },
+    });
+    return open();
+  }
+}

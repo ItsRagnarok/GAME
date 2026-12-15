@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   after(async () => {
     try {
       const total = await saveExchange(account, history.at(-1)!.content, reply, "chat", conv);
-      if (profile.invata && total > 0 && total % 8 === 0) {
+      if (profile.invata && total > 0 && (total % 8 < 2 || (known.length === 0 && total >= 4))) {
         const learned = await learnFromChat([...history, { role: "assistant", content: reply }], known);
         await updateMemories(account, learned.add, learned.remove);
       }

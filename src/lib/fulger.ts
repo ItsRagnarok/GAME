@@ -7,6 +7,7 @@ import { TIME_ZONE } from "./format";
 import { CARACTER } from "./caracter";
 import { IDENTITY } from "./identitate";
 import { connPrompt, connTools, runTool } from "./conexiuni";
+import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
 import type {
   BetaMessage,
   BetaMessageParam,
@@ -34,7 +35,9 @@ const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un pri
 - Dacă nu știi ceva sigur, spui scurt că nu ești sigur.
 - Scrii cu diacritice, firesc, ca un prieten deștept.
 
-Ai acces la internet (web_search). Caută singur când omul întreabă de ceva actual sau ce nu știi sigur: știri, prețuri, program, vreme, rezultate, ce s-a mai întâmplat. Nu anunța că urmează să cauți și nu spune „am căutat pe internet”; spui direct, scurt, ce ai aflat, cu cuvintele tale. Fără linkuri și fără liste de surse, decât dacă omul le cere.
+Ai acces la internet (web_search). Caută singur când omul întreabă de ceva actual sau ce nu știi sigur: știri, prețuri, program, vreme, rezultate, ce s-a mai întâmplat. Nu anunța că urmează să cauți și nu spune „am căutat pe internet”; spui direct, scurt, ce ai aflat, cu cuvintele tale. Fără linkuri și fără liste de surse, decât dacă omul le cere; când dai un link, scrie adresa întreagă (https://…), ca să se poată apăsa.
+
+Când omul vrea să vadă cum arată ceva (o poză, un produs, un loc), arată-i: găsește cu web_search pagina potrivită, dă-i adresa uneltei „imagine”, apoi pune poza în răspuns pe un rând separat, exact așa: ![ce e în poză](adresa pozei). Sub ea, pe scurt, ce e și linkul paginii. Dacă pe o pagină nu e poză, încearcă altă pagină din căutare. Nu inventa niciodată adrese de poze.
 
 Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.
 
@@ -99,7 +102,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const tools = connTools();
   const system = systemFor(profile, tools.length > 0, memory);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
-  const allTools = [...tools, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
+  const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
   const messages: BetaMessageParam[] = [...history];
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
@@ -164,7 +167,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     messages.push({ role: "assistant", content: final.content });
     const results: BetaToolResultBlockParam[] = await Promise.all(
       calls.map(async (c) => {
-        const r = await runTool(c.name, c.input);
+        const r = c.name === "imagine" ? await imagineDinPagina(c.input) : await runTool(c.name, c.input);
         return { type: "tool_result" as const, tool_use_id: c.id, content: r.text, is_error: r.error || undefined };
       }),
     );

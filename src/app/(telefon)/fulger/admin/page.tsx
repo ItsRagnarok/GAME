@@ -8,6 +8,7 @@ import { q } from "@/lib/d1";
 import { CadouButon } from "./cadou-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
+import { TestApel } from "./test-apel";
 import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
@@ -103,6 +104,7 @@ async function Content() {
         <p className="mt-1 text-[15px] text-[#A3A39C]">Cine are cont, ce abonament are și dacă e activ. Starea vine direct de la Stripe.</p>
 
         <Reimprospatare />
+        <TestApel />
         <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { n: String(online), t: "Online acum" },

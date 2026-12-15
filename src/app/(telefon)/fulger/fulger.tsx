@@ -44,6 +44,20 @@ const CHOGNI_KEY = "fulger-chogni-v1";
 const INBOX_SINCE_KEY = "fulger-inbox-since";
 /** Până când a fost ștearsă fiecare conversație (de pe orice dispozitiv): ce e mai vechi nu mai apare. */
 const WIPED_KEY = "fulger-sters-v1";
+/** Pozele din răspunsuri trec prin serverul nostru (multe site-uri nu le lasă afișate direct). */
+const viaServer = (u: string) => `/api/fulger/imagine?u=${encodeURIComponent(u)}`;
+/** Adresele din mesajele tale devin linkuri. */
+function linkify(text: string) {
+  return text.split(/(https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g).map((p, i) =>
+    /^https?:\/\//.test(p) ? (
+      <a key={i} href={p} target="_blank" rel="noreferrer noopener" className="break-all underline underline-offset-2">
+        {p}
+      </a>
+    ) : (
+      p
+    ),
+  );
+}
 function readWiped(): Partial<Record<ConvId, number>> {
   try {
     return JSON.parse(localStorage.getItem(WIPED_KEY) || "{}") ?? {};
@@ -1166,7 +1180,7 @@ export function Fulger() {
                               : "bg-[#1E1E1D]"
                       }`}
                     >
-                      {mine ? <p className="fg-text whitespace-pre-wrap">{m.content}</p> : <div className="fg-text space-y-1.5 break-words">{renderText(m.content)}</div>}
+                      {mine ? <p className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p> : <div className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
                     {m.error && (
                       <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[#C6FF4A] disabled:opacity-40">
