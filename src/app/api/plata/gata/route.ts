@@ -1,0 +1,27 @@
+import { session, sessionCookie } from "@/lib/auth";
+import { isSecure } from "@/lib/abonament";
+import { setPaid } from "@/lib/conturi";
+import { getCheckout, paidUntilOf, type Sub } from "@/lib/stripe";
+
+/** Stripe se întoarce aici după plată: verificăm la Stripe și deschidem contul. */
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const to = (path: string, cookie?: string) =>
+    new Response(null, { status: 303, headers: { location: new URL(path, url).toString(), ...(cookie ? { "set-cookie": cookie } : {}) } });
+  const s = await session(request.headers);
+  const id = url.searchParams.get("id");
+  if (!s) return to("/login");
+  if (!id) return to("/plata");
+  try {
+    const c = await getCheckout(id);
+    const email = s.email.toLowerCase();
+    if (c.status !== "complete" || c.client_reference_id !== email) return to("/plata?eroare=1");
+    const sub = typeof c.subscription === "object" ? (c.subscription as Sub | null) : null;
+    const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
+    await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
+    return to("/chat?bun-venit=1", await sessionCookie({ ...s, email, paidUntil: until }, isSecure(request)));
+  } catch (err) {
+    console.error("După plată:", err);
+    return to("/plata?eroare=1");
+  }
+}

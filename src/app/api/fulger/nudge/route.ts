@@ -1,4 +1,4 @@
-import { fulgerAllowed } from "@/lib/auth";
+import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText, saveOwn } from "@/lib/memorie";
@@ -8,6 +8,7 @@ export const maxDuration = 60;
 /** Omul n-a mai scris: Fulger decide dacă îi scrie și când se mai uită. */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const account = await accountOf(request.headers);
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
   if (!history.length) return Response.json({ error: "Nu există încă o conversație." }, { status: 400 });
@@ -17,8 +18,8 @@ export async function POST(request: Request) {
   const at = Number(body?.at);
   const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
-    const d = await decideNudge(history, minutesAway, unanswered, when, cleanProfile(body?.profile), memoryText(await memories()));
-    if (d.scrie) await saveOwn(d.mesaj).catch((err) => console.error(err));
+    const d = await decideNudge(history, minutesAway, unanswered, when, cleanProfile(body?.profile), memoryText(await memories(account)));
+    if (d.scrie) await saveOwn(account, d.mesaj).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {
     console.error(err);

@@ -172,6 +172,8 @@ export function Fulger() {
   }, []);
   const [burst, setBurst] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
+  /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
+  const [billing, setBilling] = useState(false);
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -200,7 +202,10 @@ export function Fulger() {
     setLoaded(true);
     fetch("/api/auth/eu")
       .then((r) => r.json())
-      .then((d) => setAccount(typeof d.email === "string" ? d.email : null))
+      .then((d) => {
+        setAccount(typeof d.email === "string" ? d.email : null);
+        setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
+      })
       .catch(() => {});
   }, []);
 
@@ -943,6 +948,7 @@ export function Fulger() {
             exactOff={isNative && pushOn && exactOff}
             onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
+            billing={billing}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
               setState(EMPTY);
@@ -1277,6 +1283,7 @@ function Settings(props: {
   exactOff: boolean;
   onExact: () => void;
   account: string | null;
+  billing: boolean;
   canClear: boolean;
   onClear: () => void;
 }) {
@@ -1390,6 +1397,8 @@ function Settings(props: {
           </button>
         </div>
 
+        {props.billing && <Billing />}
+
         {props.canClear && (
           <button
             onClick={() => (confirmClear ? props.onClear() : setConfirmClear(true))}
@@ -1401,6 +1410,34 @@ function Settings(props: {
 
         <Version />
       </section>
+    </div>
+  );
+}
+
+/** Abonamentul: pagina Stripe unde vezi plățile, schimbi cardul sau te oprești. */
+function Billing() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Abonament</p>
+        <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Plăți, card sau oprire."}</p>
+      </div>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const res = await fetch("/api/plata/abonament", { method: "POST" }).catch(() => null);
+          const data = await res?.json().catch(() => null);
+          if (res?.ok && data?.url) return location.assign(data.url);
+          setMsg(data?.error ?? "Nu s-a deschis. Mai încearcă.");
+          setBusy(false);
+        }}
+        className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium text-[#F4F4F1] hover:border-[#C6FF4A] disabled:opacity-50"
+      >
+        {busy ? "…" : "Vezi"}
+      </button>
     </div>
   );
 }

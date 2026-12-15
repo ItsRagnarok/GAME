@@ -10,6 +10,13 @@ import type { Profile } from "./fulger-profil";
 export const MAX_UNANSWERED = 6;
 const LABEL = "fulger-trezire";
 
+/** Fiecare cont are trezirile lui (ca să le anulăm doar pe ale lui). „eu” păstrează eticheta veche. */
+async function labelFor(account?: string): Promise<string> {
+  if (!account || account === "eu") return LABEL;
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(account))), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${LABEL}-${h.slice(0, 16)}`;
+}
+
 export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 /** Ce ține minte o trezire programată. */
@@ -23,6 +30,8 @@ export type WakePlan = {
   profile?: Profile;
   /** De câte ori s-a trezit deja, ca lanțul să nu meargă la nesfârșit. */
   wakes?: number;
+  /** Al cui e (emailul contului sau „eu”), pentru memorie. */
+  account?: string;
 };
 
 /** După atâtea treziri (sau 3 zile de tăcere) se oprește și așteaptă să revii tu. */
@@ -69,7 +78,7 @@ export async function scheduleWake(destination: string, plan: WakePlan, delaySec
       authorization: `Bearer ${process.env.QSTASH_TOKEN}`,
       "content-type": "application/json",
       "Upstash-Delay": `${delay}s`,
-      "Upstash-Label": LABEL,
+      "Upstash-Label": await labelFor(plan.account),
       "Upstash-Retries": "2",
     },
     body: JSON.stringify(plan),
@@ -79,8 +88,8 @@ export async function scheduleWake(destination: string, plan: WakePlan, delaySec
 }
 
 /** Anulează toate trezirile programate (ai revenit în aplicație). */
-export async function cancelWakes(): Promise<void> {
-  const res = await fetch(`${qstashBase()}/v2/messages?label=${LABEL}`, {
+export async function cancelWakes(account?: string): Promise<void> {
+  const res = await fetch(`${qstashBase()}/v2/messages?label=${await labelFor(account)}`, {
     method: "DELETE",
     headers: { authorization: `Bearer ${process.env.QSTASH_TOKEN}` },
   });

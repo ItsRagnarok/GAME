@@ -1,19 +1,25 @@
 // Cine are voie în aplicație.
 // - Atelier (administrarea): parola din APP_PASSWORD, prin HTTP Basic (orice nume de utilizator).
-// - Fulger: dacă e configurat Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_SECRET),
-//   intri cu contul Google, iar ALLOWED_EMAILS spune cine are voie. Altfel, dacă e setat
-//   APP_PASSWORD, ți se cere o dată un cod de acces. Fără niciuna, e deschis (doar pentru teste).
-// Nu există bază de date: sesiunea e un cookie semnat, iar conversația stă pe telefon.
+// - Fulger:
+//   • proprietarul intră cu codul de acces (APP_PASSWORD), ținut minte într-un cookie, sau prin
+//     HTTP Basic (aplicația nativă);
+//   • oricine își poate face cont (email + parolă). Contul se deschide doar după plată (Stripe):
+//     sesiunea ține minte până când e plătit; după aceea verificăm din nou la Stripe.
+//   • intrarea cu Google rămâne, dacă e configurată (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
+//   ALLOWED_EMAILS: conturi care intră fără plată (emailuri sau @domenii).
+// Sesiunea e un cookie semnat; nu ținem nimic în memoria serverului.
 
 export const ACCESS_COOKIE = "fulger_acces";
 export const SESSION_COOKIE = "fulger_sesiune";
 export const STATE_COOKIE = "fulger_stare";
-const SESSION_DAYS = 90;
+/** „Ține-mă minte”: rămâi conectat două zile. Altfel, până închizi browserul (cel mult 12 ore). */
+export const REMEMBER_DAYS = 2;
+const SHORT_HOURS = 12;
 
 export type FulgerMode = "google" | "code" | "open";
 
 export function fulgerMode(): FulgerMode {
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.AUTH_SECRET) return "google";
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && signingSecret()) return "google";
   if (process.env.APP_PASSWORD) return "code";
   return "open";
 }
@@ -30,7 +36,7 @@ export function passwordOk(authorization: string | null): boolean {
   }
 }
 
-function readCookie(headers: Headers, name: string): string | undefined {
+export function readCookie(headers: Headers, name: string): string | undefined {
   return (headers.get("cookie") ?? "")
     .split(";")
     .map((c) => c.trim())
@@ -47,42 +53,61 @@ export async function accessToken(): Promise<string | null> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`fulger-acces:${password}`)));
 }
 
+/** Cheia cu care semnăm sesiunile: AUTH_SECRET sau, dacă lipsește, una derivată din APP_PASSWORD. */
+function signingSecret(): string {
+  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  return process.env.APP_PASSWORD ? `fulger-sesiuni:${process.env.APP_PASSWORD}` : "";
+}
+
 async function hmac(data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(process.env.AUTH_SECRET ?? ""),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingSecret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
 }
 
-/** Cookie-ul de sesiune: emailul și expirarea, semnate cu AUTH_SECRET. */
-export async function sessionCookie(email: string, secure: boolean): Promise<string> {
-  const payload = btoa(JSON.stringify({ e: email, x: Date.now() + SESSION_DAYS * 86_400_000 }));
+const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const unb64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+
+export type Session = {
+  /** Emailul contului. */
+  email: string;
+  /** Până când e plătit (ms); 0 = neplătit. */
+  paidUntil: number;
+  /** A cerut „ține-mă minte”. */
+  remember: boolean;
+};
+
+/** Cookie-ul de sesiune: emailul, până când e plătit și expirarea, semnate. */
+export async function sessionCookie(s: Session, secure: boolean): Promise<string> {
+  const ms = s.remember ? REMEMBER_DAYS * 86_400_000 : SHORT_HOURS * 3_600_000;
+  const payload = b64(JSON.stringify({ e: s.email, x: Date.now() + ms, p: s.paidUntil, r: s.remember ? 1 : 0 }));
   const value = `${payload}.${await hmac(payload)}`;
-  return `${SESSION_COOKIE}=${value}; Path=/; Max-Age=${SESSION_DAYS * 86_400}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  const age = s.remember ? `; Max-Age=${REMEMBER_DAYS * 86_400}` : "";
+  return `${SESSION_COOKIE}=${value}; Path=/${age}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
 export const clearSessionCookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
-/** Emailul din sesiune, dacă e validă, neexpirată și încă pe lista celor permiși. */
-export async function sessionEmail(headers: Headers): Promise<string | null> {
+/** Sesiunea din cookie, dacă e semnată de noi și n-a expirat. */
+export async function session(headers: Headers): Promise<Session | null> {
   const raw = readCookie(headers, SESSION_COOKIE);
-  if (!raw || !process.env.AUTH_SECRET) return null;
+  if (!raw || !signingSecret()) return null;
   const [payload, sig] = raw.split(".");
   if (!payload || !sig || sig !== (await hmac(payload))) return null;
   try {
-    const { e, x } = JSON.parse(atob(payload));
+    const { e, x, p, r } = JSON.parse(unb64(payload));
     if (typeof e !== "string" || typeof x !== "number" || x < Date.now()) return null;
-    return emailAllowed(e) ? e : null;
+    return { email: e, paidUntil: typeof p === "number" ? p : 0, remember: r === 1 };
   } catch {
     return null;
   }
 }
 
-/** ALLOWED_EMAILS: emailuri sau domenii (@firma.ro), separate prin virgulă. */
+/** Emailul din sesiune (pentru setări și pentru memoria fiecărui cont). */
+export async function sessionEmail(headers: Headers): Promise<string | null> {
+  return (await session(headers))?.email ?? null;
+}
+
+/** ALLOWED_EMAILS: emailuri sau domenii (@firma.ro), separate prin virgulă. Ele intră fără plată. */
 export function emailAllowed(email: string): boolean {
   const list = (process.env.ALLOWED_EMAILS ?? "")
     .split(/[,\s]+/)
@@ -92,12 +117,33 @@ export function emailAllowed(email: string): boolean {
   return list.some((rule) => (rule.startsWith("@") ? e.endsWith(rule) : e === rule));
 }
 
+async function ownerAccess(headers: Headers): Promise<boolean> {
+  if (!process.env.APP_PASSWORD) return false;
+  if (passwordOk(headers.get("authorization"))) return true;
+  const token = await accessToken();
+  return !!token && readCookie(headers, ACCESS_COOKIE) === token;
+}
+
+/**
+ * Unde e omul: „ok” poate folosi Fulger, „plata” are cont dar n-a plătit (sau i-a expirat luna),
+ * „login” nu e intrat.
+ */
+export async function fulgerGate(request: { headers: Headers }): Promise<"ok" | "plata" | "login"> {
+  if (fulgerMode() === "open" && !process.env.STRIPE_SECRET_KEY) return "ok";
+  if (await ownerAccess(request.headers)) return "ok";
+  const s = await session(request.headers);
+  if (!s) return "login";
+  if (emailAllowed(s.email) || s.paidUntil > Date.now()) return "ok";
+  return "plata";
+}
+
 /** Cererea poate folosi Fulger. */
 export async function fulgerAllowed(request: { headers: Headers }): Promise<boolean> {
-  const mode = fulgerMode();
-  if (mode === "open") return true;
-  if (mode === "google") return (await sessionEmail(request.headers)) !== null;
-  if (passwordOk(request.headers.get("authorization"))) return true;
-  const token = await accessToken();
-  return !!token && readCookie(request.headers, ACCESS_COOKIE) === token;
+  return (await fulgerGate(request)) === "ok";
+}
+
+/** A cui e memoria: emailul contului sau „eu” (proprietarul, intrat cu codul). */
+export async function accountOf(headers: Headers): Promise<string> {
+  if (await ownerAccess(headers)) return "eu";
+  return (await sessionEmail(headers))?.toLowerCase() ?? "eu";
 }

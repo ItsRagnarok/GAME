@@ -1,4 +1,4 @@
-import { fulgerAllowed } from "@/lib/auth";
+import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cancelWakes, isPushSub, MAX_UNANSWERED, originOf, pushReady, scheduleWake, vapidKeys } from "@/lib/push";
@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   if (!pushReady()) return Response.json({ error: "Notificările nu sunt pornite pe server." }, { status: 503 });
   const body = await request.json().catch(() => null);
   try {
-    await cancelWakes();
+    const account = await accountOf(request.headers);
+    await cancelWakes(account);
     if (body?.cancel) return Response.json({ ok: true });
 
     const history = cleanHistory(body?.history).slice(-40);
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     }
     const id = await scheduleWake(
       `${originOf(request)}/api/fulger/trezire`,
-      { sub: body.sub, history, lastUserAt, unanswered, profile: cleanProfile(body?.profile) },
+      { sub: body.sub, history, lastUserAt, unanswered, profile: cleanProfile(body?.profile), account },
       delaySec,
     );
     return Response.json({ ok: true, id });
