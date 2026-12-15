@@ -6,11 +6,12 @@ name: Aplicații mobile
 
 on:
   workflow_dispatch:
+  # Doar de pe ramura principală și doar când se schimbă aplicația (nu la fiecare update de site),
+  # ca telefonul să ceară update numai când chiar e o aplicație nouă.
   push:
+    branches: [claude/frostpunk-style-game-ahzt5r]
     paths:
       - "mobile/**"
-      # O versiune nouă (în package.json) face și aplicații noi, cu același număr.
-      - "package.json"
       - ".github/workflows/aplicatii.yml"
 
 permissions:

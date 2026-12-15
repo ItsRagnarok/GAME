@@ -53,6 +53,20 @@ export const TONE = [
   { id: "amuzant", label: "Cu umor", prompt: "Ai umor: o glumă scurtă din când în când, când se potrivește." },
 ] as const;
 
+/** „Stilul meu”: cum vorbește omul, ca Fulger să vorbească exact ca el. */
+export const STYLE = [
+  { id: "vorba", label: "Cum vorbești de obicei", hint: "Cuvintele tale, cât de scurt scrii, cum saluți.", ex: "Ex: Scurt, fără politețuri. Zic „gen”, „practic”, „hai”. Salut cu „Salut, zi”." },
+  { id: "bucurie", label: "Când te bucuri", hint: "Ce zici când ceva iese bine.", ex: "Ex: „Vai, ce bine arată!”, „Îmi place maxim.”" },
+  { id: "cearta", label: "Când ești nervos sau cerți pe cineva", hint: "Cum spui că ceva nu e ok.", ex: "Ex: Direct, pe față: „Asta nu e ok, refă-l.” Nu țip, dar nici nu ocolesc." },
+  { id: "mirare", label: "Când te miri", hint: "Reacția ta la ceva neașteptat.", ex: "Ex: „Cum adică?”, „Pe bune?”" },
+  { id: "interes", label: "Când ceva te interesează", hint: "Cum întrebi, cum sapi.", ex: "Ex: Întreb concret: cât costă, cât durează, cine se ocupă." },
+  { id: "judecata", label: "Cum judeci și cum decizi", hint: "Ce contează pentru tine când alegi.", ex: "Ex: Mă uit la bani și timp. Dacă nu merită, zic pas. Decid repede." },
+  { id: "expresii", label: "Vorbe și expresii ale tale", hint: "Orice îți scapă des.", ex: "Ex: „Bun.”, „Gata?”, „Next.”, „Hai mai repede.”" },
+] as const;
+
+export type StyleKey = (typeof STYLE)[number]["id"];
+export type Style = Partial<Record<StyleKey, string>>;
+
 export type Profile = {
   focus: string;
   /** Ce vrea să știe Fulger despre el (nume, ce face, ce îl interesează). */
@@ -61,9 +75,11 @@ export type Profile = {
   tone: string;
   /** Orice altceva, cu vorbele lui. */
   extra: string;
+  /** Stilul meu: cum vorbește, se bucură, ceartă, se miră, judecă. */
+  style: Style;
 };
 
-export const DEFAULT_PROFILE: Profile = { focus: "general", about: "", length: "normal", tone: "prietenos", extra: "" };
+export const DEFAULT_PROFILE: Profile = { focus: "general", about: "", length: "normal", tone: "prietenos", extra: "", style: {} };
 
 const pick = <T extends { id: string }>(list: readonly T[], id: unknown, fallback: string) =>
   list.find((x) => x.id === id)?.id ?? fallback;
@@ -77,7 +93,25 @@ export function cleanProfile(raw: unknown): Profile {
     length: pick(LENGTH, r.length, "normal"),
     tone: pick(TONE, r.tone, "prietenos"),
     extra: text(r.extra),
+    style: cleanStyle(r.style),
   };
+}
+
+function cleanStyle(raw: unknown): Style {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const out: Style = {};
+  for (const { id } of STYLE) {
+    const v = typeof r[id] === "string" ? (r[id] as string).trim().slice(0, 600) : "";
+    if (v) out[id] = v;
+  }
+  return out;
+}
+
+/** Stilul omului, pentru model: Fulger vorbește ca el. */
+function styleText(style: Style): string {
+  const lines = STYLE.filter((s) => style[s.id]).map((s) => `${s.label}: ${style[s.id]}`);
+  if (!lines.length) return "";
+  return `Stilul omului, scris de el. Vorbește cu el exact în felul ăsta, ca și cum ai fi el: aceleași vorbe, același ritm, aceleași reacții. Unde stilul lui diferă de caracterul tău de bază, câștigă stilul lui.\n${lines.join("\n")}`;
 }
 
 /** Textul pentru model, sau "" dacă omul n-a schimbat nimic. */
@@ -88,6 +122,7 @@ export function profileText(p: Profile): string {
     TONE.find((t) => t.id === p.tone)?.prompt,
     p.about && `Ce ți-a spus omul despre el:\n${p.about}`,
     p.extra && `Ce vrea omul de la tine, cu vorbele lui:\n${p.extra}`,
+    styleText(p.style ?? {}),
   ].filter(Boolean);
   if (!parts.length) return "";
   return `Omul te-a configurat așa din aplicație. Ține cont de asta, dar regulile de mai sus rămân (inclusiv să fii sincer dacă te întreabă dacă ești AI).\n\n${parts.join("\n\n")}`;

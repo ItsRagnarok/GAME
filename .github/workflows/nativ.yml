@@ -6,10 +6,12 @@ name: Aplicația nativă
 
 on:
   workflow_dispatch:
+  # Doar de pe ramura principală și doar când se schimbă aplicația (nu la fiecare update de site),
+  # ca telefonul să ceară update numai când chiar e o aplicație nouă.
   push:
+    branches: [claude/frostpunk-style-game-ahzt5r]
     paths:
       - "nativ/**"
-      - "package.json"
       - ".github/workflows/nativ.yml"
 
 permissions:
