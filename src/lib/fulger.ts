@@ -311,7 +311,7 @@ const ChogniOut = z.object({
 /** Chogni citește conversația (toată sau doar un subiect) și decide ce aduce azi. */
 export async function chogniThink(
   history: FulgerTurn[],
-  opts: { subiect?: string; fel: ChogniFel; now?: Date; cand?: string; poateSuna?: boolean },
+  opts: { subiect?: string; fel: ChogniFel; now?: Date; cand?: string; poateSuna?: boolean; proba?: boolean },
   profile?: Profile,
   memory = "",
 ): Promise<{ scrie: boolean; titlu: string; mesaj: string; suna: boolean; motiv_apel: string }> {
@@ -326,7 +326,7 @@ Omul a pornit asta singur: vrea să recitești ce ați vorbit și să vii tu cu 
 ${opts.subiect ? `Uită-te DOAR la ce ține de subiectul ăsta: „${opts.subiect}”. Ignoră restul.` : "Uită-te la tot ce ați vorbit."}
 De regulă pornești de la ce s-a discutat ultima dată, dar poți readuce și o idee mai veche care merită, dacă acum se leagă de ceva.
 Scrie cum se potrivește: câteva rânduri scurte sau o mică listă, fără titluri și fără formatare grea.
-${opts.poateSuna ? "Omul ți-a dat voie să-l și suni. Sună (suna = true) DOAR dacă chiar merită vorbit: ceva cu termen azi, o întâlnire care vine, o decizie lăsată în aer sau o idee care se explică mult mai bine la telefon. Altfel doar scrie (suna = false). Mesajul din chat îl scrii oricum." : "Acum nu ai voie să suni: suna = false."}
+${opts.proba ? "Omul vrea să vadă acum cum e când îl suni tu: SUNĂ (suna = true, scrie = true) și scrie motiv_apel exact ca la un apel adevărat, pornind de la ce ați vorbit (ce ai vrea să-i spui la telefon), nu despre faptul că e o probă." : opts.poateSuna ? "Omul ți-a dat voie să-l și suni. Sună (suna = true) DOAR dacă chiar merită vorbit: ceva cu termen azi, o întâlnire care vine, o decizie lăsată în aer sau o idee care se explică mult mai bine la telefon. Altfel doar scrie (suna = false). Mesajul din chat îl scrii oricum." : "Acum nu ai voie să suni: suna = false."}
 
 ${fel}
 

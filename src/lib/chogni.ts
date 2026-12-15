@@ -192,3 +192,13 @@ export async function runChogni(account: string, origin: string, opts: { push: b
   }
   return { ...d, motiv: "ok" as const, conv };
 }
+
+/** Pentru proba din admin: ce i-ar zice Fulger la telefon acum, pornind de la conversație (ca un apel Chogni adevărat). */
+export async function motivDinChat(account: string, conv: Conv): Promise<string | null> {
+  const s = await loadChogni(account);
+  const history = await historyOf(account, conv);
+  if (!history.length) return null;
+  const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
+  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, poateSuna: true, proba: true }, s.profile, memory);
+  return (d.motiv_apel || d.titlu || d.mesaj.split("\n")[0] || "").trim().slice(0, 160) || null;
+}
