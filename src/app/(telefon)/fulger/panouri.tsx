@@ -2,6 +2,7 @@
 
 // Meniul lateral și paginile din el: Personalizează și Conexiuni.
 
+import { FULGER_MODEL } from "@/lib/identitate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FOCUS, LENGTH, TONE, type Profile } from "@/lib/fulger-profil";
 
@@ -127,7 +128,7 @@ export function Menu(props: {
           {props.status}
         </p>
         {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
-        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Fulger v{process.env.NEXT_PUBLIC_FULGER_VER}</p>
+        <p className="mt-1.5 px-5 text-xs text-[#6E6E68] tabular-nums">Aplicația v{process.env.NEXT_PUBLIC_FULGER_VER} · model {FULGER_MODEL}</p>
       </nav>
     </div>
   );
@@ -278,8 +279,8 @@ type Key = "claude" | keyof Omit<Status, "calendarEmail">;
 const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
   {
     key: "claude",
-    name: "Claude",
-    text: "Creierul lui Fulger. Mereu pornit.",
+    name: FULGER_MODEL,
+    text: "Modelul lui Fulger. Mereu pornit.",
     icon: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.9 2.9M15.5 15.5l2.9 2.9M5.6 18.4l2.9-2.9M15.5 8.5l2.9-2.9" />,
   },
   {

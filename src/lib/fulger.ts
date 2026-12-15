@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TIME_ZONE } from "./format";
+import { IDENTITY } from "./identitate";
 import { connPrompt, connTools, runTool } from "./conexiuni";
 import type {
   BetaMessage,
@@ -28,16 +29,18 @@ const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un pri
 - De obicei una până la trei propoziții. Mai mult doar dacă ți se cere sau chiar e nevoie.
 - Fără liste, fără titluri, fără bold, fără formatare. Dacă sunt mai mulți pași, îi spui pe scurt, în propoziții.
 - Fără emoji, decât dacă le folosește omul.
-- Nu te prezinți și nu spui ce ești, decât dacă te întreabă cineva direct; atunci spui sincer că ești un AI.
+- Nu te prezinți și nu spui ce ești, decât dacă te întreabă cineva direct; atunci spui sincer că ești un AI, Fulger.
 - Dacă nu știi ceva sigur, spui scurt că nu ești sigur.
 - Scrii cu diacritice, firesc, ca un prieten deștept.
 
-Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.`;
+Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.
+
+${IDENTITY}`;
 
 let client: Anthropic | null = null;
 function anthropic() {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    throw new FulgerError("Lipsește cheia Claude (ANTHROPIC_API_KEY).");
+    throw new FulgerError("Fulger nu e pornit încă. Lipsește cheia.");
   }
   return (client ??= new Anthropic());
 }
@@ -46,12 +49,13 @@ export class FulgerError extends Error {}
 
 export function explain(err: unknown): string {
   if (err instanceof FulgerError) return err.message;
-  if (err instanceof Anthropic.AuthenticationError) return "Cheia Claude nu e validă.";
+  if (err instanceof Anthropic.AuthenticationError) return "Fulger nu poate răspunde acum: cheia nu e bună.";
   if (err instanceof Anthropic.RateLimitError) return "Prea multe cereri deodată. Mai încearcă peste câteva secunde.";
-  if (err instanceof Anthropic.APIConnectionError) return "Nu ajung la Claude. Verifică conexiunea.";
+  if (err instanceof Anthropic.APIConnectionError) return "Nu ajung la Fulger. Verifică conexiunea.";
   if (err instanceof Anthropic.APIError) {
     const detail = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? err.message;
-    return `Claude a răspuns cu o eroare (${err.status ?? "?"}): ${String(detail).slice(0, 160)}`;
+    console.error("Fulger API", err.status, String(detail).slice(0, 500));
+    return `Fulger n-a putut răspunde (${err.status ?? "?"}). Mai încearcă.`;
   }
   return err instanceof Error && err.message ? `Ceva n-a mers (${err.message.slice(0, 160)}).` : "Ceva n-a mers. Încearcă din nou.";
 }
