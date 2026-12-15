@@ -49,6 +49,11 @@ const INBOX = "fulger-inbox";
 type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported" | "update";
 
 /** Notificările locale din aplicația nativă (iOS/Android instalată din GitHub). */
+/** Notificările trimise de server prin Firebase (aplicația Android). */
+type PushNotif = {
+  register(): Promise<void>;
+  addListener(ev: "registration", cb: (t: { value: string }) => void): Promise<unknown>;
+};
 type LocalNotif = {
   checkPermissions(): Promise<{ display: string }>;
   requestPermissions(): Promise<{ display: string }>;
@@ -126,6 +131,9 @@ export function Fulger() {
   const [notify, setNotify] = useState<NotifyKind>("off");
   const [pushOn, setPushOn] = useState(false);
   const pushKey = useRef<string | null>(null);
+  /** Tokenul Firebase al telefonului (aplicația Android): atunci serverul trimite notificările. */
+  const fcm = useRef<string | null>(null);
+  const fcmPlugin = useRef<PushNotif | null>(null);
   const native = useRef<LocalNotif | null>(null);
   const [isNative, setIsNative] = useState(false);
   /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */
@@ -252,6 +260,20 @@ export function Fulger() {
         return;
       }
       const n = (native.current = cap.registerPlugin("LocalNotifications") as LocalNotif);
+      // Android cu Firebase: notificările vin de la server, ca pe site (merg și cu aplicația închisă de tot).
+      if (isAndroid() && /FulgerPush\/1/.test(navigator.userAgent) && cap.PluginHeaders?.some((h) => h.name === "PushNotifications")) {
+        void fetch("/api/fulger/plan")
+          .then((r) => r.json())
+          .then((info) => {
+            if (!info?.fcm) return;
+            const p = (fcmPlugin.current = cap.registerPlugin!("PushNotifications") as PushNotif);
+            void p.addListener("registration", (t) => (fcm.current = t.value));
+            return n.checkPermissions().then((perm) => {
+              if (perm.display === "granted") return p.register();
+            });
+          })
+          .catch(() => {});
+      }
       void n.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
       let onBack: (() => void) | null = null;
       if (isAndroid()) {
@@ -328,20 +350,7 @@ export function Fulger() {
         const reg = await navigator.serviceWorker.getRegistration();
         const sub = await reg?.pushManager.getSubscription();
         if (!sub) return;
-        let history = toHistory(s.messages).slice(-40).map((m) => ({ ...m, content: m.content.slice(0, 4000) }));
-        const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
-        const body = () =>
-          JSON.stringify({
-            sub: sub.toJSON(),
-            history,
-            lastUserAt: lastUser?.at ?? Date.now(),
-            unanswered: s.unanswered,
-            profile: profileRef.current,
-            delaySec: Math.max(5, (s.nextCheckAt! - Date.now()) / 1000),
-          });
-        while (body().length > 60_000 && history.length > 2) history = history.slice(2);
-        planned.current = true;
-        fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: body(), keepalive: true }).catch(() => {});
+        planOnServer(sub.toJSON());
       } else {
         if (planned.current) {
           planned.current = false;
@@ -354,8 +363,32 @@ export function Fulger() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [loaded, pushOn, pullInbox, isNative]);
 
+  /** Pleci din aplicație: serverul se trezește la momentul potrivit și îți scrie (web push sau Firebase). */
+  function planOnServer(sub: unknown) {
+    const s = stateRef.current;
+    if (!s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
+    let history = toHistory(s.messages).slice(-40).map((m) => ({ ...m, content: m.content.slice(0, 4000) }));
+    const lastUser = [...s.messages].reverse().find((m) => m.role === "user");
+    const body = () =>
+      JSON.stringify({
+        sub,
+        history,
+        lastUserAt: lastUser?.at ?? Date.now(),
+        unanswered: s.unanswered,
+        profile: profileRef.current,
+        delaySec: Math.max(5, (s.nextCheckAt! - Date.now()) / 1000),
+      });
+    while (body().length > 60_000 && history.length > 2) history = history.slice(2);
+    planned.current = true;
+    fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: body(), keepalive: true }).catch(() => {});
+  }
+
   // Aplicația nativă: ce ar scrie Fulger se gândește dinainte, apoi pleacă în telefon ca notificare programată.
   const scheduleNative = useCallback(() => {
+    if (fcm.current) {
+      if (pushOnRef.current) planOnServer({ fcm: fcm.current });
+      return;
+    }
     const n = native.current, s = stateRef.current, a = ahead.current;
     if (!n || !pushOnRef.current || !a || a.key !== aheadKey(s)) return;
     const writes = a.steps.filter((st) => st.d.scrie).slice(0, NOTIF_IDS.length);
@@ -377,7 +410,7 @@ export function Fulger() {
   // ca să poată veni ca notificări chiar dacă aplicația e închisă.
   const thinkAhead = useCallback(async () => {
     const s = stateRef.current;
-    if (!native.current || !pushOnRef.current || !s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
+    if (fcm.current || !native.current || !pushOnRef.current || !s.nextCheckAt || s.unanswered >= MAX_UNANSWERED) return;
     const key = aheadKey(s);
     if (ahead.current?.key === key) return;
     ahead.current = { key, steps: [] };
@@ -421,11 +454,18 @@ export function Fulger() {
     if (!isNative) return;
     const onVis = () => {
       if (document.hidden) scheduleNative();
-      else void native.current?.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
+      else {
+        void native.current?.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
+        if (planned.current) {
+          planned.current = false;
+          fetch("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
+        }
+        if (fcm.current) void pullInbox();
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [isNative, scheduleNative]);
+  }, [isNative, scheduleNative, pullInbox]);
 
   // Se actualizează singur: când pe server e o versiune nouă a site-ului, pagina se reîncarcă
   // (doar dacă nu scrii și nu așteaptă un răspuns). Chatul rămâne, e salvat în telefon.
@@ -667,6 +707,7 @@ export function Fulger() {
       if (p.display !== "granted") return setNotify(p.display === "denied" ? "denied" : "off");
       localStorage.setItem(NATIVE_NOTIF_KEY, "1");
       setPushOn(true);
+      void fcmPlugin.current?.register().catch(() => {});
       return;
     }
     const reg = await navigator.serviceWorker.getRegistration();

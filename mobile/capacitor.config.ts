@@ -12,7 +12,8 @@ const config: CapacitorConfig = {
   webDir: "www",
   backgroundColor: "#0E0E0D",
   // Pagina își vede numărul aplicației (îl arată în Setări).
-  appendUserAgent: `FulgerApp/${process.env.FULGER_BUILD || "local"} FulgerVer/${process.env.FULGER_VER || "0.0.0"}`,
+  // FulgerPush/1: aplicația are Firebase (google-services.json), deci poate primi notificări de la server.
+  appendUserAgent: `FulgerApp/${process.env.FULGER_BUILD || "local"} FulgerVer/${process.env.FULGER_VER || "0.0.0"}${process.env.FULGER_PUSH === "1" ? " FulgerPush/1" : ""}`,
   // Pornește de la rădăcină: /login, /chat, /setari rămân în aplicație (nu se deschid în browser).
   server: url
     ? { url, allowNavigation: [new URL(url).host], errorPath: "offline.html", cleartext: url.startsWith("http://") }
@@ -25,6 +26,7 @@ const config: CapacitorConfig = {
     StatusBar: { style: "DARK", backgroundColor: "#0E0E0D", overlaysWebView: false },
     // Android: fulgerul în bara de notificări, colorat verde-lime.
     LocalNotifications: { smallIcon: "ic_stat_fulger", iconColor: "#C6FF4A" },
+    PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
   },
 };
 

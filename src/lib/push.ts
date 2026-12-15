@@ -1,4 +1,5 @@
 import { createECDH, createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { fcmOn, sendFcm } from "@/lib/fcm";
 import webpush from "web-push";
 import type { FulgerTurn } from "./fulger";
 import type { Profile } from "./fulger-profil";
@@ -17,7 +18,11 @@ async function labelFor(account?: string): Promise<string> {
   return `${LABEL}-${h.slice(0, 16)}`;
 }
 
-export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+export type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+/** Aplicația Android: tokenul Firebase în loc de abonamentul web push. */
+export type FcmSub = { fcm: string };
+export type PushSub = WebPushSub | FcmSub;
+const isFcm = (s: PushSub): s is FcmSub => typeof (s as FcmSub).fcm === "string";
 
 /** Ce ține minte o trezire programată. */
 export type WakePlan = {
@@ -58,7 +63,9 @@ export function pushReady(): boolean {
 }
 
 export function isPushSub(v: unknown): v is PushSub {
-  const s = v as PushSub;
+  const f = v as FcmSub;
+  if (f && typeof f.fcm === "string") return f.fcm.length > 20 && f.fcm.length < 4096 && fcmOn();
+  const s = v as WebPushSub;
   return (
     !!s &&
     typeof s.endpoint === "string" &&
@@ -141,6 +148,7 @@ export type PushPayload = { title: string; body: string; at: number };
 
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
+  if (isFcm(sub)) return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at) });
   const keys = vapidKeys();
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {
