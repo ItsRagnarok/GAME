@@ -48,8 +48,12 @@ type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported" | "upd
 type LocalNotif = {
   checkPermissions(): Promise<{ display: string }>;
   requestPermissions(): Promise<{ display: string }>;
-  schedule(o: { notifications: { id: number; title: string; body: string; schedule: { at: Date; allowWhileIdle?: boolean } }[] }): Promise<unknown>;
+  schedule(o: { notifications: { id: number; title: string; body: string; channelId?: string; schedule: { at: Date; allowWhileIdle?: boolean } }[] }): Promise<unknown>;
   cancel(o: { notifications: { id: number }[] }): Promise<void>;
+  /** Doar pe Android. */
+  createChannel?(c: { id: string; name: string; description?: string; importance?: number; visibility?: number; vibration?: boolean; lights?: boolean; lightColor?: string }): Promise<void>;
+  checkExactNotificationSetting?(): Promise<{ exact_alarm: string }>;
+  changeExactNotificationSetting?(): Promise<{ exact_alarm: string }>;
 };
 type Cap = {
   isNativePlatform?: () => boolean;
@@ -61,6 +65,9 @@ type Cap = {
 const capacitor = () => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
 const NATIVE_NOTIF_KEY = "fulger-notif-nativ";
 const NOTIF_IDS = [7, 8, 9];
+/** Canalul Android pentru mesajele lui: importanță mare, ca să apară peste ecran. */
+const CHANNEL = "mesaje";
+const isAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 /** Ce i-ar scrie Fulger dacă taci până la următoarea verificare, gândit dinainte (ca să poată veni ca notificare). */
 type Step = { at: number; d: Decision };
 
@@ -115,6 +122,8 @@ export function Fulger() {
   const pushKey = useRef<string | null>(null);
   const native = useRef<LocalNotif | null>(null);
   const [isNative, setIsNative] = useState(false);
+  /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */
+  const [exactOff, setExactOff] = useState(false);
   const [minApp, setMinApp] = useState(0);
   const ahead = useRef<{ key: string; steps: Step[] } | null>(null);
   const pushOnRef = useRef(pushOn);
@@ -223,13 +232,30 @@ export function Fulger() {
       }
       const n = (native.current = cap.registerPlugin("LocalNotifications") as LocalNotif);
       void n.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
+      let onBack: (() => void) | null = null;
+      if (isAndroid()) {
+        void n
+          .createChannel?.({ id: CHANNEL, name: "Mesaje de la Fulger", description: "Când îți scrie singur", importance: 4, visibility: 1, vibration: true, lights: true, lightColor: "#C6FF4A" })
+          .catch(() => {});
+        const checkExact = () =>
+          void n
+            .checkExactNotificationSetting?.()
+            .then((r) => setExactOff(r.exact_alarm !== "granted"))
+            .catch(() => {});
+        checkExact();
+        // Revine din setările telefonului: verificăm iar.
+        onBack = () => document.visibilityState === "visible" && checkExact();
+        document.addEventListener("visibilitychange", onBack);
+      }
       n.checkPermissions()
         .then((p) => {
           setNotify(p.display === "denied" ? "denied" : "off");
           setPushOn(p.display === "granted" && localStorage.getItem(NATIVE_NOTIF_KEY) !== "0");
         })
         .catch(() => setNotify("unsupported"));
-      return;
+      return () => {
+        if (onBack) document.removeEventListener("visibilitychange", onBack);
+      };
     }
     const nav = navigator as Navigator & { standalone?: boolean };
     const canPush = "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined";
@@ -319,6 +345,7 @@ export function Fulger() {
           id: NOTIF_IDS[i],
           title: TITLE,
           body: st.d.mesaj,
+          channelId: CHANNEL,
           schedule: { at: new Date(Math.max(st.at, Date.now() + 3000)), allowWhileIdle: true },
         })),
       })
@@ -837,6 +864,8 @@ export function Fulger() {
             notify={notify}
             notifyOn={pushOn}
             onNotify={toggleNotify}
+            exactOff={isNative && pushOn && exactOff}
+            onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
@@ -1102,6 +1131,8 @@ function Settings(props: {
   notify: NotifyKind;
   notifyOn: boolean;
   onNotify: () => void;
+  exactOff: boolean;
+  onExact: () => void;
   account: string | null;
   canClear: boolean;
   onClear: () => void;
@@ -1184,6 +1215,20 @@ function Settings(props: {
             <Switch on={props.notifyOn} onChange={props.onNotify} label="Notificări" />
           )}
         </div>
+        {props.exactOff && (
+          <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+            <div className="flex-1">
+              <p className="font-medium">Să vină la timp</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">Fără asta, Android poate întârzia mesajele lui câteva minute.</p>
+            </div>
+            <button
+              onClick={props.onExact}
+              className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
+            >
+              Permite
+            </button>
+          </div>
+        )}
 
 
         {props.account && (
