@@ -12,6 +12,8 @@ import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
+import { stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
+import { SoldForm } from "./sold-form";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
@@ -68,10 +70,12 @@ async function Content() {
   const email = await sessionEmail(await headers());
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
-  const [users, activity, invata] = await Promise.all([
+  const [users, activity, invata, credit, voce] = await Promise.all([
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
     statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
+    stareCredit().catch(() => null),
+    stareVoce(),
   ]);
   const subs = new Map<string, LiveSub | null>();
   if (stripeOn())
@@ -145,6 +149,8 @@ async function Content() {
             </div>
           ))}
         </section>
+
+        <BaniAI credit={credit} voce={voce} />
 
         <section className="mt-3 rounded-3xl border border-[#222220] bg-[#141413] p-4">
           <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
@@ -274,5 +280,72 @@ function Abonament({ pro, bani, sub, inv }: { pro: boolean; bani: number; sub: L
         </details>
       )}
     </div>
+  );
+}
+
+const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Cât mai e de cheltuit: creditul pentru răspunsuri și creditele de voce. */
+function BaniAI({ credit, voce }: { credit: StareCredit | null; voce: Voce }) {
+  const c = credit;
+  const procent = c?.sold ? Math.max(0, Math.min(1, (c.ramas ?? 0) / c.sold)) : 0;
+  const putin = !!c && c.ramas != null && c.sold != null && (c.ramas < 5 || procent < 0.15);
+  const v = "eroare" in voce ? null : voce;
+  const vRamas = v ? Math.max(0, v.limita - v.folosit) : 0;
+  const vProc = v && v.limita ? Math.min(1, v.folosit / v.limita) : 0;
+  return (
+    <section className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className={`rounded-3xl border p-4 ${c?.gol ? "border-[#FF6B5A]/60 bg-[#1E1311]" : "border-[#222220] bg-[#141413]"}`}>
+        <p className="text-[13px] text-[#A3A39C]">Credit pentru răspunsuri · Anthropic</p>
+        {!c ? (
+          <p className="mt-2 text-[14px] text-[#A3A39C]">Nu pot citi acum.</p>
+        ) : c.gol ? (
+          <>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-[#FF6B5A]">S-a terminat</p>
+            <p className="mt-1 text-[13px] text-[#E8B3AB]">Fulger nu poate răspunde nimănui. Încarcă în consolă, apoi scrie aici soldul nou.</p>
+          </>
+        ) : c.sold == null ? (
+          <>
+            <p className="mt-1 text-2xl font-bold tracking-tight">Nesetat</p>
+            <p className="mt-1 text-[13px] text-[#A3A39C]">Scrie o dată soldul din consolă și de aici îl număr eu în jos.</p>
+          </>
+        ) : (
+          <>
+            <p className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${putin ? "text-[#FFB547]" : ""}`}>≈ {usd(c.ramas ?? 0)}</p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#232321]">
+              <i className={`block h-full origin-left ${putin ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ transform: `scaleX(${procent})` }} />
+            </div>
+            <p className="mt-2 text-[13px] text-[#A3A39C] tabular-nums">
+              Din {usd(c.sold)} scris pe {zi(c.soldTs)} · consumat {usd(c.dinSold)}
+            </p>
+          </>
+        )}
+        {c && (
+          <p className="mt-1 text-[13px] text-[#8C8C85] tabular-nums">
+            Azi {usd(c.azi)} · luna asta {usd(c.luna)}
+          </p>
+        )}
+        <SoldForm gol={!!c?.gol} />
+      </div>
+
+      <div className="rounded-3xl border border-[#222220] bg-[#141413] p-4">
+        <p className="text-[13px] text-[#A3A39C]">Voce pentru apeluri · ElevenLabs{v?.plan ? ` · ${v.plan}` : ""}</p>
+        {!v ? (
+          <p className="mt-2 text-[14px] text-[#A3A39C]">{"eroare" in voce ? voce.eroare : ""}</p>
+        ) : (
+          <>
+            <p className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${vProc > 0.85 ? "text-[#FFB547]" : ""}`}>{vRamas.toLocaleString("ro-RO")}</p>
+            <p className="text-[13px] text-[#A3A39C]">credite rămase</p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#232321]">
+              <i className={`block h-full origin-left ${vProc > 0.85 ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ transform: `scaleX(${vProc})` }} />
+            </div>
+            <p className="mt-2 text-[13px] text-[#A3A39C] tabular-nums">
+              Folosit {v.folosit.toLocaleString("ro-RO")} din {v.limita.toLocaleString("ro-RO")} ({Math.round(vProc * 100)}%)
+            </p>
+            {v.reset > 0 && <p className="mt-1 text-[13px] text-[#8C8C85]">Se reîncarcă pe {zi(v.reset)}</p>}
+          </>
+        )}
+      </div>
+    </section>
   );
 }

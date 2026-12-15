@@ -2,6 +2,7 @@
 // de unelte, apoi rulează Claude. Uneltele nu trimit nimic în afară: tot ce
 // produce agentul (cereri, predări, ciorne) ajunge în inbox, pentru un om.
 import "server-only";
+import { fetchCuConsum } from "./consum";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -241,7 +242,7 @@ export async function runAgent(agent: Agent, history: ChatTurn[], source: ChatSo
   const created: Created = { cereri: 0, predari: 0, ciorne: 0, notite: 0 };
   const caps = effectiveCapabilities(agent.config);
   const notes = caps.memory ? await store().listNotes(agent.id) : [];
-  const anthropic = new Anthropic({ maxRetries: 2 });
+  const anthropic = new Anthropic({ maxRetries: 2, fetch: fetchCuConsum });
 
   let final;
   try {

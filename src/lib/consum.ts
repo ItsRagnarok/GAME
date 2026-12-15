@@ -1,0 +1,126 @@
+import "server-only";
+import { q } from "./d1";
+
+// Cât costă AI-ul lui Fulger: fiecare răspuns își notează costul (în dolari) în consum_ai,
+// iar soldul îl scrie adminul din consolă. Rămas = sold scris − ce s-a consumat de atunci.
+
+type Usage = {
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+  server_tool_use?: { web_search_requests?: number | null } | null;
+  speed?: string | null;
+};
+
+/** Prețul pe milion de tokeni: [intrare, ieșire, cât din intrare costă citirea din cache]. */
+function pret(model: string, fast: boolean): [number, number, number] {
+  const m = model.toLowerCase();
+  if (m.includes("opus-5-5")) return fast ? [8, 40, 0.05] : [4, 20, 0.05];
+  if (m.includes("sonnet-5-5")) return [2, 10, 0.05];
+  if (m.includes("haiku-5-5")) return [0.1, 0.5, 0.1];
+  if (m.includes("fable-5-2") || m.includes("mythos-5-2")) return fast ? [16, 80, 0.025] : [8, 40, 0.025];
+  if (m.includes("fable") || m.includes("mythos")) return [10, 50, 0.1];
+  if (m.includes("opus")) return fast ? [10, 50, 0.1] : [5, 25, 0.1];
+  if (m.includes("sonnet-4")) return [3, 15, 0.1];
+  if (m.includes("haiku")) return [1, 5, 0.1];
+  return [2, 10, 0.1];
+}
+
+export function costUsd(model: string, u: Usage | null | undefined): number {
+  if (!u) return 0;
+  const [inp, out, cache] = pret(model, u.speed === "fast");
+  const tok =
+    (u.input_tokens ?? 0) * inp +
+    (u.cache_creation_input_tokens ?? 0) * inp * 1.25 +
+    (u.cache_read_input_tokens ?? 0) * inp * cache +
+    (u.output_tokens ?? 0) * out;
+  return tok / 1_000_000 + (u.server_tool_use?.web_search_requests ?? 0) * 0.01;
+}
+
+export async function noteazaCost(model: string, u: Usage | null | undefined) {
+  const usd = costUsd(model, u);
+  if (usd > 0) await q("INSERT INTO consum_ai (ts, usd) VALUES (?, ?)", [Date.now(), usd]).catch((e) => console.error("Consum AI:", e));
+}
+
+const pune = (k: string, v: string) => q("INSERT INTO setari (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [k, v]);
+
+/** S-a terminat creditul: ținem minte când, ca adminul să vadă imediat. */
+export const creditGol = () => pune("credit_gol", String(Date.now())).catch(() => {});
+
+/** Adminul scrie soldul pe care îl vede acum în consolă. */
+export async function scrieSold(usd: number) {
+  await pune("credit_usd", String(usd));
+  await pune("credit_ts", String(Date.now()));
+}
+
+/** Clientul de AI trece prin asta: notează costul răspunsurilor întregi și observă când se termină creditul. */
+export const fetchCuConsum: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  try {
+    if (res.status === 400) {
+      const t = await res.clone().text();
+      if (/credit balance is too low/i.test(t)) await creditGol();
+    } else if (res.ok && (res.headers.get("content-type") ?? "").includes("application/json") && /\/v1\/messages(\?|$)/.test(String(input instanceof Request ? input.url : input))) {
+      const d = (await res.clone().json()) as { model?: string; usage?: Usage };
+      if (d?.model) await noteazaCost(d.model, d.usage);
+    }
+  } catch {}
+  return res;
+};
+
+/** Miezul nopții (sau începutul lunii) la București, în ms. */
+function inceput(luna: boolean) {
+  const now = new Date();
+  const off = Date.parse(now.toLocaleString("en-US", { timeZone: "Europe/Bucharest" })) - Date.parse(now.toLocaleString("en-US", { timeZone: "UTC" }));
+  const l = new Date(now.getTime() + off);
+  return Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), luna ? 1 : l.getUTCDate()) - off;
+}
+
+export type StareCredit = { sold: number | null; soldTs: number; dinSold: number; ramas: number | null; azi: number; luna: number; gol: boolean };
+
+export async function stareCredit(): Promise<StareCredit> {
+  const [r] = await q<{ credit: string | null; credit_ts: string | null; gol: string | null; azi: number; luna: number; din: number; ultim: number | null }>(
+    `SELECT
+      (SELECT v FROM setari WHERE k = 'credit_usd') AS credit,
+      (SELECT v FROM setari WHERE k = 'credit_ts') AS credit_ts,
+      (SELECT v FROM setari WHERE k = 'credit_gol') AS gol,
+      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS azi,
+      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS luna,
+      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= COALESCE((SELECT CAST(v AS INTEGER) FROM setari WHERE k = 'credit_ts'), 0)) AS din,
+      (SELECT MAX(ts) FROM consum_ai) AS ultim`,
+    [inceput(false), inceput(true)],
+    6000,
+  );
+  const sold = r?.credit != null ? Number(r.credit) : null;
+  const soldTs = Number(r?.credit_ts) || 0;
+  const golTs = Number(r?.gol) || 0;
+  const dinSold = Number(r?.din) || 0;
+  return {
+    sold,
+    soldTs,
+    dinSold,
+    ramas: sold == null ? null : Math.max(0, sold - dinSold),
+    azi: Number(r?.azi) || 0,
+    luna: Number(r?.luna) || 0,
+    // gol dacă ultima eroare de credit e după ultimul răspuns bun și după ultimul sold scris
+    gol: golTs > Math.max(Number(r?.ultim) || 0, soldTs),
+  };
+}
+
+export type Voce = { folosit: number; limita: number; reset: number; plan: string } | { eroare: string };
+
+/** Cât s-a folosit din creditele de voce luna asta. */
+export async function stareVoce(): Promise<Voce> {
+  const k = process.env.ELEVENLABS_API_KEY?.trim();
+  if (!k) return { eroare: "Lipsește cheia pentru voce." };
+  try {
+    const res = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": k }, cache: "no-store", signal: AbortSignal.timeout(6000) });
+    if (res.status === 401 || res.status === 403) return { eroare: "Cheia de voce nu are voie să citească abonamentul. Pune-i permisiunea „User: Read” în ElevenLabs." };
+    if (!res.ok) return { eroare: `Nu am putut întreba acum (${res.status}).` };
+    const d = (await res.json()) as { character_count?: number; character_limit?: number; next_character_count_reset_unix?: number; tier?: string };
+    return { folosit: d.character_count ?? 0, limita: d.character_limit ?? 0, reset: (d.next_character_count_reset_unix ?? 0) * 1000, plan: d.tier ?? "" };
+  } catch {
+    return { eroare: "Nu am putut întreba acum." };
+  }
+}
