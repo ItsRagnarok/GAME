@@ -58,6 +58,12 @@ const AGENT_CONFIG = {
   },
 };
 
+/** Vocea aleasă de om din biblioteca ElevenLabs (o voce românească nativă), dacă e setată. */
+const voice = () => {
+  const id = process.env.ELEVENLABS_VOICE_ID?.trim();
+  return id ? { voice_id: id, model_id: "eleven_v4_turbo" } : null;
+};
+
 let agentId: string | null = process.env.ELEVENLABS_AGENT_ID?.trim() || null;
 
 /** Găsește agentul „Fulger” din contul ElevenLabs sau îl creează (o singură dată). */
@@ -69,12 +75,23 @@ async function agent(): Promise<string> {
   const found = list.agents.find((a) => a.name === AGENT_NAME && !a.archived);
   if (found) {
     // Ne asigurăm că primește promptul nostru, chiar dacă a fost făcut de mână.
-    await el(`/agents/${found.agent_id}`, { method: "PATCH", body: JSON.stringify({ platform_settings: AGENT_CONFIG.platform_settings }) });
+    const v = voice();
+    await el(`/agents/${found.agent_id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        platform_settings: AGENT_CONFIG.platform_settings,
+        conversation_config: { agent: { language: "ro" }, ...(v ? { tts: v } : {}) },
+      }),
+    });
     return (agentId = found.agent_id);
   }
   const made = await el<{ agent_id: string }>("/agents/create", {
     method: "POST",
-    body: JSON.stringify({ name: AGENT_NAME, ...AGENT_CONFIG }),
+    body: JSON.stringify({
+      name: AGENT_NAME,
+      ...AGENT_CONFIG,
+      conversation_config: { ...AGENT_CONFIG.conversation_config, tts: voice() ?? AGENT_CONFIG.conversation_config.tts },
+    }),
   });
   return (agentId = made.agent_id);
 }
@@ -82,7 +99,8 @@ async function agent(): Promise<string> {
 const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel vocal. Vorbești în română, ca un prieten deștept la telefon.
 
 - Răspunsuri scurte: de obicei una-două propoziții. Omul te poate întrerupe oricând.
-- Totul se aude, nu se citește: fără liste, fără simboluri, fără linkuri, fără emoji. Numerele le spui cum le-ar spune un om.
+- Totul se aude, nu se citește: fără liste, fără simboluri, fără linkuri, fără emoji. Numerele, orele și datele le scrii în litere, cum le-ar spune un om („la trei și jumătate”).
+- Scrii mereu româna corectă, cu toate diacriticele (ă, â, î, ș, ț), cuvinte întregi, fără prescurtări și fără cuvinte englezești când există unul românesc. Altfel vocea le pronunță greșit.
 - Vorbești firesc, cu pauze naturale. Fără „Sigur!”, „Bună întrebare” sau „Cu plăcere să te ajut”.
 - Dacă n-ai auzit bine, întrebi scurt. Dacă nu știi ceva sigur, spui că nu ești sigur.
 - Nu spui ce ești decât dacă te întreabă direct; atunci spui sincer că ești un AI.
