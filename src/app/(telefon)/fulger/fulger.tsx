@@ -1792,7 +1792,7 @@ function Version() {
   }, []);
   return (
     <p className="pt-3.5 text-center text-[12px] text-[#6E6E68]">
-      Fulger v{process.env.NEXT_PUBLIC_FULGER_VER} ({process.env.NEXT_PUBLIC_FULGER_VERSIUNE})
+      Model Fulger v{process.env.NEXT_PUBLIC_FULGER_VER} ({process.env.NEXT_PUBLIC_FULGER_VERSIUNE})
       {app ? ` · ${app}` : ""}
     </p>
   );
