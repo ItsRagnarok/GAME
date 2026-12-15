@@ -78,8 +78,8 @@ export function cleanHistory(raw: unknown): FulgerTurn[] {
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
-function systemFor(profile?: Profile, withConnections = false) {
-  const blocks = [SYSTEM, profile ? profileText(profile) : "", withConnections ? connPrompt() : ""].filter(Boolean);
+function systemFor(profile?: Profile, withConnections = false, memory = "") {
+  const blocks = [SYSTEM, profile ? profileText(profile) : "", memory, withConnections ? connPrompt() : ""].filter(Boolean);
   return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
 }
 
@@ -90,9 +90,9 @@ const MAX_TOOL_ROUNDS = 6;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile): AsyncGenerator<string> {
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = ""): AsyncGenerator<string> {
   const tools = connTools();
-  const system = systemFor(profile, tools.length > 0);
+  const system = systemFor(profile, tools.length > 0, memory);
   const messages: BetaMessageParam[] = [...history];
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
@@ -186,6 +186,7 @@ export async function decideNudge(
   unanswered: number,
   now = new Date(),
   profile?: Profile,
+  memory = "",
 ): Promise<NudgeDecision> {
   const away =
     minutesAway < 1 ? "mai puțin de un minut" : minutesAway < 90 ? `${Math.round(minutesAway)} minute` : `${Math.round(minutesAway / 60)} ore`;
@@ -227,7 +228,7 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     cache_control: { type: "ephemeral" },
-    system: systemFor(profile),
+    system: systemFor(profile, false, memory),
     messages: [...history, { role: "user", content: note }],
   });
 
@@ -241,4 +242,34 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     motiv: d.motiv.trim().slice(0, 300),
     revino_peste_minute: Math.min(2880, Math.max(stage === "linistit" ? 720 : stage === "activ" ? 20 : 1, Math.round(d.revino_peste_minute) || 60)),
   };
+}
+
+const Learned = z.object({
+  adauga: z.array(z.string()).describe("Lucruri noi și durabile despre om, fiecare o propoziție scurtă, la persoana a treia („Lucrează la…”). Gol dacă nu e nimic nou."),
+  scoate: z.array(z.string()).describe("Rânduri din memoria existentă, copiate exact, care nu mai sunt adevărate sau sunt înlocuite de unul nou."),
+});
+
+/** După câteva mesaje, Fulger se uită ce merită ținut minte despre om. */
+export async function learnFromChat(history: FulgerTurn[], existing: string[]): Promise<{ add: string[]; remove: string[] }> {
+  const note = `[Notă de sistem, nu de la om. Uită-te la ultimele mesaje și decide ce merită ținut minte pe termen lung despre om: cine e, cu ce se ocupă, proiectele și oamenii din viața lui, ce îi place și ce nu, cum vrea să-i vorbești, planuri și lucruri rămase deschise. Nu ține minte lucruri trecătoare, parole, coduri, date de card sau alte informații secrete, și nici detalii despre sănătate decât dacă omul ți-a cerut explicit să le ții minte.
+
+Ce ții minte deja:
+${existing.length ? existing.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}
+
+Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „adauga” și pe cea veche, copiată exact, la „scoate”.]`;
+  const recent = history.slice(-16);
+  while (recent.length && recent[0].role !== "user") recent.shift();
+  const res = await anthropic().beta.messages.parse({
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    model: MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "low", format: betaZodOutputFormat(Learned) },
+    system: SYSTEM,
+    messages: [...recent, { role: "user", content: note }],
+  });
+  const d = res.parsed_output;
+  if (res.stop_reason === "refusal" || !d) return { add: [], remove: [] };
+  const clean = (xs: string[]) => xs.map((x) => x.trim()).filter((x) => x.length > 2 && x.length <= 400);
+  return { add: clean(d.adauga), remove: clean(d.scoate).filter((x) => existing.includes(x)) };
 }

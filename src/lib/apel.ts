@@ -110,7 +110,7 @@ const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel
 ${IDENTITY}`;
 
 /** Promptul complet pentru apel: vocea, ora, ce a setat omul și ce v-ați scris în chat. */
-export function callPrompt(history: FulgerTurn[], profile: Profile, now = new Date()) {
+export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date()) {
   const when = now.toLocaleString("ro-RO", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -127,6 +127,7 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, now = new Da
     VOICE,
     `Acum e ${when} (ora României).`,
     profileText(profile),
+    memory,
     chat && `Ce v-ați scris în chat înainte de apel (cele mai noi la final). Continuă firesc de acolo, dar nu le repeta:\n${chat}`,
   ]
     .filter(Boolean)
