@@ -288,6 +288,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; la
 function Learned() {
   const [list, setList] = useState<string[] | null>(null);
   const [sure, setSure] = useState(false);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     fetch("/api/fulger/stil")
       .then((r) => (r.ok ? r.json() : { list: [] }))
@@ -297,16 +298,24 @@ function Learned() {
   if (!list) return null;
   if (!list.length) return <p className="mt-3 text-[13px] text-[#8C8C85]">Încă n-a prins nimic. Vorbiți puțin și începe să sune ca tine.</p>;
   return (
-    <div className="mt-3 rounded-2xl border border-[#222220] bg-[#0E0E0D] p-3.5">
-      <p className="mb-2 text-[13px] font-semibold text-[#CFCFC8]">Ce a prins până acum</p>
-      <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-[#A3A39C]">
-        {list.slice(0, 8).map((t) => (
-          <li key={t} className="flex gap-2">
-            <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[#C6FF4A]" />
-            <span className="min-w-0 break-words">{t}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="mt-3 rounded-2xl border border-[#222220] bg-[#0E0E0D]">
+      <button onClick={() => setOpen((x) => !x)} aria-expanded={open} className="flex min-h-[50px] w-full items-center gap-2 px-3.5 text-left">
+        <span className="flex-1 text-[13.5px] font-semibold text-[#CFCFC8]">Ce a prins până acum</span>
+        <span className="rounded-full bg-[#1C1C1B] px-2 py-0.5 text-[12px] font-semibold text-[#C6FF4A] tabular-nums">{list.length}</span>
+        <span className={`text-[#6E6E68] transition-transform ${open ? "rotate-90" : ""}`}>
+          <Icon size={18} d={<path d="M9 5l7 7-7 7" />} />
+        </span>
+      </button>
+      {open && (
+        <div className="px-3.5 pb-2">
+          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-[#A3A39C]">
+            {list.map((t) => (
+              <li key={t} className="flex gap-2">
+                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[#C6FF4A]" />
+                <span className="min-w-0 break-words">{t}</span>
+              </li>
+            ))}
+          </ul>
       <button
         onClick={async () => {
           if (!sure) return setSure(true);
@@ -318,6 +327,8 @@ function Learned() {
       >
         {sure ? "Sigur? Atinge din nou" : "Uită tot ce a învățat"}
       </button>
+        </div>
+      )}
     </div>
   );
 }
