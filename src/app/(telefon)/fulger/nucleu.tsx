@@ -174,6 +174,8 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
     rotY: 0.6,
     rotX: -0.25,
     vel: 0.0035,
+    /** Apăsat pe creier: stă pe loc până atunci (sau până îl învârți tu). */
+    holdUntil: 0,
     drag: null as null | { x: number; y: number; sx: number; sy: number },
     t0: 0,
     burst: { t: -10, k: -1 },
@@ -281,7 +283,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
       const m = items.length;
 
       // rotire singură, cu inerție după ce o învârți tu
-      if (!L.drag) {
+      if (!L.drag && performance.now() >= L.holdUntil) {
         L.rotY += L.vel * (still ? 0.3 : 1);
         L.vel += (0.0035 - L.vel) * 0.02;
       }
@@ -496,6 +498,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
           const L = live.current, d = L.drag;
           if (!d) return;
           const dx = e.clientX - d.x, dy = e.clientY - d.y;
+          if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) >= 8) L.holdUntil = 0;
           L.rotY -= dx * 0.01;
           L.rotX = Math.max(-1.1, Math.min(1.1, L.rotX - dy * 0.008));
           L.vel = -dx * 0.01;
@@ -509,7 +512,9 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
           if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 8) {
             const r = e.currentTarget.getBoundingClientRect();
             pickAt(e.clientX - r.left, e.clientY - r.top);
-            L.vel = 0.0035;
+            // o apăsare îl oprește 3 secunde, ca să vezi ce ai atins; pornește apoi încet, singur
+            L.holdUntil = performance.now() + 3000;
+            L.vel = 0;
           }
         }}
         onPointerCancel={() => (live.current.drag = null)}
