@@ -29,7 +29,14 @@ export function CallIcon({ name, size = 24, style }: { name: keyof typeof ICON; 
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-export function Call(props: { history: { role: "user" | "assistant"; content: string }[]; profile: Profile; auth?: string; onEnd: (r: CallResult | null) => void }) {
+export function Call(props: {
+  history: { role: "user" | "assistant"; content: string }[];
+  profile: Profile;
+  auth?: string;
+  /** Te-a sunat el: de ce (el începe apelul cu asta). */
+  motiv?: string;
+  onEnd: (r: CallResult | null) => void;
+}) {
   return (
     <ConversationProvider>
       <CallScreen {...props} />
@@ -37,7 +44,7 @@ export function Call(props: { history: { role: "user" | "assistant"; content: st
   );
 }
 
-function CallScreen({ history, profile, auth, onEnd }: Parameters<typeof Call>[0]) {
+function CallScreen({ history, profile, auth, motiv, onEnd }: Parameters<typeof Call>[0]) {
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
@@ -125,7 +132,7 @@ function CallScreen({ history, profile, auth, onEnd }: Parameters<typeof Call>[0
           method: "POST",
           credentials: "include",
           headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
-          body: JSON.stringify({ history: history.slice(-30), profile }),
+          body: JSON.stringify({ history: history.slice(-30), profile, motiv }),
         });
         const data = await res.json().catch(() => ({ error: res.status === 401 ? "Intră din nou în cont." : "Nu pot porni apelul acum." }));
         if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");

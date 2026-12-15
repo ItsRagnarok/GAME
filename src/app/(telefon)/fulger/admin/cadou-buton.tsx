@@ -13,6 +13,7 @@ export function CadouButon({ email, until: start }: { email: string; until: numb
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [total, setTotal] = useState(() => Math.max(1_800_000, start - Date.now()));
   const on = until > now;
 
   useEffect(() => {
@@ -21,18 +22,20 @@ export function CadouButon({ email, until: start }: { email: string; until: numb
     return () => clearInterval(t);
   }, [until]);
 
-  async function send(stop: boolean) {
+  async function send(stop: boolean, extend = false) {
     setBusy(true);
     setMsg("");
     try {
-      const r = await fetch("/api/cont/cadou", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, stop }) });
+      const r = await fetch("/api/cont/cadou", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, stop, extend }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Nu a mers.");
       setUntil(d.until);
       setNow(Date.now());
+      setTotal(Math.max(1_800_000, d.until - Date.now()));
       if (!stop) {
         const ora = new Date(d.until).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-        setMsg(d.mail ? `Gata. Are acces până la ${ora}. Emailul a plecat.` : `Gata. Are acces până la ${ora}. Emailul nu a putut pleca.`);
+        if (extend) setMsg(`Prelungit. Are acces până la ${ora}. Fără email nou.`);
+        else setMsg(d.mail ? `Gata. Are acces până la ${ora}. Emailul a plecat.` : `Gata. Are acces până la ${ora}. Emailul nu a putut pleca.`);
       }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Nu a mers.");
@@ -47,15 +50,20 @@ export function CadouButon({ email, until: start }: { email: string; until: numb
         <>
           <p className="text-[13px] font-semibold text-[#C6FF4A] tabular-nums">Acces cadou · {mmss(until - now)}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#232321]">
-            <i className="block h-full origin-left bg-[#C6FF4A] transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${Math.max(0, (until - now) / 1_800_000)})` }} />
+            <i className="block h-full origin-left bg-[#C6FF4A] transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (until - now) / total))})` }} />
           </div>
         </>
       )}
       <div className="mt-2.5 flex flex-wrap gap-2">
         {on ? (
+          <>
+          <button disabled={busy} onClick={() => send(false, true)} className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-[14px] font-semibold text-[#0E0E0D] disabled:opacity-50">
+            {busy ? "…" : "+30 min"}
+          </button>
           <button disabled={busy} onClick={() => send(true)} className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-[14px] font-semibold hover:border-[#FF8A5C] disabled:opacity-50">
             Oprește accesul
           </button>
+          </>
         ) : (
           <button disabled={busy} onClick={() => send(false)} className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-[14px] font-semibold text-[#0E0E0D] disabled:opacity-50">
             {busy ? "Se trimite…" : "Dă acces 30 min"}

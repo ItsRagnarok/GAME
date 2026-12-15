@@ -41,7 +41,7 @@ async function accessToken(a: ServiceAccount): Promise<string> {
 }
 
 /** Trimite notificarea pe telefon. Întoarce false dacă telefonul nu mai are tokenul ăsta (aplicația ștearsă). */
-export async function sendFcm(token: string, title: string, body: string, data: Record<string, string> = {}): Promise<boolean> {
+export async function sendFcm(token: string, title: string, body: string, data: Record<string, string> = {}, apel = false): Promise<boolean> {
   const a = account();
   if (!a) throw new Error("Lipsește FIREBASE_SERVICE_ACCOUNT.");
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
@@ -54,8 +54,15 @@ export async function sendFcm(token: string, title: string, body: string, data: 
         data,
         android: {
           priority: "high",
-          ttl: "21600s",
-          notification: { channel_id: "mesaje", icon: "ic_stat_fulger", color: "#C6FF4A", default_sound: true },
+          // un apel care nu e preluat în 2 minute nu mai are rost să sune
+          ttl: apel ? "120s" : "21600s",
+          notification: {
+            channel_id: apel ? "apeluri" : "mesaje",
+            icon: "ic_stat_fulger",
+            color: "#C6FF4A",
+            default_sound: true,
+            ...(apel ? { tag: "fulger-apel", visibility: "PUBLIC", notification_priority: "PRIORITY_MAX", default_vibrate_timings: false, vibrate_timings: ["0.8s", "0.6s", "0.8s", "0.6s", "0.8s"] } : {}),
+          },
         },
       },
     }),

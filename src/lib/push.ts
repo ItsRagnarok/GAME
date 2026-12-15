@@ -148,11 +148,12 @@ export function verifyQstash(signature: string | null, body: string): boolean {
 
 /** body = rândul din notificare; content = mesajul întreg pentru chat (dacă e altul decât body). */
 /** conv = în ce conversație intră mesajul. */
-export type PushPayload = { title: string; body: string; at: number; content?: string; conv?: string };
+export type PushPayload = { title: string; body: string; at: number; content?: string; conv?: string; apel?: string };
 
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
-  if (isFcm(sub)) return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at), conv: payload.conv ?? "main" });
+  if (isFcm(sub))
+    return sendFcm(sub.fcm, payload.title, payload.body, { at: String(payload.at), conv: payload.conv ?? "main", ...(payload.apel ? { apel: payload.apel } : {}) }, !!payload.apel);
   const keys = vapidKeys();
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {

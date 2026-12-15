@@ -7,6 +7,7 @@ import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
+import { TeSuna } from "./te-suna";
 
 type Msg = {
   role: "user" | "assistant";
@@ -74,7 +75,15 @@ type NotifyKind = "off" | "denied" | "install" | "server" | "unsupported" | "upd
 type PushNotif = {
   register(): Promise<void>;
   addListener(ev: "registration", cb: (t: { value: string }) => void): Promise<unknown>;
+  addListener(ev: "pushNotificationReceived", cb: (n: { data?: Record<string, string> }) => void): Promise<unknown>;
+  addListener(ev: "pushNotificationActionPerformed", cb: (a: { notification: { data?: Record<string, string> } }) => void): Promise<unknown>;
 };
+/** Un apel de la el: de ce sună, în ce conversație, când. */
+type Apel = { motiv: string; conv: ConvId; at: number; respins?: boolean; raspunde?: boolean };
+const toApel = (d: Record<string, unknown> | undefined | null): Apel | null =>
+  d && typeof (d.apel ?? d.motiv) === "string" && String(d.apel ?? d.motiv).trim()
+    ? { motiv: String(d.apel ?? d.motiv).slice(0, 200), conv: d.conv === "a2" ? "a2" : "main", at: Number(d.at) || Date.now(), respins: !!d.respins, raspunde: !!d.raspunde }
+    : null;
 type LocalNotif = {
   checkPermissions(): Promise<{ display: string }>;
   requestPermissions(): Promise<{ display: string }>;
@@ -183,6 +192,11 @@ export function Fulger() {
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState<Page | null>(null);
   const [calling, setCalling] = useState(false);
+  /** Fulger te sună acum (ecranul de apel care intră). */
+  const [incoming, setIncoming] = useState<Apel | null>(null);
+  /** Apelul pornit de el: începe cu motivul. */
+  const [callMotiv, setCallMotiv] = useState<string | undefined>(undefined);
+  const ringRef = useRef<(a: Apel) => void>(() => {});
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [admin, setAdmin] = useState(false);
   const profileRef = useRef(profile);
@@ -307,6 +321,15 @@ export function Fulger() {
         localStorage.setItem(stateKey(c), JSON.stringify({ ...st, messages: [...st.messages, ...fresh].sort((a, b) => a.at - b.at) }));
         setUnread(c);
       }
+      if (typeof caches !== "undefined") {
+        const ap = await caches.open("fulger-apel");
+        for (const k of await ap.keys()) {
+          const r = await ap.match(k);
+          const a = toApel(r ? await r.json().catch(() => null) : null);
+          await ap.delete(k);
+          if (a) ringRef.current(a);
+        }
+      }
       const mine = got.filter((g) => g.conv === convRef.current).map(({ conv: _c, ...m }) => (void _c, m));
       if (!mine.length) return;
       setState((x) => {
@@ -343,6 +366,14 @@ export function Fulger() {
             if (!info?.fcm) return;
             const p = (fcmPlugin.current = cap.registerPlugin!("PushNotifications") as PushNotif);
             void p.addListener("registration", (t) => (fcm.current = t.value));
+            void p.addListener("pushNotificationReceived", (m) => {
+              const a = toApel(m.data);
+              if (a) ringRef.current(a);
+            });
+            void p.addListener("pushNotificationActionPerformed", (x) => {
+              const a = toApel(x.notification?.data);
+              if (a) ringRef.current(a);
+            });
             return n.checkPermissions().then((perm) => {
               if (perm.display === "granted") return p.register();
             });
@@ -354,6 +385,9 @@ export function Fulger() {
       if (isAndroid()) {
         void n
           .createChannel?.({ id: CHANNEL, name: "Mesaje de la Fulger", description: "Când îți scrie singur", importance: 4, visibility: 1, vibration: true, lights: true, lightColor: "#C6FF4A" })
+          .catch(() => {});
+        void n
+          .createChannel?.({ id: "apeluri", name: "Fulger te sună", description: "Când te sună el", importance: 5, visibility: 1, vibration: true, lights: true, lightColor: "#C6FF4A" })
           .catch(() => {});
         const checkExact = () =>
           void n
@@ -383,7 +417,14 @@ export function Fulger() {
       return;
     }
     let gone = false;
-    const onMsg = (e: MessageEvent) => e.data?.type === "fulger-inbox" && void pullInbox();
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === "fulger-inbox") void pullInbox();
+      if (e.data?.type === "fulger-apel") {
+        void caches?.open("fulger-apel").then((c) => c.delete(`/apel/${e.data.at}`)).catch(() => {});
+        const a = toApel(e.data);
+        if (a) ringRef.current(a);
+      }
+    };
     navigator.serviceWorker.addEventListener("message", onMsg);
     (async () => {
       try {
@@ -777,6 +818,40 @@ export function Fulger() {
     });
   }
 
+  /** Lasă în conversația lui un rând de la Fulger (ex. „Te-am sunat”). */
+  function leaveNote(c: ConvId, text: string) {
+    const m: Msg = { role: "assistant", content: text, at: Date.now(), nudge: true };
+    if (c === convRef.current) return setState((x) => ({ ...x, messages: [...x.messages, m] }));
+    if (!convsRef.current.includes(c)) return;
+    const st = readState(c);
+    localStorage.setItem(stateKey(c), JSON.stringify({ ...st, messages: [...st.messages, m] }));
+    setUnread(c);
+  }
+
+  function answer(a: Apel) {
+    if (a.conv !== convRef.current && convsRef.current.includes(a.conv)) switchConv(a.conv);
+    setIncoming(null);
+    setCallMotiv(a.motiv);
+    setCalling(true);
+  }
+
+  // Un apel de la el: dacă e proaspăt sună, dacă l-ai respins sau a trecut, rămâne în chat „Te-am sunat”.
+  ringRef.current = (a: Apel) => {
+    if (calling || incoming) return;
+    if (a.respins || Date.now() - a.at > 120_000) return leaveNote(a.conv, `Te-am sunat: ${a.motiv}`);
+    if (a.raspunde) return answer(a);
+    setIncoming(a);
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    const q = new URLSearchParams(location.search);
+    const a = toApel({ apel: q.get("apel"), conv: q.get("conv"), at: q.get("at"), raspunde: q.get("raspunde") === "1" });
+    if (!a) return;
+    history.replaceState(null, "", location.pathname);
+    void caches?.open("fulger-apel").then((c) => c.delete(`/apel/${a.at}`)).catch(() => {});
+    ringRef.current(a);
+  }, [loaded]);
+
   function switchConv(c: ConvId) {
     if (busy.current || c === convRef.current) return;
     abort.current?.abort();
@@ -1097,12 +1172,43 @@ export function Fulger() {
             }}
           />
         )}
+        {incoming && (
+          <TeSuna
+            motiv={incoming.motiv}
+            onAnswer={() => answer(incoming)}
+            onDecline={() => {
+              leaveNote(incoming.conv, `Te-am sunat: ${incoming.motiv}`);
+              setIncoming(null);
+            }}
+            onMissed={() => {
+              leaveNote(incoming.conv, `Te-am sunat: ${incoming.motiv}`);
+              setIncoming(null);
+            }}
+            onLater={() => {
+              void fetch("/api/fulger/apel/mai-tarziu", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ motiv: incoming.motiv, conv: incoming.conv }),
+              }).catch(() => {});
+              leaveNote(incoming.conv, `Bine, te sun peste o oră. Voiam să-ți zic: ${incoming.motiv}`);
+              setIncoming(null);
+            }}
+            onText={() => {
+              if (incoming.conv !== convRef.current && convsRef.current.includes(incoming.conv)) switchConv(incoming.conv);
+              leaveNote(incoming.conv, incoming.motiv);
+              setIncoming(null);
+              setTimeout(() => field.current?.focus(), 80);
+            }}
+          />
+        )}
         {calling && (
           <Call
             history={toHistory(msgs)}
             profile={profile}
+            motiv={callMotiv}
             onEnd={(r) => {
               setCalling(false);
+              setCallMotiv(undefined);
               if (!r) return;
               const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
               const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;

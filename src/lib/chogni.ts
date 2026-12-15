@@ -27,11 +27,13 @@ export type ChogniSetari = {
   /** Unde scrie când citește tot (prima conversație care există). */
   scrieIn: Conv;
   fel: ChogniFel;
+  /** Te poate suna el: doar când are ceva de spus, între 9 și 21, cel mult o dată pe zi. */
+  suna: boolean;
 };
 
-type Stored = ChogniSetari & { sub?: PushSub | null; profile?: Profile };
+type Stored = ChogniSetari & { sub?: PushSub | null; profile?: Profile; ultimulApel?: number };
 
-export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua" };
+export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
 export const TACERE = [0, 120, 600, 3600] as const;
 
@@ -49,6 +51,7 @@ export function cleanSetari(raw: unknown): ChogniSetari {
     conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
     scrieIn: cleanConv(r.scrieIn),
     fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
+    suna: r.suna === true,
   };
 }
 
@@ -57,7 +60,12 @@ export async function loadChogni(account: string): Promise<Stored> {
   if (!row) return { ...CHOGNI_DEFAULT };
   try {
     const v = JSON.parse(row.value);
-    return { ...cleanSetari(v), sub: isPushSub(v.sub) ? v.sub : null, profile: v.profile ? cleanProfile(v.profile) : undefined };
+    return {
+      ...cleanSetari(v),
+      sub: isPushSub(v.sub) ? v.sub : null,
+      profile: v.profile ? cleanProfile(v.profile) : undefined,
+      ultimulApel: Number(v.ultimulApel) || 0,
+    };
   } catch {
     return { ...CHOGNI_DEFAULT };
   }
@@ -134,17 +142,47 @@ async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]
   return out;
 }
 
-/** O trezire: gândește, salvează în conversație, trimite notificarea. */
+/** Între 9 și 21, ora României: doar atunci are voie să sune. */
+export function oreDeApel(now = new Date()) {
+  const h = Number(now.toLocaleString("en-GB", { timeZone: "Europe/Bucharest", hour: "2-digit", hour12: false }));
+  return h >= 9 && h < 21;
+}
+
+/** E chiar acum în aplicație (semn de viață în ultimele 2 minute)? Atunci îi scrie, nu-l sună. */
+async function eInAplicatie(account: string) {
+  const email = account === "eu" ? "admin@electrofield.ro" : account;
+  const [u] = await q<{ last_seen: number }>("SELECT last_seen FROM users WHERE email = ?", [email]).catch(() => []);
+  return !!u && Date.now() - Number(u.last_seen || 0) < 120_000;
+}
+
+/** Trimite „Fulger te sună”: telefonul arată ecranul de apel; dacă atingi, apelul pornește cu motivul ăsta. */
+export async function trimiteApel(account: string, s: Stored, motiv: string, conv: Conv, origin: string) {
+  if (!s.sub) return false;
+  const at = Date.now();
+  const alive = await sendPush(s.sub, { title: "Fulger te sună", body: motiv, at, apel: motiv, conv }, origin).catch((err) => {
+    console.error("Apel push:", err);
+    return true;
+  });
+  await saveChogni(account, alive ? { ...s, ultimulApel: at } : { ...s, sub: null });
+  return alive;
+}
+
+/** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
   const history = await historyOf(account, s.conv);
   if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
   const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
-  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand }, s.profile, memory);
+  const poateSuna = opts.push && s.suna && !!s.sub && oreDeApel() && Date.now() - (s.ultimulApel ?? 0) > 20 * 3600_000;
+  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand, poateSuna }, s.profile, memory);
   const conv = s.conv || s.scrieIn;
   if (!d.scrie) return { ...d, motiv: "nimic" as const, conv };
   await saveOwn(account, d.mesaj, "chogni", conv).catch((err) => console.error(err));
+  if (poateSuna && d.suna && d.motiv_apel && !(await eInAplicatie(account))) {
+    await trimiteApel(account, s, d.motiv_apel, conv, origin);
+    return { ...d, motiv: "apel" as const, conv };
+  }
   if (opts.push && s.sub) {
     const alive = await sendPush(s.sub, { title: "Chogni", body: d.titlu || d.mesaj.slice(0, 140), content: d.mesaj, at: Date.now(), conv }, origin).catch((err) => {
       console.error("Chogni push:", err);
