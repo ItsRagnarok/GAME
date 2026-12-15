@@ -750,6 +750,34 @@ export function Fulger() {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [state.messages, thinking]);
 
+  // Când apare tastatura (sau se schimbă înălțimea chatului), rămânem jos la ultimele mesaje,
+  // dacă erai deja jos sau tocmai ai apăsat pe câmpul de scris.
+  const pinUntil = useRef(0);
+  const nearBottom = useRef(true);
+  const toBottom = () => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onScroll = () => {
+      nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    };
+    let lastH = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const h = el.clientHeight;
+      if (h !== lastH && (Date.now() < pinUntil.current || nearBottom.current)) toBottom();
+      lastH = h;
+    });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+    };
+  }, [loaded, state.messages.length === 0, conv]);
+
   // Câmpul de text crește odată cu mesajul, până la câteva rânduri.
   useEffect(() => {
     const el = field.current;
@@ -1281,6 +1309,11 @@ export function Fulger() {
         >
           <textarea
             ref={field}
+            onFocus={() => {
+              pinUntil.current = Date.now() + 1500;
+              toBottom();
+              for (const ms of [150, 350, 700]) setTimeout(toBottom, ms);
+            }}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
