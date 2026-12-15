@@ -1728,11 +1728,6 @@ const appBuild = () => {
   const m = typeof navigator === "undefined" ? null : navigator.userAgent.match(/FulgerApp\/(\d+)/);
   return m ? Number(m[1]) : null;
 };
-/** Versiunea aplicației instalate (ex. 0.1.8), de la build-ul #15 încolo. */
-const appVer = () => {
-  const m = typeof navigator === "undefined" ? null : navigator.userAgent.match(/FulgerVer\/([\d.]+)/);
-  return m ? m[1] : null;
-};
 
 /** Apare când a apărut o aplicație nouă sau când cea instalată e prea veche pentru site. */
 function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boolean; latest: { android: number | null; ios: number | null; ver: string | null } }) {
@@ -1766,7 +1761,7 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
         </svg>
       </button>
       <p className="pr-10 text-[15px] font-semibold">
-        E o versiune nouă a aplicației{latest.ver && !needed ? ` (v${latest.ver})` : ""}
+        E o versiune nouă a aplicației
       </p>
       <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
         {android
@@ -1782,20 +1777,9 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
   );
 }
 
-/** Versiunea site-ului și, în aplicația instalată, numărul aplicației. */
+/** O singură versiune peste tot: Model Fulger vX. */
 function Version() {
-  const [app, setApp] = useState<string | null>(null);
-  useEffect(() => {
-    const b = appBuild(), v = appVer();
-    if (b !== null) setApp(v ? `aplicația v${v} (#${b})` : `aplicația #${b}`);
-    else if (capacitor()?.isNativePlatform?.()) setApp("aplicația #8 sau mai veche");
-  }, []);
-  return (
-    <p className="pt-3.5 text-center text-[12px] text-[#6E6E68]">
-      Model Fulger v{process.env.NEXT_PUBLIC_FULGER_VER} ({process.env.NEXT_PUBLIC_FULGER_VERSIUNE})
-      {app ? ` · ${app}` : ""}
-    </p>
-  );
+  return <p className="pt-3.5 text-center text-[12px] text-[#6E6E68] tabular-nums">Model Fulger v{process.env.NEXT_PUBLIC_FULGER_VER}</p>;
 }
 
 function Settings(props: {
