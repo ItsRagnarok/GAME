@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
+import { statistici } from "@/lib/antrenare";
 import { CadouButon } from "./cadou-buton";
 import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
@@ -67,9 +68,10 @@ async function Content() {
   const email = await sessionEmail(await headers());
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
-  const [users, activity] = await Promise.all([
+  const [users, activity, invata] = await Promise.all([
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
+    statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
   ]);
   const subs = new Map<string, LiveSub | null>();
   if (stripeOn())
@@ -142,6 +144,13 @@ async function Content() {
               <p className="mt-1 text-[13px] text-[#A3A39C]">{x.t}</p>
             </div>
           ))}
+        </section>
+
+        <section className="mt-3 rounded-3xl border border-[#222220] bg-[#141413] p-4">
+          <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
+          <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">
+            👍 {invata.bune} · 👎 {invata.slabe} · {invata.cuText} cu mesaj (anonim, cu acord)
+          </p>
         </section>
 
         <section className="mt-6 flex flex-col gap-3">
