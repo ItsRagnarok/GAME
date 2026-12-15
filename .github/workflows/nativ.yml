@@ -17,6 +17,11 @@ on:
 permissions:
   contents: write
 
+# Un build nou îl oprește pe cel vechi: rămâne mereu doar ultima versiune.
+concurrency:
+  group: nativ
+  cancel-in-progress: true
+
 env:
   # Numărul build-ului (ex. #3), afișat în Setări; versiunea vine din package.json.
   FULGER_BUILD: ${{ github.run_number }}
