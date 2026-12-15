@@ -10,13 +10,13 @@ import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
-import { PRICE_BANI, PRO_BANI, stripe, stripeOn } from "@/lib/stripe";
+import { PRET, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
 
 type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; last_seen: number; pro: number };
-type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
+type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number; price?: { unit_amount?: number | null } }[] } };
 type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
 
 const zi = (ms: number) => new Date(ms).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric" });
@@ -77,7 +77,9 @@ async function Content() {
   const rows = users.map((u) => {
     const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
-    return { u, s, a };
+    // cât plătește de fapt: prețul din abonamentul lui (cine a intrat la lansare îl păstrează)
+    const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.lansare : PRET.fulger.lansare);
+    return { u, s, a, bani };
   });
   // online = a dat semn de viață în ultimele 2 minute; cei online apar primii
   const ONLINE_MS = 2.5 * 60_000;
@@ -86,7 +88,7 @@ async function Content() {
   const online = rows.filter((r) => isOn(r.u)).length;
   const paying = rows.filter((r) => (r.s.tone === "on" || r.s.label === "Se oprește") && !!r.u.stripe_sub);
   const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
-  const lei = paying.reduce((sum, r) => sum + (r.u.pro === 1 ? PRO_BANI : PRICE_BANI), 0) / 100;
+  const lei = paying.reduce((sum, r) => sum + r.bani, 0) / 100;
 
   return (
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
@@ -123,7 +125,7 @@ async function Content() {
 
         <section className="mt-6 flex flex-col gap-3">
           {rows.length === 0 && <p className="rounded-3xl border border-[#222220] bg-[#141413] p-5 text-[#A3A39C]">Niciun cont încă.</p>}
-          {rows.map(({ u, s, a }) => (
+          {rows.map(({ u, s, a, bani }) => (
             <article key={u.email} className="rounded-3xl border border-[#222220] bg-[#141413] p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -149,7 +151,7 @@ async function Content() {
                 </div>
                 <div>
                   <dt className="text-[#8C8C85]">Abonament</dt>
-                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${u.pro === 1 ? "Pro · " : ""}${((u.pro === 1 ? PRO_BANI : PRICE_BANI) / 100).toLocaleString("ro-RO")} lei / lună` : u.pro === 1 ? "Pro, fără plată" : "Niciunul"}</dd>
+                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${u.pro === 1 ? "Pro · " : ""}${(bani / 100).toLocaleString("ro-RO")} lei / lună` : u.pro === 1 ? "Pro, fără plată" : "Niciunul"}</dd>
                 </div>
                 <div>
                   <dt className="text-[#8C8C85]">Ultimul mesaj</dt>

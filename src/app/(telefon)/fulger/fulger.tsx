@@ -305,6 +305,8 @@ export function Fulger() {
   const [billing, setBilling] = useState(false);
   /** E pe Fulger Pro (75 lei, Opus 5.5). */
   const [pro, setPro] = useState(false);
+  /** Prețul Pro de acum și fraza despre lansare (până la 1 februarie). */
+  const [proPret, setProPret] = useState({ pret: "75 lei", nota: "" });
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -370,6 +372,7 @@ export function Fulger() {
         setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
         setAdmin(!!d.admin);
         setPro(!!d.pro);
+        if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "" });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
       })
       .catch(() => {});
@@ -1413,6 +1416,7 @@ export function Fulger() {
             account={account}
             billing={billing}
             pro={pro}
+            proPret={proPret}
             onPro={() => setPro(true)}
             admin={admin}
             canClear={msgs.length > 0 && !streaming}
@@ -1772,6 +1776,7 @@ function Settings(props: {
   account: string | null;
   billing: boolean;
   pro: boolean;
+  proPret: { pret: string; nota: string };
   onPro: () => void;
   admin?: boolean;
   canClear: boolean;
@@ -1889,7 +1894,7 @@ function Settings(props: {
         )}
 
         {props.billing && <Billing />}
-        {(props.billing || props.pro) && <ProRow pro={props.pro} onPro={props.onPro} />}
+        {(props.billing || props.pro) && <ProRow pro={props.pro} pret={props.proPret} onPro={props.onPro} />}
 
         {props.canClear && (
           <button
@@ -1907,7 +1912,7 @@ function Settings(props: {
 }
 
 /** Fulger Pro: 75 lei pe lună, cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
-function ProRow({ pro, onPro }: { pro: boolean; onPro: () => void }) {
+function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota: string }; onPro: () => void }) {
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState("");
@@ -1918,7 +1923,7 @@ function ProRow({ pro, onPro }: { pro: boolean; onPro: () => void }) {
           <p className="flex items-center gap-2 font-medium">
             Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
           </p>
-          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Ai cel mai puternic model. 75 lei pe lună."}</p>
+          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Ai cel mai puternic model."}</p>
         </div>
       </div>
     );
@@ -1929,7 +1934,8 @@ function ProRow({ pro, onPro }: { pro: boolean; onPro: () => void }) {
           <p className="flex items-center gap-2 font-medium">
             Treci la Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
           </p>
-          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Cel mai puternic model, mai deștept la orice. 75 lei pe lună."}</p>
+          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || `Cel mai puternic model, mai deștept la orice. ${pret.pret} pe lună.`}</p>
+          {!msg && pret.nota && <p className="mt-1 text-[12px] leading-snug font-medium text-[#C6FF4A]">{pret.nota}</p>}
         </div>
         {!ask && (
           <button
@@ -1943,7 +1949,7 @@ function ProRow({ pro, onPro }: { pro: boolean; onPro: () => void }) {
       {ask && (
         <div className="mt-3 rounded-2xl border border-[#2A2A28] bg-[#171716] p-3.5">
           <p className="text-[14px] leading-snug">
-            Abonamentul devine <span className="font-semibold">75 lei pe lună</span>. Acum plătești doar diferența pentru zilele rămase din luna asta.
+            Abonamentul devine <span className="font-semibold">{pret.pret} pe lună</span>. Acum plătești doar diferența pentru zilele rămase din luna asta.
           </p>
           <div className="mt-3 flex gap-2">
             <button

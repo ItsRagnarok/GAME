@@ -1,6 +1,6 @@
 import "server-only";
 import { signLink } from "@/lib/auth";
-import { PRICE_BANI } from "@/lib/stripe";
+import { priceBani } from "@/lib/stripe";
 
 /** Linkul din email spre plată: semnat, ca să deschidă plata contului ăluia chiar și pe alt telefon. */
 export async function payLink(origin: string, email: string, reducere: boolean) {
@@ -9,4 +9,4 @@ export async function payLink(origin: string, email: string, reducere: boolean) 
   return `${origin}/api/plata/link?${q}`;
 }
 
-export const pretLei = (f: number) => `${(Math.round(PRICE_BANI * f) / 100).toLocaleString("ro-RO")} lei`;
+export const pretLei = (f: number) => `${(Math.round(priceBani() * f) / 100).toLocaleString("ro-RO")} lei`;

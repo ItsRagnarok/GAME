@@ -1,7 +1,7 @@
 import { giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
 import { accountsOn, isPro } from "@/lib/conturi";
-import { stripeOn } from "@/lib/stripe";
+import { lansareNota, proLabel, stripeOn } from "@/lib/stripe";
 
 /** Cine e conectat (pentru setări): emailul, până când e plătit și, dacă are, accesul cadou. */
 export async function GET(request: Request) {
@@ -15,5 +15,7 @@ export async function GET(request: Request) {
     plata: stripeOn(),
     admin: !!s?.email && isOwnerEmail(s.email),
     pro: accountsOn() ? await isPro(s?.email) : false,
+    proPret: proLabel(),
+    proNota: lansareNota(true),
   });
 }

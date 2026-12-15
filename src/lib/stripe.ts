@@ -1,22 +1,33 @@
 import "server-only";
 
 // Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
-// Abonamentul: 25 lei pe lună (se poate schimba din FULGER_PRET_BANI, în bani: 2500 = 25 lei).
+// Prețuri de lansare până la 1 februarie 2027 (ora României): Fulger 25 lei, Fulger Pro 75 lei.
+// De atunci: 35 lei și 125 lei. Cine s-a abonat înainte își păstrează prețul (Stripe ține prețul abonamentului).
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
-export const PRICE_BANI = Number(process.env.FULGER_PRET_BANI) || 2500;
-/** Fulger Pro: 75 lei pe lună, cu Opus 5.5. */
-export const PRO_BANI = 7500;
-const PRO_KEY = "fulger_pro_lunar";
+export const LANSARE_PANA = Date.parse("2027-02-01T00:00:00+02:00");
+export const lansare = (now = Date.now()) => now < LANSARE_PANA;
+export const PRET = { fulger: { lansare: 2500, nou: 3500 }, pro: { lansare: 7500, nou: 12500 } } as const;
+/** Cât plătește acum cine se abonează la Fulger (în bani). */
+export const priceBani = () => Number(process.env.FULGER_PRET_BANI) || (lansare() ? PRET.fulger.lansare : PRET.fulger.nou);
+/** Cât plătește acum cine se abonează la Fulger Pro (în bani). */
+export const proBani = () => (lansare() ? PRET.pro.lansare : PRET.pro.nou);
+const lei = (bani: number) => `${(bani / 100).toLocaleString("ro-RO")} lei`;
+/** Fraza despre prețul de lansare; goală după 1 februarie. */
+export const lansareNota = (pro = false) =>
+  lansare() ? `Preț de lansare până la 1 februarie, apoi ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, îl păstrezi.` : "";
+/** Prețul Pro în Stripe: unul pentru lansare (75 lei), altul după 1 februarie (125 lei). */
+const proKey = () => (lansare() ? "fulger_pro_lunar" : "fulger_pro_lunar_125");
 
 /** Prețul Pro: STRIPE_PRO_PRICE_ID din Vercel (cel făcut de tine în Stripe, cu poza); altfel îl facem noi o dată. */
 export async function proPrice(): Promise<string> {
-  const own = process.env.STRIPE_PRO_PRICE_ID?.trim();
+  const own = (lansare() ? process.env.STRIPE_PRO_PRICE_ID : process.env.STRIPE_PRO_PRICE_ID_NOU)?.trim();
   if (own) return own;
-  const found = await stripe<{ data: { id: string }[] }>("GET", "prices", { lookup_keys: [PRO_KEY], active: true, limit: 1 });
+  const key = proKey();
+  const found = await stripe<{ data: { id: string }[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
   if (found.data[0]) return found.data[0].id;
   const product = await stripe<{ id: string }>("POST", "products", { name: "Fulger Pro", description: "Abonament lunar, cu modelul cel mai puternic" });
-  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: PRO_BANI, recurring: { interval: "month" }, lookup_key: PRO_KEY })).id;
+  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: proBani(), recurring: { interval: "month" }, lookup_key: key })).id;
 }
 
 /** Trece abonamentul existent pe Pro; diferența se plătește acum, proporțional cu ce a mai rămas din lună. */
@@ -32,8 +43,8 @@ export async function upgradeToPro(subId: string) {
   });
 }
 
-export const priceLabel = () =>
-  `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei`;
+export const priceLabel = () => lei(priceBani());
+export const proLabel = () => lei(proBani());
 
 type Params = Record<string, unknown>;
 
@@ -125,22 +136,23 @@ export async function checkout(
   pro = false,
 ) {
   const proId = pro ? await proPrice() : null;
+  // prețul normal din Stripe: STRIPE_PRICE_ID la lansare, STRIPE_PRICE_ID_NOU după 1 februarie; altfel îl dăm de aici
+  const normalId = (lansare() ? process.env.STRIPE_PRICE_ID : process.env.STRIPE_PRICE_ID_NOU)?.trim();
   return stripe<{ url: string }>("POST", "checkout/sessions", {
     mode: "subscription",
     ...(pro ? { metadata: { plan: "pro" }, subscription_data: { metadata: { plan: "pro" } } } : {}),
     client_reference_id: email,
     ...(customer ? { customer } : { customer_email: email }),
-    // Prețul din Stripe (STRIPE_PRICE_ID, ex. price_…), dacă l-ai făcut acolo; altfel 25 lei/lună de aici.
     line_items: [
       proId
         ? { quantity: 1, price: proId }
-        : process.env.STRIPE_PRICE_ID?.trim()
-        ? { quantity: 1, price: process.env.STRIPE_PRICE_ID.trim() }
+        : normalId
+        ? { quantity: 1, price: normalId }
         : {
             quantity: 1,
             price_data: {
               currency: "ron",
-              unit_amount: PRICE_BANI,
+              unit_amount: priceBani(),
               recurring: { interval: "month" },
               product_data: { name: "Fulger", description: "Abonament lunar" },
             },
