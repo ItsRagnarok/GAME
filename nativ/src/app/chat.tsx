@@ -8,7 +8,7 @@ import { clearChat, send, stop, ui } from "@/lib/brain";
 import { FOCUS } from "@/lib/profil";
 import { useStore, type Msg } from "@/lib/store";
 import { C, F } from "@/lib/theme";
-import { Bolt, Icon, ICONS } from "@/ui/Bolt";
+import { Bolt, CALL_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { Dust } from "@/ui/Dust";
 import { T } from "@/ui/kit";
 
@@ -65,7 +65,53 @@ function Dots() {
   );
 }
 
+/** Apelul, în chat: cât a durat și, la cerere, tot ce v-ați spus. */
+function CallCard({ call }: { call: NonNullable<Msg["call"]> }) {
+  const [open, setOpen] = useState(false);
+  const m = Math.floor(call.secs / 60), s = call.secs % 60;
+  return (
+    <View style={{ alignSelf: "center", width: "88%", marginVertical: 8, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: C.edge, backgroundColor: "#161615" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.bubble, alignItems: "center", justifyContent: "center" }}>
+          <Icon d={CALL_ICONS.phone} size={19} color={C.lime} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T weight="semibold">Apel vocal</T>
+          <T style={{ fontSize: 13, color: C.muted }}>{`${clock(call.at)} · ${m ? `${m} min ` : ""}${s} s`}</T>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Sună din nou" onPress={() => router.push("/apel")} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Icon d={CALL_ICONS.phone} size={20} color={C.lime} />
+        </Pressable>
+      </View>
+      {call.lines.length > 0 && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: 44, justifyContent: "center", marginTop: 4 }}>
+            <T weight="medium" style={{ fontSize: 13, color: C.lime }}>
+              {open ? "Ascunde" : "Vezi ce v-ați spus"}
+            </T>
+          </Pressable>
+          {open && (
+            <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, gap: 10 }}>
+              {call.lines.map((l, i) => (
+                <View key={i}>
+                  <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: l.who === "el" ? C.lime : "#6E6E68" }}>
+                    {l.who === "el" ? "FULGER" : "TU"}
+                  </T>
+                  <T selectable style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>
+                    {l.text}
+                  </T>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
 function Bubble({ m, first, last }: { m: Msg; first: boolean; last: boolean }) {
+  if (m.call) return <CallCard call={m.call} />;
   const mine = m.role === "user";
   const r = 20, s = 6;
   return (
@@ -202,6 +248,19 @@ export default function Chat() {
           </T>
           <T style={{ fontSize: 13, color: C.muted }}>{waiting || streaming ? "scrie…" : "activ acum"}</T>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sună-l pe Fulger"
+          disabled={streaming}
+          onPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            router.push("/apel");
+          }}
+          hitSlop={6}
+          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: streaming ? 0.4 : 1 }}
+        >
+          <Icon d={CALL_ICONS.phone} size={21} />
+        </Pressable>
       </View>
 
       <FlatList

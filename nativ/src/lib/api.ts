@@ -68,6 +68,20 @@ export async function streamReply(history: Turn[], profile: Profile, onText: (te
   return reply;
 }
 
+/** Biletul pentru un apel vocal, plus ce trebuie să știe el (ora, profilul, chatul). */
+export async function startCall(history: Turn[], profile: Profile): Promise<{ token: string; prompt: string; firstMessage: string }> {
+  const res = await fetch(`${API}/api/fulger/apel`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...auth() },
+    body: JSON.stringify({ history: history.slice(-30), profile }),
+  });
+  if (res.status === 403) throw new Error(BLOCKED);
+  if (res.status === 401) throw new Error("Codul de acces nu mai e valid. Ieși și intră din nou.");
+  const d = (await res.json().catch(() => ({ error: `Eroare ${res.status}` }))) as { token?: string; prompt?: string; firstMessage?: string; error?: string };
+  if (!res.ok || !d.token) throw new Error(d.error || "Nu pot porni apelul acum.");
+  return { token: d.token, prompt: d.prompt ?? "", firstMessage: d.firstMessage ?? "Salut. Te aud, zi." };
+}
+
 /** Fulger decide dacă îți scrie (și ce), la momentul „at”. */
 export async function decide(body: { history: Turn[]; minutesAway: number; unanswered: number; at?: number; profile: Profile }): Promise<Decision> {
   const res = await fetch(`${API}/api/fulger/nudge`, {
