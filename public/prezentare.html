@@ -75,14 +75,21 @@ html{scroll-behavior:smooth}
 .card:not([data-s="F"]) .phone{filter:brightness(.72)}
 .card[data-s="F"] .phone{box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 30px 60px -10px rgba(0,0,0,.85),0 80px 160px -30px rgba(198,255,74,.22)}
 #sus{overflow-x:clip}
+.stagewrap{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.card:not([data-s="F"]){cursor:pointer}
+.pick{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:flex;gap:6px;padding:5px;border-radius:999px;background:rgba(20,20,19,.85);border:1px solid #2A2A28;z-index:6;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pick button{font:inherit;font-size:13px;font-weight:600;color:#A3A39C;background:none;border:0;padding:8px 14px;border-radius:999px;cursor:pointer;transition:background .3s,color .3s}
+.pick button:hover{color:#F4F4F1}
+.pick button.on{background:#C6FF4A;color:#0E0E0D}
+.pick button:focus-visible{outline:2px solid #C6FF4A;outline-offset:2px}
 .deck{animation:deal .9s cubic-bezier(.2,.85,.2,1) both}
 @supports (animation-timeline: view()){.deck{animation-timeline:view();animation-range:entry 0% entry 90%}.par{animation:parY linear both;animation-timeline:view();animation-range:cover 0% cover 100%}}
 @keyframes parY{from{transform:translateY(60px)}to{transform:translateY(-60px)}}
 .lift{transition:transform .35s cubic-bezier(.2,.85,.2,1),box-shadow .35s}
 .lift:hover{transform:translateY(-8px) rotate(0deg)!important;box-shadow:0 2px 0 rgba(255,255,255,.04) inset,0 40px 80px -20px rgba(0,0,0,.9),0 0 0 1px #C6FF4A}
 .shadow3{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.4),0 18px 40px -12px rgba(0,0,0,.75),0 60px 120px -40px rgba(0,0,0,.9)}
-@media (max-width:760px){.stagewrap{height:430px!important}.stage{transform:scale(.62);transform-origin:top center}.hide-s{display:none!important}}
-@media (max-width:420px){.stagewrap{height:380px!important}.stage{transform:scale(.55)}}
+@media (max-width:760px){.stagewrap{height:480px!important}.stage{transform:scale(.62);transform-origin:top center}.hide-s{display:none!important}}
+@media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
 </style>
 
 </head>
@@ -117,7 +124,7 @@ html{scroll-behavior:smooth}
         <a href="#ce-face" style="display: inline-flex; align-items: center; height: 60px; padding: 0 22px; color: #F4F4F1; text-decoration: none; font-size: 16px; font-weight: 600">Vezi ce face</a>
       </div>
     </div>
-    <div class="h1 stagewrap" style="flex: 1 1 560px; min-width: 0; height: 680px; display: flex; justify-content: center; animation-delay: .2s">
+    <div class="h1 stagewrap" style="position: relative; flex: 1 1 560px; min-width: 0; height: 705px; display: flex; justify-content: center; animation-delay: .2s">
       <div class="stage">
 <div class="card" data-s="L" data-k="apel"><div class="phone shadow3" style="width: 270px; height: 560px; border-radius: 42px; background: #0B0B0A; border: 1px solid #2E2E2C; overflow: hidden; display: flex; flex-direction: column; animation: floatC 7s ease-in-out infinite">
       <div style="padding: 34px 18px 0; text-align: center">
@@ -187,6 +194,7 @@ html{scroll-behavior:smooth}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><b style="font-size: 14px; font-weight: 700">Chogni: 3 idei noi</b>
       </div>
       </div>
+      <div class="pick" role="tablist" aria-label="Alege ecranul"><button type="button" data-k="chat" aria-label="Chat">Chat</button><button type="button" data-k="lock" aria-label="Notificări">Notificări</button><button type="button" data-k="apel" aria-label="Apel">Apel</button></div>
     </div>
   </section>
 
@@ -377,33 +385,59 @@ html{scroll-behavior:smooth}
 </script>
 <script>
 (function(){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  var T={L:'translate3d(0px,60px,0) rotateY(-18deg) rotateZ(-4deg) scale(.94)',R:'translate3d(370px,40px,0) rotateY(18deg) rotateZ(4deg) scale(.94)',F:'translate3d(185px,0px,0) rotateY(0deg) rotateZ(0deg) scale(1)',OUT:'translate3d(450px,14px,0) rotateY(8deg) rotateZ(7deg) scale(.98)'};
-  var Z={L:1,R:2,F:3};
-  var cards=[].slice.call(document.querySelectorAll('.card'));if(cards.length!==3||!cards[0].animate)return;
-  var NEXT={R:'F',F:'L',L:'R'};
-  var HOLD={chat:9000,lock:5500,apel:5000};
-  var ez='cubic-bezier(.65,0,.25,1)',D=1150;
+  var cards=[].slice.call(document.querySelectorAll('.card'));if(cards.length!==3)return;
+  var wrap=document.querySelector('.stagewrap'),pick=[].slice.call(document.querySelectorAll('.pick button'));
+  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,canAnim=!!cards[0].animate&&!calm;
+  var T={L:'translate3d(0px,60px,0) rotateY(-18deg) rotateZ(-4deg) scale(.94)',R:'translate3d(370px,40px,0) rotateY(18deg) rotateZ(4deg) scale(.94)',F:'translate3d(185px,0px,0) rotateY(0deg) rotateZ(0deg) scale(1)',OR:'translate3d(450px,14px,0) rotateY(8deg) rotateZ(7deg) scale(.98)',OL:'translate3d(-80px,30px,0) rotateY(-8deg) rotateZ(-7deg) scale(.98)'};
+  var HOLD={chat:9000,lock:5500,apel:5000},ez='cubic-bezier(.65,0,.25,1)',D=1000;
+  var busy=false,timer=null,hover=false,pausedUntil=0;
   function by(s){for(var i=0;i<3;i++)if(cards[i].dataset.s===s)return cards[i];}
+  function mark(){var k=by('F').dataset.k;pick.forEach(function(b){var on=b.dataset.k===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});}
   function fresh(card){
     if(card.dataset.k==='chat'&&window.fulgerDemo)window.fulgerDemo();
     try{card.getAnimations({subtree:true}).forEach(function(a){if(a.animationName==='stackin'){a.currentTime=0;a.play();}});}catch(e){}
   }
-  function step(){
-    if(document.hidden){setTimeout(step,1500);return;}
-    var inc=by('R'),out=by('F'),mid=by('L');
+  // dir 1: cel din dreapta vine în față; dir -1: cel din stânga
+  function move(dir,done){
+    if(busy)return;busy=true;
+    var from=dir>0?'R':'L',to=dir>0?'L':'R',inc=by(from),out=by('F'),mid=by(to);
+    var nextS={};nextS[from]='F';
+    if(!canAnim){inc.dataset.s='F';out.dataset.s=to;mid.dataset.s=from;busy=false;fresh(inc);mark();done&&done();return;}
     inc.style.zIndex=2;out.style.zIndex=3;mid.style.zIndex=0;
-    var a=inc.animate([{transform:T.R},{transform:T.OUT,offset:.42},{transform:T.F}],{duration:D,easing:ez,fill:'forwards'});
-    out.animate([{transform:T.F},{transform:T.L}],{duration:D,easing:ez,fill:'forwards'});
-    mid.animate([{transform:T.L},{transform:T.R}],{duration:D,easing:ez,fill:'forwards'});
-    setTimeout(function(){inc.style.zIndex=4;out.style.zIndex=1;inc.dataset.s='F';out.dataset.s='L';fresh(inc);},D*.42);
-    a.onfinish=function(){
-      mid.dataset.s='R';
-      cards.forEach(function(c){c.style.zIndex='';c.getAnimations().forEach(function(x){x.cancel();});});
-      setTimeout(step,HOLD[inc.dataset.k]||5000);
-    };
+    var a=inc.animate([{transform:T[from]},{transform:dir>0?T.OR:T.OL,offset:.42},{transform:T.F}],{duration:D,easing:ez,fill:'forwards'});
+    out.animate([{transform:T.F},{transform:T[to]}],{duration:D,easing:ez,fill:'forwards'});
+    mid.animate([{transform:T[to]},{transform:T[from]}],{duration:D,easing:ez,fill:'forwards'});
+    setTimeout(function(){inc.style.zIndex=4;out.style.zIndex=1;inc.dataset.s='F';out.dataset.s=to;fresh(inc);mark();},D*.42);
+    a.onfinish=function(){mid.dataset.s=from;cards.forEach(function(c){c.style.zIndex='';c.getAnimations().forEach(function(x){x.cancel();});});busy=false;done&&done();};
   }
-  setTimeout(step,HOLD.chat);
+  function plan(ms){clearTimeout(timer);if(calm)return;timer=setTimeout(tick,ms);}
+  function tick(){
+    if(document.hidden||hover||Date.now()<pausedUntil){plan(1500);return;}
+    move(1,function(){plan(HOLD[by('F').dataset.k]||5000);});
+  }
+  // omul a ales: îl lăsăm să se uite, pornim iar mai târziu
+  function user(dir){pausedUntil=Date.now()+12000;move(dir,function(){plan(13000);});}
+  function goTo(k){var c=cards.filter(function(x){return x.dataset.k===k;})[0];if(!c||c.dataset.s==='F')return;user(c.dataset.s==='R'?1:-1);}
+  // glisare (deget sau mouse)
+  var sx=null,sy=0,moved=false;
+  wrap.addEventListener('pointerdown',function(e){if(e.target.closest('.pick'))return;sx=e.clientX;sy=e.clientY;moved=false;});
+  wrap.addEventListener('pointermove',function(e){if(sx!==null&&Math.abs(e.clientX-sx)>8)moved=true;});
+  wrap.addEventListener('pointerup',function(e){
+    if(sx===null)return;var dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){user(dx<0?1:-1);return;}
+    if(!moved){var c=e.target.closest('.card');if(c&&c.dataset.s!=='F')user(c.dataset.s==='R'?1:-1);}
+  });
+  wrap.addEventListener('pointercancel',function(){sx=null;});
+  wrap.addEventListener('dragstart',function(e){e.preventDefault();});
+  pick.forEach(function(b){b.addEventListener('click',function(){goTo(b.dataset.k);});});
+  // pe calculator: oprit cât ții mouse-ul pe telefoane, săgeți stânga/dreapta
+  if(matchMedia('(hover: hover)').matches){wrap.addEventListener('mouseenter',function(){hover=true;});wrap.addEventListener('mouseleave',function(){hover=false;});}
+  document.addEventListener('keydown',function(e){
+    if(e.target.closest&&e.target.closest('input,textarea'))return;
+    var r=wrap.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+    if(e.key==='ArrowRight')user(1);else if(e.key==='ArrowLeft')user(-1);
+  });
+  mark();plan(HOLD.chat);
 })();
 </script>
 <script>fetch('/api/fulger/versiune').then(function(r){return r.json()}).then(function(v){if(v.ver)document.getElementById('ver').textContent='v'+v.ver}).catch(function(){})</script>
