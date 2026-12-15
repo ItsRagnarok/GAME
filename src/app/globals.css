@@ -133,3 +133,9 @@ html:has(.fg-app) body {
 .fg-cadou-shine { background: linear-gradient(100deg, transparent 30%, rgba(198,255,74,.18) 50%, transparent 70%); animation: fg-cadou-shine 3.2s ease-in-out infinite; }
 .fg-cadou-pulse { animation: fg-cadou-pulse 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fg-cadou-in, .fg-cadou-shine, .fg-cadou-pulse { animation: none; } }
+/* Fulger te sună */
+.fg-ts-ping { animation: fg-c-ping 1.6s cubic-bezier(.2, .6, .3, 1) infinite; }
+.fg-shake { animation: fg-shake 1.6s ease-in-out infinite; }
+@keyframes fg-shake { 0%, 55%, 100% { transform: rotate(0); } 60% { transform: rotate(-14deg); } 65% { transform: rotate(14deg); } 70% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } 80% { transform: rotate(0); } }
+.fg-nudge { animation: fg-c-ringing 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fg-ts-ping, .fg-shake, .fg-nudge { animation: none; } }

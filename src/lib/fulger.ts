@@ -300,15 +300,17 @@ const ChogniOut = z.object({
   scrie: z.boolean().describe("true dacă ai ceva care chiar merită spus azi; false dacă nu e nimic nou de adus."),
   titlu: z.string().describe("Rândul din notificare: o propoziție scurtă (sub 90 de caractere) care te face să deschizi, fără să fie clickbait."),
   mesaj: z.string().describe("Mesajul din chat: maxim 3-4 idei sau întrebări, scurte, fiecare pe rândul ei, în felul tău obișnuit de a vorbi."),
+  suna: z.boolean().describe("true doar dacă ai voie să suni și chiar merită vorbit acum; altfel false."),
+  motiv_apel: z.string().describe("Dacă suni: ce apare pe ecranul de apel, o propoziție scurtă ca la telefon (ex: „Mi-a venit o idee pentru sâmbătă. Ai un minut?”). Altfel gol."),
 });
 
 /** Chogni citește conversația (toată sau doar un subiect) și decide ce aduce azi. */
 export async function chogniThink(
   history: FulgerTurn[],
-  opts: { subiect?: string; fel: ChogniFel; now?: Date; cand?: string },
+  opts: { subiect?: string; fel: ChogniFel; now?: Date; cand?: string; poateSuna?: boolean },
   profile?: Profile,
   memory = "",
-): Promise<{ scrie: boolean; titlu: string; mesaj: string }> {
+): Promise<{ scrie: boolean; titlu: string; mesaj: string; suna: boolean; motiv_apel: string }> {
   const fel =
     opts.fel === "idei"
       ? "Vino cu idei noi: lucruri la care s-a gândit mai puțin, legături, unghiuri, pași concreți care l-ar ajuta."
@@ -320,6 +322,7 @@ Omul a pornit asta singur: vrea să recitești ce ați vorbit și să vii tu cu 
 ${opts.subiect ? `Uită-te DOAR la ce ține de subiectul ăsta: „${opts.subiect}”. Ignoră restul.` : "Uită-te la tot ce ați vorbit."}
 De regulă pornești de la ce s-a discutat ultima dată, dar poți readuce și o idee mai veche care merită, dacă acum se leagă de ceva.
 Scrie cum se potrivește: câteva rânduri scurte sau o mică listă, fără titluri și fără formatare grea.
+${opts.poateSuna ? "Omul ți-a dat voie să-l și suni. Sună (suna = true) DOAR dacă chiar merită vorbit: ceva cu termen azi, o întâlnire care vine, o decizie lăsată în aer sau o idee care se explică mult mai bine la telefon. Altfel doar scrie (suna = false). Mesajul din chat îl scrii oricum." : "Acum nu ai voie să suni: suna = false."}
 
 ${fel}
 
@@ -334,6 +337,12 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus), nu face r
     messages: [...history, { role: "user", content: note }],
   });
   const d = res.parsed_output;
-  if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "" };
-  return { scrie: d.scrie && d.mesaj.trim().length > 0, titlu: d.titlu.trim().slice(0, 140), mesaj: d.mesaj.trim().slice(0, 2500) };
+  if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "", suna: false, motiv_apel: "" };
+  return {
+    scrie: d.scrie && d.mesaj.trim().length > 0,
+    titlu: d.titlu.trim().slice(0, 140),
+    mesaj: d.mesaj.trim().slice(0, 2500),
+    suna: !!opts.poateSuna && d.suna,
+    motiv_apel: d.motiv_apel.trim().slice(0, 160),
+  };
 }

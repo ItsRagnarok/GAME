@@ -573,9 +573,11 @@ export type ChogniForm = {
   conv: "" | "main" | "a2";
   scrieIn: "main" | "a2";
   fel: string;
+  /** Te poate suna el. */
+  suna: boolean;
 };
 
-export const CHOGNI_UI_DEFAULT: ChogniForm = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua" };
+export const CHOGNI_UI_DEFAULT: ChogniForm = { on: false, mod: "ora", ora: "08:30", ore: 4, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 
 export function cleanChogniForm(d: unknown): ChogniForm {
   const r = (d ?? {}) as Partial<ChogniForm>;
@@ -589,6 +591,7 @@ export function cleanChogniForm(d: unknown): ChogniForm {
     conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
     scrieIn: r.scrieIn === "a2" ? "a2" : "main",
     fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
+    suna: r.suna === true,
   };
 }
 
@@ -831,6 +834,16 @@ export function Chogni(props: {
               <Label title="Și când taci" hint={f.tacere ? "Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie." : "Nu-ți scrie când taci, doar la orele de mai sus."} />
               <Segment label="Și când taci" list={TACERE} value={String(f.tacere)} onPick={(id) => set({ tacere: Number(id) })} />
             </section>
+
+            <div className="flex items-center gap-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Te poate suna el</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
+                  Doar când chiar are ceva de spus, între 9 și 21, cel mult o dată pe zi. Niciodată noaptea și niciodată cât ești în aplicație.
+                </p>
+              </div>
+              <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna el" />
+            </div>
           </>
         )}
       </div>

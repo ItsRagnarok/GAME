@@ -16,7 +16,8 @@ export async function POST(request: Request) {
     return Response.json({
       token,
       prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known)),
-      firstMessage: greeting(history),
+      // te-a sunat el: începe direct cu motivul
+      firstMessage: typeof body?.motiv === "string" && body.motiv.trim() ? `Salut, eu sunt. ${body.motiv.trim().slice(0, 200)}` : greeting(history),
     });
   } catch (err) {
     console.error(err);

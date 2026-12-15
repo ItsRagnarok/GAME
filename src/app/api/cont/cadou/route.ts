@@ -17,6 +17,12 @@ export async function POST(request: Request) {
     await setGift(email, 0);
     return Response.json({ ok: true, until: 0 });
   }
+  if (body?.extend) {
+    // prelungire: +30 min peste ce mai are, fără email nou
+    const until = Math.max(Number(u.gift_until) || 0, Date.now()) + CADOU_MIN * 60_000;
+    await setGift(email, until);
+    return Response.json({ ok: true, until, mail: false, extended: true });
+  }
   const until = Date.now() + CADOU_MIN * 60_000;
   await setGift(email, until);
   let mail = false;
