@@ -4,17 +4,19 @@ import { z } from "zod";
 import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { TIME_ZONE } from "./format";
 import * as G from "./google";
+import * as I from "./imap";
 import { cand, programeazaMemento } from "./memento";
 import { pushReady } from "./push";
 import type { Conv } from "./memorie";
 
 /** Cine vorbește cu Fulger acum: contul, conversația, adresa site-ului și ce are conectat. */
-export type ToolCtx = { account: string; conv: Conv; origin: string; gmail: boolean; calendar: boolean };
+export type ToolCtx = { account: string; conv: Conv; origin: string; gmail: boolean; calendar: boolean; imap?: boolean };
 
 /** Ce are conectat omul (Google), ca să știm ce unelte îi dăm. */
 export async function toolCtx(account: string, conv: Conv, origin: string): Promise<ToolCtx> {
-  const c = await G.getConn(account).catch(() => null);
-  return { account, conv, origin, gmail: G.hasGmail(c), calendar: G.hasCalendar(c) };
+  const [c, m] = await Promise.all([G.getConn(account).catch(() => null), I.getMail(account).catch(() => null)]);
+  // „gmail” = are un mail conectat (Gmail sau mailul profesional); dacă are mail profesional, uneltele citesc de acolo.
+  return { account, conv, origin, gmail: G.hasGmail(c) || !!m, calendar: G.hasCalendar(c), imap: !!m };
 }
 
 // Conexiunile lui Fulger: ChatGPT, Google Calendar și Notion.
@@ -51,7 +53,7 @@ export function connPrompt(ctx?: ToolCtx, now = new Date()): string {
   const s = connStatus();
   const on = [
     s.chatgpt && "ChatGPT",
-    ctx?.gmail && "Gmail-ul omului (doar citit: cauți și citești mailuri)",
+    ctx?.gmail && (ctx.imap ? "mailul omului (doar citit: cauți și citești mailuri)" : "Gmail-ul omului (doar citit: cauți și citești mailuri)"),
     (ctx?.calendar || s.calendar) && "Google Calendar-ul omului",
     s.notion && "Notion-ul omului",
     ctx && pushReady() && "mementouri (unealta aminteste)",
@@ -112,11 +114,11 @@ export function connTools(ctx?: ToolCtx): BetaTool[] {
     );
   if (ctx?.gmail)
     t.push(
-      tool("gmail_cauta", "Caută în Gmail-ul omului. Întoarce lista (id, dată, de la cine, subiect, primele rânduri). Merge sintaxa Gmail: „is:unread”, „from:ana”, „newer_than:2d”, „subject:factură”. Gol = ultimele din Inbox.", {
+      tool("gmail_cauta", `Caută în ${ctx.imap ? "mailul" : "Gmail-ul"} omului. Întoarce lista (id, dată, de la cine, subiect, primele rânduri). Merge: „is:unread”, „from:ana”, „newer_than:2d”, „subject:factură”${ctx.imap ? ", restul e text liber" : " (sintaxa Gmail)"}. Gol = ultimele din Inbox.`, {
         cautare: { type: "string" },
         cate: { type: "integer", description: "Câte mailuri (1–20), implicit 10" },
       }, ["cautare"]),
-      tool("gmail_citeste", "Citește un mail întreg din Gmail, după id-ul primit de la gmail_cauta.", { id: { type: "string" } }, ["id"]),
+      tool("gmail_citeste", "Citește un mail întreg, după id-ul primit de la gmail_cauta.", { id: { type: "string" } }, ["id"]),
     );
   const calendar = ctx?.calendar || s.calendar;
   if (s.chatgpt)
@@ -172,8 +174,8 @@ export async function runTool(name: string, input: unknown, ctx?: ToolCtx): Prom
       intreaba_chatgpt: askChatGPT,
       calendar_vezi: (x: z.infer<typeof Schemas.calendar_vezi>) => (own ? G.calendarVezi(ctx!.account, x.de_la, x.pana_la) : calendarList(x)),
       calendar_adauga: (x: z.infer<typeof Schemas.calendar_adauga>) => (own ? G.calendarAdauga(ctx!.account, x) : calendarAdd(x)),
-      gmail_cauta: (x: z.infer<typeof Schemas.gmail_cauta>) => (ctx?.gmail ? G.gmailCauta(ctx.account, x.cautare, x.cate) : nope()),
-      gmail_citeste: (x: z.infer<typeof Schemas.gmail_citeste>) => (ctx?.gmail ? G.gmailCiteste(ctx.account, x.id) : nope()),
+      gmail_cauta: (x: z.infer<typeof Schemas.gmail_cauta>) => (ctx?.imap ? I.imapCauta(ctx.account, x.cautare, x.cate) : ctx?.gmail ? G.gmailCauta(ctx.account, x.cautare, x.cate) : nope()),
+      gmail_citeste: (x: z.infer<typeof Schemas.gmail_citeste>) => (ctx?.imap ? I.imapCiteste(ctx.account, x.id) : ctx?.gmail ? G.gmailCiteste(ctx.account, x.id) : nope()),
       aminteste: (x: z.infer<typeof Schemas.aminteste>) => (ctx ? aminteste(ctx, x) : nope()),
       notion_cauta: notionSearch,
       notion_citeste: notionRead,

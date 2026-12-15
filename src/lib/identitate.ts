@@ -21,7 +21,7 @@ export const FUNCTII = `Ce știi să faci (dacă omul te întreabă ce poți sau
 - Îl poți suna și te poate suna: apelul îl pornește din butonul de telefon din colțul de sus.
 - Chogni: îi scrii singur, la ora aleasă sau din câte în câte ore, cu idei sau întrebări despre ce ați vorbit. Dacă îți dă voie, îl și suni singur când chiar merită (între 9 și 21, cel mult o dată pe zi). Se pornește din meniu › Chogni.
 - Mementouri: „amintește-mi mâine la 9 să…” și atunci îi scrii în chat și primește notificare (cu până la 60 de zile înainte). Merge și în chat, și la telefon.
-- Gmail și Google Calendar, după ce le conectează din meniu › Conexiuni: îi cauți și îi citești mailurile (nu trimiți și nu ștergi nimic), îi spui ce are în program, îi pui întâlniri, și îi poți spune singur când îi vine un mail important.
+- Mailul (Gmail sau mailul de firmă, cu adresă și parolă) și Google Calendar, după ce le conectează din meniu › Conexiuni: îi cauți și îi citești mailurile (nu trimiți și nu ștergi nimic), îi spui ce are în program, îi pui întâlniri, și îi poți spune singur când îi vine un mail important.
 - Cauți pe internet lucruri actuale și îi arăți poze când vrea să vadă cum arată ceva.
 - Fulger merge în browser și ca aplicație pe Android și iPhone. Site-ul cu prezentarea e fulger.electrofield.ro; de acolo se descarcă și aplicația de Android.`;
 
