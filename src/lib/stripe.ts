@@ -5,6 +5,33 @@ import "server-only";
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
 export const PRICE_BANI = Number(process.env.FULGER_PRET_BANI) || 2500;
+/** Fulger Pro: 75 lei pe lună, cu Opus 5.5. */
+export const PRO_BANI = 7500;
+const PRO_KEY = "fulger_pro_lunar";
+
+/** Prețul Pro: STRIPE_PRO_PRICE_ID din Vercel (cel făcut de tine în Stripe, cu poza); altfel îl facem noi o dată. */
+export async function proPrice(): Promise<string> {
+  const own = process.env.STRIPE_PRO_PRICE_ID?.trim();
+  if (own) return own;
+  const found = await stripe<{ data: { id: string }[] }>("GET", "prices", { lookup_keys: [PRO_KEY], active: true, limit: 1 });
+  if (found.data[0]) return found.data[0].id;
+  const product = await stripe<{ id: string }>("POST", "products", { name: "Fulger Pro", description: "Abonament lunar, cu modelul cel mai puternic" });
+  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: PRO_BANI, recurring: { interval: "month" }, lookup_key: PRO_KEY })).id;
+}
+
+/** Trece abonamentul existent pe Pro; diferența se plătește acum, proporțional cu ce a mai rămas din lună. */
+export async function upgradeToPro(subId: string) {
+  const sub = await stripe<{ items: { data: { id: string }[] } }>("GET", `subscriptions/${subId}`);
+  const item = sub.items.data[0]?.id;
+  if (!item) throw new Error("Abonamentul nu are nimic în el.");
+  return stripe<Sub>("POST", `subscriptions/${subId}`, {
+    items: [{ id: item, price: await proPrice() }],
+    proration_behavior: "always_invoice",
+    payment_behavior: "error_if_incomplete",
+    metadata: { plan: "pro" },
+  });
+}
+
 export const priceLabel = () =>
   `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei`;
 
@@ -95,14 +122,19 @@ export async function checkout(
   origin: string,
   customer: string | null,
   promo: string | null = null,
+  pro = false,
 ) {
+  const proId = pro ? await proPrice() : null;
   return stripe<{ url: string }>("POST", "checkout/sessions", {
     mode: "subscription",
+    ...(pro ? { metadata: { plan: "pro" }, subscription_data: { metadata: { plan: "pro" } } } : {}),
     client_reference_id: email,
     ...(customer ? { customer } : { customer_email: email }),
     // Prețul din Stripe (STRIPE_PRICE_ID, ex. price_…), dacă l-ai făcut acolo; altfel 25 lei/lună de aici.
     line_items: [
-      process.env.STRIPE_PRICE_ID?.trim()
+      proId
+        ? { quantity: 1, price: proId }
+        : process.env.STRIPE_PRICE_ID?.trim()
         ? { quantity: 1, price: process.env.STRIPE_PRICE_ID.trim() }
         : {
             quantity: 1,
@@ -127,6 +159,7 @@ export const getCheckout = (id: string) =>
     status: string;
     client_reference_id: string | null;
     customer: string | null;
+    metadata?: Record<string, string> | null;
     subscription: Sub | string | null;
   }>("GET", `checkout/sessions/${id}`, { expand: ["subscription"] });
 

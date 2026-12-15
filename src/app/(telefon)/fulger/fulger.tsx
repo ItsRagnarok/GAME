@@ -303,6 +303,8 @@ export function Fulger() {
   const [account, setAccount] = useState<string | null>(null);
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
+  /** E pe Fulger Pro (75 lei, Opus 5.5). */
+  const [pro, setPro] = useState(false);
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -367,6 +369,7 @@ export function Fulger() {
         setAccount(typeof d.email === "string" ? d.email : null);
         setBilling(!!d.plata && typeof d.email === "string" && d.paidUntil > 0);
         setAdmin(!!d.admin);
+        setPro(!!d.pro);
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
       })
       .catch(() => {});
@@ -1409,6 +1412,8 @@ export function Fulger() {
             onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
             billing={billing}
+            pro={pro}
+            onPro={() => setPro(true)}
             admin={admin}
             canClear={msgs.length > 0 && !streaming}
             onClear={() => {
@@ -1766,6 +1771,8 @@ function Settings(props: {
   onExact: () => void;
   account: string | null;
   billing: boolean;
+  pro: boolean;
+  onPro: () => void;
   admin?: boolean;
   canClear: boolean;
   onClear: () => void;
@@ -1882,6 +1889,7 @@ function Settings(props: {
         )}
 
         {props.billing && <Billing />}
+        {(props.billing || props.pro) && <ProRow pro={props.pro} onPro={props.onPro} />}
 
         {props.canClear && (
           <button
@@ -1894,6 +1902,75 @@ function Settings(props: {
 
         <Version />
       </section>
+    </div>
+  );
+}
+
+/** Fulger Pro: 75 lei pe lună, cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
+function ProRow({ pro, onPro }: { pro: boolean; onPro: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [msg, setMsg] = useState("");
+  if (pro)
+    return (
+      <div className="flex items-center gap-3.5 border-b border-[#242422] py-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 font-medium">
+            Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
+          </p>
+          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Ai cel mai puternic model. 75 lei pe lună."}</p>
+        </div>
+      </div>
+    );
+  return (
+    <div className="border-b border-[#242422] py-3.5">
+      <div className="flex items-center gap-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 font-medium">
+            Treci la Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
+          </p>
+          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Cel mai puternic model, mai deștept la orice. 75 lei pe lună."}</p>
+        </div>
+        {!ask && (
+          <button
+            onClick={() => setAsk(true)}
+            className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D] hover:brightness-105"
+          >
+            Treci
+          </button>
+        )}
+      </div>
+      {ask && (
+        <div className="mt-3 rounded-2xl border border-[#2A2A28] bg-[#171716] p-3.5">
+          <p className="text-[14px] leading-snug">
+            Abonamentul devine <span className="font-semibold">75 lei pe lună</span>. Acum plătești doar diferența pentru zilele rămase din luna asta.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setMsg("");
+                const res = await fetch("/api/plata/pro", { method: "POST" }).catch(() => null);
+                const data = await res?.json().catch(() => null);
+                if (res?.ok && data?.url) return location.assign(data.url);
+                if (res?.ok && data?.pro) {
+                  setMsg("Gata, ești pe Fulger Pro.");
+                  onPro();
+                } else setMsg(data?.error ?? "N-a mers. Mai încearcă.");
+                setBusy(false);
+                setAsk(false);
+              }}
+              className="min-h-11 flex-1 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D] disabled:opacity-50"
+            >
+              {busy ? "…" : "Da, trec pe Pro"}
+            </button>
+            <button disabled={busy} onClick={() => setAsk(false)} className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium">
+              Nu acum
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

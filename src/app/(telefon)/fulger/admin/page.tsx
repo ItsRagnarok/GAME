@@ -6,15 +6,16 @@ import type { Metadata, Viewport } from "next";
 import { isOwnerEmail, emailAllowed, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
 import { CadouButon } from "./cadou-buton";
+import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
-import { PRICE_BANI, stripe, stripeOn } from "@/lib/stripe";
+import { PRICE_BANI, PRO_BANI, stripe, stripeOn } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
 
-type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; last_seen: number };
+type Row = { email: string; created_at: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; last_seen: number; pro: number };
 type LiveSub = { status: string; cancel_at_period_end?: boolean; current_period_end?: number; items?: { data?: { current_period_end?: number }[] } };
 type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: string };
 
@@ -58,7 +59,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   const [users, activity] = await Promise.all([
-    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen FROM users ORDER BY created_at DESC", [], 6000),
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
   ]);
   const subs = new Map<string, LiveSub | null>();
@@ -83,8 +84,9 @@ async function Content() {
   const isOn = (u: Row) => Date.now() - (u.last_seen || 0) < ONLINE_MS;
   rows.sort((x, y) => Number(isOn(y.u)) - Number(isOn(x.u)) || (isOn(x.u) ? 0 : (y.u.last_seen || 0) - (x.u.last_seen || 0)));
   const online = rows.filter((r) => isOn(r.u)).length;
+  const paying = rows.filter((r) => (r.s.tone === "on" || r.s.label === "Se oprește") && !!r.u.stripe_sub);
   const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
-  const lei = (active * PRICE_BANI) / 100;
+  const lei = paying.reduce((sum, r) => sum + (r.u.pro === 1 ? PRO_BANI : PRICE_BANI), 0) / 100;
 
   return (
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
@@ -131,6 +133,7 @@ async function Content() {
                       <span className={`relative size-2.5 rounded-full ${isOn(u) ? "bg-[#3DDC84]" : "bg-[#4A4A46]"}`} />
                     </span>
                     <span className="truncate">{u.email}</span>
+                    {u.pro === 1 && <span className="shrink-0 rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>}
                   </p>
                   <p className={`mt-0.5 text-[13px] font-medium ${isOn(u) ? "text-[#3DDC84]" : "text-[#8C8C85]"}`}>
                     {isOn(u) ? "Online acum" : u.last_seen ? `Văzut ${cand(u.last_seen)} · ${ora(u.last_seen)}` : "Nevăzut încă"}
@@ -146,7 +149,7 @@ async function Content() {
                 </div>
                 <div>
                   <dt className="text-[#8C8C85]">Abonament</dt>
-                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${(PRICE_BANI / 100).toLocaleString("ro-RO")} lei / lună` : "Niciunul"}</dd>
+                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${u.pro === 1 ? "Pro · " : ""}${((u.pro === 1 ? PRO_BANI : PRICE_BANI) / 100).toLocaleString("ro-RO")} lei / lună` : u.pro === 1 ? "Pro, fără plată" : "Niciunul"}</dd>
                 </div>
                 <div>
                   <dt className="text-[#8C8C85]">Ultimul mesaj</dt>
@@ -158,6 +161,7 @@ async function Content() {
                 </div>
               </dl>
               {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
+              <ProButon email={u.email} pro={u.pro === 1} />
               {u.stripe_customer && (
                 <a
                   href={`https://dashboard.stripe.com/customers/${u.stripe_customer}`}
