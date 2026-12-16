@@ -136,6 +136,13 @@ function cuOra(msgs: BetaMessageParam[]): BetaMessageParam[] {
   return [...msgs.slice(0, -1), { role: "user", content }];
 }
 
+/** Istoricul cu punct de cache (o oră) pe ultimul mesaj, pentru treburile care adaugă la final o notă ce se schimbă. */
+function cuCache(history: FulgerTurn[]): BetaMessageParam[] {
+  return history.map((t, i) =>
+    i === history.length - 1 ? { role: t.role, content: [{ type: "text" as const, text: t.content || "…", cache_control: CACHE }] } : { role: t.role, content: t.content },
+  );
+}
+
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
 function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, pro?: boolean) {
   const blocks = [SYSTEM, pro === undefined ? "" : planText(pro), profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
@@ -326,9 +333,9 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     model: MODEL_MIC,
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
-    cache_control: { type: "ephemeral" },
     system: systemFor(profile, false, memory),
-    messages: [...history, { role: "user", content: note }],
+    // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
+    messages: [...cuCache(history), { role: "user", content: note }],
   });
 
   const d = res.parsed_output;
@@ -413,7 +420,8 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te 
     max_tokens: 6000,
     output_config: { effort: "low", format: betaZodOutputFormat(ChogniOut) },
     system: systemFor(profile, false, memory),
-    messages: [...history, { role: "user", content: note }],
+    // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
+    messages: [...cuCache(history), { role: "user", content: note }],
   });
   const d = res.parsed_output;
   if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "", suna: false, motiv_apel: "" };
