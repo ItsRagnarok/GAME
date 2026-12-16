@@ -25,8 +25,12 @@ import type {
 const MODEL = "claude-sonnet-5";
 /** Fulger Pro (75 lei): chatul merge pe Opus 5.5, care are și modul rapid. */
 const MODEL_PRO = "claude-opus-5-5";
+/** Treburile din spate (îți scrie singur, învață stilul, nucleul memoriei, paza mailului): model mic, de ~20 de ori mai ieftin. */
+const MODEL_MIC = "claude-haiku-5-5";
 /** Pentru admin: ce model rulează unde. */
-export const MODELE = { fulger: MODEL, pro: MODEL_PRO } as const;
+export const MODELE = { fulger: MODEL, pro: MODEL_PRO, fundal: MODEL_MIC } as const;
+/** Cache de o oră: dacă omul revine în aceeași oră, conversația deja trimisă se plătește de ~10-20 de ori mai puțin. */
+const CACHE = { type: "ephemeral" as const, ttl: "1h" as const };
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
@@ -79,12 +83,15 @@ export function explain(err: unknown): string {
   return err instanceof Error && err.message ? `Ceva n-a mers (${err.message.slice(0, 160)}).` : "Ceva n-a mers. Încearcă din nou.";
 }
 
-/** Păstrează doar mesaje valide, ultimele 40, și asigură că prima e de la om. */
+/**
+ * Păstrează doar mesaje valide și asigură că prima e de la om. Ultimele 30–50: începutul se mută
+ * doar din 20 în 20 de mesaje, nu la fiecare mesaj, ca restul conversației să rămână în cache.
+ */
 export function cleanHistory(raw: unknown, withImages = false): FulgerTurn[] {
   if (!Array.isArray(raw)) return [];
   const last = raw.at(-1) as { role?: unknown; images?: unknown } | undefined;
   const images = withImages && last?.role === "user" ? cleanImages(last.images) : [];
-  const turns: FulgerTurn[] = raw
+  const valid: FulgerTurn[] = raw
     .filter(
       (t, i): t is FulgerTurn =>
         !!t &&
@@ -92,8 +99,8 @@ export function cleanHistory(raw: unknown, withImages = false): FulgerTurn[] {
         typeof t.content === "string" &&
         (t.content.trim().length > 0 || (i === raw.length - 1 && images.length > 0)),
     )
-    .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }))
-    .slice(-40);
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }));
+  const turns = valid.slice(valid.length > 50 ? Math.floor((valid.length - 30) / 20) * 20 : 0);
   while (turns.length && turns[0].role !== "user") turns.shift();
   if (images.length && turns.at(-1)?.role === "user") turns[turns.length - 1].images = images;
   return turns;
@@ -119,7 +126,10 @@ function cuOra(msgs: BetaMessageParam[]): BetaMessageParam[] {
   if (!last || last.role !== "user") return msgs;
   const when = new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)` };
-  const content: BetaContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }, nota] : [...last.content, nota];
+  const base: BetaContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...last.content];
+  // Punctul de cache stă înaintea notei cu ora: la mesajul următor tot ce e până aici se citește din cache.
+  base[base.length - 1] = { ...base[base.length - 1], cache_control: CACHE } as BetaContentBlockParam;
+  const content: BetaContentBlockParam[] = [...base, nota];
   return [...msgs.slice(0, -1), { role: "user", content }];
 }
 
@@ -138,7 +148,9 @@ const MAX_TOOL_ROUNDS = 6;
  */
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx): AsyncGenerator<string> {
   const tools = connTools(ctx);
-  const system = systemFor(profile, tools.length > 0, memory, ctx, pro);
+  const sys = systemFor(profile, tools.length > 0, memory, ctx, pro);
+  // Al doilea punct de cache, la finalul instrucțiunilor: rămân în cache chiar când se schimbă conversația.
+  const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === a.length - 1 ? { ...b, cache_control: CACHE } : b));
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
   const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 }];
   const messages: BetaMessageParam[] = cuOra(history.map(toParam));
@@ -153,7 +165,6 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         ...(speed === "fast" ? { speed } : {}),
         // Fulger normal: efort mic (răspunsuri scurte de chat, mult mai ieftin); Pro gândește mai mult.
         output_config: { effort: pro ? "medium" : "low" },
-        cache_control: { type: "ephemeral" },
         system,
         messages,
         tools: allTools,
@@ -283,7 +294,7 @@ Dacă scrii: un mesaj scurt și natural, ca de la un prieten deștept, nu ca o n
 Alege și când să te mai uiți, dacă tot nu răspunde.]`;
 
   const res = await anthropic().beta.messages.parse({
-    model: MODEL,
+    model: MODEL_MIC,
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     cache_control: { type: "ephemeral" },
@@ -321,7 +332,7 @@ Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de țin
   const recent = history.slice(-16);
   while (recent.length && recent[0].role !== "user") recent.shift();
   const res = await anthropic().beta.messages.parse({
-    model: MODEL,
+    model: MODEL_MIC,
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Learned) },
     system: SYSTEM,
@@ -417,7 +428,7 @@ ${felul.length ? felul.map((f, i) => `p${i}: ${f}`).join("\n") : "(nimic încă)
 Conversațiile:
 ${text || "(goale)"}`;
   const res = await anthropic().beta.messages.parse({
-    model: MODEL,
+    model: MODEL_MIC,
     // Răspunsul tăiat la jumătate nu se poate citi și s-ar plăti degeaba: loc destul, gândire puțină.
     max_tokens: 12000,
     output_config: { effort: "low", format: betaZodOutputFormat(NucleuOut) },
@@ -446,7 +457,7 @@ ${list}
 Anunță-l DOAR dacă e chiar important pentru el: cineva care îi scrie personal și așteaptă răspuns, bani (facturi, plăți, rambursări, probleme la cont), termene, întâlniri sau programări, livrări de azi, documente oficiale, coduri de securitate sau alerte de cont pe care nu le-a cerut el. Newslettere, reclame, notificări obișnuite și confirmări banale: nu.
 Dacă anunți, scrie scurt, ca un prieten: de la cine e, despre ce e și ce ar avea de făcut. Nu spune că ai „analizat” sau „scanat” ceva.]`;
   const res = await anthropic().beta.messages.parse({
-    model: MODEL,
+    model: MODEL_MIC,
     max_tokens: 3000,
     output_config: { effort: "low", format: betaZodOutputFormat(MailOut) },
     system: SYSTEM,
