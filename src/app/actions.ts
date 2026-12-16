@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cuScop } from "@/lib/consum";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -160,7 +161,7 @@ async function chat(agentId: string, history: ChatTurn[], source: ChatSource): P
     }
   }
   try {
-    const res = await runAgent(agent, turns, source);
+    const res = await cuScop(source === "public" ? "atelier (public)" : "atelier", "Atelier", () => runAgent(agent, turns, source));
     if (source === "test" && Object.values(res.created).some(Boolean)) refresh();
     return { ok: true, ...res };
   } catch (err) {

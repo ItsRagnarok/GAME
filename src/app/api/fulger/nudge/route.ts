@@ -1,4 +1,5 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { cuScop } from "@/lib/consum";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
@@ -19,7 +20,8 @@ export async function POST(request: Request) {
   const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
     const profile = cleanProfile(body?.profile);
-    const d = await decideNudge(history, minutesAway, unanswered, when, profile, profile.invata ? memoryText(await memories(account)) : "");
+    const mem = profile.invata ? memoryText(await memories(account)) : "";
+    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem));
     if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv)).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {

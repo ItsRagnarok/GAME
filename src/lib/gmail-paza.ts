@@ -1,4 +1,5 @@
 import "server-only";
+import { cuScop } from "./consum";
 import { paidUntilFor } from "./abonament";
 import { emailAllowed } from "./auth";
 import { loadChogni, saveChogni } from "./chogni";
@@ -56,7 +57,7 @@ async function unulImap(account: string, origin: string): Promise<string> {
 
 async function anunta(account: string, noi: { de: string; subiect: string; cand: string; fragment: string }[], origin: string): Promise<string> {
   if (!noi.length) return "nimic";
-  const d = await mailImportant(noi);
+  const d = await cuScop(account, "Paza mail", () => mailImportant(noi));
   if (!d.important) return `${noi.length} fără importanță`;
   await saveOwn(account, d.mesaj, "mail", "main");
   const s = await loadChogni(account);

@@ -24,6 +24,8 @@ import type {
 const MODEL = "claude-sonnet-5-5";
 /** Fulger Pro (75 lei): chatul merge pe Opus 5.5, care are și modul rapid. */
 const MODEL_PRO = "claude-opus-5-5";
+/** Pentru admin: ce model rulează unde. */
+export const MODELE = { fulger: MODEL, pro: MODEL_PRO } as const;
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 

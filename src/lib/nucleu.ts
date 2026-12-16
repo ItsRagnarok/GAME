@@ -1,4 +1,5 @@
 import "server-only";
+import { cuScop } from "./consum";
 
 // Nucleul de memorie: harta a ce știe Fulger despre om, pentru desenul cu particule.
 // Verde = felul lui (stilul învățat, rămâne). Albastru = ce știe din cele două conversații (pleacă odată cu ele).
@@ -92,7 +93,7 @@ async function rebuild(account: string, sig: string, felul: { id: number; text: 
       rows.push(...r.reverse());
     }
     const msgs: NucleuMsg[] = rows.map((r, i) => ({ n: i + 1, conv: r.conv, role: r.role, content: r.content }));
-    const map = await mapMemory(msgs, felul.map((f) => f.text));
+    const map = await cuScop(account, "Nucleu memorie", () => mapMemory(msgs, felul.map((f) => f.text)));
     if (!map) throw new Error("Harta memoriei n-a ieșit.");
     const seen = new Set<string>();
     const cIds: string[] = [];

@@ -1,4 +1,5 @@
 import "server-only";
+import { cuScop } from "./consum";
 import { createHash } from "node:crypto";
 import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
@@ -176,7 +177,7 @@ export async function runChogni(account: string, origin: string, opts: { push: b
   const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
   const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
   const poateSuna = opts.push && s.suna && !!s.sub && oreDeApel() && Date.now() - (s.ultimulApel ?? 0) > 20 * 3600_000;
-  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand, poateSuna }, s.profile, memory);
+  const d = await cuScop(account, "Chogni", () => chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand, poateSuna }, s.profile, memory));
   const conv = s.conv || s.scrieIn;
   if (!d.scrie) return { ...d, motiv: "nimic" as const, conv };
   await saveOwn(account, d.mesaj, "chogni", conv).catch((err) => console.error(err));
@@ -200,6 +201,6 @@ export async function motivDinChat(account: string, conv: Conv): Promise<string 
   const history = await historyOf(account, conv);
   if (!history.length) return null;
   const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
-  const d = await chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, poateSuna: true, proba: true }, s.profile, memory);
+  const d = await cuScop(account, "Chogni (probă)", () => chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, poateSuna: true, proba: true }, s.profile, memory));
   return (d.motiv_apel || d.titlu || d.mesaj.split("\n")[0] || "").trim().slice(0, 160) || null;
 }
