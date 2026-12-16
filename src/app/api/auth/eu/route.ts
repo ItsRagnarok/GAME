@@ -2,11 +2,13 @@ import { giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
 import { accountsOn, isPro } from "@/lib/conturi";
 import { lansareNota, proLabel, stripeOn } from "@/lib/stripe";
+import { DEMO, demoAl } from "@/lib/demo";
 
 /** Cine e conectat (pentru setări): emailul, până când e plătit și, dacă are, accesul cadou. */
 export async function GET(request: Request) {
   const s = await session(request.headers);
   const giftUntil = s?.email && accountsOn() && !isOwnerEmail(s.email) ? await giftFor(s.email.toLowerCase()) : 0;
+  const d = s?.demo && accountsOn() ? await demoAl(request).catch(() => null) : null;
   return Response.json({
     mode: fulgerMode(),
     email: s?.email ?? null,
@@ -17,5 +19,6 @@ export async function GET(request: Request) {
     pro: accountsOn() ? await isPro(s?.email) : false,
     proPret: proLabel(),
     proNota: lansareNota(true),
+    demo: d ? { ...d.stare, max: DEMO } : null,
   });
 }

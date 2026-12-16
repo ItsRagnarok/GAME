@@ -68,6 +68,20 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
     setBusy(false);
   }
 
+  async function demo() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const res = await fetch("/api/cont/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start: true }) });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.next) return location.assign(data.next);
+      setMsg(data?.error ?? "Nu am putut porni demo-ul. Mai încearcă.");
+    } catch {
+      setMsg("Nu m-am putut conecta. Mai încearcă.");
+    }
+    setBusy(false);
+  }
+
   const card = (id: Plan) => {
     const on = plan === id;
     const pro = id === "pro";
@@ -149,6 +163,23 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           {busy ? "Deschid plata…" : plan === "pro" ? `Ia Fulger Pro · ${proPrice}` : `Ia Fulger · ${price}`}
         </button>
         <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări. Plata e prin Stripe; noi nu vedem cardul.</p>
+
+        {!dinApp && email && (
+          <>
+            <div className="flex items-center gap-2.5 text-xs text-[#5E5E58] before:h-px before:flex-1 before:bg-[#2A2A28] after:h-px after:flex-1 after:bg-[#2A2A28]">sau</div>
+            <button
+              onClick={demo}
+              disabled={busy}
+              className="flex min-h-[50px] items-center justify-center gap-2 rounded-full border-[1.5px] border-[#3A3A37] text-[15px] font-semibold text-[#F4F4F1] disabled:opacity-50"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden>
+                <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />
+              </svg>
+              Încearcă gratis
+            </button>
+            <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">3 mesaje și două apeluri, fără card. Vezi tot ce face.</p>
+          </>
+        )}
 
         {dinApp ? (
           <a href="/chat" className="grid min-h-11 place-items-center text-sm text-[#8A8A83] hover:text-[#CFCFC8]">

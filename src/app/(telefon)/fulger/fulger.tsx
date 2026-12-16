@@ -10,6 +10,7 @@ import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniF
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { TeSuna } from "./te-suna";
+import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
 
 type Msg = {
   role: "user" | "assistant";
@@ -349,6 +350,13 @@ export function Fulger() {
   const [pro, setPro] = useState(false);
   /** Prețul Pro de acum și fraza despre lansare (până la 1 februarie). */
   const [proPret, setProPret] = useState({ pret: "75 lei", nota: "" });
+  /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
+  const demoRef = useRef<DemoInfo | null>(null);
+  demoRef.current = demo;
+  const [demoVede, setDemoVede] = useState<"start" | "chogni" | "final" | null>(null);
+  const [demoCall, setDemoCall] = useState<"om" | "chogni" | undefined>(undefined);
+  const demoTeSuna = useRef(false);
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -451,6 +459,7 @@ export function Fulger() {
         setPro(!!d.pro);
         if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "" });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
+        if (d.demo && typeof d.demo.pas === "number") setDemo(d.demo);
       })
       .catch(() => {});
     return () => {
@@ -915,7 +924,10 @@ export function Fulger() {
           body: JSON.stringify({ history, fast: true, profile: profileRef.current, conv: convRef.current }),
           signal: controller.signal,
         });
-        if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
+        if (!res.ok || !res.body) {
+          const t = await res.text();
+          throw new Error(t === "DEMO_GATA" ? "Ai folosit cele 3 mesaje din demo. Hai la pasul 2: sună-l pe Fulger." : t || "Ceva n-a mers.");
+        }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         for (;;) {
@@ -940,6 +952,7 @@ export function Fulger() {
         abort.current = null;
         busy.current = false;
         setStreaming(false);
+        if (demoRef.current) void reloadDemo();
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
@@ -1088,6 +1101,49 @@ export function Fulger() {
     localStorage.setItem(stateKey(c), JSON.stringify({ ...st, messages: [...st.messages, m] }));
     setUnread(c);
   }
+
+  // --- Demo-ul gratuit ---
+  async function reloadDemo() {
+    const d = await fetch("/api/cont/demo", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (d?.demo) setDemo({ mesaje: d.mesaje, apeluri: d.apeluri, pas: d.pas, max: d.max });
+  }
+  function pasDemo(pas: number) {
+    setDemo((x) => (x ? { ...x, pas: Math.max(x.pas, pas) } : x));
+    void fetch("/api/cont/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pas }) }).catch(() => {});
+  }
+  function demoSuna() {
+    pasDemo(2);
+    setDemoCall("om");
+    setCallMotiv(undefined);
+    setCalling(true);
+  }
+  function demoTeSunaAcum() {
+    setDemoVede(null);
+    const ultim = [...stateRef.current.messages].reverse().find((m) => m.role === "user" && m.content.trim())?.content.trim() ?? "";
+    const scurt = ultim.length > 80 ? `${ultim.slice(0, 80).trim()}…` : ultim;
+    const motiv = scurt ? `Mi-ai scris mai devreme: «${scurt}». M-am gândit la asta.` : "M-am trezit singur și m-am gândit la ce am vorbit.";
+    setTimeout(() => {
+      demoTeSuna.current = true;
+      setIncoming({ motiv, conv: convRef.current, at: Date.now() });
+    }, 2500);
+  }
+  function demoGataTot() {
+    demoTeSuna.current = false;
+    pasDemo(4);
+    setDemoVede("final");
+  }
+  // Turul pornește după animația de intrare (fulgerul și meniul), apoi continuă de unde a rămas.
+  const demoPas = demo?.pas ?? -1;
+  useEffect(() => {
+    if (!loaded || demoPas < 0) return;
+    if (demoPas === 0) {
+      const t = setTimeout(() => setDemoVede("start"), 1400);
+      return () => clearTimeout(t);
+    }
+    if (demoPas === 3) setDemoVede((v) => v ?? "chogni");
+  }, [loaded, demoPas]);
 
   function answer(a: Apel) {
     if (a.conv !== convRef.current && convsRef.current.includes(a.conv)) switchConv(a.conv);
@@ -1316,8 +1372,8 @@ export function Fulger() {
             </button>
           )}
           <button
-            onClick={() => setCalling(true)}
-            disabled={streaming}
+            onClick={() => (demo ? demoSuna() : setCalling(true))}
+            disabled={streaming || (!!demo && (demo.pas >= 3 || demo.mesaje < demo.max.mesaje || demo.apeluri >= demo.max.apeluri))}
             aria-label="Sună-l pe Fulger"
             className={`${gift > 0 || !empty ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40`}
           >
@@ -1325,6 +1381,7 @@ export function Fulger() {
           </button>
         </header>
 
+        {demo && loaded && <DemoBar demo={demo} onPlata={() => location.assign("/plata?alege=1")} />}
         <Install />
         {isNative && <AppUpdate minApp={minApp} missing={notify === "update"} latest={latest} />}
         {siteNou !== null && (
@@ -1436,7 +1493,19 @@ export function Fulger() {
           </div>
         )}
 
+        {demo && demo.pas >= 1 && demo.pas <= 2 && demo.mesaje < demo.max.mesaje && !streaming && (
+          <DemoSugestie text={DEMO_SUGESTII[Math.min(demo.mesaje, DEMO_SUGESTII.length - 1)]} onPick={() => void send(DEMO_SUGESTII[Math.min(demo.mesaje, DEMO_SUGESTII.length - 1)])} />
+        )}
+        {demo && demo.pas <= 2 && demo.mesaje >= demo.max.mesaje && demo.apeluri < demo.max.apeluri && !streaming && !calling && <DemoSpreApel onCall={demoSuna} />}
+        {demo && demo.mesaje >= demo.max.mesaje && (demo.pas >= 3 || demo.apeluri >= demo.max.apeluri) && (
+          <div className="relative z-10 border-t border-[#222220] px-3 pt-2.5 pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]">
+            <button onClick={() => location.assign("/plata?alege=1")} className="min-h-12 w-full rounded-full bg-[#C6FF4A] text-[15px] font-bold text-[#0E0E0D]">
+              Demo terminat · Alege abonamentul
+            </button>
+          </div>
+        )}
         <form
+          hidden={!!demo && demo.mesaje >= demo.max.mesaje}
           className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
@@ -1574,16 +1643,25 @@ export function Fulger() {
         {incoming && (
           <TeSuna
             motiv={incoming.motiv}
-            onAnswer={() => answer(incoming)}
+            onAnswer={() => {
+              if (demoTeSuna.current) setDemoCall("chogni");
+              answer(incoming);
+            }}
             onDecline={() => {
               leaveNote(incoming.conv, `Te-am sunat: ${incoming.motiv}`);
               setIncoming(null);
+              if (demoTeSuna.current) demoGataTot();
             }}
             onMissed={() => {
               leaveNote(incoming.conv, `Te-am sunat: ${incoming.motiv}`);
               setIncoming(null);
+              if (demoTeSuna.current) demoGataTot();
             }}
             onLater={() => {
+              if (demoTeSuna.current) {
+                setIncoming(null);
+                return demoGataTot();
+              }
               void fetch("/api/fulger/apel/mai-tarziu", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
@@ -1593,6 +1671,7 @@ export function Fulger() {
               setIncoming(null);
             }}
             onText={() => {
+              if (demoTeSuna.current) demoGataTot();
               if (incoming.conv !== convRef.current && convsRef.current.includes(incoming.conv)) switchConv(incoming.conv);
               leaveNote(incoming.conv, incoming.motiv);
               setIncoming(null);
@@ -1606,9 +1685,19 @@ export function Fulger() {
             history={toHistory(msgs)}
             profile={profile}
             motiv={callMotiv}
+            demo={demoCall}
             onEnd={(r) => {
               setCalling(false);
               setCallMotiv(undefined);
+              // apelul n-a pornit deloc (microfon, rețea): rămâne la pasul 2 și poate încerca iar
+              if (demoCall === "om") {
+                if (r) {
+                  pasDemo(3);
+                  setDemoVede("chogni");
+                }
+              } else if (demoCall === "chogni") demoGataTot();
+              setDemoCall(undefined);
+              if (demo) void reloadDemo();
               if (!r) return;
               const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
               const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;
@@ -1616,6 +1705,18 @@ export function Fulger() {
             }}
           />
         )}
+
+        {demoVede === "start" && (
+          <DemoStart
+            onStart={() => {
+              pasDemo(1);
+              setDemoVede(null);
+              setTimeout(() => field.current?.focus(), 120);
+            }}
+          />
+        )}
+        {demoVede === "chogni" && !calling && !incoming && <DemoChogni onCallMe={demoTeSunaAcum} />}
+        {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
         {menu && (
           <Menu

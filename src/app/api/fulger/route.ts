@@ -10,6 +10,7 @@ import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
 import { asiguraChogni } from "@/lib/chogni";
+import { daMesajDemo, demoAl, iaMesajDemo } from "@/lib/demo";
 
 export const maxDuration = 120;
 
@@ -23,6 +24,12 @@ export async function POST(request: Request) {
   const profile = cleanProfile(body?.profile);
   const account = await accountOf(request.headers);
   const conv = cleanConv(body?.conv);
+  // Demo-ul gratuit: 3 mesaje, numărate aici. Fără poze.
+  const demo = await demoAl(request);
+  if (demo) {
+    if (history.at(-1)!.images?.length) return new Response("În demo nu poți trimite poze. Cu abonament poți.", { status: 402 });
+    if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
+  }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
   const [known, pro, ctx] = await Promise.all([
     profile.invata ? memories(account) : Promise.resolve([]),
@@ -69,6 +76,7 @@ export async function POST(request: Request) {
         console.error(err);
         // Marcaj pe care clientul îl recunoaște ca eroare.
         controller.enqueue(encoder.encode(`\u0000${explain(err)}`));
+        if (demo && !reply) await daMesajDemo(demo.email);
         if (images.length && !reply && account !== "eu") await daInapoiPoze(account, images.length);
       }
       controller.close();
@@ -79,6 +87,7 @@ export async function POST(request: Request) {
     try {
       const total = await saveExchange(account, said(history.at(-1)!), reply, "chat", conv);
       // Chogni e pornit din oficiu: dacă încă nu i s-a programat trezirea, o programăm acum.
+      if (demo) return;
       await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
       if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4))) {
         const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
