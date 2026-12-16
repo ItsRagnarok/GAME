@@ -19,6 +19,7 @@ function pret(model: string, fast: boolean): [number, number, number] {
   const m = model.toLowerCase();
   if (m.includes("opus-5-5")) return fast ? [8, 40, 0.05] : [4, 20, 0.05];
   if (m.includes("sonnet-5-5")) return [2, 10, 0.05];
+  if (m.includes("sonnet-5")) return [2, 10, 0.1];
   if (m.includes("haiku-5-5")) return [0.1, 0.5, 0.1];
   if (m.includes("fable-5-2") || m.includes("mythos-5-2")) return fast ? [16, 80, 0.025] : [8, 40, 0.025];
   if (m.includes("fable") || m.includes("mythos")) return [10, 50, 0.1];

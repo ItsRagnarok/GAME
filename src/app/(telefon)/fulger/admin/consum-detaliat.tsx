@@ -2,6 +2,7 @@ import { isOwnerEmail } from "@/lib/auth";
 import type { Consum } from "@/lib/consum";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
+import { LLM_APEL } from "@/lib/apel";
 
 // Pentru admin: cine, pe ce și cu ce model s-au dus banii de AI (ultimele 30 de zile).
 
@@ -48,6 +49,8 @@ export function ConsumDetaliat({ d }: { d: Consum | null }) {
             ["Chat Fulger", MODELE.fulger],
             ["Chat Fulger Pro", `${MODELE.pro} · rapid când merge`],
             ["Chogni, mesaje singure, învățare, nucleu, mail", MODELE.fulger],
+            ["Apel vocal Fulger (plătit din ElevenLabs)", LLM_APEL.fulger],
+            ["Apel vocal Fulger Pro (plătit din ElevenLabs)", LLM_APEL.pro],
             ["Atelier", MODEL_ATELIER],
           ].map(([k, v]) => (
             <div key={k} className="flex flex-wrap items-baseline justify-between gap-x-3">

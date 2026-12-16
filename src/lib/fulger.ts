@@ -21,7 +21,8 @@ import type {
 // Fulger: un chat care răspunde repede și care, dacă nu mai scrii,
 // decide singur dacă merită să-ți scrie înapoi.
 
-const MODEL = "claude-sonnet-5-5";
+/** Fulger (normal): Sonnet 5. Fără rezervă automată (fallbacks), ca să nu riscăm o cerere respinsă. */
+const MODEL = "claude-sonnet-5";
 /** Fulger Pro (75 lei): chatul merge pe Opus 5.5, care are și modul rapid. */
 const MODEL_PRO = "claude-opus-5-5";
 /** Pentru admin: ce model rulează unde. */
@@ -131,8 +132,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
       {
-        betas: [FALLBACK_BETA],
-        fallbacks: "default",
+        // Doar Pro (Opus 5.5) are rezervă automată dacă modelul refuză.
+        ...(pro ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
         model: pro ? MODEL_PRO : MODEL,
         max_tokens: 16000,
         // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
@@ -268,8 +269,6 @@ Dacă scrii: un mesaj scurt și natural, ca de la un prieten deștept, nu ca o n
 Alege și când să te mai uiți, dacă tot nu răspunde.]`;
 
   const res = await anthropic().beta.messages.parse({
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
     model: MODEL,
     max_tokens: 4000,
     output_config: { effort: "medium", format: betaZodOutputFormat(Decision) },
@@ -308,8 +307,6 @@ Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de țin
   const recent = history.slice(-16);
   while (recent.length && recent[0].role !== "user") recent.shift();
   const res = await anthropic().beta.messages.parse({
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
     model: MODEL,
     max_tokens: 4000,
     output_config: { effort: "medium", format: betaZodOutputFormat(Learned) },
@@ -358,8 +355,6 @@ ${fel}
 
 Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te la ultimele mesaje pe care i le-ai scris singur: dacă ai adus deja vorba de un subiect (de exemplu pizza) și n-a răspuns, NU reveni la el; alege alt subiect sau pune scrie = false. Fiecare mesaj al tău trebuie să fie despre altceva decât precedentul. nu face rezumate, nu începe cu „Bună dimineața” sau cu salutări lungi, nu spune că ești o funcție sau că ai „analizat”. Dacă nu e nimic nou care să merite, pune scrie = false.]`;
   const res = await anthropic().beta.messages.parse({
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
     model: MODEL,
     max_tokens: 6000,
     output_config: { effort: "medium", format: betaZodOutputFormat(ChogniOut) },
@@ -408,8 +403,6 @@ ${felul.length ? felul.map((f, i) => `p${i}: ${f}`).join("\n") : "(nimic încă)
 Conversațiile:
 ${text || "(goale)"}`;
   const res = await anthropic().beta.messages.parse({
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
     model: MODEL,
     max_tokens: 6000,
     output_config: { effort: "medium", format: betaZodOutputFormat(NucleuOut) },
@@ -438,8 +431,6 @@ ${list}
 Anunță-l DOAR dacă e chiar important pentru el: cineva care îi scrie personal și așteaptă răspuns, bani (facturi, plăți, rambursări, probleme la cont), termene, întâlniri sau programări, livrări de azi, documente oficiale, coduri de securitate sau alerte de cont pe care nu le-a cerut el. Newslettere, reclame, notificări obișnuite și confirmări banale: nu.
 Dacă anunți, scrie scurt, ca un prieten: de la cine e, despre ce e și ce ar avea de făcut. Nu spune că ai „analizat” sau „scanat” ceva.]`;
   const res = await anthropic().beta.messages.parse({
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
     model: MODEL,
     max_tokens: 3000,
     output_config: { effort: "low", format: betaZodOutputFormat(MailOut) },

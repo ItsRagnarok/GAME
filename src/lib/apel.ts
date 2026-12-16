@@ -39,13 +39,16 @@ async function el<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Modelul care vorbește în apel: Fulger pe Sonnet 5, Fulger Pro pe Opus 5.5 (ales la fiecare apel). */
+export const LLM_APEL = { fulger: "claude-sonnet-5", pro: "claude-opus-5-5" } as const;
+
 /** Setările agentului. Promptul real vine la fiecare apel (override), aici e doar o bază. */
 const AGENT_CONFIG = {
   conversation_config: {
     agent: {
       first_message: "Salut. Te aud, zi.",
       language: "ro",
-      prompt: { prompt: `Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.\n\n${IDENTITY}`, llm: "claude-sonnet-5-5", reasoning_effort: "low" },
+      prompt: { prompt: `Ești Fulger. Vorbești în română, scurt și firesc, ca un prieten la telefon.\n\n${IDENTITY}`, llm: LLM_APEL.fulger, reasoning_effort: "low" },
     },
     tts: { model_id: "eleven_v4_turbo" },
   },
@@ -54,7 +57,7 @@ const AGENT_CONFIG = {
     auth: { enable_auth: true },
     overrides: {
       conversation_config_override: {
-        agent: { first_message: true, language: true, prompt: { prompt: true } },
+        agent: { first_message: true, language: true, prompt: { prompt: true, llm: true } },
       },
     },
   },
