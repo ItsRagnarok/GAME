@@ -81,6 +81,6 @@ După test are ${REPLICI_DEMO} replici libere. Răspunzi firesc, scurt, ca de ob
   const firstMessage =
     fel === "om"
       ? `Salut, sunt Fulger. Ăsta e apelul demo. Hai întâi un test scurt: spune cu voce tare «${cuv[0]}».`
-      : `Salut, eu sunt, Fulger. Te sun ca să vezi cum lucrează Chogni. ${motiv ? `${motiv.slice(0, 180)} ` : ""}Întâi un test scurt: zi «${cuv[0]}» dacă mă auzi.`;
+      : `Salut, eu sunt, Fulger. Te sun ca să vezi cum lucrează Cogni. ${motiv ? `${motiv.slice(0, 180)} ` : ""}Întâi un test scurt: zi «${cuv[0]}» dacă mă auzi.`;
   return { prompt, firstMessage };
 }
