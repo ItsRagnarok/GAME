@@ -9,6 +9,7 @@ import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
+import { asiguraChogni } from "@/lib/chogni";
 
 export const maxDuration = 120;
 
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
   after(async () => {
     try {
       const total = await saveExchange(account, said(history.at(-1)!), reply, "chat", conv);
+      // Chogni e pornit din oficiu: dacă încă nu i s-a programat trezirea, o programăm acum.
+      await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
       if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4))) {
         const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
         await updateMemories(account, learned.add, learned.remove);

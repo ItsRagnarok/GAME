@@ -33,9 +33,18 @@ export type ChogniSetari = {
   suna: boolean;
 };
 
-type Stored = ChogniSetari & { sub?: PushSub | null; profile?: Profile; ultimulApel?: number };
+type Stored = ChogniSetari & {
+  sub?: PushSub | null;
+  profile?: Profile;
+  ultimulApel?: number;
+  /** Trezirea e programată în QStash (Chogni e pornit din oficiu, programarea se face la prima vizită). */
+  programat?: boolean;
+  /** Ultimul mesaj din conversație la ultima trezire: dacă nu s-a schimbat nimic, nu mai gândește degeaba. */
+  ultimaSig?: string;
+  ultimaRulare?: number;
+};
 
-export const CHOGNI_DEFAULT: ChogniSetari = { on: false, mod: "interval", ora: "08:30", ore: 1, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
+export const CHOGNI_DEFAULT: ChogniSetari = { on: true, mod: "interval", ora: "08:30", ore: 1, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
 export const TACERE = [0, 120, 600, 3600] as const;
 
@@ -44,7 +53,8 @@ const ORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export function cleanSetari(raw: unknown): ChogniSetari {
   const r = (raw ?? {}) as Partial<ChogniSetari>;
   return {
-    on: r.on === true,
+    // Pornit din oficiu, pentru toți; omul îl poate opri.
+    on: r.on !== false,
     mod: r.mod === "ora" ? "ora" : "interval",
     ora: typeof r.ora === "string" && ORA.test(r.ora) ? r.ora : CHOGNI_DEFAULT.ora,
     ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : CHOGNI_DEFAULT.ore,
@@ -67,6 +77,9 @@ export async function loadChogni(account: string): Promise<Stored> {
       sub: isPushSub(v.sub) ? v.sub : null,
       profile: v.profile ? cleanProfile(v.profile) : undefined,
       ultimulApel: Number(v.ultimulApel) || 0,
+      programat: v.programat === true,
+      ultimaSig: typeof v.ultimaSig === "string" ? v.ultimaSig : undefined,
+      ultimaRulare: Number(v.ultimaRulare) || 0,
     };
   } catch {
     return { ...CHOGNI_DEFAULT };
@@ -117,6 +130,23 @@ export async function scheduleChogni(account: string, s: ChogniSetari, destinati
     body: JSON.stringify({ account }),
   });
   if (!r.ok) throw new Error(`QStash ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
+/** Chogni e pornit din oficiu: la prima vizită a omului îi programăm trezirea (o singură dată). */
+export async function asiguraChogni(account: string, origin: string) {
+  const s = await loadChogni(account);
+  if (!s.on || s.programat) return;
+  await scheduleChogni(account, s, `${origin}/api/fulger/chogni/trezire`);
+  await saveChogni(account, { ...s, programat: true });
+}
+
+/** Semnătura conversației: ultimul mesaj salvat. */
+async function semnatura(account: string, conv: "" | Conv): Promise<string> {
+  const [r] = await q<{ m: number | null; n: number }>(
+    `SELECT MAX(id) AS m, COUNT(*) AS n FROM messages WHERE account = ?${conv ? " AND conv = ?" : ""}`,
+    conv ? [account, conv] : [account],
+  ).catch(() => []);
+  return `${r?.m ?? 0}:${r?.n ?? 0}`;
 }
 
 /**
@@ -173,6 +203,21 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
+  // Trezirea programată: dacă nu s-a scris nimic de la ultima trezire (nici omul, nici Fulger), nu mai gândește
+  // degeaba (ar costa și ar ieși la fel). O dată pe zi tot se uită, ca să poată reveni cu ceva.
+  if (opts.push && !opts.force) {
+    const sig = await semnatura(account, s.conv);
+    if (s.ultimaSig === sig && Date.now() - (s.ultimaRulare ?? 0) < 20 * 3600_000) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
+  }
+  const d0 = await gandeste(account, origin, s, opts);
+  if (opts.push && !opts.force) {
+    const cur = await loadChogni(account);
+    await saveChogni(account, { ...cur, ultimaSig: await semnatura(account, s.conv), ultimaRulare: Date.now() }).catch(() => {});
+  }
+  return d0;
+}
+
+async function gandeste(account: string, origin: string, s: Stored, opts: { push: boolean; force?: Partial<ChogniSetari> }) {
   const history = (await stareBuget(account)).peste ? [] : await historyOf(account, s.conv);
   if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
