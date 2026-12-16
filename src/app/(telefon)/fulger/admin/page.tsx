@@ -15,6 +15,9 @@ import { PRET, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
+import { MasurarePanou } from "./masurare-panou";
+import { rezumat } from "@/lib/masurare";
+import { BUGET_USD, cheltuitLuna } from "@/lib/buget";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
@@ -71,6 +74,7 @@ async function Content() {
   const email = await sessionEmail(await headers());
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
+  const [masura, luna] = await Promise.all([rezumat().catch(() => null), cheltuitLuna()]);
   const [users, activity, invata, credit, voce, consum] = await Promise.all([
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
@@ -152,6 +156,7 @@ async function Content() {
           ))}
         </section>
 
+        <MasurarePanou r={masura} />
         <BaniAI credit={credit} voce={voce} />
         <ConsumDetaliat d={consum} />
 
@@ -202,6 +207,7 @@ async function Content() {
                 </div>
               </dl>
               <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
+              <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger} />
               {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
               {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
               <ProButon email={u.email} pro={u.pro === 1} />
@@ -365,5 +371,23 @@ function BaniAI({ credit, voce }: { credit: StareCredit | null; voce: Voce }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** Bugetul lunar de AI al contului: cât a consumat luna asta din cât are voie. */
+function Buget({ luna, buget }: { luna: number | null; buget: number }) {
+  if (luna === null) return <p className="mt-2 text-[12px] text-[#8C8C85]">Buget lunar: fără limită (admin)</p>;
+  const f = Math.min(1, luna / buget);
+  const culoare = f >= 1 ? "#FF6B6B" : f >= 0.8 ? "#FFB547" : "#C6FF4A";
+  return (
+    <div className="mt-2">
+      <p className="text-[12px] text-[#8C8C85]">
+        Buget lunar AI: <span className="font-mono text-[#C9C9C2]">${luna.toFixed(2)}</span> din ${buget}
+        {f >= 1 ? " · limită atinsă" : ""}
+      </p>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#2A2A28]">
+        <div className="h-full rounded-full" style={{ width: `${f * 100}%`, background: culoare }} />
+      </div>
+    </div>
   );
 }

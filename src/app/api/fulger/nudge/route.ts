@@ -1,4 +1,5 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { stareBuget } from "@/lib/buget";
 import { cuScop } from "@/lib/consum";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -19,9 +20,11 @@ export async function POST(request: Request) {
   const at = Number(body?.at);
   const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
+    // Peste bugetul lunii: nu mai scrie singur (ar consuma mai departe).
+    if ((await stareBuget(account)).peste) return Response.json({ scrie: false, mesaj: "", motiv: "Bugetul lunii e consumat.", revino_peste_minute: 720 });
     const profile = cleanProfile(body?.profile);
     const mem = profile.invata ? memoryText(await memories(account)) : "";
-    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem));
+    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
     if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv)).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {

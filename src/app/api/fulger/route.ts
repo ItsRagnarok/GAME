@@ -8,6 +8,7 @@ import { cleanProfile } from "@/lib/fulger-profil";
 import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
+import { mesajBuget, stareBuget } from "@/lib/buget";
 
 export const maxDuration = 120;
 
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
   ]);
+  // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
+  const buget = await stareBuget(account, pro);
+  if (buget.peste) return new Response(mesajBuget(buget), { status: 429 });
   // Pozele: Fulger 5 pe zi, Fulger Pro 30 pe zi (proprietarul fără limită).
   const images = history.at(-1)!.images ?? [];
   if (images.length && account !== "eu" && !(await iaPoze(account, images.length, pro).catch(() => false))) {
@@ -51,6 +55,14 @@ export async function POST(request: Request) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
+        }, {
+          conv,
+          poze: images.length,
+          mesaje_in_conversatie: Array.isArray(body?.history) ? body.history.length : 0,
+          mesaje_trimise_modelului: history.length,
+          invata: !!profile.invata,
+          stil_invatat: known.length,
+          conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => !!v && typeof v !== "string").map(([k]) => k),
         });
       } catch (err) {
         console.error(err);
@@ -66,7 +78,7 @@ export async function POST(request: Request) {
     try {
       const total = await saveExchange(account, said(history.at(-1)!), reply, "chat", conv);
       if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4))) {
-        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known));
+        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
         await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
       }

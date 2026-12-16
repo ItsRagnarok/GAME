@@ -179,6 +179,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   let speed: "fast" | "standard" = fast && pro ? "fast" : "standard";
   let sent = false;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
+    const t0 = Date.now();
+    let ttft = 0;
     const stream = run(speed);
     let sentNow = false;
     let final: BetaMessage;
@@ -191,11 +193,21 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
           if (sent && ((!sentNow && round > 0) || afterSearch)) yield "\n\n";
           afterSearch = false;
           sent = sentNow = true;
+          if (!ttft) ttft = Date.now() - t0;
           yield event.delta.text;
         }
       }
       final = await stream.finalMessage();
-      await noteazaCost(final.model, final.usage);
+      const unelte = final.content.filter((b) => b.type === "tool_use" || b.type === "server_tool_use").map((b) => (b as { name: string }).name);
+      await noteazaCost(final.model, final.usage, {
+        ms: Date.now() - t0,
+        stop: final.stop_reason,
+        runda: round,
+        primul_cuvant_ms: ttft || null,
+        mesaje_trimise: messages.length,
+        ...(unelte.length ? { unelte } : {}),
+        ...(speed !== "standard" || fast ? { viteza: speed } : {}),
+      });
     } catch (err) {
       const fastRejected =
         speed === "fast" && !sentNow && (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.BadRequestError);

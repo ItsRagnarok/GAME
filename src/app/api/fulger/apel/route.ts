@@ -6,6 +6,7 @@ import { originOf } from "@/lib/push";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
+import { noteazaEveniment } from "@/lib/consum";
 
 export const maxDuration = 30;
 
@@ -22,6 +23,10 @@ export async function POST(request: Request) {
       toolCtx(account, "main", originOf(request)),
       sessionEmail(request.headers).then(isPro),
     ]);
+    await noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
+      pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
+      mesaje_istoric: history.length,
+    });
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,
