@@ -37,7 +37,7 @@ async function send(to: string, subject: string, html: string, text: string) {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const BOLT = (size: number) =>
-  `<img src="https://fulger.electrofield.ro/fulger-192.png" width="${size}" height="${size}" alt="" style="display:block;border-radius:8px">`;
+  `<img src="https://www.fulger.app/fulger-192.png" width="${size}" height="${size}" alt="" style="display:block;border-radius:8px">`;
 
 /** Cadrul comun: card închis, verde lime, ca aplicația. */
 function frame(inner: string, email: string) {
@@ -48,7 +48,7 @@ function frame(inner: string, email: string) {
 <tr><td style="padding:28px 24px;font-family:Geist,Arial,Helvetica,sans-serif;color:#F2F2EE;font-size:15px;line-height:1.5">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:22px"><tr><td>${BOLT(28)}</td><td style="padding-left:10px;font-weight:700;font-size:18px;color:#F2F2EE">Fulger</td></tr></table>
 ${inner}
-<p style="margin:18px 0 0;font-size:12px;line-height:1.45;color:#77776f">Ai primit emailul pentru că ți-ai făcut cont pe fulger.electrofield.ro cu ${esc(email)}.</p>
+<p style="margin:18px 0 0;font-size:12px;line-height:1.45;color:#77776f">Ai primit emailul pentru că ți-ai făcut cont pe fulger.app cu ${esc(email)}.</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 

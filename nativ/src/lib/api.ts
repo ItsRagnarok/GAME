@@ -4,7 +4,7 @@ import { fetch as streamFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import type { Profile } from "./profil";
 
-export const API: string = (Constants.expoConfig?.extra?.api as string) ?? "https://fulger.electrofield.ro";
+export const API: string = (Constants.expoConfig?.extra?.api as string) ?? "https://www.fulger.app";
 const CODE_KEY = "fulger-cod";
 
 export type Turn = { role: "user" | "assistant"; content: string };

@@ -1,6 +1,6 @@
 {
   "name": "atelier",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "fulgerModel": "0.2.8",
   "private": true,
   "scripts": {

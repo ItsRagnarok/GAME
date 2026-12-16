@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FULGER_URL: https://fulger.electrofield.ro
+  FULGER_URL: https://www.fulger.app
   # Numărul aplicației (cel din GitHub Actions, ex. #9), afișat în Setări.
   FULGER_BUILD: ${{ github.run_number }}
 
@@ -71,7 +71,7 @@ jobs:
           NOTES="Fulger pentru iPhone · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD) · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
 
           Descarcă Fulger.ipa de mai jos și instalează-l cu Sideloadly (Windows/Mac) folosind Apple ID-ul tău.
-          Aplicația deschide fulger.electrofield.ro, deci noutățile apar singure, fără reinstalare."
+          Aplicația deschide fulger.app, deci noutățile apar singure, fără reinstalare."
           gh release view ios-latest >/dev/null 2>&1 \
             || gh release create ios-latest --title "Fulger iOS (ultima versiune)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           gh release edit ios-latest --title "Fulger iPhone · Aplicația v$FULGER_VER · Model Fulger v$FULGER_MODEL (#$FULGER_BUILD)" --notes "$NOTES"

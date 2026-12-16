@@ -89,7 +89,7 @@ html:has(.fg-app) body {
   -webkit-touch-callout: default;
 }
 
-/* Pagina de prezentare (pe fulger.electrofield.ro, la „/”) */
+/* Pagina de prezentare (pe fulger.app, la „/”) */
 @keyframes fgl-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes fgl-strike { 0%, 86%, 100% { opacity: 1; filter: none; } 88% { opacity: .35; } 90% { opacity: 1; filter: drop-shadow(0 0 18px #c6ff4a); } 93% { opacity: .6; } 95% { opacity: 1; filter: drop-shadow(0 0 28px #c6ff4a); } }
 @keyframes fgl-flash { 0%, 86%, 100% { opacity: 0; } 90% { opacity: .14; } 95% { opacity: .07; } }

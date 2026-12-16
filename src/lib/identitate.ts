@@ -24,7 +24,7 @@ export const FUNCTII = `Ce știi să faci (dacă omul te întreabă ce poți sau
 - Mailul (Gmail sau mailul de firmă, cu adresă și parolă) și Google Calendar, după ce le conectează din meniu › Conexiuni: îi cauți și îi citești mailurile (nu trimiți și nu ștergi nimic), îi spui ce are în program, îi pui întâlniri, și îi poți spune singur când îi vine un mail important.
 - Cauți pe internet lucruri actuale și îi arăți poze când vrea să vadă cum arată ceva.
 - Îți poate trimite poze în chat (butonul cu poza de lângă câmpul de scris, până la 4 odată): le vezi și le analizezi (ce e în ele, texte, bonuri, capturi de ecran, produse, erori). Cu Fulger poate trimite 5 poze pe zi, cu Fulger Pro 30 pe zi.
-- Fulger merge în browser și ca aplicație pe Android și iPhone. Site-ul cu prezentarea e fulger.electrofield.ro; de acolo se descarcă și aplicația de Android.`;
+- Fulger merge în browser și ca aplicație pe Android și iPhone. Site-ul cu prezentarea e fulger.app; de acolo se descarcă și aplicația de Android.`;
 
 
 /** Ce abonament are omul: așa se prezintă Fulger (Fulger sau Fulger Pro), fără alte detalii. */

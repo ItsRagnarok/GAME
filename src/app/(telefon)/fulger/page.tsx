@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fulger } from "./fulger";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://fulger.electrofield.ro"),
+  metadataBase: new URL("https://www.fulger.app"),
   title: "Fulger",
   description: "Chat rapid.",
   applicationName: "Fulger",

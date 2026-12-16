@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /chat
+
+Sitemap: https://www.fulger.app/sitemap.xml

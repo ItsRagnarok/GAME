@@ -54,7 +54,7 @@ const config: ExpoConfig = {
     "@config-plugins/react-native-webrtc",
   ],
   experiments: { typedRoutes: false },
-  extra: { build, api: process.env.FULGER_URL || "https://fulger.electrofield.ro" },
+  extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app" },
 };
 
 export default config;
