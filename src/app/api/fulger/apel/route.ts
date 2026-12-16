@@ -7,6 +7,7 @@ import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
 import { noteazaEveniment } from "@/lib/consum";
+import { APELURI_PE_ZI, apeluriAzi, mesajBuget, stareBuget } from "@/lib/buget";
 
 export const maxDuration = 30;
 
@@ -23,6 +24,13 @@ export async function POST(request: Request) {
       toolCtx(account, "main", originOf(request)),
       sessionEmail(request.headers).then(isPro),
     ]);
+    // Fulger: 5 apeluri pe zi; Pro și proprietarul fără limită. Peste bugetul lunii, nici apeluri.
+    if (account !== "eu") {
+      const b = await stareBuget(account, pro);
+      if (b.peste) return Response.json({ error: mesajBuget(b) }, { status: 429 });
+      if (!pro && (await apeluriAzi(account)) >= APELURI_PE_ZI.fulger)
+        return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna oricând; altfel, de mâine poți iar.` }, { status: 429 });
+    }
     await noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
       pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
       mesaje_istoric: history.length,

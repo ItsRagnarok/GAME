@@ -8,6 +8,14 @@ import { inceput } from "./consum";
 // Proprietarul („eu”) n-are limită.
 
 export const BUGET_USD = { fulger: 3, pro: 10 } as const;
+/** Apeluri vocale pe zi (Pro: fără limită; proprietarul: fără limită). */
+export const APELURI_PE_ZI = { fulger: 5 } as const;
+
+/** Câte apeluri vocale a pornit azi contul. */
+export async function apeluriAzi(account: string): Promise<number> {
+  const [r] = await q<{ n: number }>("SELECT COUNT(*) AS n FROM consum_ai WHERE cine = ? AND ce LIKE 'Apel vocal%' AND ts >= ?", [account, inceput(false)]).catch(() => [{ n: 0 }]);
+  return Number(r?.n ?? 0);
+}
 
 export type Buget = { cheltuit: number; buget: number; peste: boolean; revine: number; pro: boolean };
 
