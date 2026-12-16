@@ -2016,11 +2016,15 @@ function Burst({ seed }: { seed: number }) {
 /** Chatul gol: trăsnetul lovește și apare fulgerul. */
 function Welcome() {
   const mark = useRef<HTMLDivElement>(null);
+  const zona = useRef<HTMLElement>(null);
   return (
     <>
-      <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-8 py-6 text-center">
+      <main
+        ref={zona}
+        className="relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center gap-6 overflow-hidden px-8 py-6 text-center select-none [-webkit-touch-callout:none]"
+      >
         <div ref={mark} className="size-28" />
-        <Trasnet anchor={mark} />
+        <Trasnet anchor={mark} zona={zona} />
         <div className="flex flex-col gap-2">
           <h1 className="fg-up text-3xl font-bold tracking-tight" style={{ animationDelay: ".7s" }}>
             Fulger

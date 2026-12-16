@@ -159,9 +159,44 @@ export function sunetTrasnet() {
   });
 }
 
-/** La fiecare scânteie din jurul fulgerului; `k` de la 0 (mică) la 1 (mare). */
-export function sunetScanteie(k: number) {
-  cuSunet((c) => pocnituri(c, c.currentTime + 0.01, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000));
+/** La fiecare scânteie din jurul fulgerului; `k` de la 0 (mică) la 1 (mare); `peste` = peste câte secunde. */
+export function sunetScanteie(k: number, peste = 0) {
+  cuSunet((c) => pocnituri(c, c.currentTime + 0.01 + peste, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000));
+}
+
+// Atingerile pe fulger, în chatul gol
+/** Arcul spre deget: pârâit mai lung cu cât e mai departe (`k` 0–1). */
+export function sunetSpreDeget(k: number) {
+  cuSunet((c) => pocnituri(c, c.currentTime + 0.01, 3 + Math.round(9 * k), 0.06 + 0.16 * k, 0.4 * VOL_FULGER, 2500, 9000));
+}
+
+/** Încărcarea (1, 2, 3): un ton care urcă la fiecare atingere, cu pocnituri. */
+export function sunetIncarca(nivel: number) {
+  cuSunet((c) => {
+    const t = c.currentTime + 0.01, f = 160 * Math.pow(1.5, nivel - 1);
+    ton(c, f, t, 0.4, 0.12 * VOL_FULGER, "triangle", f * 1.6);
+    ton(c, f * 2, t, 0.3, 0.05 * VOL_FULGER, "sine", f * 3.2);
+    pocnituri(c, t, 4 + nivel * 4, 0.15, 0.3 * VOL_FULGER, 3000, 9000);
+  });
+}
+
+/** Bubuitul de sub trăsnetul care deblochează fulgerul. */
+export function sunetBubuit() {
+  cuSunet((c) => {
+    const t = c.currentTime + 0.01;
+    ton(c, 70, t, 0.7, 0.8 * VOL_FULGER, "sine", 30);
+    pocnet(c, t, 0.5, "lowpass", 260, 0.7, 0.6 * VOL_FULGER, 0.01);
+  });
+}
+
+/** Supraîncărcarea: pârâit des și puternic, cu un bubuit mic dedesubt. */
+export function sunetSupra() {
+  cuSunet((c) => {
+    const t = c.currentTime + 0.01;
+    pocnituri(c, t, 60, 0.5, 0.6 * VOL_FULGER, 1500, 9000);
+    pocnet(c, t, 0.35, "highpass", 3000, 0.5, 0.3 * VOL_FULGER, 0.005);
+    ton(c, 80, t, 0.45, 0.6 * VOL_FULGER, "sine", 34);
+  });
 }
 
 /** „Pocnet scurt”: trăsnet sec cu o lovitură joasă (la conversație nouă). */
