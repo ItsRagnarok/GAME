@@ -2,7 +2,7 @@
 // - Atelier (administrarea): parola din APP_PASSWORD, prin HTTP Basic (orice nume de utilizator).
 // - Fulger:
 //   • codul de acces (APP_PASSWORD) merge doar cât nu sunt conturi; de când e baza de date legată,
-//     toată lumea intră cu email și parolă (proprietarul: admin@electrofield.ro, fără plată);
+//     toată lumea intră cu email și parolă (proprietarul: admin@fulger.app, fără plată);
 //   • oricine își poate face cont (email + parolă). Contul se deschide doar după plată (Stripe):
 //     sesiunea ține minte până când e plătit; după aceea verificăm din nou la Stripe.
 //   • intrarea cu Google rămâne, dacă e configurată (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
@@ -115,7 +115,7 @@ export async function sessionEmail(headers: Headers): Promise<string | null> {
 }
 
 /** Conturile proprietarului: intră fără plată și au aceeași memorie ca intrarea cu codul („eu”). */
-const OWNER_EMAILS = ["admin@electrofield.ro"];
+const OWNER_EMAILS = ["admin@fulger.app", "admin@electrofield.ro"];
 export const isOwnerEmail = (email: string) => OWNER_EMAILS.includes(email.toLowerCase());
 
 /** ALLOWED_EMAILS: emailuri sau domenii (@firma.ro), separate prin virgulă. Ele intră fără plată. */

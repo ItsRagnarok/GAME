@@ -183,7 +183,7 @@ export function oreDeApel(now = new Date()) {
 
 /** E chiar acum în aplicație (semn de viață în ultimele 2 minute)? Atunci îi scrie, nu-l sună. */
 async function eInAplicatie(account: string) {
-  const email = account === "eu" ? "admin@electrofield.ro" : account;
+  const email = account === "eu" ? "admin@fulger.app" : account;
   const [u] = await q<{ last_seen: number }>("SELECT last_seen FROM users WHERE email = ?", [email]).catch(() => []);
   return !!u && Date.now() - Number(u.last_seen || 0) < 120_000;
 }
