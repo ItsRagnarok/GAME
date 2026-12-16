@@ -78,3 +78,55 @@ export function sunet(s: Sunet) {
       break;
   }
 }
+
+// Fulgerul (varianta „Scântei fine”): un pârâit de scântei când lovește și câteva pocnituri mici la fiecare scânteie.
+let alb: AudioBuffer | null = null;
+function zgomot(c: AudioContext): AudioBuffer {
+  if (alb && alb.sampleRate === c.sampleRate) return alb;
+  const n = c.sampleRate * 2;
+  alb = c.createBuffer(1, n, c.sampleRate);
+  const d = alb.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return alb;
+}
+
+/** O pocnitură: zgomot foarte scurt, filtrat. */
+function pocnet(c: AudioContext, t: number, dur: number, tip: BiquadFilterType, f: number, q: number, vol: number, intrare = 0.003) {
+  const src = c.createBufferSource();
+  src.buffer = zgomot(c);
+  const fl = c.createBiquadFilter();
+  fl.type = tip;
+  fl.frequency.value = f;
+  fl.Q.value = q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + intrare);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl).connect(g).connect(c.destination);
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + dur + 0.05);
+}
+
+function pocnituri(c: AudioContext, t: number, n: number, interval: number, vol: number, jos: number, sus: number) {
+  for (let i = 0; i < n; i++) {
+    pocnet(c, t + Math.random() * interval, 0.006 + Math.random() * 0.018, "bandpass", jos + Math.random() * (sus - jos), 2, vol * (0.4 + Math.random() * 0.6));
+  }
+}
+
+const VOL_FULGER = 0.3;
+
+/** Când lovește fulgerul. */
+export function sunetTrasnet() {
+  const c = audio();
+  if (!c || c.state !== "running") return;
+  const t = c.currentTime + 0.01;
+  pocnituri(c, t, 26, 0.34, 0.5 * VOL_FULGER, 2000, 8000);
+  pocnet(c, t, 0.22, "highpass", 4000, 0.5, 0.18 * VOL_FULGER, 0.01);
+}
+
+/** La fiecare scânteie din jurul fulgerului; `k` de la 0 (mică) la 1 (mare). */
+export function sunetScanteie(k: number) {
+  const c = audio();
+  if (!c || c.state !== "running") return;
+  pocnituri(c, c.currentTime + 0.01, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000);
+}
