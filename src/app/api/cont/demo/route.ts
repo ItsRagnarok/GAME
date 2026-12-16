@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const stare = await pornesteDemo(email);
     if (!stare) return Response.json({ error: "Nu găsesc contul." }, { status: 404 });
     const cookie = await sessionCookie({ ...s, demo: true }, isSecure(request));
-    return Response.json({ ok: true, next: "/chat" }, { headers: { "set-cookie": cookie } });
+    return Response.json({ ok: true, next: "/chat?demo=1" }, { headers: { "set-cookie": cookie } });
   }
 
   const d = await demoAl(request);
