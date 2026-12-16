@@ -1,4 +1,5 @@
 import { decideNudge } from "@/lib/fulger";
+import { cuScop } from "@/lib/consum";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);
   const memory = profile?.invata === false ? "" : memoryText(await memories(plan.account ?? "eu"));
-  const d = await decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), profile, memory);
+  const d = await cuScop(plan.account ?? "eu", "Îți scrie singur", () => decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), profile, memory));
   const origin = originOf(request);
 
   let next: WakePlan = { ...plan, wakes: (plan.wakes ?? 0) + 1 };

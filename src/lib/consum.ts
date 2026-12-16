@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { q } from "./d1";
 
 // Cât costă AI-ul lui Fulger: fiecare răspuns își notează costul (în dolari) în consum_ai,
@@ -38,9 +39,18 @@ export function costUsd(model: string, u: Usage | null | undefined): number {
   return tok / 1_000_000 + (u.server_tool_use?.web_search_requests ?? 0) * 0.01;
 }
 
+/** Cine cere și pentru ce: pus o dată în jurul apelului, citit când se notează costul. */
+const scop = new AsyncLocalStorage<{ cine: string; ce: string }>();
+export const cuScop = <T>(cine: string, ce: string, fn: () => Promise<T>): Promise<T> => scop.run({ cine, ce }, fn);
+
 export async function noteazaCost(model: string, u: Usage | null | undefined) {
   const usd = costUsd(model, u);
-  if (usd > 0) await q("INSERT INTO consum_ai (ts, usd) VALUES (?, ?)", [Date.now(), usd]).catch((e) => console.error("Consum AI:", e));
+  if (!(usd > 0) || !u) return;
+  const s = scop.getStore();
+  const tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0,
+  ]).catch((e) => console.error("Consum AI:", e));
 }
 
 const pune = (k: string, v: string) => q("INSERT INTO setari (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [k, v]);
@@ -125,4 +135,30 @@ export async function stareVoce(): Promise<Voce> {
   } catch {
     return { eroare: "Nu am putut întreba acum." };
   }
+}
+
+export type Grup = { cheie: string; usd: number; azi: number; n: number; tin: number; tout: number };
+export type Apel = { ts: number; cine: string; ce: string; model: string; tin: number; tout: number; usd: number };
+export type Consum = { perCine: Grup[]; perCe: Grup[]; perModel: Grup[]; perCineCe: (Grup & { ce: string })[]; ultimele: Apel[] };
+
+/** Pe ce s-au dus banii în ultimele 30 de zile: pe oameni, pe funcții, pe modele, plus ultimele apeluri. */
+export async function stareConsum(): Promise<Consum> {
+  const de = Date.now() - 30 * 86_400_000;
+  const azi = inceput(false);
+  const grup = (col: string, extra = "") =>
+    q<Grup & { ce?: string }>(
+      `SELECT COALESCE(${col}, 'necunoscut') AS cheie${extra ? `, COALESCE(${extra}, 'Altceva') AS ce` : ""}, SUM(usd) AS usd, SUM(CASE WHEN ts >= ? THEN usd ELSE 0 END) AS azi,
+        COUNT(*) AS n, COALESCE(SUM(tin), 0) AS tin, COALESCE(SUM(tout), 0) AS tout
+       FROM consum_ai WHERE ts >= ? GROUP BY 1${extra ? ", 2" : ""} ORDER BY usd DESC LIMIT 60`,
+      [azi, de],
+      6000,
+    );
+  const [perCine, perCe, perModel, perCineCe, ultimele] = await Promise.all([
+    grup("cine"),
+    grup("ce"),
+    grup("model"),
+    grup("cine", "ce") as Promise<(Grup & { ce: string })[]>,
+    q<Apel>("SELECT ts, COALESCE(cine, 'necunoscut') AS cine, COALESCE(ce, 'Altceva') AS ce, COALESCE(model, '?') AS model, COALESCE(tin, 0) AS tin, COALESCE(tout, 0) AS tout, usd FROM consum_ai ORDER BY ts DESC LIMIT 25", [], 6000),
+  ]);
+  return { perCine, perCe, perModel, perCineCe, ultimele };
 }
