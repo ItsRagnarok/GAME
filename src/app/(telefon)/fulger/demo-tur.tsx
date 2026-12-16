@@ -10,7 +10,7 @@ export type DemoInfo = { mesaje: number; apeluri: number; pas: number; max: { me
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const Bolt = ({ size = 34 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden>
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{ fill: "var(--fg-acc)" }} aria-hidden>
     <path d={BOLT} />
   </svg>
 );
@@ -54,7 +54,7 @@ function Pe({ i, children, className = "" }: { i: number; children: React.ReactN
 
 function Semn() {
   return (
-    <div className="mx-auto mb-1.5 grid size-[76px] place-items-center rounded-3xl border border-[#2E3A12] bg-[#161A0C]" style={{ animation: "fg-demo-glow 2.4s ease-in-out infinite" }}>
+    <div className="mx-auto mb-1.5 grid size-[76px] place-items-center rounded-3xl border border-[color:color-mix(in_srgb,var(--fg-acc)_18%,#0E0E0D)] bg-[color:color-mix(in_srgb,var(--fg-acc)_5%,#0E0E0D)]" style={{ animation: "fg-demo-glow 2.4s ease-in-out infinite" }}>
       <Bolt />
     </div>
   );
@@ -63,7 +63,7 @@ function Semn() {
 function Pas({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return (
     <div className="flex items-center gap-3 rounded-[20px] border border-[#2A2A28] bg-[#141413] px-3.5 py-3">
-      <span className="grid size-[34px] shrink-0 place-items-center rounded-xl bg-[#1F2610] text-[#C6FF4A]">
+      <span className="grid size-[34px] shrink-0 place-items-center rounded-xl bg-[color:color-mix(in_srgb,var(--fg-acc)_10%,#0E0E0D)] text-[color:var(--fg-acc)]">
         <Ico d={icon} />
       </span>
       <span>
@@ -80,7 +80,7 @@ const Buton = ({ onClick, children }: { onClick: () => void; children: React.Rea
       sunet("pas");
       onClick();
     }}
-    className="min-h-[52px] w-full rounded-full bg-[#C6FF4A] text-base font-bold text-[#0E0E0D]">
+    className="min-h-[52px] w-full rounded-full bg-[color:var(--fg-acc)] text-base font-bold text-[#0E0E0D]">
     {children}
   </button>
 );
@@ -131,20 +131,20 @@ export function DemoBar({ demo, onPlata }: { demo: DemoInfo; onPlata: () => void
           ? "Pasul 2 · sună-l pe Fulger"
           : "Pasul 3 · Chogni te sună";
   return (
-    <div className="fg-in relative z-10 mx-3 mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border border-[#2E3A12] bg-[#161A0C] px-3 py-2">
+    <div className="fg-in relative z-10 mx-3 mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border border-[color:color-mix(in_srgb,var(--fg-acc)_18%,#0E0E0D)] bg-[color:color-mix(in_srgb,var(--fg-acc)_5%,#0E0E0D)] px-3 py-2">
       <div className="flex flex-1 flex-col gap-1.5">
         <p className="text-[13px] leading-tight">
-          <b className="text-[#C6FF4A]">Demo</b> · {text.replace(/^Demo /, "")}
+          <b className="text-[color:var(--fg-acc)]">Demo</b> · {text.replace(/^Demo /, "")}
         </p>
         <div aria-hidden className="flex gap-1">
           {[1, 2, 3].map((n) => (
-            <i key={n} className="relative h-1 flex-1 overflow-hidden rounded-full bg-[#2A2F1C]">
-              <b className="absolute inset-0 origin-left bg-[#C6FF4A] transition-transform duration-500" style={{ transform: `scaleX(${demo.pas > n || demo.pas >= 4 ? 1 : demo.pas === n ? 0.5 : 0})` }} />
+            <i key={n} className="relative h-1 flex-1 overflow-hidden rounded-full bg-[color:color-mix(in_srgb,var(--fg-acc)_12%,#0E0E0D)]">
+              <b className="absolute inset-0 origin-left bg-[color:var(--fg-acc)] transition-transform duration-500" style={{ transform: `scaleX(${demo.pas > n || demo.pas >= 4 ? 1 : demo.pas === n ? 0.5 : 0})` }} />
             </i>
           ))}
         </div>
       </div>
-      <button onClick={onPlata} className="shrink-0 rounded-full bg-[#C6FF4A] px-3 py-1.5 text-[12.5px] font-bold whitespace-nowrap text-[#0E0E0D]">
+      <button onClick={onPlata} className="shrink-0 rounded-full bg-[color:var(--fg-acc)] px-3 py-1.5 text-[12.5px] font-bold whitespace-nowrap text-[#0E0E0D]">
         Ia Fulger
       </button>
     </div>
@@ -156,7 +156,7 @@ export const DEMO_SUGESTII = ["Ce poți face pentru mine?", "Mâine am o întâl
 
 export function DemoSugestie({ text, onPick }: { text: string; onPick: () => void }) {
   return (
-    <button onClick={onPick} className="fg-in mx-auto mb-2 block rounded-full border border-dashed border-[#3B4A17] px-3 py-1.5 text-[12.5px] text-[#C6FF4A]">
+    <button onClick={onPick} className="fg-in mx-auto mb-2 block rounded-full border border-dashed border-[color:color-mix(in_srgb,var(--fg-acc)_25%,#0E0E0D)] px-3 py-1.5 text-[12.5px] text-[color:var(--fg-acc)]">
       Încearcă: «{text}»
     </button>
   );
@@ -165,10 +165,10 @@ export function DemoSugestie({ text, onPick }: { text: string; onPick: () => voi
 /** După cele 3 mesaje: mergi la apel. */
 export function DemoSpreApel({ onCall }: { onCall: () => void }) {
   return (
-    <div className="fg-in mx-3 mb-2 rounded-[22px] border border-[#2E3A12] bg-[#131809] p-4 text-center">
+    <div className="fg-in mx-3 mb-2 rounded-[22px] border border-[color:color-mix(in_srgb,var(--fg-acc)_18%,#0E0E0D)] bg-[color:color-mix(in_srgb,var(--fg-acc)_4%,#0E0E0D)] p-4 text-center">
       <h3 className="text-base font-semibold">Ai văzut cum scriu</h3>
       <p className="mt-1 mb-3 text-[13px] leading-snug text-[#A3A39C]">Acum ascultă-mă. Pasul 2: mă suni și vorbim.</p>
-      <button onClick={onCall} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#C6FF4A] text-[15px] font-bold text-[#0E0E0D]">
+      <button onClick={onCall} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[color:var(--fg-acc)] text-[15px] font-bold text-[#0E0E0D]">
         <Ico d={PHONE} />
         Sună-l pe Fulger
       </button>
@@ -203,13 +203,13 @@ export function DemoChogni({ onCallMe }: { onCallMe: () => void }) {
             </p>
             <div aria-hidden className="absolute top-6 right-[22px] size-[86px]">
               {puncte.map((p, i) => (
-                <i key={i} className="absolute size-1.5 rounded-full bg-[#C6FF4A]" style={{ left: p.left, top: p.top, opacity: p.op, animation: `fg-demo-float 3s ease-in-out ${p.delay}s infinite` }} />
+                <i key={i} className="absolute size-1.5 rounded-full bg-[color:var(--fg-acc)]" style={{ left: p.left, top: p.top, opacity: p.op, animation: `fg-demo-float 3s ease-in-out ${p.delay}s infinite` }} />
               ))}
             </div>
             <div aria-hidden className="absolute inset-x-[18px] bottom-4 flex flex-col gap-1.5">
               {["100%", "80%", "60%"].map((w, i) => (
                 <span key={w} className="relative block h-2 overflow-hidden rounded-md bg-[#242422]" style={{ width: w }}>
-                  <span className="absolute inset-0" style={{ background: "linear-gradient(90deg,transparent,rgba(198,255,74,.6),transparent)", animation: `fg-demo-scan 1.6s ${i * 0.3}s infinite` }} />
+                  <span className="absolute inset-0" style={{ background: "linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg-acc) 60%,transparent),transparent)", animation: `fg-demo-scan 1.6s ${i * 0.3}s infinite` }} />
                 </span>
               ))}
             </div>
@@ -218,7 +218,7 @@ export function DemoChogni({ onCallMe }: { onCallMe: () => void }) {
         {["Mă trezesc singur, la ora aleasă de tine", "Citesc ce am vorbit și ce ai de făcut", "Dacă e ceva important, îți scriu sau te sun"].map((t, i) => (
           <Pe key={t} i={2 + i}>
             <div className="flex items-center gap-2.5 rounded-2xl border border-[#2A2A28] bg-[#141413] px-3 py-2.5 text-[13.5px]">
-              <b className="grid size-5 shrink-0 place-items-center rounded-md bg-[#1F2610] text-xs text-[#C6FF4A]">{i + 1}</b>
+              <b className="grid size-5 shrink-0 place-items-center rounded-md bg-[color:color-mix(in_srgb,var(--fg-acc)_10%,#0E0E0D)] text-xs text-[color:var(--fg-acc)]">{i + 1}</b>
               {t}
             </div>
           </Pe>
@@ -249,7 +249,7 @@ export function DemoFinal({ onPlata, onLater }: { onPlata: () => void; onLater: 
           <div className="flex flex-col gap-2 pt-1">
             {["Îmi scrii cât vrei, țin minte tot", "Mă suni oricând", "Chogni: te caut eu când contează", "Gmail, Calendar, mementouri"].map((t) => (
               <p key={t} className="flex items-center gap-2.5 text-[14.5px]">
-                <span className="text-[#C6FF4A]">
+                <span className="text-[color:var(--fg-acc)]">
                   <Ico d={CHECK} />
                 </span>
                 {t}

@@ -48,7 +48,7 @@ export function Cadou({ until: start }: { until: number }) {
   }, [start]);
 
   const frac = ended ? 0 : Math.min(1, left / TOTAL);
-  const color = low ? "#FF8A5C" : "#C6FF4A";
+  const color = low ? "#FF8A5C" : "var(--fg-acc)";
 
   return (
     <>
@@ -78,7 +78,7 @@ export function Cadou({ until: start }: { until: number }) {
         createPortal(
           <>
             {hello && !ended && (
-              <div className="fg-cadou-in fixed inset-x-3 top-[calc(max(12px,env(safe-area-inset-top))+64px)] z-40 mx-auto max-w-[460px] overflow-hidden rounded-[18px] border border-[#C6FF4A]/30 bg-[linear-gradient(135deg,#1b2408,#141413_60%)] p-3.5 shadow-2xl">
+              <div className="fg-cadou-in fixed inset-x-3 top-[calc(max(12px,env(safe-area-inset-top))+64px)] z-40 mx-auto max-w-[460px] overflow-hidden rounded-[18px] border border-[color:var(--fg-acc)]/30 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--fg-acc)_8%,#0E0E0D),#141413_60%)] p-3.5 shadow-2xl">
                 <p className="font-semibold text-[#F4F4F1]">Ai 30 de minute cadou.</p>
                 <p className="text-[13px] text-[#C9C9C1]">Tot ce are Fulger e deschis pentru tine. Cronometrul e sus, în dreapta.</p>
                 <span className="fg-cadou-shine pointer-events-none absolute inset-0" aria-hidden />
@@ -93,12 +93,12 @@ export function Cadou({ until: start }: { until: number }) {
               <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0E0E0D]/95 px-7 text-center backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Accesul cadou s-a terminat">
                 <div className="fg-cadou-pulse relative grid size-[110px] place-items-center rounded-full border-[6px] border-[#232321]">
                   <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden>
-                    <path d={BOLT} fill="#C6FF4A" />
+                    <path d={BOLT} style={{ fill: "var(--fg-acc)" }} />
                   </svg>
                 </div>
                 <h2 className="mt-5 text-[26px] leading-tight font-bold text-[#F4F4F1]">Cele 30 de minute s-au terminat.</h2>
                 <p className="mt-2 max-w-[340px] text-[15px] text-[#C9C9C1]">Conversația rămâne salvată. Activezi contul și continui exact de unde ai rămas.</p>
-                <a href="/api/plata/verifica" className="mt-6 flex min-h-12 w-full max-w-[340px] items-center justify-center rounded-2xl bg-[#C6FF4A] font-bold text-[#0E0E0D]">
+                <a href="/api/plata/verifica" className="mt-6 flex min-h-12 w-full max-w-[340px] items-center justify-center rounded-2xl bg-[color:var(--fg-acc)] font-bold text-[#0E0E0D]">
                   Activează contul
                 </a>
                 <a href="/" className="mt-3 flex min-h-11 items-center text-[14px] text-[#9A9A92]">
