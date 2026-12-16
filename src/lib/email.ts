@@ -1,7 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
 
-// Emailuri automate, trimise de la fulger@electrofield.ro prin serverul de mail din cPanel.
+// Emailuri automate, trimise prin serverul de mail din cPanel (implicit fulger@electrofield.ro; pentru fulger.app: SMTP_USER=noreply@fulger.app, SMTP_HOST=mail.fulger.app).
 // În Vercel: SMTP_PASS (parola adresei). Opțional: SMTP_HOST (implicit mail.electrofield.ro),
 // SMTP_PORT (465), SMTP_USER (fulger@electrofield.ro).
 
