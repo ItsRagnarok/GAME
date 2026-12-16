@@ -167,7 +167,7 @@ export async function sendPush(sub: PushSub, payload: PushPayload, origin: strin
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {
     await webpush.sendNotification(sub, JSON.stringify(payload), {
-      vapidDetails: { subject: origin.startsWith("https://") ? origin : "mailto:fulger@electrofield.ro", publicKey: keys.publicKey, privateKey: keys.privateKey },
+      vapidDetails: { subject: origin.startsWith("https://") ? origin : "mailto:contact@fulger.app", publicKey: keys.publicKey, privateKey: keys.privateKey },
       TTL: 6 * 3600,
       urgency: "high",
     });
