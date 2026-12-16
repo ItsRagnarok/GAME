@@ -44,17 +44,41 @@ export function costUsd(model: string, u: Usage | null | undefined): number {
 }
 
 /** Cine cere și pentru ce: pus o dată în jurul apelului, citit când se notează costul. */
-const scop = new AsyncLocalStorage<{ cine: string; ce: string }>();
-export const cuScop = <T>(cine: string, ce: string, fn: () => Promise<T>): Promise<T> => scop.run({ cine, ce }, fn);
+type Scop = { cine: string; ce: string; det: Record<string, unknown> };
+const scop = new AsyncLocalStorage<Scop>();
+export const cuScop = <T>(cine: string, ce: string, fn: () => Promise<T>, det: Record<string, unknown> = {}): Promise<T> =>
+  scop.run({ cine, ce, det: { ...det } }, fn);
+/** Un detaliu în plus pentru măsurare (conversația, câte poze, câte mesaje în istoric...). */
+export function detaliu(k: string, v: unknown) {
+  const s = scop.getStore();
+  if (s) s.det[k] = v;
+}
 
-export async function noteazaCost(model: string, u: Usage | null | undefined) {
+/** Ce mai știm despre un apel, în afară de tokeni: cât a durat, de ce s-a oprit, ce unelte a folosit. */
+export type Extra = { ms?: number; stop?: string | null; [k: string]: unknown };
+
+export async function noteazaCost(model: string, u: Usage | null | undefined, extra: Extra = {}) {
   const usd = costUsd(model, u);
   if (!(usd > 0) || !u) return;
   const s = scop.getStore();
   const tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-    Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0, u.cache_read_input_tokens ?? 0,
-  ]).catch((e) => console.error("Consum AI:", e));
+  const { ms, stop, ...rest } = extra;
+  const det = { ...(s?.det ?? {}), ...rest, nou: u.input_tokens ?? 0 };
+  await q(
+    "INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [
+      Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0,
+      u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
+      u.server_tool_use?.web_search_requests ?? 0, stop ?? null, typeof ms === "number" ? Math.round(ms) : null, JSON.stringify(det),
+    ],
+  ).catch((e) => console.error("Consum AI:", e));
+}
+
+/** Un eveniment fără cost de AI pe factura Anthropic (de exemplu un apel vocal pornit): doar ca să se numere. */
+export async function noteazaEveniment(cine: string, ce: string, model: string, det: Record<string, unknown> = {}) {
+  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, det) VALUES (?, 0, ?, ?, ?, 0, 0, 0, ?)", [Date.now(), cine, ce, model, JSON.stringify(det)]).catch(
+    (e) => console.error("Consum AI:", e),
+  );
 }
 
 const pune = (k: string, v: string) => q("INSERT INTO setari (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [k, v]);
@@ -70,21 +94,22 @@ export async function scrieSold(usd: number) {
 
 /** Clientul de AI trece prin asta: notează costul răspunsurilor întregi și observă când se termină creditul. */
 export const fetchCuConsum: typeof fetch = async (input, init) => {
+  const t0 = Date.now();
   const res = await fetch(input, init);
   try {
     if (res.status === 400) {
       const t = await res.clone().text();
       if (/credit balance is too low/i.test(t)) await creditGol();
     } else if (res.ok && (res.headers.get("content-type") ?? "").includes("application/json") && /\/v1\/messages(\?|$)/.test(String(input instanceof Request ? input.url : input))) {
-      const d = (await res.clone().json()) as { model?: string; usage?: Usage };
-      if (d?.model) await noteazaCost(d.model, d.usage);
+      const d = (await res.clone().json()) as { model?: string; usage?: Usage; stop_reason?: string | null };
+      if (d?.model) await noteazaCost(d.model, d.usage, { ms: Date.now() - t0, stop: d.stop_reason });
     }
   } catch {}
   return res;
 };
 
 /** Miezul nopții (sau începutul lunii) la București, în ms. */
-function inceput(luna: boolean) {
+export function inceput(luna: boolean) {
   const now = new Date();
   const off = Date.parse(now.toLocaleString("en-US", { timeZone: "Europe/Bucharest" })) - Date.parse(now.toLocaleString("en-US", { timeZone: "UTC" }));
   const l = new Date(now.getTime() + off);

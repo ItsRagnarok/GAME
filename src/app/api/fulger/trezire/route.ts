@@ -1,5 +1,6 @@
 import { decideNudge } from "@/lib/fulger";
 import { cuScop } from "@/lib/consum";
+import { stareBuget } from "@/lib/buget";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   }
   if (!isPushSub(plan.sub) || !Array.isArray(plan.history) || !plan.history.length) return new Response("ok");
 
+  if ((await stareBuget(plan.account ?? "eu")).peste) return new Response("ok");
   const now = Date.now();
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);

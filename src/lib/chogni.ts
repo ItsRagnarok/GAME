@@ -1,5 +1,6 @@
 import "server-only";
 import { cuScop } from "./consum";
+import { stareBuget } from "./buget";
 import { createHash } from "node:crypto";
 import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
@@ -172,7 +173,7 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
-  const history = await historyOf(account, s.conv);
+  const history = (await stareBuget(account)).peste ? [] : await historyOf(account, s.conv);
   if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
   const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
