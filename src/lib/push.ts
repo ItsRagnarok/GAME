@@ -183,5 +183,7 @@ export function originOf(request: Request): string {
   const h = request.headers;
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(request.url).host;
   const proto = h.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
+  // domeniul vechi nu mai există: trezirile și mementourile bat mereu la adresa nouă
+  if (host.endsWith("electrofield.ro")) return "https://www.fulger.app";
   return `${proto}://${host}`;
 }

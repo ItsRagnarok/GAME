@@ -1,6 +1,6 @@
 import { paidUntilFor } from "@/lib/abonament";
 import { emailAllowed } from "@/lib/auth";
-import { loadChogni, runChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
+import { loadChogni, PROGRAMAT_PE, runChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
 import { originOf, verifyQstash } from "@/lib/push";
 
 export const maxDuration = 120;
@@ -21,6 +21,12 @@ export async function POST(request: Request) {
     await scheduleChogni(account, { ...s, on: false }, "").catch(() => {});
     await saveChogni(account, { ...s, on: false });
     return new Response("neplătit");
+  }
+  // programată pe domeniul vechi: o mutăm pe adresa nouă (același id, deci o înlocuiește)
+  if (!s.programat) {
+    await scheduleChogni(account, s, `${originOf(request)}/api/fulger/chogni/trezire`)
+      .then(() => saveChogni(account, { ...s, programat: true, programatPe: PROGRAMAT_PE }))
+      .catch((err) => console.error("Chogni reprogramare:", err));
   }
   const d = await runChogni(account, originOf(request), { push: true });
   return new Response(d.motiv);
