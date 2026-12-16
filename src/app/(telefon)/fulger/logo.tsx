@@ -402,8 +402,8 @@ export function Trasnet({
             const L = (40 + rnd() * 85) * z;
             const to: Pt = crawl ? edge() : [p[0] + Math.cos(ang) * L, p[1] + Math.sin(ang) * L];
             arc(p, to, { rough: crawl ? 18 * z : L * 0.45, crawl });
-            // scânteile se aud la început; după câteva secunde fulgerul tace, ca să nu deranjeze
-            if (j === 0 && el < 12) sunetScanteie(crawl ? 0.2 : (L / z - 40) / 85);
+            // fiecare scânteie se aude, cât timp se vede fulgerul
+            if (j === 0) sunetScanteie(crawl ? 0.2 : (L / z - 40) / 85);
           }
           next = 0.35 + rnd() * 1.1;
         }
