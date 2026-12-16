@@ -8,6 +8,7 @@ import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
+import { sunetPocnet } from "./sunete";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { TeSuna } from "./te-suna";
@@ -867,6 +868,29 @@ export function Fulger({ cont }: { cont: string }) {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   };
+  // Când intri în aplicație sau într-o conversație: direct jos, la ultimul mesaj
+  // (de mai multe ori, cât se mai așază mesajele și pozele).
+  useEffect(() => {
+    if (!loaded) return;
+    const jos = () => {
+      nearBottom.current = true;
+      toBottom();
+    };
+    const raf = requestAnimationFrame(jos);
+    const ids = [80, 250, 600, 1200].map((ms) => setTimeout(jos, ms));
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        jos();
+        setTimeout(jos, 300);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelAnimationFrame(raf);
+      ids.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [loaded, conv]);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -1209,6 +1233,7 @@ export function Fulger({ cont }: { cont: string }) {
 
   function newConv() {
     if (busy.current || convsRef.current.length >= 2) return;
+    sunetPocnet();
     const id: ConvId = convsRef.current.includes("main") ? "a2" : "main";
     localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
     localStorage.removeItem(stateKey(id));
@@ -2485,14 +2510,25 @@ function AcordAntrenare({ onAlege, onClose }: { onAlege: (da: boolean) => void; 
 
 /** În Setări: pornește sau oprește ajutorul la îmbunătățirea Fulger. */
 function AntrenareRow() {
-  const [on, setOn] = useState<boolean | null>(null);
+  // Rândul apare imediat (cu ultima valoare știută), ca Setările să nu sară când vine răspunsul.
+  const [on, setOn] = useState(false);
+  const [gata, setGata] = useState(false);
   useEffect(() => {
+    try {
+      if (localStorage.getItem("fulger-antrenare") === "1") setOn(true);
+    } catch {}
     fetch("/api/fulger/antrenare")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setOn(!!d?.acord))
-      .catch(() => {});
+      .then((d) => {
+        if (!d) return;
+        setOn(!!d.acord);
+        try {
+          localStorage.setItem("fulger-antrenare", d.acord ? "1" : "0");
+        } catch {}
+      })
+      .catch(() => {})
+      .finally(() => setGata(true));
   }, []);
-  if (on === null) return null;
   return (
     <div className={ROW}>
       <RowIcon d={<path d="M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z" />} />
@@ -2501,8 +2537,12 @@ function AntrenareRow() {
         on={on}
         label="Ajută la îmbunătățirea Fulger"
         onChange={() => {
+          if (!gata) return;
           const v = !on;
           setOn(v);
+          try {
+            localStorage.setItem("fulger-antrenare", v ? "1" : "0");
+          } catch {}
           void fetch("/api/fulger/antrenare", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: v }) }).catch(() => {});
         }}
       />

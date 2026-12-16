@@ -130,3 +130,14 @@ export function sunetScanteie(k: number) {
   if (!c || c.state !== "running") return;
   pocnituri(c, c.currentTime + 0.01, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000);
 }
+
+/** „Pocnet scurt”: trăsnet sec cu o lovitură joasă (la conversație nouă). */
+export function sunetPocnet() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  pocnet(c, t, 0.16, "highpass", 1800, 0.7, 0.9 * VOL_FULGER);
+  pocnet(c, t + 0.005, 0.09, "bandpass", 700, 1, 0.5 * VOL_FULGER);
+  ton(c, 90, t, 0.32, 0.7 * VOL_FULGER, "sine", 38);
+  pocnituri(c, t + 0.04, 8, 0.2, 0.25 * VOL_FULGER, 2500, 7000);
+}

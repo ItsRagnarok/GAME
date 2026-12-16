@@ -74,8 +74,10 @@ async function Content() {
   const email = await sessionEmail(await headers());
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
-  const [masura, luna] = await Promise.all([rezumat().catch(() => null), cheltuitLuna()]);
-  const [users, activity, invata, credit, voce, consum] = await Promise.all([
+  // totul deodată (nu unul după altul), ca pagina să se deschidă repede
+  const [masura, luna, users, activity, invata, credit, voce, consum] = await Promise.all([
+    rezumat().catch(() => null),
+    cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
     statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
@@ -84,28 +86,25 @@ async function Content() {
     stareConsum().catch(() => null),
   ]);
   const subs = new Map<string, LiveSub | null>();
+  const invs = new Map<string, Inv[]>();
   if (stripeOn())
-    await Promise.all(
-      users
+    await Promise.all([
+      ...users
         .filter((u) => u.stripe_sub)
         .map((u) =>
           stripe<LiveSub>("GET", `subscriptions/${u.stripe_sub}`)
             .then((s) => subs.set(u.email, s))
             .catch(() => subs.set(u.email, null)),
         ),
-    );
-  // istoricul plăților fiecăruia, din Stripe (ultimele 24)
-  const invs = new Map<string, Inv[]>();
-  if (stripeOn())
-    await Promise.all(
-      users
+      // istoricul plăților fiecăruia, din Stripe (ultimele 24)
+      ...users
         .filter((u) => u.stripe_customer)
         .map((u) =>
           stripe<{ data: Inv[] }>("GET", "invoices", { customer: u.stripe_customer, limit: 24 })
             .then((r) => invs.set(u.email, r.data.filter((i) => i.status !== "draft")))
             .catch(() => invs.set(u.email, [])),
         ),
-    );
+    ]);
   const act = new Map(activity.map((a) => [a.account, a]));
   const rows = users.map((u) => {
     const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
@@ -232,7 +231,7 @@ async function Content() {
 
 export default function AdminPage() {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+    <Suspense fallback={<Incarcare />}>
       <Content />
     </Suspense>
   );
@@ -387,6 +386,34 @@ function Buget({ luna, buget }: { luna: number | null; buget: number }) {
       </p>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#2A2A28]">
         <div className="h-full rounded-full" style={{ width: `${f * 100}%`, background: culoare }} />
+      </div>
+    </div>
+  );
+}
+
+/** Cât se adună datele (Stripe, consum): ecranul apare imediat, cu forma paginii. */
+function Incarcare() {
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-[#0B0B0A]" aria-busy="true" aria-label="Se încarcă panoul">
+      <div className="mx-auto w-full max-w-[880px] px-5 pt-[max(24px,env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between py-2">
+          <span className="h-5 w-16 animate-pulse rounded-full bg-[#1A1A19]" />
+          <span className="h-11 w-28 animate-pulse rounded-full bg-[#1A1A19]" />
+        </div>
+        <div className="mt-6 flex items-center gap-3">
+          <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden className="animate-pulse" style={{ fill: "#C6FF4A" }}>
+            <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />
+          </svg>
+          <span className="text-[15px] text-[#A3A39C]">Se adună cifrele…</span>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="h-24 animate-pulse rounded-2xl bg-[#141413]" style={{ animationDelay: `${i * 120}ms` }} />
+          ))}
+        </div>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="mt-3 block h-36 animate-pulse rounded-2xl bg-[#141413]" style={{ animationDelay: `${i * 150}ms` }} />
+        ))}
       </div>
     </div>
   );

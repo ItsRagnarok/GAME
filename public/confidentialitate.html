@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Politica de confidențialitate · Fulger</title>
 <link rel="icon" href="/fulger.svg">
 <style>
@@ -21,9 +21,17 @@ a{color:#C6FF4A}
 .box{border:1px solid #2A2A28;background:#151514;border-radius:16px;padding:16px 18px;margin:18px 0}
 footer{border-top:1px solid #222220;margin-top:48px;padding-top:18px;color:#6E6E68;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
 footer a{color:#A3A39C}
+html,body{height:100%;overflow:hidden}
+.pg{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.bk{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:rgba(14,14,13,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #1F1F1E}
+.bk button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 6px;border:0;border-radius:22px;background:none;color:#F4F4F1;font:600 16px/1 inherit;cursor:pointer}
+.bk button:active{background:rgba(255,255,255,.06)}
+main{padding-top:20px}
 </style>
 </head>
 <body>
+<div class="pg">
+<nav class="bk"><button type="button" onclick="if(history.length>1){history.back()}else{location.href='/'}" aria-label="Înapoi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Înapoi</button></nav>
 <main>
 <a class="top" href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg>Fulger</a>
 <h1>Politica de confidențialitate</h1>
@@ -85,5 +93,6 @@ footer a{color:#A3A39C}
 <p>Dacă schimbăm ceva important aici, te anunțăm în aplicație sau pe email.</p>
 <footer><span>© 2026 Fulger · CUI 55851462 · Reg. Com. F2026050162004</span><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><a href="/">Acasă</a></footer>
 </main>
+</div>
 </body>
 </html>
