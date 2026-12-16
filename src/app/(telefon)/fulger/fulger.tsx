@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Capacitor } from "@capacitor/core";
+import Link from "next/link";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Nucleu } from "./nucleu";
@@ -2343,11 +2344,11 @@ function Settings(props: {
 
         {props.admin && (
           <div className={GRP}>
-            <a href="/admin" className={ROW}>
+            <Link href="/admin" className={ROW}>
               <RowIcon lime d={<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />} />
               <RowText title="Panou admin" sub="Doar pentru tine" />
               <Chev />
-            </a>
+            </Link>
           </div>
         )}
 
