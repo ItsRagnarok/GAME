@@ -418,8 +418,9 @@ Conversațiile:
 ${text || "(goale)"}`;
   const res = await anthropic().beta.messages.parse({
     model: MODEL,
-    max_tokens: 6000,
-    output_config: { effort: "medium", format: betaZodOutputFormat(NucleuOut) },
+    // Răspunsul tăiat la jumătate nu se poate citi și s-ar plăti degeaba: loc destul, gândire puțină.
+    max_tokens: 12000,
+    output_config: { effort: "low", format: betaZodOutputFormat(NucleuOut) },
     messages: [{ role: "user", content: note }],
   });
   const d = res.parsed_output;
