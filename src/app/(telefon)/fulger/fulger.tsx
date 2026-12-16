@@ -115,6 +115,9 @@ function titleOf(messages: Msg[]) {
 /** Fără diacritice și mari/mici, ca să găsească „mancare” și în „mâncare”. */
 const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PROFILE_KEY = "fulger-profil-v1";
+/** Contul căruia îi aparțin datele din telefon. */
+const CONT_KEY = "fulger-cont";
+const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY];
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
@@ -206,7 +209,7 @@ function rng(seed: number) {
 
 type Vars = CSSProperties & Record<`--${string}`, string>;
 
-export function Fulger() {
+export function Fulger({ cont }: { cont: string }) {
   const [state, setState] = useState<State>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   /** Chogni: fără el nu-ți scrie niciodată singur; „tacere” = după cât timp de liniște. */
@@ -382,6 +385,13 @@ export function Fulger() {
 
   // Încarcă conversația și setările din telefon.
   useEffect(() => {
+    // Alt cont pe același telefon: ștergem tot ce era al contului de dinainte (mesaje, Chogni, profil).
+    try {
+      if (localStorage.getItem(CONT_KEY) !== cont) {
+        for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k)) localStorage.removeItem(k);
+        localStorage.setItem(CONT_KEY, cont);
+      }
+    } catch {}
     try {
       const cv = JSON.parse(localStorage.getItem(CONVS_KEY) || "null");
       const list: ConvId[] = Array.isArray(cv?.list) ? cv.list.filter((x: unknown) => x === "main" || x === "a2") : [];
@@ -437,6 +447,12 @@ export function Fulger() {
         if (!d) return;
         const v = cleanChogniForm(d);
         setChogni(v);
+        // profilul salvat pe server pentru contul ăsta, dacă telefonul nu-l are
+        if (d.profile && !localStorage.getItem(PROFILE_KEY)) {
+          const p = cleanProfile(d.profile);
+          setProfile(p);
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+        }
         localStorage.setItem(CHOGNI_KEY, JSON.stringify(v));
         // conversație ștearsă de pe alt telefon/browser (sau de pe server): o golim și aici
         const seen = readWiped();

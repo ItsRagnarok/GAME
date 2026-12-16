@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { accountOf } from "@/lib/auth";
 import { Fulger } from "./fulger";
 
 export const metadata: Metadata = {
@@ -18,6 +20,8 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-export default function FulgerPage() {
-  return <Fulger />;
+export default async function FulgerPage() {
+  // Al cui e contul: datele din telefon sunt ale unui singur cont.
+  const cont = await accountOf(await headers());
+  return <Fulger cont={cont} />;
 }
