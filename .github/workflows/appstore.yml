@@ -1,0 +1,103 @@
+# Urcă Fulger pentru iPhone în App Store Connect (TestFlight), de unde se trimite la verificare în App Store.
+# Se pornește de mână (Actions → „App Store” → Run workflow).
+# Are nevoie de patru secrete în GitHub (Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID    Team ID din developer.apple.com → Membership
+#   ASC_KEY_ID       Key ID al cheii App Store Connect API (rol Admin)
+#   ASC_ISSUER_ID    Issuer ID de pe aceeași pagină
+#   ASC_KEY_P8       conținutul fișierului AuthKey_XXXX.p8
+# Semnarea se face automat de Apple (certificat și profil), nu ținem nimic semnat în proiect.
+name: App Store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appstore
+  cancel-in-progress: false
+
+env:
+  FULGER_URL: https://www.fulger.app
+  # Numărul build-ului crește la fiecare urcare (Apple îl cere mereu mai mare).
+  FULGER_BUILD: ${{ github.run_number }}
+  # Site-ul știe că rulează în aplicația din App Store (de ex. pentru plată).
+  FULGER_STORE: "1"
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Verifică secretele
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::Lipsește secretul $v"; exit 1; }
+          done
+      - name: Versiunea (din package.json)
+        run: echo "FULGER_VER=$(node -p "require('../package.json').version")" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Cheia App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+      - name: Arhivează (semnat automat)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Fulger.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$FULGER_VER" CURRENT_PROJECT_VERSION="$FULGER_BUILD" \
+            archive | tail -60
+      - name: Urcă în App Store Connect
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Fulger.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40
+          echo "Urcat: Fulger v$FULGER_VER (build $FULGER_BUILD). Apare în TestFlight după ce Apple îl procesează (10–30 min)."
+      - name: Șterge cheia
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

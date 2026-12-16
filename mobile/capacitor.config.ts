@@ -14,7 +14,7 @@ const config: CapacitorConfig = {
   // Pagina își vede numărul aplicației (îl arată în Setări).
   // FulgerApel/1: apelul lui Fulger sună pe tot ecranul (ecran de apel nativ).
   // FulgerPush/1: aplicația are Firebase (google-services.json), deci poate primi notificări de la server.
-  appendUserAgent: `FulgerApp/${process.env.FULGER_BUILD || "local"} FulgerVer/${process.env.FULGER_VER || "0.0.0"}${process.env.FULGER_PUSH === "1" ? " FulgerPush/1 FulgerApel/1" : ""}`,
+  appendUserAgent: `FulgerApp/${process.env.FULGER_BUILD || "local"} FulgerVer/${process.env.FULGER_VER || "0.0.0"}${process.env.FULGER_PUSH === "1" ? " FulgerPush/1 FulgerApel/1" : ""}${process.env.FULGER_STORE === "1" ? " FulgerStore/1" : ""}`,
   // Pornește de la rădăcină: /login, /chat, /setari rămân în aplicație (nu se deschid în browser).
   server: url
     ? { url, allowNavigation: [new URL(url).host], errorPath: "offline.html", cleartext: url.startsWith("http://") }
