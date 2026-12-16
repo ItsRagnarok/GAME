@@ -7,6 +7,7 @@ import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
 import { noteazaEveniment } from "@/lib/consum";
+import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
 import { APELURI_PE_ZI, apeluriAzi, mesajBuget, stareBuget } from "@/lib/buget";
 
 export const maxDuration = 30;
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
+  // Demo-ul gratuit: două apeluri scurte (îl suni tu, te sună Chogni), cu test de auz la început.
+  const demo = await demoAl(request);
+  if (demo && !(await iaApelDemo(demo.email)))
+    return Response.json({ error: "Ai folosit apelurile din demo. Cu abonament vorbim cât vrei." }, { status: 402 });
   try {
     const account = await accountOf(request.headers);
     const [{ token }, known, ctx, pro] = await Promise.all([
@@ -35,6 +40,16 @@ export async function POST(request: Request) {
       pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
       mesaje_istoric: history.length,
     });
+    const motiv = typeof body?.motiv === "string" ? body.motiv.trim() : "";
+    if (demo) {
+      const d = promptDemo(body?.demo === "chogni" ? "chogni" : "om", motiv);
+      return Response.json({
+        token,
+        llm: LLM_APEL.fulger,
+        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false)}\n\n${d.prompt}`,
+        firstMessage: d.firstMessage,
+      });
+    }
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,
@@ -44,6 +59,7 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     console.error(err);
+    if (demo) await daApelDemo(demo.email);
     const status = err instanceof ApelError ? err.status : 502;
     const error = err instanceof Error ? err.message : "Nu pot porni apelul acum.";
     return Response.json({ error }, { status });

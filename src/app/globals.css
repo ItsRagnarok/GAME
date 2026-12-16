@@ -36,6 +36,10 @@
 @keyframes fg-fade { 0% { opacity: 0; } to { opacity: 1; } }
 @keyframes fg-up { 0% { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .fg-in { animation: fg-pop .3s cubic-bezier(.2, .85, .2, 1) both; }
+/* Demo-ul gratuit: semnul care strălucește, punctele care plutesc, rândurile citite de Chogni. */
+@keyframes fg-demo-glow { 50% { box-shadow: 0 0 40px -6px rgba(198, 255, 74, .5); } }
+@keyframes fg-demo-float { 50% { transform: translate(4px, -6px); opacity: .4; } }
+@keyframes fg-demo-scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes fg-pop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .fg-spark { position: absolute; left: 0; top: 0; border-radius: 9999px; animation: fg-burst .8s cubic-bezier(.15, .7, .3, 1) forwards; }
 @keyframes fg-burst { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }

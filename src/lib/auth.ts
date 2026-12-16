@@ -81,12 +81,14 @@ export type Session = {
   paidUntil: number;
   /** A cerut „ține-mă minte”. */
   remember: boolean;
+  /** E în demo-ul gratuit (vede aplicația, cu mesaje și apeluri numărate pe server). */
+  demo?: boolean;
 };
 
 /** Cookie-ul de sesiune: emailul, până când e plătit și expirarea, semnate. */
 export async function sessionCookie(s: Session, secure: boolean): Promise<string> {
   const ms = s.remember ? REMEMBER_DAYS * 86_400_000 : SHORT_HOURS * 3_600_000;
-  const payload = b64(JSON.stringify({ e: s.email, x: Date.now() + ms, p: s.paidUntil, r: s.remember ? 1 : 0 }));
+  const payload = b64(JSON.stringify({ e: s.email, x: Date.now() + ms, p: s.paidUntil, r: s.remember ? 1 : 0, ...(s.demo ? { d: 1 } : {}) }));
   const value = `${payload}.${await hmac(payload)}`;
   const age = s.remember ? `; Max-Age=${REMEMBER_DAYS * 86_400}` : "";
   return `${SESSION_COOKIE}=${value}; Path=/${age}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
@@ -101,9 +103,9 @@ export async function session(headers: Headers): Promise<Session | null> {
   const [payload, sig] = raw.split(".");
   if (!payload || !sig || sig !== (await hmac(payload))) return null;
   try {
-    const { e, x, p, r } = JSON.parse(unb64(payload));
+    const { e, x, p, r, d } = JSON.parse(unb64(payload));
     if (typeof e !== "string" || typeof x !== "number" || x < Date.now()) return null;
-    return { email: e, paidUntil: typeof p === "number" ? p : 0, remember: r === 1 };
+    return { email: e, paidUntil: typeof p === "number" ? p : 0, remember: r === 1, ...(d === 1 ? { demo: true } : {}) };
   } catch {
     return null;
   }
@@ -149,7 +151,7 @@ export async function fulgerGate(request: { headers: Headers }): Promise<"ok" | 
   if (await ownerAccess(request.headers)) return "ok";
   const s = await session(request.headers);
   if (!s) return "login";
-  if (emailAllowed(s.email) || s.paidUntil > Date.now()) return "ok";
+  if (emailAllowed(s.email) || s.paidUntil > Date.now() || s.demo) return "ok";
   return "plata";
 }
 

@@ -4,6 +4,7 @@ import { cuScop } from "@/lib/consum";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
+import { demoAl } from "@/lib/demo";
 
 export const maxDuration = 60;
 
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
   const at = Number(body?.at);
   const when = at > Date.now() && at < Date.now() + 7 * 86_400_000 ? new Date(at) : new Date();
   try {
+    // În demo nu scrie singur (costă și nu face parte din tur).
+    if (await demoAl(request)) return Response.json({ scrie: false, mesaj: "", motiv: "Demo.", revino_peste_minute: 720 });
     // Peste bugetul lunii: nu mai scrie singur (ar consuma mai departe).
     if ((await stareBuget(account)).peste) return Response.json({ scrie: false, mesaj: "", motiv: "Bugetul lunii e consumat.", revino_peste_minute: 720 });
     const profile = cleanProfile(body?.profile);

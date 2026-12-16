@@ -3,6 +3,7 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Profile } from "@/lib/fulger-profil";
+import { aSpus, REPLICI_DEMO, TEST_APEL, TEST_CHOGNI } from "@/lib/demo-cuvinte";
 
 // Apelul vocal cu Fulger: ecranul din mockup („Apel-*”), legat la ElevenLabs.
 
@@ -37,6 +38,8 @@ export function Call(props: {
   conv?: string;
   /** Te-a sunat el: de ce (el începe apelul cu asta). */
   motiv?: string;
+  /** Apel din demo-ul gratuit: test de auz, câteva replici, apoi se închide singur. */
+  demo?: "om" | "chogni";
   onEnd: (r: CallResult | null) => void;
 }) {
   return (
@@ -46,7 +49,7 @@ export function Call(props: {
   );
 }
 
-function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main" }: Parameters<typeof Call>[0]) {
+function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId = "main" }: Parameters<typeof Call>[0]) {
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
@@ -58,6 +61,12 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
   const linesRef = useRef<CallLine[]>([]);
   const ended = useRef(false);
   const mode = useRef<"speaking" | "listening">("listening");
+  // Demo: câte cuvinte de test a spus, câte replici libere a folosit, și dacă apelul s-a închis singur.
+  const cuvinte = demo === "chogni" ? TEST_CHOGNI : TEST_APEL;
+  const [testOk, setTestOk] = useState(0);
+  const [libere, setLibere] = useState(0);
+  const [demoGata, setDemoGata] = useState(false);
+  const demoRef = useRef({ ok: 0, incercari: 0, libere: 0, inchide: false, aRaspuns: false });
 
   const finish = useCallback(() => {
     if (ended.current) return;
@@ -103,13 +112,37 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
       if (role === "user") {
         push({ who: "tu", text: message });
         if (mode.current === "listening") setPhase("think");
+        if (demo) {
+          const d = demoRef.current;
+          if (d.ok < cuvinte.length) {
+            d.incercari++;
+            // trece mai departe și dacă n-a ieșit din a doua încercare, să nu rămână blocat
+            if (aSpus(message, cuvinte[d.ok]) || d.incercari >= 2) {
+              d.ok++;
+              d.incercari = 0;
+              setTestOk(d.ok);
+            }
+          } else if (!d.inchide) {
+            d.libere++;
+            setLibere(d.libere);
+            if (d.libere >= REPLICI_DEMO) {
+              d.inchide = true;
+              try {
+                convRef.current.sendContextualUpdate("Aceasta a fost ultima replică liberă din demo. Răspunde-i scurt și apoi închei: fiind cont demo, apelul se oprește aici; cu abonament vorbiți cât vrea.");
+              } catch {}
+            }
+          }
+        }
       } else {
         push({ who: "el", text: message });
         setShown(0);
+        if (demo && demoRef.current.inchide) demoRef.current.aRaspuns = true;
       }
     },
     onModeChange: ({ mode: m }) => {
       mode.current = m;
+      // Demo: după ce și-a spus ultima replică, închidem noi apelul.
+      if (demo && m === "listening" && demoRef.current.aRaspuns) setTimeout(() => inchideDemo(), 700);
       if (m === "speaking") setPhase("speak");
       else setPhase(linesRef.current.at(-1)?.who === "tu" ? "think" : "listen");
     },
@@ -127,7 +160,8 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
         setError("S-a întrerupt legătura.");
         setPhase("error");
         ended.current || setTimeout(finish, 1800);
-      } else finish();
+      } else if (demo && demoRef.current.inchide) setDemoGata(true);
+      else finish();
     },
     onError: (message) => {
       console.error("Apel:", message);
@@ -156,7 +190,7 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
           method: "POST",
           credentials: "include",
           headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
-          body: JSON.stringify({ history: history.slice(-30), profile, motiv }),
+          body: JSON.stringify({ history: history.slice(-30), profile, motiv, ...(demo ? { demo } : {}) }),
         });
         const data = await res.json().catch(() => ({ error: res.status === 401 ? "Intră din nou în cont." : "Nu pot porni apelul acum." }));
         if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");
@@ -224,6 +258,22 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
     return () => cancelAnimationFrame(raf);
   }, [phase, muted]);
 
+  // Demo: apelul se oprește singur (și după cel mult 4 minute, orice ar fi).
+  function inchideDemo() {
+    if (ended.current) return;
+    demoRef.current.inchide = true;
+    try {
+      convRef.current.endSession();
+    } catch {}
+    setDemoGata(true);
+  }
+  useEffect(() => {
+    if (!demo) return;
+    const t = setTimeout(inchideDemo, 240_000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const hangUp = () => {
     try {
       conv.endSession();
@@ -257,8 +307,10 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
           </button>
         </header>
 
-        <main className="relative flex min-h-0 flex-1 flex-col items-center pt-7">
-          <div className="relative size-[250px] shrink-0">
+        {demo && phase !== "error" && <DemoTest cuvinte={cuvinte} ok={testOk} libere={libere} />}
+
+        <main className={`relative flex min-h-0 flex-1 flex-col items-center ${demo ? "pt-2" : "pt-7"}`}>
+          <div className={`relative shrink-0 ${demo ? "size-[200px]" : "size-[250px]"}`}>
             {(phase === "prep" || phase === "connect") &&
               [0, 0.6, 1.2].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ border: "1.5px solid rgba(198,255,74,.55)", animation: `fg-c-ping 1.8s cubic-bezier(.2,.6,.3,1) ${d}s infinite` }} />)}
             {phase === "speak" &&
@@ -364,7 +416,21 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
 
         {phase === "speak" && <p className="mb-3 text-center text-xs text-[#8A8A83]" style={{ animation: "fg-c-glow 2.4s ease-in-out infinite" }}>Vorbește peste el ca să-l întrerupi</p>}
 
-        <div className="relative flex justify-center gap-[30px] px-6 pt-2 pb-[max(30px,env(safe-area-inset-bottom))]">
+        {demoGata && (
+          <div className="fg-in absolute inset-x-4 bottom-[max(24px,env(safe-area-inset-bottom))] z-10 rounded-[22px] border border-[#2A2A28] bg-[#161615] p-4 text-center">
+            <h3 className="text-base font-semibold">{demo === "chogni" ? "Asta a fost Chogni" : "Apelul demo s-a încheiat"}</h3>
+            <p className="mt-1 mb-3 text-[13px] leading-snug text-[#A3A39C]">
+              {demo === "chogni"
+                ? "În demo apelul se oprește aici. Cu abonament mă trezesc singur și te caut când contează."
+                : "În demo vorbim doar câteva replici. Cu abonament mă suni oricând și vorbim cât vrei."}
+            </p>
+            <button onClick={finish} className="min-h-[46px] w-full rounded-full bg-[#C6FF4A] text-[15px] font-bold text-[#0E0E0D]">
+              {demo === "chogni" ? "Mai departe" : "Pasul 3: te sun eu"}
+            </button>
+          </div>
+        )}
+
+        <div className={`relative flex justify-center gap-[30px] px-6 pt-2 pb-[max(30px,env(safe-area-inset-bottom))] ${demoGata ? "invisible" : ""}`}>
           <div className="flex flex-col items-center gap-[7px]">
             <button
               aria-label="Microfon"
@@ -385,6 +451,38 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
             <span className="text-xs text-[#A3A39C]">Închide</span>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Demo: ce are de spus la test (se bifează pe rând), apoi câte replici libere mai are. */
+function DemoTest({ cuvinte, ok, libere }: { cuvinte: string[]; ok: number; libere: number }) {
+  const test = ok < cuvinte.length;
+  const ramase = Math.max(0, REPLICI_DEMO - libere);
+  return (
+    <div className="fg-in mx-5 mt-1 rounded-[20px] border border-[#2A2A28] bg-[#141413] px-3.5 py-3">
+      <p className="flex justify-between text-[11px] font-bold tracking-[.05em] text-[#8A8A83] uppercase">
+        <span>{test ? "Test: spune cu voce tare" : "Acum vorbește liber"}</span>
+        <span>{test ? `${ok + 1} din ${cuvinte.length}` : ramase ? `${ramase} ${ramase === 1 ? "replică" : "replici"}` : "gata"}</span>
+      </p>
+      {test ? (
+        <p className="mt-1.5 text-[19px] font-semibold">
+          «<span className="text-[#C6FF4A]">{cuvinte[ok]}</span>»
+        </p>
+      ) : (
+        <p className="mt-1.5 text-[14px] leading-snug text-[#A3A39C]">Zi-i orice. Apelul se închide singur după {REPLICI_DEMO} replici.</p>
+      )}
+      <div className="mt-2.5 flex gap-1.5">
+        {cuvinte.map((c, i) => (
+          <span
+            key={c}
+            className="grid h-7 flex-1 place-items-center rounded-[10px] border text-[12px] transition-colors"
+            style={i < ok ? { background: "#1F2610", borderColor: "#3B4A17", color: "#C6FF4A" } : { borderColor: "#2A2A28", color: "#8A8A83" }}
+          >
+            {i < ok ? "auzit" : ""}
+          </span>
+        ))}
       </div>
     </div>
   );
