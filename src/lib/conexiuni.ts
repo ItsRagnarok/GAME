@@ -49,7 +49,7 @@ export function connStatus(): ConnStatus {
 }
 
 /** Ce vede modelul: doar conexiunile pornite. */
-export function connPrompt(ctx?: ToolCtx, now = new Date()): string {
+export function connPrompt(ctx?: ToolCtx): string {
   const s = connStatus();
   const on = [
     s.chatgpt && "ChatGPT",
@@ -58,17 +58,9 @@ export function connPrompt(ctx?: ToolCtx, now = new Date()): string {
     s.notion && "Notion-ul omului",
     ctx && pushReady() && "mementouri (unealta aminteste)",
   ].filter(Boolean);
-  const when = new Intl.DateTimeFormat("ro-RO", {
-    timeZone: TIME_ZONE,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(now);
   if (!on.length) return "";
-  return `Acum e ${when} (ora României). Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
+  // Ora nu stă aici (s-ar schimba în fiecare minut și n-ar mai merge cache-ul): e la finalul ultimului mesaj al omului.
+  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
 }
 
 // ---------- Unelte ----------

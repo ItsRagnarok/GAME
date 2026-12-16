@@ -49,8 +49,8 @@ export async function noteazaCost(model: string, u: Usage | null | undefined) {
   if (!(usd > 0) || !u) return;
   const s = scop.getStore();
   const tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-    Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0,
+  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+    Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0, u.cache_read_input_tokens ?? 0,
   ]).catch((e) => console.error("Consum AI:", e));
 }
 

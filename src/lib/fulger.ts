@@ -110,6 +110,19 @@ function toParam(t: FulgerTurn): BetaMessageParam {
   return { role: t.role, content: blocks };
 }
 
+/**
+ * Ora de acum, lipită la finalul ultimului mesaj al omului. Nu o punem în instrucțiuni:
+ * acolo s-ar schimba în fiecare minut și toată conversația ar fi plătită la preț întreg, fără cache.
+ */
+function cuOra(msgs: BetaMessageParam[]): BetaMessageParam[] {
+  const last = msgs.at(-1);
+  if (!last || last.role !== "user") return msgs;
+  const when = new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)` };
+  const content: BetaContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }, nota] : [...last.content, nota];
+  return [...msgs.slice(0, -1), { role: "user", content }];
+}
+
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
 function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, pro?: boolean) {
   const blocks = [SYSTEM, pro === undefined ? "" : planText(pro), profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
@@ -127,8 +140,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const tools = connTools(ctx);
   const system = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
-  const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 3 }];
-  const messages: BetaMessageParam[] = history.map(toParam);
+  const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 }];
+  const messages: BetaMessageParam[] = cuOra(history.map(toParam));
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
       {
@@ -138,7 +151,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         max_tokens: 16000,
         // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
         ...(speed === "fast" ? { speed } : {}),
-        output_config: { effort: "medium" },
+        // Fulger normal: efort mic (răspunsuri scurte de chat, mult mai ieftin); Pro gândește mai mult.
+        output_config: { effort: pro ? "medium" : "low" },
         cache_control: { type: "ephemeral" },
         system,
         messages,
@@ -271,7 +285,7 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
   const res = await anthropic().beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
-    output_config: { effort: "medium", format: betaZodOutputFormat(Decision) },
+    output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     cache_control: { type: "ephemeral" },
     system: systemFor(profile, false, memory),
     messages: [...history, { role: "user", content: note }],
@@ -309,7 +323,7 @@ Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de țin
   const res = await anthropic().beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
-    output_config: { effort: "medium", format: betaZodOutputFormat(Learned) },
+    output_config: { effort: "low", format: betaZodOutputFormat(Learned) },
     system: SYSTEM,
     messages: [...recent, { role: "user", content: note }],
   });
@@ -357,7 +371,7 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te 
   const res = await anthropic().beta.messages.parse({
     model: MODEL,
     max_tokens: 6000,
-    output_config: { effort: "medium", format: betaZodOutputFormat(ChogniOut) },
+    output_config: { effort: "low", format: betaZodOutputFormat(ChogniOut) },
     system: systemFor(profile, false, memory),
     messages: [...history, { role: "user", content: note }],
   });

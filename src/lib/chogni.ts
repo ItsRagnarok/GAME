@@ -124,7 +124,7 @@ export async function scheduleChogni(account: string, s: ChogniSetari, destinati
  */
 async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]> {
   const rows = await q<{ role: "user" | "assistant"; content: string; conv: string; created_at: string }>(
-    `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ?${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 300) ORDER BY id`,
+    `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ?${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 80) ORDER BY id`,
     conv ? [account, conv] : [account],
     6000,
   );
@@ -132,7 +132,7 @@ async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]
   const out: FulgerTurn[] = [];
   for (const r of rows) {
     const when = new Date(r.created_at).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    const text = r.content.length > 1500 ? `${r.content.slice(0, 1500)}…` : r.content;
+    const text = r.content.length > 800 ? `${r.content.slice(0, 800)}…` : r.content;
     const content = r.role === "user" ? `[${when}${two ? (r.conv === "a2" ? " · conversația 2" : " · conversația 1") : ""}] ${text}` : text;
     const last = out.at(-1);
     if (last && last.role === r.role) last.content += `\n\n${content}`;
