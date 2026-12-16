@@ -2137,11 +2137,6 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
       <p className="pr-10 text-[15px] font-semibold">
         E o versiune nouă a aplicației
       </p>
-      <p className="mt-0.5 text-[13px] leading-snug text-[#A3A39C]">
-        {android
-          ? "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne."
-          : "Descarc-o pe calculator și instaleaz-o cu Sideloadly peste cea de acum. Chatul rămâne."}
-      </p>
       {android && (
         <a href={url} className="mt-2.5 inline-flex min-h-10 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
           Descarcă
