@@ -317,7 +317,7 @@ export function Fulger() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  const ownHost = () => location.hostname.startsWith("fulger.");
+  const ownHost = () => location.hostname.replace(/^www\./, "").startsWith("fulger.");
   const pageFromPath = (): Page | null =>
     (Object.keys(PATHS) as Page[]).find((k) => PATHS[k] === location.pathname) ?? null;
   const openPage = useCallback((p: Page) => {

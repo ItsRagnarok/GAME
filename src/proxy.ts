@@ -12,7 +12,8 @@ export async function proxy(request: NextRequest) {
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
   // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni, /nucleu = panourile peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
-  if (host.startsWith("fulger.")) {
+  // Adresa lui Fulger: fulger.electrofield.ro, fulger.app sau www.fulger.app.
+  if (host.replace(/^www\./, "").startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
     const go = (to: string, keepQuery = true) =>
       NextResponse.redirect(new URL(to + (keepQuery ? request.nextUrl.search : ""), `${proto}://${host}`), 308);
