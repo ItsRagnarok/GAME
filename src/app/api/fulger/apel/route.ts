@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting } from "@/lib/apel";
@@ -23,23 +24,27 @@ export async function POST(request: Request) {
     return Response.json({ error: "Ai folosit apelurile din demo. Cu abonament vorbim cât vrei." }, { status: 402 });
   try {
     const account = await accountOf(request.headers);
-    const [{ token }, known, ctx, pro] = await Promise.all([
+    // Totul deodată, ca apelul să pornească repede.
+    const proP = sessionEmail(request.headers).then(isPro);
+    const eu = account === "eu";
+    const [{ token }, known, ctx, pro, b, azi] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
-      sessionEmail(request.headers).then(isPro),
+      proP,
+      eu ? null : proP.then((p) => stareBuget(account, p)),
+      eu ? 0 : apeluriAzi(account),
     ]);
     // Fulger: 5 apeluri pe zi; Pro și proprietarul fără limită. Peste bugetul lunii, nici apeluri.
-    if (account !== "eu") {
-      const b = await stareBuget(account, pro);
+    if (!eu && b) {
       if (b.peste) return Response.json({ error: mesajBuget(b) }, { status: 429 });
-      if (!pro && (await apeluriAzi(account)) >= APELURI_PE_ZI.fulger)
+      if (!pro && azi >= APELURI_PE_ZI.fulger)
         return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna oricând; altfel, de mâine poți iar.` }, { status: 429 });
     }
-    await noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
+    after(() => noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
       pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
       mesaje_istoric: history.length,
-    });
+    }));
     const motiv = typeof body?.motiv === "string" ? body.motiv.trim() : "";
     if (demo) {
       const d = promptDemo(body?.demo === "chogni" ? "chogni" : "om", motiv);

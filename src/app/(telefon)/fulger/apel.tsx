@@ -4,6 +4,7 @@ import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Profile } from "@/lib/fulger-profil";
 import { aSpus, REPLICI_DEMO, TEST_APEL, TEST_CHOGNI } from "@/lib/demo-cuvinte";
+import { sunet } from "./sunete";
 
 // Apelul vocal cu Fulger: ecranul din mockup („Apel-*”), legat la ElevenLabs.
 
@@ -64,6 +65,10 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
   // Demo: câte cuvinte de test a spus, câte replici libere a folosit, și dacă apelul s-a închis singur.
   const cuvinte = demo === "chogni" ? TEST_CHOGNI : TEST_APEL;
   const [testOk, setTestOk] = useState(0);
+  // Demo: ce a auzit Fulger (apare literă cu literă) și dacă vorbești chiar acum.
+  const [auzit, setAuzit] = useState({ text: "", n: 0 });
+  const [vorbesti, setVorbesti] = useState(false);
+  const vorbestiRef = useRef(false);
   const [libere, setLibere] = useState(0);
   const [demoGata, setDemoGata] = useState(false);
   const demoRef = useRef({ ok: 0, incercari: 0, libere: 0, inchide: false, aRaspuns: false });
@@ -103,6 +108,14 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
       calendar_vezi: unealta("calendar_vezi"),
       calendar_adauga: unealta("calendar_adauga"),
     },
+    onVadScore: ({ vadScore }) => {
+      if (!demo) return;
+      const v = vadScore > 0.6;
+      if (v !== vorbestiRef.current) {
+        vorbestiRef.current = v;
+        setVorbesti(v);
+      }
+    },
     onConnect: () => {
       started.current = Date.now();
       setPhase("listen");
@@ -116,11 +129,17 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
           const d = demoRef.current;
           if (d.ok < cuvinte.length) {
             d.incercari++;
+            setAuzit((a) => ({ text: message, n: a.n + 1 }));
             // trece mai departe și dacă n-a ieșit din a doua încercare, să nu rămână blocat
             if (aSpus(message, cuvinte[d.ok]) || d.incercari >= 2) {
               d.ok++;
               d.incercari = 0;
-              setTestOk(d.ok);
+              const ok = d.ok;
+              // lasă literele să apară întâi, apoi bifează
+              setTimeout(() => {
+                setTestOk(ok);
+                sunet(ok >= cuvinte.length ? "gata" : "bifat");
+              }, Math.min(1400, 250 + message.length * 40));
             }
           } else if (!d.inchide) {
             d.libere++;
@@ -307,7 +326,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
           </button>
         </header>
 
-        {demo && phase !== "error" && <DemoTest cuvinte={cuvinte} ok={testOk} libere={libere} />}
+        {demo && phase !== "error" && <DemoTest cuvinte={cuvinte} ok={testOk} libere={libere} auzit={auzit} vorbesti={vorbesti} />}
 
         <main className={`relative flex min-h-0 flex-1 flex-col items-center ${demo ? "pt-2" : "pt-7"}`}>
           <div className={`relative shrink-0 ${demo ? "size-[200px]" : "size-[250px]"}`}>
@@ -457,7 +476,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
 }
 
 /** Demo: ce are de spus la test (se bifează pe rând), apoi câte replici libere mai are. */
-function DemoTest({ cuvinte, ok, libere }: { cuvinte: string[]; ok: number; libere: number }) {
+function DemoTest({ cuvinte, ok, libere, auzit, vorbesti }: { cuvinte: string[]; ok: number; libere: number; auzit: { text: string; n: number }; vorbesti: boolean }) {
   const test = ok < cuvinte.length;
   const ramase = Math.max(0, REPLICI_DEMO - libere);
   return (
@@ -473,6 +492,7 @@ function DemoTest({ cuvinte, ok, libere }: { cuvinte: string[]; ok: number; libe
       ) : (
         <p className="mt-1.5 text-[14px] leading-snug text-[#A3A39C]">Zi-i orice. Apelul se închide singur după {REPLICI_DEMO} replici.</p>
       )}
+      {test && <Auzit key={auzit.n} text={auzit.text} vorbesti={vorbesti} />}
       <div className="mt-2.5 flex gap-1.5">
         {cuvinte.map((c, i) => (
           <span
@@ -485,6 +505,29 @@ function DemoTest({ cuvinte, ok, libere }: { cuvinte: string[]; ok: number; libe
         ))}
       </div>
     </div>
+  );
+}
+
+/** Ce a auzit Fulger, scris literă cu literă; cât vorbești, clipește cursorul. */
+function Auzit({ text, vorbesti }: { text: string; vorbesti: boolean }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (n >= text.length) return;
+    const t = setTimeout(() => setN((x) => x + 1), 38);
+    return () => clearTimeout(t);
+  }, [n, text]);
+  const gol = !text && !vorbesti;
+  return (
+    <p className="mt-2 flex min-h-[26px] items-center gap-1 rounded-xl bg-[#0E0E0D] px-3 py-1.5 text-[15px] text-[#F4F4F1]" aria-live="polite">
+      {gol ? (
+        <span className="text-[13px] text-[#6E6E68]">Aici apare ce aud</span>
+      ) : (
+        <>
+          <span>{text.slice(0, n)}</span>
+          {(vorbesti || n < text.length) && <span className="inline-block h-[17px] w-[2px] animate-pulse bg-[#C6FF4A]" />}
+        </>
+      )}
+    </p>
   );
 }
 

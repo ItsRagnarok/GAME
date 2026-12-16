@@ -4,6 +4,7 @@
 // Mesajele și apelurile sunt pe bune; serverul le numără.
 
 import { useEffect, useState } from "react";
+import { sunet, type Sunet } from "./sunete";
 
 export type DemoInfo = { mesaje: number; apeluri: number; pas: number; max: { mesaje: number; apeluri: number } };
 
@@ -29,9 +30,12 @@ const CLOCK = (
 const CHECK = <path d="M5 12.5 10 17 19 7" />;
 
 /** Fundalul comun: ecran plin peste aplicație, cu intrare lină. */
-function Ecran({ children, label }: { children: React.ReactNode; label: string }) {
+function Ecran({ children, label, ton }: { children: React.ReactNode; label: string; ton?: Sunet }) {
+  useEffect(() => {
+    if (ton) sunet(ton);
+  }, [ton]);
   return (
-    <div className="fg-app fixed inset-0 z-40 flex justify-center bg-[#0B0B0A]/70 backdrop-blur-sm" role="dialog" aria-label={label}>
+    <div className="fg-app visible fixed inset-0 z-40 flex justify-center bg-[#0B0B0A]/70 backdrop-blur-sm" role="dialog" aria-label={label}>
       <div className="fg-in relative flex h-full w-full max-w-[480px] flex-col overflow-y-auto bg-[#0E0E0D] px-6 pt-[max(48px,env(safe-area-inset-top))] pb-[max(26px,env(safe-area-inset-bottom))] text-[#F4F4F1]">
         {children}
       </div>
@@ -71,7 +75,12 @@ function Pas({ icon, title, text }: { icon: React.ReactNode; title: string; text
 }
 
 const Buton = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => (
-  <button onClick={onClick} className="min-h-[52px] w-full rounded-full bg-[#C6FF4A] text-base font-bold text-[#0E0E0D]">
+  <button
+    onClick={() => {
+      sunet("pas");
+      onClick();
+    }}
+    className="min-h-[52px] w-full rounded-full bg-[#C6FF4A] text-base font-bold text-[#0E0E0D]">
     {children}
   </button>
 );
@@ -79,7 +88,7 @@ const Buton = ({ onClick, children }: { onClick: () => void; children: React.Rea
 /** Începutul turului: „Îți arăt ce pot”. */
 export function DemoStart({ onStart }: { onStart: () => void }) {
   return (
-    <Ecran label="Demo Fulger">
+    <Ecran label="Demo Fulger" ton="intra">
       <div className="flex flex-1 flex-col gap-3.5 pt-6">
         <Pe i={0}>
           <Semn />
@@ -122,7 +131,7 @@ export function DemoBar({ demo, onPlata }: { demo: DemoInfo; onPlata: () => void
           ? "Pasul 2 · sună-l pe Fulger"
           : "Pasul 3 · Chogni te sună";
   return (
-    <div className="fg-in relative z-10 mx-3 mt-2 flex items-center gap-2.5 rounded-2xl border border-[#2E3A12] bg-[#161A0C] px-3 py-2">
+    <div className="fg-in relative z-10 mx-3 mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border border-[#2E3A12] bg-[#161A0C] px-3 py-2">
       <div className="flex flex-1 flex-col gap-1.5">
         <p className="text-[13px] leading-tight">
           <b className="text-[#C6FF4A]">Demo</b> · {text.replace(/^Demo /, "")}
@@ -181,7 +190,7 @@ export function DemoChogni({ onCallMe }: { onCallMe: () => void }) {
     return { left: 40 + Math.cos(a) * r, top: 40 + Math.sin(a) * r, delay: (i * 0.37) % 3, op: 0.4 + ((i * 29) % 60) / 100 };
   });
   return (
-    <Ecran label="Chogni">
+    <Ecran label="Chogni" ton="intra">
       <div className="flex flex-1 flex-col gap-3">
         <Pe i={0}>
           <p className="text-[11.5px] font-semibold tracking-[.04em] text-[#8A8A83] uppercase">Pasul 3 · Chogni</p>
@@ -215,7 +224,7 @@ export function DemoChogni({ onCallMe }: { onCallMe: () => void }) {
           </Pe>
         ))}
         <Pe i={5} className="mt-auto pt-3">
-          <Buton onClick={onCallMe}>Hai să încercăm: te sun acum</Buton>
+          <Buton onClick={onCallMe}>Hai să încercăm</Buton>
         </Pe>
       </div>
     </Ecran>
@@ -225,7 +234,7 @@ export function DemoChogni({ onCallMe }: { onCallMe: () => void }) {
 /** Finalul turului. */
 export function DemoFinal({ onPlata, onLater }: { onPlata: () => void; onLater: () => void }) {
   return (
-    <Ecran label="Demo terminat">
+    <Ecran label="Demo terminat" ton="final">
       <div className="flex flex-1 flex-col gap-3.5 pt-8">
         <Pe i={0}>
           <Semn />

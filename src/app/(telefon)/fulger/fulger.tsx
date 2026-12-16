@@ -357,6 +357,17 @@ export function Fulger() {
   const [demoVede, setDemoVede] = useState<"start" | "chogni" | "final" | null>(null);
   const [demoCall, setDemoCall] = useState<"om" | "chogni" | undefined>(undefined);
   const demoTeSuna = useRef(false);
+  // Venit din „Încearcă gratis”: turul apare primul, înaintea animației de intrare.
+  const [demoNou, setDemoNou] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("demo")) return;
+    setDemoNou(true);
+    setDemoVede("start");
+    history.replaceState(null, "", location.pathname);
+  }, []);
+  /** Până apasă „Începem”, aplicația stă ascunsă; apoi pornește animația de intrare. */
+  const demoAscuns = demoVede === "start" && (demoNou || demo?.pas === 0);
   const [, tick] = useState(0);
 
   const stateRef = useRef(state);
@@ -1138,10 +1149,7 @@ export function Fulger() {
   const demoPas = demo?.pas ?? -1;
   useEffect(() => {
     if (!loaded || demoPas < 0) return;
-    if (demoPas === 0) {
-      const t = setTimeout(() => setDemoVede("start"), 1400);
-      return () => clearTimeout(t);
-    }
+    if (demoPas === 0) setDemoVede("start");
     if (demoPas === 3) setDemoVede((v) => v ?? "chogni");
   }, [loaded, demoPas]);
 
@@ -1328,7 +1336,7 @@ export function Fulger() {
 
   return (
     <div ref={appRef} className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
-      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1]">
+      <div key={demoAscuns ? "demo" : "app"} className={`relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1] ${demoAscuns ? "invisible" : ""}`}>
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {dust.map((style, i) => (
             <span key={i} className="fg-dust" style={style} />
@@ -1967,7 +1975,7 @@ function Welcome() {
   const mark = useRef<HTMLDivElement>(null);
   return (
     <>
-      <main className="relative flex flex-1 flex-col items-center justify-center gap-6 px-8 py-6 text-center">
+      <main className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-8 py-6 text-center">
         <div ref={mark} className="size-28" />
         <Trasnet anchor={mark} />
         <div className="flex flex-col gap-2">
