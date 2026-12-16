@@ -10,6 +10,7 @@ type Usage = {
   output_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
+  cache_creation?: { ephemeral_1h_input_tokens?: number | null } | null;
   server_tool_use?: { web_search_requests?: number | null } | null;
   speed?: string | null;
 };
@@ -34,7 +35,9 @@ export function costUsd(model: string, u: Usage | null | undefined): number {
   const [inp, out, cache] = pret(model, u.speed === "fast");
   const tok =
     (u.input_tokens ?? 0) * inp +
-    (u.cache_creation_input_tokens ?? 0) * inp * 1.25 +
+    // Scrierea în cache: 1.25x pentru 5 minute, 2x pentru o oră.
+    Math.max(0, (u.cache_creation_input_tokens ?? 0) - (u.cache_creation?.ephemeral_1h_input_tokens ?? 0)) * inp * 1.25 +
+    (u.cache_creation?.ephemeral_1h_input_tokens ?? 0) * inp * 2 +
     (u.cache_read_input_tokens ?? 0) * inp * cache +
     (u.output_tokens ?? 0) * out;
   return tok / 1_000_000 + (u.server_tool_use?.web_search_requests ?? 0) * 0.01;

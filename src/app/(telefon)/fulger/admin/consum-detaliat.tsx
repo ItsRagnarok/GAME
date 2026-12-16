@@ -48,7 +48,8 @@ export function ConsumDetaliat({ d }: { d: Consum | null }) {
           {[
             ["Chat Fulger", MODELE.fulger],
             ["Chat Fulger Pro", `${MODELE.pro} · rapid când merge`],
-            ["Chogni, mesaje singure, învățare, nucleu, mail", MODELE.fulger],
+            ["Chogni", MODELE.fulger],
+            ["Îți scrie singur, învață stilul, nucleu, paza mailului", MODELE.fundal],
             ["Apel vocal Fulger (plătit din ElevenLabs)", LLM_APEL.fulger],
             ["Apel vocal Fulger Pro (plătit din ElevenLabs)", LLM_APEL.pro],
             ["Atelier", MODEL_ATELIER],
