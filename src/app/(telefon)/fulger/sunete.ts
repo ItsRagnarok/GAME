@@ -131,20 +131,37 @@ function pocnituri(c: AudioContext, t: number, n: number, interval: number, vol:
 
 const VOL_FULGER = 0.3;
 
+/** Fulgerele se aud doar dacă sunetul e deja pornit sau telefonul a fost atins în pagina asta (altfel s-ar aduna și ar
+ *  suna toate deodată la prima atingere). Dacă e doar adormit (după altă pagină sau din fundal), îl trezim și apoi cântăm. */
+function cuSunet(cant: (c: AudioContext) => void) {
+  const c = audio();
+  if (!c) return;
+  if (c.state === "running") return cant(c);
+  const atins = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+  if (!atins) return;
+  const t = performance.now();
+  void c.resume().then(() => {
+    if (c.state === "running" && performance.now() - t < 400) cant(c);
+  }).catch(() => {});
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
+  });
+}
+
 /** Când lovește fulgerul. */
 export function sunetTrasnet() {
-  const c = audio();
-  if (!c || c.state !== "running") return;
-  const t = c.currentTime + 0.01;
-  pocnituri(c, t, 26, 0.34, 0.5 * VOL_FULGER, 2000, 8000);
-  pocnet(c, t, 0.22, "highpass", 4000, 0.5, 0.18 * VOL_FULGER, 0.01);
+  cuSunet((c) => {
+    const t = c.currentTime + 0.01;
+    pocnituri(c, t, 26, 0.34, 0.5 * VOL_FULGER, 2000, 8000);
+    pocnet(c, t, 0.22, "highpass", 4000, 0.5, 0.18 * VOL_FULGER, 0.01);
+  });
 }
 
 /** La fiecare scânteie din jurul fulgerului; `k` de la 0 (mică) la 1 (mare). */
 export function sunetScanteie(k: number) {
-  const c = audio();
-  if (!c || c.state !== "running") return;
-  pocnituri(c, c.currentTime + 0.01, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000);
+  cuSunet((c) => pocnituri(c, c.currentTime + 0.01, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000));
 }
 
 /** „Pocnet scurt”: trăsnet sec cu o lovitură joasă (la conversație nouă). */

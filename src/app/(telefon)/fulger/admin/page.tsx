@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -149,11 +150,11 @@ async function Content() {
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
       <main className="mx-auto min-h-dvh w-full max-w-[880px] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-16 font-sans text-[#F4F4F1]">
         <header className="flex items-center gap-1 py-1">
-          <a href="/chat" aria-label="Înapoi" className="-ml-2 grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
+          <Link href="/chat" aria-label="Înapoi" className="-ml-2 grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M15 5l-7 7 7 7" />
             </svg>
-          </a>
+          </Link>
           <h1 className="flex-1 text-[22px] font-bold tracking-tight">Admin</h1>
           <a href="/admin" aria-label="Reîncarcă" className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
