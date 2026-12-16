@@ -13,11 +13,10 @@ export async function GET(request: Request) {
   await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
   const [s, sters] = await Promise.all([loadChogni(account), wipedAt(account)]);
   const { sub, profile, programat, ultimaSig, ultimaRulare, ...setari } = s;
-  void profile;
   void programat;
   void ultimaSig;
   void ultimaRulare;
-  return Response.json({ ...setari, notificari: !!sub, sters });
+  return Response.json({ ...setari, profile, notificari: !!sub, sters });
 }
 
 /** Salvezi setările: le ținem minte și programăm trezirea zilnică. */
