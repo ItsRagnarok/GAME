@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { accountOf } from "@/lib/auth";
 import { Fulger } from "./fulger";
@@ -20,8 +21,16 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-export default async function FulgerPage() {
-  // Al cui e contul: datele din telefon sunt ale unui singur cont.
+export default function FulgerPage() {
+  return (
+    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+      <CuCont />
+    </Suspense>
+  );
+}
+
+/** Al cui e contul: datele din telefon sunt ale unui singur cont. */
+async function CuCont() {
   const cont = await accountOf(await headers());
   return <Fulger cont={cont} />;
 }
