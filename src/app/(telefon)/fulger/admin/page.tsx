@@ -11,6 +11,7 @@ import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
+import { FileTab } from "./file-tab";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
@@ -75,7 +76,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   // totul deodată (nu unul după altul), ca pagina să se deschidă repede
-  const [masura, luna, users, activity, invata, credit, voce, consum] = await Promise.all([
+  const [masura, luna, users, activity, invata, credit, voce, consum, pezi] = await Promise.all([
     rezumat().catch(() => null),
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
@@ -84,6 +85,7 @@ async function Content() {
     stareCredit().catch(() => null),
     stareVoce(),
     stareConsum().catch(() => null),
+    q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
   ]);
   const subs = new Map<string, LiveSub | null>();
   const invs = new Map<string, Inv[]>();
@@ -122,108 +124,214 @@ async function Content() {
   const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
   const lei = paying.reduce((sum, r) => sum + r.bani, 0) / 100;
 
+  // mesaje pe zi, ultimele 14 zile (pentru graficul de sus)
+  const zile = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10));
+  const peZi = new Map(pezi.map((r) => [r.d, Number(r.n) || 0]));
+  const serie = zile.map((d) => peZi.get(d) ?? 0);
+  const azi = serie.at(-1) ?? 0;
+  const vMax = Math.max(1, ...serie);
+  const puncte = serie.map((v, i) => `${((i / 13) * 300).toFixed(1)},${(44 - (v / vMax) * 38).toFixed(1)}`).join(" ");
+  const onlineRows = rows.filter((r) => isOn(r.u));
+  // plățile tuturor, cele mai noi primele
+  const plati = rows
+    .flatMap((r) => r.inv.filter((i) => i.amount_paid > 0).map((i) => ({ i, email: r.u.email })))
+    .sort((x, y) => y.i.created - x.i.created)
+    .slice(0, 20);
+  const c = credit;
+  const cProc = c?.sold ? Math.max(0, Math.min(1, (c.ramas ?? 0) / c.sold)) : 0;
+  const cPutin = !!c && (c.gol || (c.ramas != null && c.sold != null && (c.ramas < 5 || cProc < 0.15)));
+  const v = "eroare" in voce ? null : voce;
+  const vRamas = v ? Math.max(0, v.limita - v.folosit) : 0;
+  const vProc = v && v.limita ? Math.max(0, Math.min(1, vRamas / v.limita)) : 0;
+  const tile = "rounded-[18px] border border-[#222220] bg-[#141413] p-3.5";
+
   return (
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
-      <main className="mx-auto min-h-dvh w-full max-w-[880px] px-5 pt-[max(24px,env(safe-area-inset-top))] pb-16 font-sans text-[#F4F4F1]">
-        <header className="flex items-center justify-between gap-3 py-2">
-          <a href="/chat" className="flex min-h-11 items-center gap-2 text-sm text-[#A3A39C] hover:text-[#F4F4F1]">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <path d="M15 18l-6-6 6-6" />
+      <main className="mx-auto min-h-dvh w-full max-w-[880px] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-16 font-sans text-[#F4F4F1]">
+        <header className="flex items-center gap-1 py-1">
+          <a href="/chat" aria-label="Înapoi" className="-ml-2 grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M15 5l-7 7 7 7" />
             </svg>
-            Înapoi
           </a>
-          <a href="/admin" className="flex min-h-11 items-center rounded-full border border-[#2A2A28] px-4 text-sm font-medium hover:border-[#C6FF4A]">
-            Reîncarcă
+          <h1 className="flex-1 text-[22px] font-bold tracking-tight">Admin</h1>
+          <a href="/admin" aria-label="Reîncarcă" className="grid size-11 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />
+            </svg>
           </a>
         </header>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight">Admin</h1>
-        <p className="mt-1 text-[15px] text-[#A3A39C]">Cine are cont, ce abonament are și dacă e activ. Starea vine direct de la Stripe.</p>
-
         <Reimprospatare />
-        <TestApel />
-        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { n: String(online), t: "Online acum" },
-            { n: String(users.length), t: "Conturi" },
-            { n: String(active), t: "Abonamente active" },
-            { n: `${lei.toLocaleString("ro-RO")} lei`, t: "Pe lună" },
-          ].map((x) => (
-            <div key={x.t} className="rounded-3xl border border-[#222220] bg-[#141413] p-4">
-              <p className="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{x.n}</p>
-              <p className="mt-1 text-[13px] text-[#A3A39C]">{x.t}</p>
+
+        <section className="mt-2 rounded-[22px] border border-[#222220] bg-[radial-gradient(130%_120%_at_100%_0%,rgba(198,255,74,.14),transparent_60%),#141413] p-4">
+          <p className="flex items-center gap-2 text-[13px] text-[#A3A39C]">
+            <span className="relative flex size-2.5" aria-hidden>
+              {online > 0 && <span className="absolute inset-0 animate-ping rounded-full bg-[#C6FF4A] opacity-60" />}
+              <span className={`relative size-2.5 rounded-full ${online > 0 ? "bg-[#C6FF4A]" : "bg-[#4A4A46]"}`} />
+            </span>
+            Online acum
+          </p>
+          <p className="mt-1 flex items-baseline gap-2.5">
+            <span className="text-[52px] leading-none font-bold tracking-tight tabular-nums">{online}</span>
+            <span className="text-[14px] text-[#A3A39C]">din {users.length} conturi</span>
+          </p>
+          {onlineRows.length > 0 && (
+            <div className="mt-3 flex">
+              {onlineRows.slice(0, 8).map((r, i) => (
+                <span
+                  key={r.u.email}
+                  title={r.u.email}
+                  className={`-ml-2 grid size-[30px] place-items-center rounded-full border-2 border-[#141413] text-[12.5px] font-bold first:ml-0 ${i === 0 ? "bg-[#2A3A10] text-[#C6FF4A]" : "bg-[#2A2A28]"}`}
+                >
+                  {r.u.email.charAt(0).toUpperCase()}
+                </span>
+              ))}
             </div>
-          ))}
-        </section>
-
-        <MasurarePanou r={masura} />
-        <BaniAI credit={credit} voce={voce} />
-        <ConsumDetaliat d={consum} />
-
-        <section className="mt-3 rounded-3xl border border-[#222220] bg-[#141413] p-4">
-          <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
-          <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">
-            {invata.bune} bune · {invata.slabe} slabe · {invata.cuText} cu mesaj (anonim, cu acord)
+          )}
+          <svg viewBox="0 0 300 46" preserveAspectRatio="none" className="mt-3 h-[46px] w-full" aria-label="Mesaje pe zi, ultimele 14 zile">
+            <polygon points={`0,46 ${puncte} 300,46`} fill="rgba(198,255,74,.10)" />
+            <polyline points={puncte} fill="none" stroke="#C6FF4A" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <p className="mt-1 flex justify-between text-[13px] text-[#A3A39C]">
+            <span>Mesaje pe zi, 14 zile</span>
+            <span className="font-semibold text-[#F4F4F1] tabular-nums">{azi} azi</span>
           </p>
         </section>
 
-        <section className="mt-6 flex flex-col gap-3">
-          {rows.length === 0 && <p className="rounded-3xl border border-[#222220] bg-[#141413] p-5 text-[#A3A39C]">Niciun cont încă.</p>}
-          {rows.map(({ u, s, a, bani, sub, inv }) => (
-            <article key={u.email} className="rounded-3xl border border-[#222220] bg-[#141413] p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-[16px] font-semibold">
-                    <span className="relative flex size-2.5 shrink-0" aria-hidden>
-                      {isOn(u) && <span className="absolute inset-0 animate-ping rounded-full bg-[#3DDC84] opacity-70" />}
-                      <span className={`relative size-2.5 rounded-full ${isOn(u) ? "bg-[#3DDC84]" : "bg-[#4A4A46]"}`} />
-                    </span>
-                    <span className="truncate">{u.email}</span>
-                    {u.pro === 1 && <span className="shrink-0 rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>}
-                  </p>
-                  <p className={`mt-0.5 text-[13px] font-medium ${isOn(u) ? "text-[#3DDC84]" : "text-[#8C8C85]"}`}>
-                    {isOn(u) ? "Online acum" : u.last_seen ? `Văzut ${cand(u.last_seen)} · ${ora(u.last_seen)}` : "Nevăzut încă"}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-[#A3A39C]">{s.detail}</p>
-                </div>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${TONE[s.tone]}`}>{s.label}</span>
+        <section className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className={tile}>
+            <p className="text-[12.5px] text-[#A3A39C]">Plătesc</p>
+            <p className="mt-0.5 text-[24px] leading-tight font-bold tabular-nums">{paying.length}</p>
+            <p className="text-[12px] text-[#6E6E68]">{active} active cu totul</p>
+          </div>
+          <div className={tile}>
+            <p className="text-[12.5px] text-[#A3A39C]">Venit lunar</p>
+            <p className="mt-0.5 text-[24px] leading-tight font-bold tabular-nums">{lei.toLocaleString("ro-RO")} lei</p>
+            <p className="text-[12px] text-[#6E6E68]">
+              {paying.length} {paying.length === 1 ? "abonament" : "abonamente"}
+            </p>
+          </div>
+          <div className={tile}>
+            <p className="text-[12.5px] text-[#A3A39C]">Credit răspunsuri</p>
+            <p className={`mt-0.5 text-[24px] leading-tight font-bold tabular-nums ${c?.gol ? "text-[#FF6B5A]" : cPutin ? "text-[#FFB547]" : ""}`}>
+              {!c ? "—" : c.gol ? usd(0) : c.ramas != null ? usd(c.ramas) : usd(c.total)}
+            </p>
+            {c?.sold != null && (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#262624]">
+                <i className={`block h-full ${c.gol ? "bg-[#FF6B5A]" : cPutin ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ width: `${(c.gol ? 0 : cProc) * 100}%` }} />
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#222220] pt-3 text-[13px] sm:grid-cols-4">
-                <div>
-                  <dt className="text-[#8C8C85]">Cont făcut</dt>
-                  <dd className="mt-0.5">{zi(Date.parse(u.created_at))}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#8C8C85]">Abonament</dt>
-                  <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${u.pro === 1 ? "Pro · " : ""}${(bani / 100).toLocaleString("ro-RO")} lei / lună` : u.pro === 1 ? "Pro, fără plată" : "Niciunul"}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#8C8C85]">Ultimul mesaj</dt>
-                  <dd className="mt-0.5">{a?.last ? cand(Date.parse(a.last)) : "Niciodată"}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#8C8C85]">Mesaje</dt>
-                  <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
-                </div>
-              </dl>
-              <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
-              <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger} />
-              {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
-              {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
-              <ProButon email={u.email} pro={u.pro === 1} />
-              {u.stripe_customer && (
-                <a
-                  href={`https://dashboard.stripe.com/customers/${u.stripe_customer}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-[#C6FF4A] hover:underline"
-                >
-                  Vezi în Stripe →
-                </a>
-              )}
-              {!emailAllowed(u.email) && <StergeButon email={u.email} platit={!!u.stripe_sub && (s.tone === "on" || s.label === "Se oprește" || s.label === "Plată eșuată")} />}
-            </article>
-          ))}
+            )}
+          </div>
+          <div className={tile}>
+            <p className="text-[12.5px] text-[#A3A39C]">Voce pentru apeluri</p>
+            <p className="mt-0.5 text-[24px] leading-tight font-bold tabular-nums">{v ? vRamas.toLocaleString("ro-RO") : "—"}</p>
+            {v && (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#262624]">
+                <i className={`block h-full ${vProc < 0.15 ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ width: `${vProc * 100}%` }} />
+              </div>
+            )}
+          </div>
         </section>
+
+        <FileTab labels={["Oameni", "Bani", "Consum", "Unelte"]}>
+          <section className="overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413]">
+            {rows.length === 0 && <p className="p-5 text-[#A3A39C]">Niciun cont încă.</p>}
+            {rows.map(({ u, s, a, bani, sub, inv }) => (
+              <details key={u.email} className="group border-[#222220] [&+&]:border-t">
+                <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-[#262624] text-[14px] font-bold">
+                    {u.email.charAt(0).toUpperCase()}
+                    {isOn(u) && <span className="absolute -right-0.5 -bottom-0.5 size-[11px] rounded-full border-2 border-[#141413] bg-[#C6FF4A]" />}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+                      <span className="truncate">{isOwnerEmail(u.email) ? `${u.email} (tu)` : u.email}</span>
+                      {u.pro === 1 && <span className="shrink-0 rounded border border-[#C6FF4A] px-1 text-[10px] leading-[15px] font-bold text-[#C6FF4A]">PRO</span>}
+                    </span>
+                    <span className="truncate text-[12.5px] text-[#A3A39C]">
+                      {isOn(u) ? "online acum" : u.last_seen ? cand(u.last_seen) : "nevăzut încă"} · {a?.n ?? 0} mesaje
+                    </span>
+                  </span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${TONE[s.tone]}`}>{s.label}</span>
+                </summary>
+                <div className="border-t border-[#222220] bg-[#111110] px-3.5 pt-1 pb-4">
+                  <p className="mt-2 text-[13px] text-[#A3A39C]">
+                    {s.detail}
+                    {!isOn(u) && u.last_seen ? ` · văzut la ${ora(u.last_seen)}` : ""}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
+                    <div>
+                      <dt className="text-[#8C8C85]">Cont făcut</dt>
+                      <dd className="mt-0.5">{zi(Date.parse(u.created_at))}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#8C8C85]">Abonament</dt>
+                      <dd className="mt-0.5">{emailAllowed(u.email) ? "Fără plată" : u.stripe_sub ? `${u.pro === 1 ? "Pro · " : ""}${(bani / 100).toLocaleString("ro-RO")} lei / lună` : u.pro === 1 ? "Pro, fără plată" : "Niciunul"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#8C8C85]">Ultimul mesaj</dt>
+                      <dd className="mt-0.5">{a?.last ? cand(Date.parse(a.last)) : "Niciodată"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#8C8C85]">Mesaje</dt>
+                      <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
+                    </div>
+                  </dl>
+                  <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
+                  <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger} />
+                  {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
+                  {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
+                  <ProButon email={u.email} pro={u.pro === 1} />
+                  {u.stripe_customer && (
+                    <a
+                      href={`https://dashboard.stripe.com/customers/${u.stripe_customer}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-[#C6FF4A] hover:underline"
+                    >
+                      Vezi în Stripe →
+                    </a>
+                  )}
+                  {!emailAllowed(u.email) && <StergeButon email={u.email} platit={!!u.stripe_sub && (s.tone === "on" || s.label === "Se oprește" || s.label === "Plată eșuată")} />}
+                </div>
+              </details>
+            ))}
+          </section>
+
+          <section>
+            <div className="overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413]">
+              {plati.length === 0 && <p className="p-4 text-[14px] text-[#A3A39C]">Nicio plată încă.</p>}
+              {plati.map(({ i, email }) => (
+                <div key={i.id} className="flex items-center gap-3 border-[#222220] px-3.5 py-3 [&+&]:border-t">
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="text-[14.5px] font-semibold">{motiv(i)}</span>
+                    <span className="truncate text-[12.5px] text-[#A3A39C]">
+                      {email} · {zi(i.created * 1000)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{leiDin(i.amount_paid)}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 px-1.5 text-[12.5px] text-[#6E6E68]">Starea și plățile vin direct de la Stripe.</p>
+            <BaniAI credit={credit} voce={voce} />
+          </section>
+
+          <section>
+            <ConsumDetaliat d={consum} />
+            <div className="mt-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
+              <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
+              <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">
+                {invata.bune} bune · {invata.slabe} slabe · {invata.cuText} cu mesaj (anonim, cu acord)
+              </p>
+            </div>
+          </section>
+
+          <section>
+            <TestApel />
+            <MasurarePanou r={masura} />
+          </section>
+        </FileTab>
       </main>
     </div>
   );
