@@ -51,9 +51,15 @@ html{scroll-behavior:smooth}
 .go:hover{transform:translateY(-2px);background:#D8FF85!important}
 .card{transition:border-color .25s,transform .25s}
 .card:hover{border-color:#C6FF4A!important;transform:translateY(-3px)}
-.rv{animation:rise .7s cubic-bezier(.2,.85,.2,1) both}
-@supports (animation-timeline: view()){.rv{animation-timeline:view();animation-range:entry 0% entry 100%}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.dust{display:none}}
+/* Animații la derulare: GSAP + ScrollTrigger + Lenis */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
+.gs .rv-pre{visibility:hidden}
+.ln{overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+
 
 @keyframes floatA{0%,100%{transform:translate3d(0,0,0) rotateY(-18deg) rotateZ(-4deg)}50%{transform:translate3d(0,-14px,0) rotateY(-18deg) rotateZ(-4deg)}}
 @keyframes floatB{0%,100%{transform:translate3d(0,0,0) rotateY(18deg) rotateZ(4deg)}50%{transform:translate3d(0,-18px,0) rotateY(18deg) rotateZ(4deg)}}
@@ -85,8 +91,6 @@ html{scroll-behavior:smooth}
 .pick button.on{background:#C6FF4A;color:#0E0E0D}
 .pick button:focus-visible{outline:2px solid #C6FF4A;outline-offset:2px}
 .store{display:inline-flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 16px;border-radius:14px;background:#0E0E0D;color:#F4F4F1;text-decoration:none;border:1px solid #3A3A38;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);transition:transform .2s,box-shadow .2s}.store:hover{transform:translateY(-2px);box-shadow:0 16px 36px -12px rgba(0,0,0,.7)}
-.deck{animation:deal .9s cubic-bezier(.2,.85,.2,1) both}
-@supports (animation-timeline: view()){.deck{animation-timeline:view();animation-range:entry 0% entry 90%}.par{animation:parY linear both;animation-timeline:view();animation-range:cover 0% cover 100%}}
 @keyframes parY{from{transform:translateY(60px)}to{transform:translateY(-60px)}}
 .lift{transition:transform .35s cubic-bezier(.2,.85,.2,1),box-shadow .35s}
 .lift:hover{transform:translateY(-8px) rotate(0deg)!important;box-shadow:0 2px 0 rgba(255,255,255,.04) inset,0 40px 80px -20px rgba(0,0,0,.9),0 0 0 1px #C6FF4A}
@@ -530,5 +534,121 @@ html{scroll-behavior:smooth}
 </script>
 <div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span class="pret-bar">25 lei</span>/lună</span><a href="/login?cont=nou" tabindex="-1">Pornește <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);if(cta)new IntersectionObserver(function(e){end=e[0].isIntersecting;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.28/dist/lenis.min.js"></script>
+<script>
+{
+  const linistit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (window.gsap && window.ScrollTrigger && !linistit) {
+    gsap.registerPlugin(ScrollTrigger, SplitText);
+    document.documentElement.classList.add('gs');
+
+    // Derulare lină, cu inerție (Lenis), sincronizată cu ScrollTrigger.
+    const lenis = window.Lenis ? new Lenis({ lerp: 0.09, wheelMultiplier: 0.95 }) : null;
+    if (lenis) {
+      lenis.on('scroll', ScrollTrigger.update);
+      gsap.ticker.add((t) => lenis.raf(t * 1000));
+      gsap.ticker.lagSmoothing(0);
+      document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+        const id = a.getAttribute('href');
+        const t = id.length > 1 && document.querySelector(id);
+        if (t) { e.preventDefault(); lenis.scrollTo(t, { offset: -20, duration: 1.4 }); }
+      }));
+    }
+    const ease = 'expo.out';
+
+    // Titlurile mari: rândurile urcă din spatele unei măști, unul după altul.
+    const titlu = (el, delay = 0) => {
+      SplitText.create(el, {
+        type: 'lines', mask: 'lines', linesClass: 'ln-in', autoSplit: true,
+        onSplit: (self) => gsap.from(self.lines, {
+          yPercent: 112, duration: 1.25, ease, stagger: 0.1, delay,
+          scrollTrigger: { trigger: el, start: 'top 86%', once: true },
+        }),
+      });
+    };
+    document.querySelectorAll('#ce-face > h2, #urmeaza > h2').forEach((h) => titlu(h));
+
+    // Începutul: textul și telefoanele se retrag în adâncime când pornești în jos.
+    const stage = document.querySelector('.stage');
+    let hw = null;
+    if (stage) {
+      hw = document.createElement('div');
+      hw.style.cssText = 'display:flex;justify-content:center;width:100%;will-change:transform';
+      stage.before(hw); hw.appendChild(stage);
+    }
+    const textSus = document.querySelector('#sus > div');
+    const sus = gsap.timeline({ scrollTrigger: { trigger: '#sus', start: 'top top', end: 'bottom 20%', scrub: 0.6 } });
+    if (textSus) sus.to(textSus, { yPercent: -18, opacity: 0, ease: 'none' }, 0);
+    if (hw) sus.to(hw, { y: 120, scale: 0.88, opacity: 0.25, ease: 'none' }, 0);
+
+    // Banda cu mesaje: se grăbește cu cât derulezi mai repede.
+    const banda = document.querySelector('[aria-label="Ce îți scrie Fulger"] [style*="marq"]');
+    const anim = banda && banda.getAnimations ? banda.getAnimations()[0] : null;
+    if (anim && lenis) {
+      let v = 1;
+      lenis.on('scroll', ({ velocity }) => { v = 1 + Math.min(6, Math.abs(velocity) * 0.35); });
+      gsap.ticker.add(() => { anim.playbackRate += (v - anim.playbackRate) * 0.08; v += (1 - v) * 0.05; });
+    }
+
+    const mm = gsap.matchMedia();
+
+    // Cele trei funcții: textul intră pe rând; ecranul se deschide din decupaj și plutește cu derularea.
+    document.querySelectorAll('#ce-face .frow').forEach((row) => {
+      const text = row.querySelector('.rv');
+      const par = row.querySelector('.par');
+      const vis = row.querySelector('.vis');
+      if (text) {
+        const [eticheta, h3, p] = text.children;
+        if (h3) titlu(h3, 0.08);
+        gsap.from([eticheta, p].filter(Boolean), {
+          y: 28, opacity: 0, duration: 1.1, ease, stagger: 0.18,
+          scrollTrigger: { trigger: text, start: 'top 82%', once: true },
+        });
+      }
+      if (par) {
+        gsap.fromTo(par,
+          { clipPath: 'inset(22% 18% 22% 18% round 44px)', scale: 0.92, opacity: 0.35 },
+          { clipPath: 'inset(-40% -40% -40% -40% round 0px)', scale: 1, opacity: 1, ease: 'power2.out',
+            scrollTrigger: { trigger: row, start: 'top 92%', end: 'top 38%', scrub: 0.8 } });
+      }
+      if (vis) {
+        gsap.fromTo(vis, { y: 70 }, { y: -70, ease: 'none', scrollTrigger: { trigger: row, start: 'top bottom', end: 'bottom top', scrub: true } });
+      }
+    });
+
+    // Ce urmează: pe ecran mare secțiunea stă pe loc, iar cărțile se împart din teanc pe măsură ce derulezi.
+    const decks = gsap.utils.toArray('#urmeaza article.deck');
+    mm.add('(min-width: 900px)', () => {
+      const grid = decks[0] && decks[0].parentElement;
+      if (!grid) return;
+      const tl = gsap.timeline({ scrollTrigger: { trigger: '#urmeaza', start: 'top 8%', end: '+=110%', scrub: 0.8, pin: true, anticipatePin: 1 } });
+      decks.forEach((d, i) => {
+        const c = grid.getBoundingClientRect(), r = d.getBoundingClientRect();
+        const dx = c.left + c.width / 2 - (r.left + r.width / 2);
+        const r2 = parseFloat(getComputedStyle(d).getPropertyValue('--r2')) || 0;
+        gsap.set(d, { rotation: r2 });
+        tl.from(d, { x: dx * 0.85, y: 240, rotation: r2 + (i % 2 ? 7 : -7), scale: 0.82, opacity: 0, ease: 'power3.out', duration: 1 }, i * 0.14);
+      });
+      tl.to({}, { duration: 0.35 });
+    });
+    mm.add('(max-width: 899px)', () => {
+      decks.forEach((d) => gsap.from(d, { y: 80, opacity: 0, rotation: 3, duration: 1.1, ease, scrollTrigger: { trigger: d, start: 'top 88%', once: true } }));
+    });
+
+    // Finalul: cardul mare crește spre tine, apoi textul lui urcă din mască.
+    const cta = document.querySelector('.cta-sec .rv');
+    if (cta) {
+      gsap.fromTo(cta, { scale: 0.86, y: 60 }, { scale: 1, y: 0, ease: 'none', scrollTrigger: { trigger: '.cta-sec', start: 'top bottom', end: 'top 30%', scrub: 0.8 } });
+      cta.querySelectorAll('h2, h3').forEach((h) => titlu(h, 0.05));
+    }
+
+    addEventListener('load', () => ScrollTrigger.refresh());
+  }
+}
+</script>
 </body>
 </html>
