@@ -161,3 +161,47 @@ export function ConsumDetaliat({ d }: { d: Consum | null }) {
     </section>
   );
 }
+
+/** Pe cardul fiecărui cont: cât a consumat, pe ce și cu ce model (ultimele 30 de zile). */
+export function ConsumCont({ d, cont }: { d: Consum | null; cont: string }) {
+  const g = d?.perCine.find((x) => x.cheie === cont);
+  if (!d) return null;
+  if (!g)
+    return (
+      <div className="mt-3 border-t border-[#222220] pt-3 text-[13px] text-[#8C8C85]">
+        Consum AI: nimic în ultimele 30 de zile.
+      </div>
+    );
+  const ce = d.perCineCe.filter((x) => x.cheie === cont);
+  const mod = d.perCineModel.filter((x) => x.cheie === cont);
+  const chat = ce.filter((x) => x.ce.startsWith("Chat"));
+  const nChat = chat.reduce((s, x) => s + x.n, 0);
+  const uChat = chat.reduce((s, x) => s + x.usd, 0);
+  return (
+    <div className="mt-3 border-t border-[#222220] pt-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] text-[#8C8C85]">Consum AI · 30 de zile</p>
+        <p className="text-[16px] font-semibold tabular-nums">{usd(g.usd)}</p>
+      </div>
+      <p className="mt-0.5 text-[13px] text-[#A3A39C] tabular-nums">
+        Azi {usd(g.azi)} · {g.n} apeluri{nChat ? ` · un mesaj în chat ≈ ${usd(uChat / nChat)}` : ""}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {ce.map((x) => (
+          <span key={x.ce} className="rounded-full bg-[#1C1C1A] px-2.5 py-1 text-[12px] tabular-nums">
+            {x.ce} <span className="text-[#8C8C85]">{x.n}×</span> {usd(x.usd)}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-[#8C8C85]">
+        Modele:{" "}
+        {mod.map((x, i) => (
+          <span key={x.ce}>
+            {i > 0 && ", "}
+            <span className="text-[#C9C9C2]">{nume(x.ce)}</span> {usd(x.usd)}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}

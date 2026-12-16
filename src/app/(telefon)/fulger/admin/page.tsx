@@ -13,7 +13,7 @@ import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
-import { ConsumDetaliat } from "./consum-detaliat";
+import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
@@ -201,6 +201,7 @@ async function Content() {
                   <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
                 </div>
               </dl>
+              <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
               {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
               {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
               <ProButon email={u.email} pro={u.pro === 1} />

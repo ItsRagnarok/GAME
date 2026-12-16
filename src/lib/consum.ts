@@ -140,7 +140,7 @@ export async function stareVoce(): Promise<Voce> {
 
 export type Grup = { cheie: string; usd: number; azi: number; n: number; tin: number; tout: number };
 export type Apel = { ts: number; cine: string; ce: string; model: string; tin: number; tout: number; usd: number };
-export type Consum = { perCine: Grup[]; perCe: Grup[]; perModel: Grup[]; perCineCe: (Grup & { ce: string })[]; ultimele: Apel[] };
+export type Consum = { perCine: Grup[]; perCe: Grup[]; perModel: Grup[]; perCineCe: (Grup & { ce: string })[]; perCineModel: (Grup & { ce: string })[]; ultimele: Apel[] };
 
 /** Pe ce s-au dus banii în ultimele 30 de zile: pe oameni, pe funcții, pe modele, plus ultimele apeluri. */
 export async function stareConsum(): Promise<Consum> {
@@ -150,16 +150,17 @@ export async function stareConsum(): Promise<Consum> {
     q<Grup & { ce?: string }>(
       `SELECT COALESCE(${col}, 'necunoscut') AS cheie${extra ? `, COALESCE(${extra}, 'Altceva') AS ce` : ""}, SUM(usd) AS usd, SUM(CASE WHEN ts >= ? THEN usd ELSE 0 END) AS azi,
         COUNT(*) AS n, COALESCE(SUM(tin), 0) AS tin, COALESCE(SUM(tout), 0) AS tout
-       FROM consum_ai WHERE ts >= ? GROUP BY 1${extra ? ", 2" : ""} ORDER BY usd DESC LIMIT 60`,
+       FROM consum_ai WHERE ts >= ? GROUP BY 1${extra ? ", 2" : ""} ORDER BY usd DESC LIMIT 300`,
       [azi, de],
       6000,
     );
-  const [perCine, perCe, perModel, perCineCe, ultimele] = await Promise.all([
+  const [perCine, perCe, perModel, perCineCe, perCineModel, ultimele] = await Promise.all([
     grup("cine"),
     grup("ce"),
     grup("model"),
     grup("cine", "ce") as Promise<(Grup & { ce: string })[]>,
+    grup("cine", "model") as Promise<(Grup & { ce: string })[]>,
     q<Apel>("SELECT ts, COALESCE(cine, 'necunoscut') AS cine, COALESCE(ce, 'Altceva') AS ce, COALESCE(model, '?') AS model, COALESCE(tin, 0) AS tin, COALESCE(tout, 0) AS tout, usd FROM consum_ai ORDER BY ts DESC LIMIT 25", [], 6000),
   ]);
-  return { perCine, perCe, perModel, perCineCe, ultimele };
+  return { perCine, perCe, perModel, perCineCe, perCineModel, ultimele };
 }
