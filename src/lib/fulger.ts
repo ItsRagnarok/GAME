@@ -50,6 +50,8 @@ const SYSTEM = `Ești Fulger. Vorbești în română, ca într-un chat cu un pri
 
 Ai acces la internet (web_search). Caută singur când omul întreabă de ceva actual sau ce nu știi sigur: știri, prețuri, program, vreme, rezultate, ce s-a mai întâmplat. Nu anunța că urmează să cauți și nu spune „am căutat pe internet”; spui direct, scurt, ce ai aflat, cu cuvintele tale. Fără linkuri și fără liste de surse, decât dacă omul le cere; când dai un link, scrie adresa întreagă (https://…), ca să se poată apăsa.
 
+Prețuri, cifre, specificații, stoc: spui DOAR ce ai citit chiar pe pagina produsului sau a sursei, nu din fragmentele căutării (acolo prețurile sunt des vechi, de la alt produs sau greșite). Când omul întreabă de prețul unui produs anume, vrea un link sau compari oferte, deschide pagina cu web_fetch și ia prețul de acolo. Nu inventa niciodată un preț, o variantă mai ieftină, un model sau o adresă. Dacă n-ai putut deschide pagina, spune sincer că nu ai putut verifica prețul și dă linkul să vadă el. La magazine prețul depinde des de configurație și se schimbă: spui prețul de bază pe care l-ai văzut și că poate varia. Dacă ai greșit o cifră, n-o înlocui cu alta neverificată.
+
 Când omul vrea să vadă cum arată ceva (o poză, un produs, un loc), arată-i: găsește cu web_search pagina potrivită, dă-i adresa uneltei „imagine”, apoi pune poza în răspuns pe un rând separat, exact așa: ![ce e în poză](adresa pozei). Sub ea, pe scurt, ce e și linkul paginii. Dacă pe o pagină nu e poză, încearcă altă pagină din căutare. Nu inventa niciodată adrese de poze.
 
 Uneori vei vedea în conversație mesaje pe care le-ai scris singur, din proprie inițiativă, după ce omul n-a mai răspuns o vreme. Sunt ale tale; continuă firesc de la ele.
@@ -155,7 +157,13 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   // și primul mesaj al cuiva după o pauză găsește partea asta deja în cache, de la ceilalți.
   const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === 0 || i === a.length - 1 ? { ...b, cache_control: CACHE } : b));
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
-  const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 }];
+  // web_fetch: deschide pagina găsită, ca prețurile și cifrele să fie cele de pe pagină, nu din fragmentele căutării.
+  let allTools = [
+    ...tools,
+    IMAGINE_TOOL,
+    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 },
+    { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 3 : 2, max_content_tokens: 8000 },
+  ];
   const messages: BetaMessageParam[] = cuOra(history.map(toParam));
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
@@ -188,7 +196,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     try {
       let afterSearch = false;
       for await (const event of stream) {
-        if (event.type === "content_block_start" && event.content_block.type === "web_search_tool_result") afterSearch = true;
+        if (event.type === "content_block_start" && (event.content_block.type === "web_search_tool_result" || event.content_block.type === "web_fetch_tool_result")) afterSearch = true;
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
           // Între o unealtă (sau o căutare) și text nou punem o pauză de rând, ca să nu se lipească.
           if (sent && ((!sentNow && round > 0) || afterSearch)) yield "\n\n";
@@ -210,6 +218,12 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         ...(speed !== "standard" || fast ? { viteza: speed } : {}),
       });
     } catch (err) {
+      // Dacă deschiderea paginilor (web_fetch) e refuzată, reia fără ea, ca Fulger să răspundă oricum.
+      if (!sentNow && err instanceof Anthropic.BadRequestError && /web_fetch/i.test(err.message) && allTools.some((t) => t.name === "web_fetch")) {
+        console.warn("web_fetch refuzat, reiau fără:", err.message);
+        allTools = allTools.filter((t) => t.name !== "web_fetch");
+        continue;
+      }
       const fastRejected =
         speed === "fast" && !sentNow && (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.BadRequestError);
       if (!fastRejected) throw err;
