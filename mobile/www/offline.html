@@ -2,12 +2,13 @@
 <html lang="ro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0E0E0D">
 <title>Fulger</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0E0E0D; color: #F4F4F1; font-family: system-ui, sans-serif; }
-  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px; box-sizing: border-box; text-align: center; }
+  html, body { margin: 0; height: 100%; background: #0E0E0D; color: #F4F4F1; font-family: system-ui, sans-serif; touch-action: manipulation; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px; box-sizing: border-box; text-align: center; opacity: 0; transition: opacity .3s; }
+  main.show { opacity: 1; }
   .mark { width: 96px; height: 96px; border-radius: 28px; background: #C6FF4A; color: #0E0E0D; display: grid; place-items: center; }
   h1 { margin: 0; font-size: 26px; }
   p { margin: 0; color: #A3A39C; line-height: 1.5; }
@@ -15,11 +16,29 @@
 </style>
 </head>
 <body>
-<main>
+<main id="m">
   <div class="mark" role="img" aria-label="Fulger"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></div>
   <h1>Nu te pot conecta</h1>
   <p>Verifică internetul și încearcă din nou.</p>
-  <button onclick="location.reload()">Încearcă din nou</button>
+  <button id="b">Încearcă din nou</button>
 </main>
+<script>
+  var URL_APP = "https://www.fulger.app/chat";
+  var KEY = "fulger-reincearca";
+  function mergi() { location.replace(URL_APP); }
+  document.getElementById("b").onclick = mergi;
+  // Încercări automate: cel mult 3 în 30 de secunde, apoi arătăm ecranul.
+  var acum = Date.now(), lista = [];
+  try { lista = JSON.parse(sessionStorage.getItem(KEY) || "[]").filter(function (t) { return acum - t < 30000; }); } catch (e) {}
+  if (navigator.onLine !== false && lista.length < 3) {
+    lista.push(acum);
+    try { sessionStorage.setItem(KEY, JSON.stringify(lista)); } catch (e) {}
+    setTimeout(mergi, 800);
+    setTimeout(function () { document.getElementById("m").className = "show"; }, 2500);
+  } else {
+    document.getElementById("m").className = "show";
+  }
+  window.addEventListener("online", function () { setTimeout(mergi, 400); });
+</script>
 </body>
 </html>

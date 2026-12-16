@@ -13,6 +13,9 @@ import { APELURI_PE_ZI, apeluriAzi, mesajBuget, stareBuget } from "@/lib/buget";
 
 export const maxDuration = 30;
 
+/** Ce spune vocea: „Chogni” se citește „Cogni”. */
+const rosteste = (t: string) => t.replace(/Chogni/gi, "Cogni");
+
 /** Pornește un apel vocal: biletul ElevenLabs plus ce trebuie să știe Fulger (ora, profilul, chatul). */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
@@ -52,7 +55,7 @@ export async function POST(request: Request) {
         token,
         llm: LLM_APEL.fulger,
         prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false)}\n\n${d.prompt}`,
-        firstMessage: d.firstMessage,
+        firstMessage: rosteste(d.firstMessage),
       });
     }
     return Response.json({
@@ -60,7 +63,7 @@ export async function POST(request: Request) {
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,
       prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro),
       // te-a sunat el: începe direct cu motivul
-      firstMessage: typeof body?.motiv === "string" && body.motiv.trim() ? `Salut, eu sunt. ${body.motiv.trim().slice(0, 200)}` : greeting(history),
+      firstMessage: rosteste(typeof body?.motiv === "string" && body.motiv.trim() ? `Salut, eu sunt. ${body.motiv.trim().slice(0, 200)}` : greeting(history)),
     });
   } catch (err) {
     console.error(err);
