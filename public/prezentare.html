@@ -625,7 +625,7 @@ html.lenis,html.lenis body{height:auto}
     mm.add('(min-width: 900px)', () => {
       const grid = decks[0] && decks[0].parentElement;
       if (!grid) return;
-      const tl = gsap.timeline({ scrollTrigger: { trigger: '#urmeaza', start: 'top 8%', end: '+=110%', scrub: 0.8, pin: true, anticipatePin: 1 } });
+      const tl = gsap.timeline({ scrollTrigger: { trigger: '#urmeaza', start: 'top+=56 top', end: '+=110%', scrub: 0.8, pin: true, anticipatePin: 1 } });
       decks.forEach((d, i) => {
         const c = grid.getBoundingClientRect(), r = d.getBoundingClientRect();
         const dx = c.left + c.width / 2 - (r.left + r.width / 2);
