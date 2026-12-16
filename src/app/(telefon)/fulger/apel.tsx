@@ -164,7 +164,7 @@ function CallScreen({ history, profile, auth, motiv, onEnd, conv: convId = "main
         convRef.current.startSession({
           conversationToken: data.token,
           connectionType: "webrtc",
-          overrides: { agent: { prompt: { prompt: data.prompt }, firstMessage: data.firstMessage, language: "ro" } },
+          overrides: { agent: { prompt: { prompt: data.prompt, ...(typeof data.llm === "string" ? { llm: data.llm } : {}) }, firstMessage: data.firstMessage, language: "ro" } },
         });
       } catch (e) {
         if (off) return;
