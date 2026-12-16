@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { hexTema, rgb } from "./tema";
+import { sunetScanteie, sunetTrasnet } from "./sunete";
 
 type Pt = [number, number];
 type Ramura = { pts: Pt[]; w: number; from?: number };
@@ -113,6 +114,7 @@ export function Trasnet({ anchor, color, size = 4.1, inline = false }: { anchor:
     const t0 = performance.now();
     let last = 0, raf = 0, next = 1.1;
     let strike: Ramura[] | null = null;
+    let lovit = false;
     let arcs: Arc[] = [];
     let sparks: Spark[] = [];
 
@@ -159,6 +161,11 @@ export function Trasnet({ anchor, color, size = 4.1, inline = false }: { anchor:
         }
         ctx.globalCompositeOperation = "source-over";
       }
+      // sunetul: pârâit de scântei când lovește (varianta aleasă)
+      if (!lovit && el >= T1) {
+        lovit = true;
+        sunetTrasnet();
+      }
       let flash = 0;
       if (el > T1) flash = Math.max(flash, 0.45 * Math.exp(-(el - T1) * 7));
       if (el > T2) flash = Math.max(flash, 0.25 * Math.exp(-(el - T2) * 8));
@@ -202,6 +209,8 @@ export function Trasnet({ anchor, color, size = 4.1, inline = false }: { anchor:
             const L = (40 + rnd() * 85) * z;
             const to: Pt = crawl ? edge() : [p[0] + Math.cos(ang) * L, p[1] + Math.sin(ang) * L];
             arcs.push({ from: p, to, born: el, life: 0.16 + rnd() * 0.22, rough: crawl ? 18 * z : L * 0.45, pts: null, crawl });
+            // scânteile se aud la început; după câteva secunde fulgerul tace, ca să nu deranjeze
+            if (j === 0 && el < 12) sunetScanteie(crawl ? 0.2 : (L / z - 40) / 85);
           }
           next = 0.35 + rnd() * 1.1;
         }
