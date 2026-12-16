@@ -1,14 +1,14 @@
 import "server-only";
 import nodemailer from "nodemailer";
 
-// Emailuri automate, trimise prin serverul de mail din cPanel (implicit fulger@electrofield.ro; pentru fulger.app: SMTP_USER=noreply@fulger.app, SMTP_HOST=mail.fulger.app).
-// În Vercel: SMTP_PASS (parola adresei). Opțional: SMTP_HOST (implicit mail.electrofield.ro),
-// SMTP_PORT (465), SMTP_USER (fulger@electrofield.ro).
+// Emailuri automate, trimise prin serverul de mail din cPanel (noreply@fulger.app, prin mail.fulger.app).
+// În Vercel: SMTP_PASS (parola adresei). Opțional: SMTP_HOST (implicit mail.fulger.app),
+// SMTP_PORT (465), SMTP_USER (noreply@fulger.app).
 
 export const REDUCERE_COD = "FULGER-NOW";
 export const REDUCERE_DUPA_MIN = 30;
 
-const user = () => process.env.SMTP_USER?.trim() || "fulger@electrofield.ro";
+const user = () => process.env.SMTP_USER?.trim() || "noreply@fulger.app";
 export const emailOn = () => !!process.env.SMTP_PASS?.trim();
 
 let transport: nodemailer.Transporter | null = null;
@@ -16,7 +16,7 @@ function mailer() {
   if (!transport) {
     const port = Number(process.env.SMTP_PORT) || 465;
     transport = nodemailer.createTransport({
-      host: process.env.SMTP_HOST?.trim() || "mail.electrofield.ro",
+      host: process.env.SMTP_HOST?.trim() || "mail.fulger.app",
       port,
       secure: port === 465,
       auth: { user: user(), pass: process.env.SMTP_PASS!.trim() },

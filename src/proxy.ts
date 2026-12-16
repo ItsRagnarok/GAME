@@ -15,10 +15,6 @@ export async function proxy(request: NextRequest) {
   // Adresa lui Fulger: fulger.app, fulger.app sau www.fulger.app.
   if (host.replace(/^www\./, "").startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
-    // Adresa veche (fulger.electrofield.ro): oamenii din browser merg pe www.fulger.app. Rămân aici doar
-    // cererile automate (/api: QStash, Google) și aplicațiile de telefon vechi, până se actualizează.
-    if (host === "fulger.electrofield.ro" && !path.startsWith("/api/") && !/FulgerApp\//.test(request.headers.get("user-agent") ?? ""))
-      return NextResponse.redirect(new URL(path + request.nextUrl.search, "https://www.fulger.app"), 308);
     const go = (to: string, keepQuery = true) =>
       NextResponse.redirect(new URL(to + (keepQuery ? request.nextUrl.search : ""), `${proto}://${host}`), 308);
     const serve = (to: string) => {

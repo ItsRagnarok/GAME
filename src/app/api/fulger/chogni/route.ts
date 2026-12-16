@@ -1,5 +1,5 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
-import { asiguraChogni, cleanSetari, loadChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
+import { asiguraChogni, cleanSetari, loadChogni, PROGRAMAT_PE, saveChogni, scheduleChogni } from "@/lib/chogni";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memoryOn, wipedAt } from "@/lib/memorie";
 import { isPushSub, originOf } from "@/lib/push";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const sub = isPushSub(body?.sub) ? body.sub : old.sub ?? null;
   try {
     await scheduleChogni(account, s, `${originOf(request)}/api/fulger/chogni/trezire`);
-    await saveChogni(account, { ...old, ...s, sub, profile: body?.profile ? cleanProfile(body.profile) : old.profile, programat: true });
+    await saveChogni(account, { ...old, ...s, sub, profile: body?.profile ? cleanProfile(body.profile) : old.profile, programat: true, programatPe: PROGRAMAT_PE });
     return Response.json({ ok: true, notificari: !!sub });
   } catch (err) {
     console.error("Chogni setări:", err);

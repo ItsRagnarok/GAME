@@ -39,10 +39,15 @@ type Stored = ChogniSetari & {
   ultimulApel?: number;
   /** Trezirea e programată în QStash (Chogni e pornit din oficiu, programarea se face la prima vizită). */
   programat?: boolean;
+  /** Pe ce adresă e programată trezirea; altă adresă (domeniul vechi) = se programează din nou. */
+  programatPe?: string;
   /** Ultimul mesaj din conversație la ultima trezire: dacă nu s-a schimbat nimic, nu mai gândește degeaba. */
   ultimaSig?: string;
   ultimaRulare?: number;
 };
+
+/** Adresa la care bat trezirile programate acum. */
+export const PROGRAMAT_PE = "www.fulger.app";
 
 export const CHOGNI_DEFAULT: ChogniSetari = { on: true, mod: "interval", ora: "08:30", ore: 1, tacere: 600, subiect: "", conv: "", scrieIn: "main", fel: "amandoua", suna: false };
 export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
@@ -77,7 +82,8 @@ export async function loadChogni(account: string): Promise<Stored> {
       sub: isPushSub(v.sub) ? v.sub : null,
       profile: v.profile ? cleanProfile(v.profile) : undefined,
       ultimulApel: Number(v.ultimulApel) || 0,
-      programat: v.programat === true,
+      programat: v.programat === true && v.programatPe === PROGRAMAT_PE,
+      programatPe: typeof v.programatPe === "string" ? v.programatPe : undefined,
       ultimaSig: typeof v.ultimaSig === "string" ? v.ultimaSig : undefined,
       ultimaRulare: Number(v.ultimaRulare) || 0,
     };
@@ -137,7 +143,7 @@ export async function asiguraChogni(account: string, origin: string) {
   const s = await loadChogni(account);
   if (!s.on || s.programat) return;
   await scheduleChogni(account, s, `${origin}/api/fulger/chogni/trezire`);
-  await saveChogni(account, { ...s, programat: true });
+  await saveChogni(account, { ...s, programat: true, programatPe: PROGRAMAT_PE });
 }
 
 /** Semnătura conversației: ultimul mesaj salvat. */
