@@ -150,7 +150,9 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const tools = connTools(ctx);
   const sys = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Al doilea punct de cache, la finalul instrucțiunilor: rămân în cache chiar când se schimbă conversația.
-  const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === a.length - 1 ? { ...b, cache_control: CACHE } : b));
+  // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, așa că
+  // și primul mesaj al cuiva după o pauză găsește partea asta deja în cache, de la ceilalți.
+  const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === 0 || i === a.length - 1 ? { ...b, cache_control: CACHE } : b));
   // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
   const allTools = [...tools, IMAGINE_TOOL, { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 }];
   const messages: BetaMessageParam[] = cuOra(history.map(toParam));
