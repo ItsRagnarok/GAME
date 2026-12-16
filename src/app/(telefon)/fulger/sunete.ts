@@ -16,6 +16,22 @@ function audio(): AudioContext | null {
   }
 }
 
+/** Telefonul (mai ales iPhone) dă voie la sunet doar după o atingere: la fiecare atingere pornim sunetul dacă e oprit,
+ *  cu o clipă de liniște, ca fulgerele care vin imediat după (de ex. la alegerea temei) să se audă. */
+function deblocheaza() {
+  const c = audio();
+  if (!c || c.state === "running") return;
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, c.sampleRate);
+    src.connect(c.destination);
+    src.start();
+  } catch {}
+}
+if (typeof window !== "undefined") {
+  for (const e of ["pointerdown", "touchend", "keydown"]) window.addEventListener(e, deblocheaza, { capture: true, passive: true });
+}
+
 /** Un ton cu intrare și ieșire lină. */
 function ton(c: AudioContext, f: number, start: number, dur: number, vol: number, tip: OscillatorType = "sine", f2?: number) {
   const o = c.createOscillator();
