@@ -5,6 +5,8 @@
 import { FULGER_APP, FULGER_MODEL } from "@/lib/identitate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
+import { Trasnet } from "./logo";
+import { TEME, aplicaTema, temaCurenta, type TemaId } from "./tema";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
@@ -92,7 +94,7 @@ export function Menu(props: {
       onClick={() => props.onOpen(key)}
       className="flex min-h-[50px] w-full items-center gap-3.5 rounded-[14px] px-2.5 text-left text-[16px] transition-colors hover:bg-white/5"
     >
-      <span className={lime ? "text-[#C6FF4A]" : "text-[#A3A39C]"}>
+      <span className={lime ? "text-[color:var(--fg-acc)]" : "text-[#A3A39C]"}>
         <Icon d={ICONS[key]} />
       </span>
       <span className="flex-1">{label}</span>
@@ -111,7 +113,7 @@ export function Menu(props: {
         className="fg-drawer absolute inset-y-0 left-0 flex w-[318px] max-w-[86%] flex-col overflow-y-auto border-r border-[#1F1F1E] bg-[#121211] pt-[max(24px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] outline-none"
       >
         <div className="flex items-center gap-3 px-5 pb-6">
-          <div className="grid size-11 place-items-center rounded-[14px] border border-[#2A2A28] bg-[#0E0E0D] text-[#C6FF4A]">
+          <div className="grid size-11 place-items-center rounded-[14px] border border-[#2A2A28] bg-[#0E0E0D] text-[color:var(--fg-acc)]">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d={BOLT} />
             </svg>
@@ -120,14 +122,14 @@ export function Menu(props: {
             <p className="text-[19px] leading-tight font-semibold">Fulger</p>
             <p className="text-[13px] text-[#8A8A83]">Ce facem azi?</p>
           </div>
-          {props.pro && <span className="rounded-full border border-[#C6FF4A]/40 px-2.5 py-1 text-[12px] font-bold text-[#C6FF4A]">PRO</span>}
+          {props.pro && <span className="rounded-full border border-[color:var(--fg-acc)]/40 px-2.5 py-1 text-[12px] font-bold text-[color:var(--fg-acc)]">PRO</span>}
         </div>
 
         <div className="px-3.5 pb-6">
           <div className="flex items-center justify-between px-1.5 pb-2">
             <p className="text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Conversații</p>
             {props.onNewConv && (
-              <button onClick={props.onNewConv} className="-mr-1.5 min-h-9 px-1.5 text-[14px] font-semibold text-[#C6FF4A]">
+              <button onClick={props.onNewConv} className="-mr-1.5 min-h-9 px-1.5 text-[14px] font-semibold text-[color:var(--fg-acc)]">
                 + Nouă
               </button>
             )}
@@ -160,9 +162,9 @@ export function Menu(props: {
                     aria-current={c.active ? "true" : undefined}
                     className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 pl-3 text-left disabled:opacity-50"
                   >
-                    <span className={`size-2 shrink-0 rounded-full ${c.active ? "bg-[#C6FF4A]" : "bg-[#3A3A37]"}`} />
+                    <span className={`size-2 shrink-0 rounded-full ${c.active ? "bg-[color:var(--fg-acc)]" : "bg-[#3A3A37]"}`} />
                     <span className={`min-w-0 flex-1 truncate text-[15px] ${c.active ? "font-medium text-[#F4F4F1]" : "text-[#A3A39C]"}`}>{c.title}</span>
-                    {c.unread && <span aria-label="Mesaj nou" className="rounded-full bg-[#C6FF4A] px-[7px] text-[11px] leading-[18px] font-semibold text-[#0E0E0D]">nou</span>}
+                    {c.unread && <span aria-label="Mesaj nou" className="rounded-full bg-[color:var(--fg-acc)] px-[7px] text-[11px] leading-[18px] font-semibold text-[#0E0E0D]">nou</span>}
                   </button>
                   <button
                     onClick={() => setConfirm(c.id)}
@@ -184,7 +186,7 @@ export function Menu(props: {
         <div className="px-3.5">
           <p className="mb-1 px-1.5 text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Fulger</p>
           <div className="flex flex-col gap-0.5">
-            {item("chogni", "Chogni", props.chogni ? <span className="text-[12.5px] text-[#C6FF4A]">{props.chogni}</span> : <span className="text-[12.5px] text-[#6E6E68]">oprit</span>, !!props.chogni)}
+            {item("chogni", "Chogni", props.chogni ? <span className="text-[12.5px] text-[color:var(--fg-acc)]">{props.chogni}</span> : <span className="text-[12.5px] text-[#6E6E68]">oprit</span>, !!props.chogni)}
             {item("nucleu", "Nucleu memorie")}
             {item("personalizare", "Stilul tău")}
             {item("conexiuni", "Conexiuni")}
@@ -193,7 +195,7 @@ export function Menu(props: {
 
         <div className="mt-auto px-3.5 pt-6">
           <button onClick={() => props.onOpen("setari")} className="flex w-full items-center gap-3 rounded-2xl border border-[#1F1F1E] bg-[#171716] p-3 text-left hover:border-[#2A2A28]">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2A3A10] font-bold text-[#C6FF4A]">{initial}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color:color-mix(in_srgb,var(--fg-acc)_17%,#0E0E0D)] font-bold text-[color:var(--fg-acc)]">{initial}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14.5px] font-medium">{props.account ?? "Contul tău"}</span>
               <span className="text-[12.5px] text-[#8A8A83]">Setări și cont</span>
@@ -235,7 +237,7 @@ function PageShell(props: { title: string; onBack: () => void; children: ReactNo
 }
 
 const fieldCls =
-  "w-full resize-none rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-base leading-[1.45] text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[#C6FF4A] focus:outline-none";
+  "w-full resize-none rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-base leading-[1.45] text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[color:var(--fg-acc)] focus:outline-none";
 
 function Label({ title, hint, id }: { title: string; hint: string; id?: string }) {
   return (
@@ -259,7 +261,7 @@ function Segment<T extends { id: string; label: string }>(props: { list: readonl
             role="radio"
             aria-checked={on}
             onClick={() => props.onPick(o.id)}
-            className={`min-h-11 flex-1 rounded-xl text-sm font-medium transition-colors ${on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "text-[#CFCFC8] hover:bg-white/5"}`}
+            className={`min-h-11 flex-1 rounded-xl text-sm font-medium transition-colors ${on ? "bg-[color:var(--fg-acc)] text-[#0E0E0D]" : "text-[#CFCFC8] hover:bg-white/5"}`}
           >
             {o.label}
           </button>
@@ -277,7 +279,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; la
       aria-checked={on}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? "bg-[#C6FF4A]" : "bg-[#3A3A38]"}`}
+      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? "bg-[color:var(--fg-acc)]" : "bg-[#3A3A38]"}`}
     >
       <span className={`absolute top-[3px] size-[26px] rounded-full transition-[left] duration-200 ${on ? "left-[23px] bg-[#0E0E0D]" : "left-[3px] bg-[#CFCFC8]"}`} />
     </button>
@@ -301,7 +303,7 @@ function Learned() {
     <div className="mt-3 rounded-2xl border border-[#222220] bg-[#0E0E0D]">
       <button onClick={() => setOpen((x) => !x)} aria-expanded={open} className="flex min-h-[50px] w-full items-center gap-2 px-3.5 text-left">
         <span className="flex-1 text-[13.5px] font-semibold text-[#CFCFC8]">Ce a prins până acum</span>
-        <span className="rounded-full bg-[#1C1C1B] px-2 py-0.5 text-[12px] font-semibold text-[#C6FF4A] tabular-nums">{list.length}</span>
+        <span className="rounded-full bg-[#1C1C1B] px-2 py-0.5 text-[12px] font-semibold text-[color:var(--fg-acc)] tabular-nums">{list.length}</span>
         <span className={`text-[#6E6E68] transition-transform ${open ? "rotate-90" : ""}`}>
           <Icon size={18} d={<path d="M9 5l7 7-7 7" />} />
         </span>
@@ -311,7 +313,7 @@ function Learned() {
           <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-[#A3A39C]">
             {list.map((t) => (
               <li key={t} className="flex gap-2">
-                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[#C6FF4A]" />
+                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[color:var(--fg-acc)]" />
                 <span className="min-w-0 break-words">{t}</span>
               </li>
             ))}
@@ -348,7 +350,7 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
           <button
             onClick={() => props.onSave(p)}
             disabled={!changed}
-            className="min-h-[50px] w-full rounded-2xl bg-[#C6FF4A] text-base font-semibold text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
+            className="min-h-[50px] w-full rounded-2xl bg-[color:var(--fg-acc)] text-base font-semibold text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
           >
             {changed ? "Salvează" : "Salvat"}
           </button>
@@ -356,7 +358,7 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
       }
     >
       <div className="flex flex-col gap-7">
-        <section className="rounded-[18px] border border-[#C6FF4A]/30 bg-[#141413] p-4">
+        <section className="rounded-[18px] border border-[color:var(--fg-acc)]/30 bg-[#141413] p-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold">Învață cum vorbești</p>
@@ -382,7 +384,7 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
                   aria-checked={on}
                   onClick={() => set({ focus: f.id })}
                   className={`min-h-11 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-                    on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#171716] text-[#F4F4F1]"
+                    on ? "border-[color:var(--fg-acc)] bg-[color:var(--fg-acc)] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#171716] text-[#F4F4F1]"
                   }`}
                 >
                   {f.label}
@@ -560,9 +562,9 @@ export function Connections(props: { onBack: () => void }) {
       </p>
       {gMsg && <p className="mb-4 rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-[13px] leading-snug text-[#CFCFC8]">{gMsg}</p>}
 
-      <div className={`mb-2.5 rounded-[18px] border p-3.5 ${gOn ? "border-[#C6FF4A]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
+      <div className={`mb-2.5 rounded-[18px] border p-3.5 ${gOn ? "border-[color:var(--fg-acc)]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
         <div className="flex items-center gap-3.5">
-          <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${gOn ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+          <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${gOn ? "text-[color:var(--fg-acc)]" : "text-[#CFCFC8]"}`}>
             <Icon d={SERVICES.find((x) => x.key === "gmail")!.icon} />
           </span>
           <div className="min-w-0 flex-1">
@@ -574,7 +576,7 @@ export function Connections(props: { onBack: () => void }) {
             </p>
           </div>
           {gOn ? (
-            <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
+            <span className="rounded-full bg-[color:var(--fg-acc)]/12 px-3 py-1.5 text-[13px] font-semibold text-[color:var(--fg-acc)]">Activ</span>
           ) : g?.pornit ? (
             <a
               href="/api/fulger/google/conecteaza"
@@ -585,7 +587,7 @@ export function Connections(props: { onBack: () => void }) {
                 const r = await fetch("/api/fulger/google/conecteaza?json=1", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
                 if (r?.url) location.href = r.url;
               }}
-              className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
+              className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-[13px] font-bold text-[#0E0E0D]">
               Conectează
             </a>
           ) : (
@@ -599,7 +601,7 @@ export function Connections(props: { onBack: () => void }) {
                 Spune-mi când vine un mail important
                 <span className="block text-[12px] text-[#8A8A83]">Se uită la 15 minute. Reclamele și newsletterele nu le zice.</span>
               </span>
-              <input type="checkbox" checked={!!g?.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[#C6FF4A]" />
+              <input type="checkbox" checked={!!g?.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[color:var(--fg-acc)]" />
             </label>
             <p className="text-[12px] leading-snug text-[#8A8A83]">
               Îl poți întreba de mailuri și de program și în chat, și la telefon. Mailurile doar le citește, nu trimite și nu șterge nimic.
@@ -619,7 +621,7 @@ export function Connections(props: { onBack: () => void }) {
           return (
             <li key={s.key} className="rounded-[18px] border border-[#222220] bg-[#141413] p-3.5">
               <div className="flex items-center gap-3.5">
-                <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+                <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[color:var(--fg-acc)]" : "text-[#CFCFC8]"}`}>
                   <Icon d={s.icon} />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -629,7 +631,7 @@ export function Connections(props: { onBack: () => void }) {
                   </p>
                   <p className="text-[13px] leading-snug text-[#A3A39C]">{s.text}</p>
                 </div>
-                {on && <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>}
+                {on && <span className="rounded-full bg-[color:var(--fg-acc)]/12 px-3 py-1.5 text-[13px] font-semibold text-[color:var(--fg-acc)]">Activ</span>}
               </div>
             </li>
           );
@@ -697,9 +699,9 @@ function MailFirma() {
   };
 
   return (
-    <div className={`mb-2.5 rounded-[18px] border p-3.5 ${on ? "border-[#C6FF4A]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
+    <div className={`mb-2.5 rounded-[18px] border p-3.5 ${on ? "border-[color:var(--fg-acc)]/40 bg-[#151A0A]" : "border-[#222220] bg-[#141413]"}`}>
       <div className="flex items-center gap-3.5">
-        <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+        <span className={`grid size-11 shrink-0 place-items-center rounded-[13px] bg-[#1E1E1D] ${on ? "text-[color:var(--fg-acc)]" : "text-[#CFCFC8]"}`}>
           <Icon
             d={
               <>
@@ -715,10 +717,10 @@ function MailFirma() {
           <p className="truncate text-[13px] leading-snug text-[#A3A39C]">{on ? `Conectat: ${m.email}` : "Adresa ta de firmă (ex. nume@firma.ro), cu parola."}</p>
         </div>
         {on ? (
-          <span className="rounded-full bg-[#C6FF4A]/12 px-3 py-1.5 text-[13px] font-semibold text-[#C6FF4A]">Activ</span>
+          <span className="rounded-full bg-[color:var(--fg-acc)]/12 px-3 py-1.5 text-[13px] font-semibold text-[color:var(--fg-acc)]">Activ</span>
         ) : (
           !deschis && (
-            <button type="button" onClick={() => setDeschis(true)} className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[#C6FF4A] px-4 text-[13px] font-bold text-[#0E0E0D]">
+            <button type="button" onClick={() => setDeschis(true)} className="grid min-h-11 shrink-0 place-items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-[13px] font-bold text-[#0E0E0D]">
               Conectează
             </button>
           )
@@ -738,7 +740,7 @@ function MailFirma() {
           )}
           <p className="text-[12px] leading-snug text-[#8A8A83]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile. Nu trimite și nu șterge nimic.</p>
           <div className="flex items-center gap-3">
-            <button disabled={busy} className="grid min-h-11 place-items-center rounded-full bg-[#C6FF4A] px-5 text-[14px] font-bold text-[#0E0E0D] disabled:opacity-50">
+            <button disabled={busy} className="grid min-h-11 place-items-center rounded-full bg-[color:var(--fg-acc)] px-5 text-[14px] font-bold text-[#0E0E0D] disabled:opacity-50">
               {busy ? "Verific…" : "Conectează"}
             </button>
             <button type="button" onClick={() => setDeschis(false)} className="text-[13px] text-[#8A8A83]">
@@ -754,7 +756,7 @@ function MailFirma() {
               Spune-mi când vine un mail important
               <span className="block text-[12px] text-[#8A8A83]">Se uită la 15 minute. Reclamele și newsletterele nu le zice.</span>
             </span>
-            <input type="checkbox" checked={!!m.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[#C6FF4A]" />
+            <input type="checkbox" checked={!!m.paza} onChange={(e) => void paza(e.target.checked)} className="size-5 shrink-0 accent-[color:var(--fg-acc)]" />
           </label>
           <button type="button" disabled={busy} onClick={() => void scoate()} className="self-start text-[13px] font-semibold text-[#FF9C8F] disabled:opacity-50">
             Deconectează mailul
@@ -974,7 +976,7 @@ export function Chogni(props: {
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`min-h-10 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#1C1C1B] text-[#CFCFC8]"}`}
+      className={`min-h-10 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-[color:var(--fg-acc)] bg-[color:var(--fg-acc)] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#1C1C1B] text-[#CFCFC8]"}`}
     >
       {label}
     </button>
@@ -987,7 +989,7 @@ export function Chogni(props: {
       footer={
         <div className="flex flex-col gap-2 px-[18px] pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">
           {(note || err) && (
-            <p role="status" className={`text-center text-[13px] leading-snug ${err ? "text-[#FF8A7A]" : "text-[#C6FF4A]"}`}>
+            <p role="status" className={`text-center text-[13px] leading-snug ${err ? "text-[#FF8A7A]" : "text-[color:var(--fg-acc)]"}`}>
               {err || note}
             </p>
           )}
@@ -1006,10 +1008,10 @@ export function Chogni(props: {
       <div className="flex min-w-0 flex-col gap-6">
         <div
           className="relative overflow-hidden rounded-[24px] border border-[#23231F] p-5"
-          style={{ background: f.on ? "radial-gradient(120% 90% at 100% 0%, rgba(198,255,74,.20), rgba(198,255,74,0) 60%), #151514" : "#151514" }}
+          style={{ background: f.on ? "radial-gradient(120% 90% at 100% 0%, color-mix(in srgb,var(--fg-acc) 20%,transparent), color-mix(in srgb,var(--fg-acc) 0%,transparent) 60%), #151514" : "#151514" }}
         >
           <div className="flex items-start gap-3.5">
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${f.on ? "bg-[#C6FF4A] text-[#0E0E0D]" : "bg-[#242422] text-[#8A8A83]"}`}>
+            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${f.on ? "bg-[color:var(--fg-acc)] text-[#0E0E0D]" : "bg-[#242422] text-[#8A8A83]"}`}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                 <path d={BOLT} />
               </svg>
@@ -1055,7 +1057,7 @@ export function Chogni(props: {
                       value={f.ora}
                       onChange={(e) => e.target.value && set({ ora: e.target.value })}
                       aria-label="Ora"
-                      className="block min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[#C6FF4A]"
+                      className="block min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] [color-scheme:dark] outline-none focus:border-[color:var(--fg-acc)]"
                     />
                   )}
                   <p className="text-[12.5px] leading-snug text-[#8A8A83]">{f.mod === "ora" ? "O dată pe zi, la ora României." : "Noaptea (22–8) doarme."}</p>
@@ -1077,7 +1079,7 @@ export function Chogni(props: {
                       onChange={(e) => set({ subiect: e.target.value.slice(0, 120) })}
                       placeholder="ex: sala, banii, mutarea"
                       aria-label="Subiectul"
-                      className="block min-h-12 w-full min-w-0 rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[#C6FF4A]"
+                      className="block min-h-12 w-full min-w-0 rounded-2xl border border-[#2A2A28] bg-[#1C1C1B] px-4 text-base text-[#F4F4F1] placeholder:text-[#6E6E68] outline-none focus:border-[color:var(--fg-acc)]"
                     />
                   )}
                   {cit === "conv" && two && (
@@ -1119,5 +1121,56 @@ export function Chogni(props: {
         )}
       </div>
     </PageShell>
+  );
+}
+
+/** Setări › Temă: alegi culoarea lui Fulger. Pe dala aleasă, fulgerul lovește dintr-un colț și rămâne să scânteieze. */
+export function Teme({ onBack }: { onBack: () => void }) {
+  const [ales, setAles] = useState<TemaId>("verde");
+  useEffect(() => setAles(temaCurenta()), []);
+  return (
+    <PageShell title="Temă" onBack={onBack}>
+      <p className="text-[14px] leading-snug text-[#A3A39C]">Alege culoarea lui Fulger. Se schimbă toată aplicația: butoanele, fulgerul, apelul și demo-ul.</p>
+      <div role="radiogroup" aria-label="Temă" className="mt-5 grid grid-cols-3 gap-3">
+        {TEME.map((t) => (
+          <DalaTema
+            key={t.id}
+            nume={t.nume}
+            hex={t.c}
+            on={ales === t.id}
+            onPick={() => {
+              setAles(t.id);
+              aplicaTema(t.id);
+            }}
+          />
+        ))}
+      </div>
+    </PageShell>
+  );
+}
+
+function DalaTema({ nume, hex, on, onPick }: { nume: string; hex: string; on: boolean; onPick: () => void }) {
+  const mark = useRef<HTMLSpanElement>(null);
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      aria-label={`Tema ${nume}`}
+      onClick={onPick}
+      className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-[22px] border-2 px-1.5 pt-3 pb-2.5 transition-colors"
+      style={{ borderColor: on ? hex : "#222220", background: on ? `color-mix(in srgb, ${hex} 7%, #121211)` : "#121211" }}
+    >
+      <span
+        ref={mark}
+        className="grid size-16 place-items-center rounded-[18px] border"
+        style={{ background: `color-mix(in srgb, ${hex} ${on ? 14 : 9}%, #0E0E0D)`, borderColor: `color-mix(in srgb, ${hex} 25%, #0E0E0D)` }}
+      >
+        <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden className={`transition-opacity ${on ? "opacity-0" : ""}`} style={{ filter: `drop-shadow(0 0 8px color-mix(in srgb, ${hex} 45%, transparent))` }}>
+          <path d={BOLT} style={{ fill: hex }} />
+        </svg>
+      </span>
+      <span className="text-center text-[13px] leading-tight font-semibold text-[#F4F4F1]">{nume}</span>
+      {on && <Trasnet key={hex} anchor={mark} color={hex} size={1.45} inline />}
+    </button>
   );
 }

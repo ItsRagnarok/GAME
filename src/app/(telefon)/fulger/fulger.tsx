@@ -6,7 +6,8 @@ import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
-import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
+import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
+import { TEME, temaCurenta } from "./tema";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { TeSuna } from "./te-suna";
@@ -191,7 +192,7 @@ const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.message
 
 
 
-const LIME = "#C6FF4A";
+const LIME = "var(--fg-acc)";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] =>
   messages
@@ -1364,12 +1365,12 @@ export function Fulger({ cont }: { cont: string }) {
           <button
             onClick={() => setMenu(true)}
             aria-label="Meniu"
-            className="relative grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]"
+            className="relative grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)]"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M4 7h16M4 12h16M4 17h10" />
             </svg>
-            {unread && <span aria-label="Mesaj nou în cealaltă conversație" className="absolute top-2 right-2 size-2.5 rounded-full bg-[#C6FF4A] ring-2 ring-[#0E0E0D]" />}
+            {unread && <span aria-label="Mesaj nou în cealaltă conversație" className="absolute top-2 right-2 size-2.5 rounded-full bg-[color:var(--fg-acc)] ring-2 ring-[#0E0E0D]" />}
           </button>
           {!empty && (
             <>
@@ -1387,7 +1388,7 @@ export function Fulger({ cont }: { cont: string }) {
             <button
               onClick={() => setSearching(true)}
               aria-label="Caută în conversație"
-              className={`${gift > 0 ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A]`}
+              className={`${gift > 0 ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)]`}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                 <circle cx="11" cy="11" r="6.5" />
@@ -1399,7 +1400,7 @@ export function Fulger({ cont }: { cont: string }) {
             onClick={() => (demo ? demoSuna() : setCalling(true))}
             disabled={streaming || (!!demo && (demo.pas >= 3 || demo.mesaje < demo.max.mesaje || demo.apeluri >= demo.max.apeluri))}
             aria-label="Sună-l pe Fulger"
-            className={`${gift > 0 || !empty ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#C6FF4A] disabled:opacity-40`}
+            className={`${gift > 0 || !empty ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)] disabled:opacity-40`}
           >
             <CallIcon name="phone" size={21} />
           </button>
@@ -1409,7 +1410,7 @@ export function Fulger({ cont }: { cont: string }) {
         <Install />
         {isNative && <AppUpdate minApp={minApp} missing={notify === "update"} latest={latest} />}
         {siteNou !== null && (
-          <div role="status" className="fg-up relative z-10 mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-[#C6FF4A]/35 bg-[#171716] p-3.5">
+          <div role="status" className="fg-up relative z-10 mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-[color:var(--fg-acc)]/35 bg-[#171716] p-3.5">
             <p className="flex-1 text-[14px] leading-snug">
               <span className="font-semibold">E o versiune nouă{siteNou ? ` (v${siteNou})` : ""}.</span>{" "}
               <span className="text-[#A3A39C]">Chatul rămâne.</span>
@@ -1419,7 +1420,7 @@ export function Fulger({ cont }: { cont: string }) {
                 sessionStorage.setItem("fulger-actualizat", siteNou);
                 location.reload();
               }}
-              className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]"
             >
               Reîncarcă
             </button>
@@ -1427,16 +1428,16 @@ export function Fulger({ cont }: { cont: string }) {
         )}
         {bunVenit && (
           <div role="status" className="fg-up pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-30 flex justify-center px-4">
-            <span className="rounded-full border border-[#C6FF4A]/35 bg-[#171716] px-4 py-2 text-[14px] font-medium shadow-lg">
+            <span className="rounded-full border border-[color:var(--fg-acc)]/35 bg-[#171716] px-4 py-2 text-[14px] font-medium shadow-lg">
               Bine ai venit! Contul tău e deschis.
             </span>
           </div>
         )}
         {actualizat !== null && (
           <div role="status" className="fg-up pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+72px)] z-30 flex justify-center">
-            <span className="rounded-full border border-[#C6FF4A]/35 bg-[#171716] px-3.5 py-2 text-[13px] font-medium shadow-lg">
+            <span className="rounded-full border border-[color:var(--fg-acc)]/35 bg-[#171716] px-3.5 py-2 text-[13px] font-medium shadow-lg">
               <svg width="12" height="12" viewBox="0 0 24 24" className="mr-1 inline -translate-y-px" aria-hidden>
-                <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" fill="#C6FF4A" />
+                <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" style={{ fill: "var(--fg-acc)" }} />
               </svg>
               Fulger s-a actualizat{actualizat ? ` la v${actualizat}` : ""}
             </span>
@@ -1462,13 +1463,13 @@ export function Fulger({ cont }: { cont: string }) {
                     {newBlock && <Divider label={`Mesaje noi · ${clock(m.at)}`} />}
                     <div
                       style={{ borderRadius: radius }}
-                      className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] transition-shadow duration-500 ${flash === i ? "shadow-[0_0_0_3px_#C6FF4A]" : ""} ${
+                      className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] transition-shadow duration-500 ${flash === i ? "shadow-[0_0_0_3px_var(--fg-acc)]" : ""} ${
                         mine
-                          ? "bg-[#C6FF4A] font-medium text-[#0E0E0D]"
+                          ? "bg-[color:var(--fg-acc)] font-medium text-[#0E0E0D]"
                           : m.error
                             ? "border border-[#4A2A25] bg-[#1E1E1D] text-[#FF9C8F]"
                             : m.nudge
-                              ? "border border-[#C6FF4A]/35 bg-[#1E1E1D]"
+                              ? "border border-[color:var(--fg-acc)]/35 bg-[#1E1E1D]"
                               : "bg-[#1E1E1D]"
                       }`}
                     >
@@ -1488,7 +1489,7 @@ export function Fulger({ cont }: { cont: string }) {
                       ) : <div className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
                     {m.error && (
-                      <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[#C6FF4A] disabled:opacity-40">
+                      <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[color:var(--fg-acc)] disabled:opacity-40">
                         Reîncearcă
                       </button>
                     )}
@@ -1523,7 +1524,7 @@ export function Fulger({ cont }: { cont: string }) {
         {demo && demo.pas <= 2 && demo.mesaje >= demo.max.mesaje && demo.apeluri < demo.max.apeluri && !streaming && !calling && <DemoSpreApel onCall={demoSuna} />}
         {demo && demo.mesaje >= demo.max.mesaje && (demo.pas >= 3 || demo.apeluri >= demo.max.apeluri) && (
           <div className="relative z-10 border-t border-[#222220] px-3 pt-2.5 pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]">
-            <button onClick={() => location.assign("/plata?alege=1")} className="min-h-12 w-full rounded-full bg-[#C6FF4A] text-[15px] font-bold text-[#0E0E0D]">
+            <button onClick={() => location.assign("/plata?alege=1")} className="min-h-12 w-full rounded-full bg-[color:var(--fg-acc)] text-[15px] font-bold text-[#0E0E0D]">
               Demo terminat · Alege abonamentul
             </button>
           </div>
@@ -1618,7 +1619,7 @@ export function Fulger({ cont }: { cont: string }) {
             enterKeyHint="send"
             aria-label="Mesaj"
             placeholder="Mesaj"
-            className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[23px] border border-[#2A2A28] bg-[#171716] px-[18px] py-[11px] text-base leading-6 text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[#C6FF4A] focus:outline-none"
+            className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[23px] border border-[#2A2A28] bg-[#171716] px-[18px] py-[11px] text-base leading-6 text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[color:var(--fg-acc)] focus:outline-none"
           />
           <div className="relative size-[46px] shrink-0">
             {streaming ? (
@@ -1626,7 +1627,7 @@ export function Fulger({ cont }: { cont: string }) {
                 type="button"
                 onClick={() => abort.current?.abort()}
                 aria-label="Oprește"
-                className="grid size-[46px] place-items-center rounded-full border border-[#C6FF4A] text-[#C6FF4A]"
+                className="grid size-[46px] place-items-center rounded-full border border-[color:var(--fg-acc)] text-[color:var(--fg-acc)]"
               >
                 <span className="size-3.5 rounded-[3px] bg-current" />
               </button>
@@ -1635,7 +1636,7 @@ export function Fulger({ cont }: { cont: string }) {
                 type="submit"
                 disabled={(!input.trim() && !attach.length) || thinking}
                 aria-label="Trimite"
-                className="grid size-[46px] place-items-center rounded-full bg-[#C6FF4A] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
+                className="grid size-[46px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 19V5" />
@@ -1847,7 +1848,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
       <>
         {from > 0 && "…"}
         {cut.slice(0, k)}
-        <mark className="rounded bg-[#C6FF4A] px-0.5 text-[#0E0E0D]">{cut.slice(k, k + needle.length)}</mark>
+        <mark className="rounded bg-[color:var(--fg-acc)] px-0.5 text-[#0E0E0D]">{cut.slice(k, k + needle.length)}</mark>
         {cut.slice(k + needle.length)}
         {at + needle.length + 70 < text.length && "…"}
       </>
@@ -1868,7 +1869,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
           onChange={(e) => setQ(e.target.value)}
           placeholder="Caută în conversație"
           enterKeyHint="search"
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#8A8A83] outline-none focus:border-[#C6FF4A]"
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-[#2A2A28] bg-[#171716] px-4 text-base text-[#F4F4F1] placeholder:text-[#8A8A83] outline-none focus:border-[color:var(--fg-acc)]"
         />
       </div>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 py-3">
@@ -1880,7 +1881,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
           <ul className="flex flex-col gap-2">
             {hits.map(({ m, i }) => (
               <li key={i}>
-                <button onClick={() => onPick(i)} className="w-full rounded-2xl border border-[#222220] bg-[#141413] p-3.5 text-left hover:border-[#C6FF4A]/50">
+                <button onClick={() => onPick(i)} className="w-full rounded-2xl border border-[#222220] bg-[#141413] p-3.5 text-left hover:border-[color:var(--fg-acc)]/50">
                   <p className="mb-1 text-[12px] font-medium text-[#8C8C85]">
                     {m.role === "user" ? "Tu" : "Fulger"} · {day(m.at)}
                   </p>
@@ -1897,7 +1898,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
 
 function Avatar({ size }: { size: number }) {
   return (
-    <div role="img" aria-label="Fulger" className="grid shrink-0 place-items-center rounded-full border border-[#2A2A28] bg-[#141413] text-[#C6FF4A]" style={{ width: size, height: size }}>
+    <div role="img" aria-label="Fulger" className="grid shrink-0 place-items-center rounded-full border border-[#2A2A28] bg-[#141413] text-[color:var(--fg-acc)]" style={{ width: size, height: size }}>
       <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
         <path d={BOLT} />
       </svg>
@@ -1911,7 +1912,7 @@ function Divider({ label }: { label: string }) {
       <span className="relative h-px flex-1 bg-[#2A2A28]">
         <span className="fg-sweep" />
       </span>
-      <span className="text-xs font-semibold text-[#C6FF4A]">{label}</span>
+      <span className="text-xs font-semibold text-[color:var(--fg-acc)]">{label}</span>
       <span className="relative h-px flex-1 bg-[#2A2A28]">
         <span className="fg-sweep" style={{ animationDelay: ".35s" }} />
       </span>
@@ -1927,7 +1928,7 @@ function CallCard({ call, onAgain }: { call: CallResult; onAgain: () => void }) 
     <div className="fg-in my-2 w-full self-center">
       <div className="mx-auto max-w-[88%] rounded-[20px] border border-[#2A2A28] bg-[#161615] p-3.5">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#1E1E1D] text-[#C6FF4A]">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#1E1E1D] text-[color:var(--fg-acc)]">
             <CallIcon name="phone" size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -1937,20 +1938,20 @@ function CallCard({ call, onAgain }: { call: CallResult; onAgain: () => void }) 
               {s} s
             </p>
           </div>
-          <button onClick={onAgain} aria-label="Sună din nou" className="grid size-11 place-items-center rounded-full text-[#C6FF4A] hover:bg-white/5">
+          <button onClick={onAgain} aria-label="Sună din nou" className="grid size-11 place-items-center rounded-full text-[color:var(--fg-acc)] hover:bg-white/5">
             <CallIcon name="phone" size={20} />
           </button>
         </div>
         {call.lines.length > 0 && (
           <>
-            <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 min-h-11 w-full rounded-xl text-left text-[13px] font-medium text-[#C6FF4A]">
+            <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 min-h-11 w-full rounded-xl text-left text-[13px] font-medium text-[color:var(--fg-acc)]">
               {open ? "Ascunde" : "Vezi ce v-ați spus"}
             </button>
             {open && (
               <div className="mt-1 space-y-2.5 border-t border-[#222220] pt-3">
                 {call.lines.map((l, i) => (
                   <p key={i} className="text-[14px] leading-snug text-[#CFCFC8]">
-                    <span className={`mb-0.5 block text-[11px] font-semibold tracking-[.06em] uppercase ${l.who === "el" ? "text-[#C6FF4A]" : "text-[#6E6E68]"}`}>{l.who === "el" ? "Fulger" : "Tu"}</span>
+                    <span className={`mb-0.5 block text-[11px] font-semibold tracking-[.06em] uppercase ${l.who === "el" ? "text-[color:var(--fg-acc)]" : "text-[#6E6E68]"}`}>{l.who === "el" ? "Fulger" : "Tu"}</span>
                     {l.text}
                   </p>
                 ))}
@@ -2052,7 +2053,7 @@ function Install() {
         {kind === "ios" ? (
           <p className="mt-0.5 text-[#A3A39C]">
             Apasă{" "}
-            <svg className="inline -mt-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C6FF4A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Partajează">
+            <svg className="inline -mt-1" width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--fg-acc)" }} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Partajează">
               <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" />
             </svg>{" "}
             jos în Safari, apoi „Adaugă pe ecranul principal”.
@@ -2068,7 +2069,7 @@ function Install() {
             const r = await evt.current?.userChoice;
             if (r?.outcome === "accepted") setKind(null);
           }}
-          className="min-h-10 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]"
+          className="min-h-10 shrink-0 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]"
         >
           Instalează
         </button>
@@ -2089,7 +2090,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
       aria-checked={on}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6FF4A] ${on ? "bg-[#C6FF4A]" : "bg-[#3A3A38]"}`}
+      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fg-acc)] ${on ? "bg-[color:var(--fg-acc)]" : "bg-[#3A3A38]"}`}
     >
       <span
         className={`absolute top-[3px] size-[26px] rounded-full transition-[left] duration-200 ${on ? "left-[23px] bg-[#0E0E0D]" : "left-[3px] bg-[#CFCFC8]"}`}
@@ -2121,7 +2122,7 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
     ? "https://github.com/ItsRagnarok/GAME/releases/download/android-latest/Fulger.apk"
     : "https://github.com/ItsRagnarok/GAME/releases/download/ios-latest/Fulger.ipa";
   return (
-    <div role="status" className="fg-up relative z-10 mx-3 mt-3 rounded-2xl border border-[#C6FF4A]/35 bg-[#171716] p-3.5">
+    <div role="status" className="fg-up relative z-10 mx-3 mt-3 rounded-2xl border border-[color:var(--fg-acc)]/35 bg-[#171716] p-3.5">
       <button
         aria-label="Ascunde"
         onClick={() => {
@@ -2138,7 +2139,7 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
         E o versiune nouă a aplicației
       </p>
       {android && (
-        <a href={url} className="mt-2.5 inline-flex min-h-10 items-center rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+        <a href={url} className="mt-2.5 inline-flex min-h-10 items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]">
           Descarcă
         </a>
       )}
@@ -2161,7 +2162,7 @@ const SEC = "mb-2 px-1.5 text-[12px] font-semibold tracking-[.06em] text-[#6E6E6
 
 function RowIcon({ d, lime }: { d: React.ReactNode; lime?: boolean }) {
   return (
-    <span className={`grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#1E1E1D] ${lime ? "text-[#C6FF4A]" : "text-[#CFCFC8]"}`}>
+    <span className={`grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#1E1E1D] ${lime ? "text-[color:var(--fg-acc)]" : "text-[#CFCFC8]"}`}>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {d}
       </svg>
@@ -2201,14 +2202,20 @@ function Settings(props: {
 }) {
   const { onClose } = props;
   const [confirmOut, setConfirmOut] = useState(false);
+  const [teme, setTeme] = useState(false);
+  const [tema, setTema] = useState<string>("Verde Neon");
   const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const id = temaCurenta();
+    if (!teme) setTema(TEME.find((t) => t.id === id)?.nume ?? "Verde Neon");
+  }, [teme]);
 
   useEffect(() => {
     panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, teme]);
 
   const notifText = {
     off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
@@ -2221,6 +2228,7 @@ function Settings(props: {
   const initial = (props.account ?? "F").trim().charAt(0).toUpperCase();
 
   return (
+    <>
     <section
       ref={panel}
       tabIndex={-1}
@@ -2242,10 +2250,10 @@ function Settings(props: {
 
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 px-4 pt-1 pb-[max(24px,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-3.5 px-1.5 pt-1">
-          <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-[#2A3A10] text-[20px] font-bold text-[#C6FF4A]">{initial}</span>
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-[color:color-mix(in_srgb,var(--fg-acc)_17%,#0E0E0D)] text-[20px] font-bold text-[color:var(--fg-acc)]">{initial}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[16px] font-semibold">{props.account ?? "Intrat cu codul de acces"}</span>
-            <span className={`text-[13px] ${props.pro ? "text-[#C6FF4A]" : "text-[#8A8A83]"}`}>
+            <span className={`text-[13px] ${props.pro ? "text-[color:var(--fg-acc)]" : "text-[#8A8A83]"}`}>
               {props.pro ? "Fulger Pro · activ" : props.billing ? "Fulger · activ" : props.canBuy ? "Acces de probă" : "Fulger"}
             </span>
           </span>
@@ -2277,11 +2285,22 @@ function Settings(props: {
               <div className={ROW}>
                 <RowIcon d={<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></>} />
                 <RowText title="Să vină la timp" sub="Fără asta, Android le poate întârzia" />
-                <button onClick={props.onExact} className="min-h-10 shrink-0 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D]">
+                <button onClick={props.onExact} className="min-h-10 shrink-0 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]">
                   Permite
                 </button>
               </div>
             )}
+          </div>
+        </div>
+
+        <div>
+          <p className={SEC}>Aspect</p>
+          <div className={GRP}>
+            <button onClick={() => setTeme(true)} className={`${ROW} w-full text-left`}>
+              <RowIcon lime d={<><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" /></>} />
+              <RowText title="Temă" sub={tema} />
+              <Chev />
+            </button>
           </div>
         </div>
 
@@ -2323,6 +2342,8 @@ function Settings(props: {
         </div>
       </div>
     </section>
+    {teme && <Teme onBack={() => setTeme(false)} />}
+    </>
   );
 }
 
@@ -2336,7 +2357,7 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
       <div className={ROW}>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-medium">
-            Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
+            Fulger <span className="rounded-md border border-[color:var(--fg-acc)] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[color:var(--fg-acc)]">PRO</span>
           </p>
           <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Ai cel mai puternic model."}</p>
         </div>
@@ -2348,15 +2369,15 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
         <RowIcon lime d={<path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />} />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-[15.5px] font-medium">
-            Treci la Fulger <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>
+            Treci la Fulger <span className="rounded-md border border-[color:var(--fg-acc)] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[color:var(--fg-acc)]">PRO</span>
           </p>
           <p className="mt-0.5 text-[13px] leading-snug text-[#8A8A83]">{msg || `Mai deștept la orice. ${pret.pret} pe lună.`}</p>
-          {!msg && pret.nota && <p className="mt-1 text-[12px] leading-snug font-medium text-[#C6FF4A]">{pret.nota}</p>}
+          {!msg && pret.nota && <p className="mt-1 text-[12px] leading-snug font-medium text-[color:var(--fg-acc)]">{pret.nota}</p>}
         </div>
         {!ask && (
           <button
             onClick={() => setAsk(true)}
-            className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D] hover:brightness-105"
+            className="min-h-11 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D] hover:brightness-105"
           >
             Treci
           </button>
@@ -2383,7 +2404,7 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
                 setBusy(false);
                 setAsk(false);
               }}
-              className="min-h-11 flex-1 rounded-full bg-[#C6FF4A] px-4 text-sm font-semibold text-[#0E0E0D] disabled:opacity-50"
+              className="min-h-11 flex-1 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D] disabled:opacity-50"
             >
               {busy ? "…" : "Da, trec pe Pro"}
             </button>
@@ -2429,7 +2450,7 @@ function Nota({ sus, on, onClick }: { sus?: boolean; on: boolean; onClick: () =>
       onClick={onClick}
       aria-label={sus ? "Răspuns bun" : "Răspuns slab"}
       aria-pressed={on}
-      className={`-my-2 grid size-8 place-items-center rounded-full ${on ? "text-[#C6FF4A]" : "text-[#6E6E68] hover:text-[#CFCFC8]"}`}
+      className={`-my-2 grid size-8 place-items-center rounded-full ${on ? "text-[color:var(--fg-acc)]" : "text-[#6E6E68] hover:text-[#CFCFC8]"}`}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={sus ? undefined : { transform: "rotate(180deg)" }}>
         <path d="M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z" />
@@ -2450,7 +2471,7 @@ function AcordAntrenare({ onAlege, onClose }: { onAlege: (da: boolean) => void; 
         </p>
         <p className="mt-2 text-[13px] leading-snug text-[#8A8A83]">Poți opri oricând din Setări.</p>
         <div className="mt-5 flex flex-col gap-2">
-          <button onClick={() => onAlege(true)} className="min-h-12 rounded-full bg-[#C6FF4A] text-[15px] font-semibold text-[#0E0E0D]">
+          <button onClick={() => onAlege(true)} className="min-h-12 rounded-full bg-[color:var(--fg-acc)] text-[15px] font-semibold text-[#0E0E0D]">
             Da, ajut
           </button>
           <button onClick={() => onAlege(false)} className="min-h-12 rounded-full border border-[#2A2A28] text-[15px] font-medium text-[#F4F4F1]">

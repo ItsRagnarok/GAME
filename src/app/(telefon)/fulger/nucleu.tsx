@@ -6,12 +6,14 @@
 // una de alta sunt legate prin fire pe care circulă lumină. Aici doar te uiți: nu se șterge nimic.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hexTema, rgb } from "./tema";
 
 type Item = { id: string; fel: "p" | "c"; text: string; conv?: "main" | "a2"; at: number };
 type Data = { items: Item[]; legaturi: [string, string][]; lucrez: boolean };
 type Filter = "toate" | "p" | "c";
 
-const LIME = [198, 255, 74];
+/** Culoarea temei (amintirile de personalitate); se citește când pornește desenul. */
+let LIME = [198, 255, 74];
 const BLUE = [143, 168, 255];
 
 /** Generator de numere pseudo-aleatoare, ca forma să iasă la fel de fiecare dată. */
@@ -241,6 +243,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
 
   // bucla de desen
   useEffect(() => {
+    LIME = rgb(hexTema());
     const L = live.current;
     const b = brain();
     L.proj = new Float32Array(b.n * 3);
@@ -301,7 +304,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
       };
 
       const glow = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, S * 1.15);
-      glow.addColorStop(0, "rgba(198,255,74,0.06)");
+      glow.addColorStop(0, `rgba(${LIME.join(",")},0.06)`);
       glow.addColorStop(0.6, "rgba(143,168,255,0.035)");
       glow.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = glow;
@@ -525,14 +528,14 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
       <div className="px-[18px] pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="mb-3 flex flex-wrap gap-2">
           {chip("toate", "Toate")}
-          {chip("p", "Personalitate", "#C6FF4A")}
+          {chip("p", "Personalitate", "var(--fg-acc)")}
           {chip("c", "Din conversații", "#8FA8FF")}
         </div>
         <div className="rounded-[20px] border border-[#222220] bg-[#151514] p-4">
           {s ? (
             <>
-              <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wide" style={{ color: s.fel === "p" ? "#C6FF4A" : "#8FA8FF" }}>
-                <span className="size-2 rounded-full" style={{ background: s.fel === "p" ? "#C6FF4A" : "#8FA8FF" }} aria-hidden />
+              <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wide" style={{ color: s.fel === "p" ? "var(--fg-acc)" : "#8FA8FF" }}>
+                <span className="size-2 rounded-full" style={{ background: s.fel === "p" ? "var(--fg-acc)" : "#8FA8FF" }} aria-hidden />
                 {s.fel === "p" ? "PERSONALITATE" : "DIN CONVERSAȚII"}
               </p>
               <p className="mt-2 text-[16px] leading-snug">{s.text}</p>
@@ -550,7 +553,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
                       onClick={() => setSel(l.id)}
                       className="flex min-h-9 items-center gap-2 rounded-xl border border-[#2A2A28] px-3 text-left text-[13px] text-[#CFCFC8]"
                     >
-                      <span className="size-2 shrink-0 rounded-full" style={{ background: l.fel === "p" ? "#C6FF4A" : "#8FA8FF" }} aria-hidden />
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: l.fel === "p" ? "var(--fg-acc)" : "#8FA8FF" }} aria-hidden />
                       <span className="truncate">{l.text}</span>
                     </button>
                   ))}
@@ -562,7 +565,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
               <p className="text-[14px] leading-snug text-[#CFCFC8]">Fiecare grup de particule e o amintire adevărată. Apasă pe creier ca să vezi ce ține minte acolo.</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <div className="rounded-xl bg-[#1C1C1B] px-3 py-2">
-                  <p className="text-[18px] font-semibold text-[#C6FF4A] tabular-nums">{nP}</p>
+                  <p className="text-[18px] font-semibold text-[color:var(--fg-acc)] tabular-nums">{nP}</p>
                   <p className="text-[11px] text-[#8C8C85]">personalitate</p>
                 </div>
                 <div className="rounded-xl bg-[#1C1C1B] px-3 py-2">

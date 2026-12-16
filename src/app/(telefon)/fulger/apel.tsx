@@ -320,7 +320,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
             aria-label="Subtitrări"
             aria-pressed={cc}
             className="grid size-11 shrink-0 place-items-center rounded-full"
-            style={{ color: cc ? "#C6FF4A" : "#8A8A83" }}
+            style={{ color: cc ? "var(--fg-acc)" : "#8A8A83" }}
           >
             <CallIcon name="cc" size={22} />
           </button>
@@ -331,9 +331,9 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
         <main className={`relative flex min-h-0 flex-1 flex-col items-center ${demo ? "pt-2" : "pt-7"}`}>
           <div className={`relative shrink-0 ${demo ? "size-[200px]" : "size-[250px]"}`}>
             {(phase === "prep" || phase === "connect") &&
-              [0, 0.6, 1.2].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ border: "1.5px solid rgba(198,255,74,.55)", animation: `fg-c-ping 1.8s cubic-bezier(.2,.6,.3,1) ${d}s infinite` }} />)}
+              [0, 0.6, 1.2].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ border: "1.5px solid color-mix(in srgb,var(--fg-acc) 55%,transparent)", animation: `fg-c-ping 1.8s cubic-bezier(.2,.6,.3,1) ${d}s infinite` }} />)}
             {phase === "speak" &&
-              [0, 0.45, 0.9].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ background: "rgba(198,255,74,.10)", animation: `fg-c-wave 1.35s ease-out ${d}s infinite` }} />)}
+              [0, 0.45, 0.9].map((d) => <span key={d} aria-hidden className="fg-ring" style={{ background: "color-mix(in srgb,var(--fg-acc) 10%,transparent)", animation: `fg-c-wave 1.35s ease-out ${d}s infinite` }} />)}
             {phase === "listen" && !muted && (
               <>
                 <span aria-hidden className="fg-ring" style={{ transform: "scale(1.32)", border: "1px solid #2A2A28" }} />
@@ -342,8 +342,8 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
             )}
             {phase === "think" && (
               <>
-                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[80px] size-[156px] rounded-full border-2 border-[rgba(198,255,74,.12)] border-t-[#C6FF4A]" style={{ animation: "fg-c-spin 1s linear infinite" }} />
-                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[90px] size-[176px] rounded-full border-2 border-transparent border-b-[rgba(198,255,74,.45)]" style={{ animation: "fg-c-spin 1.7s linear infinite reverse" }} />
+                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[80px] size-[156px] rounded-full border-2 border-[color:color-mix(in_srgb,var(--fg-acc)_12%,transparent)] border-t-[color:var(--fg-acc)]" style={{ animation: "fg-c-spin 1s linear infinite" }} />
+                <span aria-hidden className="absolute top-1/2 left-1/2 -m-[90px] size-[176px] rounded-full border-2 border-transparent border-b-[color:color-mix(in_srgb,var(--fg-acc)_45%,transparent)]" style={{ animation: "fg-c-spin 1.7s linear infinite reverse" }} />
               </>
             )}
             <button
@@ -351,9 +351,9 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
               aria-label="Fulger"
               className="absolute top-1/2 left-1/2 -m-[66px] grid size-[132px] place-items-center rounded-full border bg-[#141413] transition-[color,border-color,box-shadow] duration-300"
               style={{
-                color: muted && phase === "listen" ? "#55554F" : "#C6FF4A",
-                borderColor: phase === "speak" ? "rgba(198,255,74,.45)" : muted ? "#222220" : "#2A2A28",
-                boxShadow: phase === "speak" ? "0 0 46px rgba(198,255,74,.28)" : "none",
+                color: muted && phase === "listen" ? "#55554F" : "var(--fg-acc)",
+                borderColor: phase === "speak" ? "color-mix(in srgb,var(--fg-acc) 45%,transparent)" : muted ? "#222220" : "#2A2A28",
+                boxShadow: phase === "speak" ? "0 0 46px color-mix(in srgb,var(--fg-acc) 28%,transparent)" : "none",
                 animation: phase === "speak" ? undefined : phase === "listen" && muted ? undefined : `fg-c-breathe ${phase === "listen" ? 3.2 : phase === "think" ? 1.4 : 1.8}s ease-in-out infinite`,
                 opacity: phase === "prep" || phase === "connect" ? 0.8 : 1,
               }}
@@ -364,14 +364,14 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden
-                style={phase === "speak" ? { filter: "drop-shadow(0 0 10px rgba(198,255,74,.7))" } : phase === "think" ? { animation: "fg-c-glow 1.4s ease-in-out infinite" } : undefined}
+                style={phase === "speak" ? { filter: "drop-shadow(0 0 10px color-mix(in srgb,var(--fg-acc) 70%,transparent))" } : phase === "think" ? { animation: "fg-c-glow 1.4s ease-in-out infinite" } : undefined}
               >
                 <path d={BOLT} />
               </svg>
             </button>
           </div>
 
-          <p className={`mt-1.5 flex items-center gap-1.5 text-[15px] font-medium ${phase === "error" ? "max-w-[300px] text-center leading-snug" : "h-[22px]"}`} style={{ color: phase === "speak" ? "#C6FF4A" : phase === "error" ? "#FF9C8F" : "#A3A39C" }} aria-live="polite">
+          <p className={`mt-1.5 flex items-center gap-1.5 text-[15px] font-medium ${phase === "error" ? "max-w-[300px] text-center leading-snug" : "h-[22px]"}`} style={{ color: phase === "speak" ? "var(--fg-acc)" : phase === "error" ? "#FF9C8F" : "#A3A39C" }} aria-live="polite">
             {label}
             {phase === "think" && (
               <span className="ml-0.5 inline-flex gap-1">
@@ -392,7 +392,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
                     bars.current[i] = el;
                   }}
                   className="block h-11 w-1 origin-center rounded-sm transition-transform duration-75"
-                  style={{ background: i % 5 === 2 ? "#C6FF4A" : "#F4F4F1", opacity: 0.55 + ((i * 37) % 45) / 100, transform: "scaleY(.12)" }}
+                  style={{ background: i % 5 === 2 ? "var(--fg-acc)" : "#F4F4F1", opacity: 0.55 + ((i * 37) % 45) / 100, transform: "scaleY(.12)" }}
                 />
               ))}
           </div>
@@ -406,7 +406,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
             </div>
           )}
           {phase === "error" && (
-            <button onClick={() => onEnd(null)} className="fg-in mt-3 min-h-11 rounded-full bg-[#1E1E1D] px-5 text-sm font-medium text-[#C6FF4A]">
+            <button onClick={() => onEnd(null)} className="fg-in mt-3 min-h-11 rounded-full bg-[#1E1E1D] px-5 text-sm font-medium text-[color:var(--fg-acc)]">
               Înapoi în chat
             </button>
           )}
@@ -421,7 +421,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
               ))}
               {cur && (
                 <p className="text-[21px] leading-[1.35] font-medium tracking-[-.01em]">
-                  <span className="mb-[3px] block text-[11px] font-semibold tracking-[.06em] text-[#C6FF4A] uppercase">Fulger</span>
+                  <span className="mb-[3px] block text-[11px] font-semibold tracking-[.06em] text-[color:var(--fg-acc)] uppercase">Fulger</span>
                   {curWords.map((w, i) => (
                     <span key={i} style={{ color: i < shown ? "#F4F4F1" : "#4A4A46", transition: "color .2s" }}>
                       {w}{" "}
@@ -443,7 +443,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
                 ? "În demo apelul se oprește aici. Cu abonament mă trezesc singur și te caut când contează."
                 : "În demo vorbim doar câteva replici. Cu abonament mă suni oricând și vorbim cât vrei."}
             </p>
-            <button onClick={finish} className="min-h-[46px] w-full rounded-full bg-[#C6FF4A] text-[15px] font-bold text-[#0E0E0D]">
+            <button onClick={finish} className="min-h-[46px] w-full rounded-full bg-[color:var(--fg-acc)] text-[15px] font-bold text-[#0E0E0D]">
               {demo === "chogni" ? "Mai departe" : "Pasul 3: te sun eu"}
             </button>
           </div>
@@ -487,7 +487,7 @@ function DemoTest({ cuvinte, ok, libere, auzit, vorbesti }: { cuvinte: string[];
       </p>
       {test ? (
         <p className="mt-1.5 text-[19px] font-semibold">
-          «<span className="text-[#C6FF4A]">{cuvinte[ok]}</span>»
+          «<span className="text-[color:var(--fg-acc)]">{cuvinte[ok]}</span>»
         </p>
       ) : (
         <p className="mt-1.5 text-[14px] leading-snug text-[#A3A39C]">Zi-i orice. Apelul se închide singur după {REPLICI_DEMO} replici.</p>
@@ -498,7 +498,7 @@ function DemoTest({ cuvinte, ok, libere, auzit, vorbesti }: { cuvinte: string[];
           <span
             key={c}
             className="grid h-7 flex-1 place-items-center rounded-[10px] border text-[12px] transition-colors"
-            style={i < ok ? { background: "#1F2610", borderColor: "#3B4A17", color: "#C6FF4A" } : { borderColor: "#2A2A28", color: "#8A8A83" }}
+            style={i < ok ? { background: "color-mix(in srgb,var(--fg-acc) 10%,#0E0E0D)", borderColor: "color-mix(in srgb,var(--fg-acc) 25%,#0E0E0D)", color: "var(--fg-acc)" } : { borderColor: "#2A2A28", color: "#8A8A83" }}
           >
             {i < ok ? "auzit" : ""}
           </span>
@@ -524,7 +524,7 @@ function Auzit({ text, vorbesti }: { text: string; vorbesti: boolean }) {
       ) : (
         <>
           <span>{text.slice(0, n)}</span>
-          {(vorbesti || n < text.length) && <span className="inline-block h-[17px] w-[2px] animate-pulse bg-[#C6FF4A]" />}
+          {(vorbesti || n < text.length) && <span className="inline-block h-[17px] w-[2px] animate-pulse bg-[color:var(--fg-acc)]" />}
         </>
       )}
     </p>
@@ -554,7 +554,7 @@ function NoMic({ onBack }: { onBack: () => void }) {
           </p>
         </main>
         <div className="px-6 pb-[max(30px,env(safe-area-inset-bottom))]">
-          <button onClick={onBack} className="min-h-[52px] w-full rounded-2xl bg-[#C6FF4A] text-base font-semibold text-[#0E0E0D]">
+          <button onClick={onBack} className="min-h-[52px] w-full rounded-2xl bg-[color:var(--fg-acc)] text-base font-semibold text-[#0E0E0D]">
             Înapoi în chat
           </button>
         </div>

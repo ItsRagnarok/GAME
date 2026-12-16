@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { hexTema, rgb } from "./tema";
 
 type Pt = [number, number];
 type Ramura = { pts: Pt[]; w: number; from?: number };
@@ -9,9 +10,13 @@ type Spark = { x: number; y: number; vx: number; vy: number; born: number; life:
 
 const BOLT: Pt[] = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3]];
 
+/** Amestecă o culoare spre alb (0 = culoarea, 1 = alb). */
+const spreAlb = ([r, g, b]: number[], t: number) => [r + (255 - r) * t, g + (255 - g) * t, b + (255 - b) * t].map(Math.round).join(",");
+
 /** Logo-ul din chatul gol: un trăsnet lovește de la marginea ecranului, apare fulgerul și din el sar descărcări electrice.
- *  Pânza acoperă tot ecranul; fulgerul stă pe centrul lui `anchor`. */
-export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
+ *  Pânza acoperă tot ecranul; fulgerul stă pe centrul lui `anchor`.
+ *  `inline`: pânza stă doar în părintele ei (de ex. dala unei teme), iar `size` micșorează fulgerul. */
+export function Trasnet({ anchor, color, size = 4.1, inline = false }: { anchor: RefObject<HTMLElement | null>; color?: string; size?: number; inline?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -20,6 +25,21 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
     const ctx = cv.getContext("2d");
     if (!ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const S = size, z = size / 4.1;
+    // culorile: baza temei și nuanțele ei spre alb (miezul, scânteile, lumina)
+    let C = "", CORE = "", SPARK = "", FLASH = "", HOT = "", FILL = "";
+    const culori = (hex: string) => {
+      const c = rgb(hex);
+      FILL = hex;
+      C = c.join(",");
+      CORE = spreAlb(c, 0.8);
+      SPARK = spreAlb(c, 0.4);
+      FLASH = spreAlb(c, 0.65);
+      HOT = spreAlb(c, 0.9);
+    };
+    culori(color ?? hexTema());
+    const schimba = () => culori(color ?? hexTema());
+    window.addEventListener("fulger-tema", schimba);
 
     let seed = (Math.random() * 1e9) | 0;
     const rnd = () => {
@@ -64,14 +84,14 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
       for (let i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.shadowColor = "rgba(198,255,74,0.9)";
-      ctx.shadowBlur = 18;
-      ctx.strokeStyle = `rgba(198,255,74,${(0.35 * alpha).toFixed(3)})`;
-      ctx.lineWidth = width * 5;
+      ctx.shadowColor = `rgba(${C},0.9)`;
+      ctx.shadowBlur = 18 * z;
+      ctx.strokeStyle = `rgba(${C},${(0.35 * alpha).toFixed(3)})`;
+      ctx.lineWidth = width * 5 * Math.max(0.5, z);
       ctx.stroke();
-      ctx.shadowBlur = 8;
-      ctx.strokeStyle = `rgba(244,255,224,${alpha.toFixed(3)})`;
-      ctx.lineWidth = width * 1.6;
+      ctx.shadowBlur = 8 * z;
+      ctx.strokeStyle = `rgba(${CORE},${alpha.toFixed(3)})`;
+      ctx.lineWidth = width * 1.6 * Math.max(0.6, z);
       ctx.stroke();
       ctx.shadowBlur = 0;
     };
@@ -104,7 +124,8 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
       last = t;
       ctx.clearRect(0, 0, W, H);
       const box = anchor.current?.getBoundingClientRect();
-      const cx = box ? box.left + box.width / 2 : W / 2, cy = box ? box.top + box.height / 2 : H / 2, S = 4.1;
+      const o = inline ? cv.getBoundingClientRect() : { left: 0, top: 0 };
+      const cx = box ? box.left - o.left + box.width / 2 : W / 2, cy = box ? box.top - o.top + box.height / 2 : H / 2;
       const poly = BOLT.map(([x, y]) => [cx + (x - 12.05) * S, cy + (y - 12) * S] as Pt);
       const edge = (): Pt => {
         const i = Math.floor(rnd() * poly.length), a = poly[i], b = poly[(i + 1) % poly.length], u = rnd();
@@ -116,9 +137,11 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
       if (!strike) {
         // de fiecare dată altfel: din dreapta, din stânga sau de sus
         const din = rnd();
-        const y = cy - H * (0.2 + rnd() * 0.15);
-        const [x0, y0] = din < 0.35 ? [W + 20, y] : din < 0.7 ? [-20, y] : [cx + (rnd() - 0.5) * W * 0.7, -20];
-        strike = bolt(x0, y0, cx + 2, cy - 4, Math.max(150, W * 0.4), 8, true);
+        const [x0, y0] = inline
+          ? // în dală: dintr-un colț de sus
+            din < 0.5 ? [-6, -6] : [W + 6, -6]
+          : din < 0.35 ? [W + 20, cy - H * (0.2 + rnd() * 0.15)] : din < 0.7 ? [-20, cy - H * (0.2 + rnd() * 0.15)] : [cx + (rnd() - 0.5) * W * 0.7, -20];
+        strike = bolt(x0, y0, cx + 2 * z, cy - 4 * z, inline ? Math.max(24, W * 0.3) : Math.max(150, W * 0.4), inline ? 6 : 8, true);
       }
       const show = (start: number, grow: number, hold: number, fade: number): [number, number] => {
         if (el < start) return [0, 0];
@@ -153,14 +176,14 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
         poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         ctx.closePath();
         ctx.globalAlpha = k;
-        ctx.shadowColor = "rgba(198,255,74,1)";
-        ctx.shadowBlur = 26 + 30 * Math.min(1, glow);
-        ctx.fillStyle = "#C6FF4A";
+        ctx.shadowColor = `rgba(${C},1)`;
+        ctx.shadowBlur = (26 + 30 * Math.min(1, glow)) * z;
+        ctx.fillStyle = FILL;
         ctx.fill();
         ctx.shadowBlur = 0;
         const hot = Math.max(0, 1 - (el - T1) * 1.4);
         if (hot > 0) {
-          ctx.fillStyle = `rgba(250,255,235,${(hot * 0.85).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${HOT},${(hot * 0.85).toFixed(3)})`;
           ctx.fill();
         }
         ctx.restore();
@@ -176,9 +199,9 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
             const p = edge();
             const ang = Math.atan2(p[1] - cy, p[0] - cx) + (rnd() - 0.5) * 1.1;
             const crawl = rnd() < 0.25;
-            const L = 40 + rnd() * 85;
+            const L = (40 + rnd() * 85) * z;
             const to: Pt = crawl ? edge() : [p[0] + Math.cos(ang) * L, p[1] + Math.sin(ang) * L];
-            arcs.push({ from: p, to, born: el, life: 0.16 + rnd() * 0.22, rough: crawl ? 18 : L * 0.45, pts: null, crawl });
+            arcs.push({ from: p, to, born: el, life: 0.16 + rnd() * 0.22, rough: crawl ? 18 * z : L * 0.45, pts: null, crawl });
           }
           next = 0.35 + rnd() * 1.1;
         }
@@ -193,7 +216,7 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
         if (!a.sparked && !a.crawl) {
           a.sparked = true;
           for (let i = 0; i < 6; i++) {
-            const g = rnd() * 6.283, v = 30 + rnd() * 70;
+            const g = rnd() * 6.283, v = (30 + rnd() * 70) * Math.max(0.4, z);
             sparks.push({ x: a.to[0], y: a.to[1], vx: Math.cos(g) * v, vy: Math.sin(g) * v, born: el, life: 0.3 + rnd() * 0.35 });
           }
         }
@@ -202,10 +225,10 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
       for (const s of sparks) {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
-        s.vy += 60 * dt;
-        ctx.fillStyle = `rgba(220,255,150,${(1 - (el - s.born) / s.life).toFixed(3)})`;
+        s.vy += 60 * Math.max(0.4, z) * dt;
+        ctx.fillStyle = `rgba(${SPARK},${(1 - (el - s.born) / s.life).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, 1.3, 0, 6.283);
+        ctx.arc(s.x, s.y, 1.3 * Math.max(0.6, z), 0, 6.283);
         ctx.fill();
       }
       ctx.globalCompositeOperation = "source-over";
@@ -213,8 +236,8 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
       if (flash > 0.01) {
         const R = Math.hypot(W, H) * 0.7;
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-        g.addColorStop(0, `rgba(236,255,200,${flash.toFixed(3)})`);
-        g.addColorStop(1, "rgba(236,255,200,0)");
+        g.addColorStop(0, `rgba(${FLASH},${flash.toFixed(3)})`);
+        g.addColorStop(1, `rgba(${FLASH},0)`);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
       }
@@ -223,8 +246,9 @@ export function Trasnet({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      window.removeEventListener("fulger-tema", schimba);
     };
-  }, []);
+  }, [anchor, color, size, inline]);
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-20 h-full w-full" />;
+  return <canvas ref={ref} aria-hidden className={`pointer-events-none ${inline ? "absolute" : "fixed"} inset-0 z-20 h-full w-full`} />;
 }

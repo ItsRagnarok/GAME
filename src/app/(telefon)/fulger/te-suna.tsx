@@ -75,12 +75,12 @@ export function TeSuna(props: {
         <h1 className="mt-1.5 text-[40px] font-semibold tracking-tight [@media(max-height:760px)]:mt-0.5 [@media(max-height:760px)]:text-[32px]">Fulger</h1>
         <p className="mt-1 text-[16px] text-[#CFCFC8]">te sună…</p>
         <div className="relative mt-7 size-[250px] [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:size-[190px]">
-          <span aria-hidden className="fg-ts-ping absolute top-1/2 left-1/2 -m-[66px] size-[132px] rounded-full border-[1.5px] border-[#C6FF4A]/55" />
-          <span aria-hidden className="fg-ts-ping absolute top-1/2 left-1/2 -m-[66px] size-[132px] rounded-full border-[1.5px] border-[#C6FF4A]/55 [animation-delay:.5s]" />
+          <span aria-hidden className="fg-ts-ping absolute top-1/2 left-1/2 -m-[66px] size-[132px] rounded-full border-[1.5px] border-[color:var(--fg-acc)]/55" />
+          <span aria-hidden className="fg-ts-ping absolute top-1/2 left-1/2 -m-[66px] size-[132px] rounded-full border-[1.5px] border-[color:var(--fg-acc)]/55 [animation-delay:.5s]" />
           <div
             role="img"
             aria-label="Fulger"
-            className="absolute top-1/2 left-1/2 -m-[66px] grid size-[132px] place-items-center rounded-full border border-[#C6FF4A]/45 bg-[#141413] text-[#C6FF4A] shadow-[0_0_46px_rgba(198,255,74,.25)]"
+            className="absolute top-1/2 left-1/2 -m-[66px] grid size-[132px] place-items-center rounded-full border border-[color:var(--fg-acc)]/45 bg-[#141413] text-[color:var(--fg-acc)] shadow-[0_0_46px_color-mix(in_srgb,var(--fg-acc)_25%,transparent)]"
           >
             <svg width="58" height="58" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="fg-shake">
               <path d={BOLT} />
@@ -117,7 +117,7 @@ export function TeSuna(props: {
           <span className="text-[13px] text-[#A3A39C]">Respinge</span>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <button onClick={props.onAnswer} aria-label="Răspunde" className="fg-nudge grid size-[72px] place-items-center rounded-full bg-[#C6FF4A] text-[#0E0E0D]">
+          <button onClick={props.onAnswer} aria-label="Răspunde" className="fg-nudge grid size-[72px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D]">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={PHONE} />
             </svg>
