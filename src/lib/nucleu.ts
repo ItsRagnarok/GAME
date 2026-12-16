@@ -69,7 +69,8 @@ export async function nucleu(account: string): Promise<{ out: Nucleu; refresh: (
 
   const now = Date.now();
   const busy = !!cache?.lucru && now - cache.lucru < 150_000;
-  const stale = !cache || cache.sig !== sig;
+  // Se reface cel mult o dată la 30 de minute (fiecare refacere costă), nu la fiecare mesaj nou.
+  const stale = !cache || (cache.sig !== sig && now - (cache.at || 0) > 30 * 60_000);
   const needs = stale && live.size > 0 && !busy;
   const out: Nucleu = { items, legaturi, lucrez: busy || needs };
   if (!needs) {
