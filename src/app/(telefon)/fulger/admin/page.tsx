@@ -202,7 +202,7 @@ async function Content() {
           <div className={tile}>
             <p className="text-[12.5px] text-[#A3A39C]">Plătesc</p>
             <p className="mt-0.5 text-[24px] leading-tight font-bold tabular-nums">{paying.length}</p>
-            <p className="text-[12px] text-[#6E6E68]">{active} active cu totul</p>
+            <p className="text-[12px] text-[#6E6E68]">din {users.length} conturi</p>
           </div>
           <div className={tile}>
             <p className="text-[12.5px] text-[#A3A39C]">Venit lunar</p>
