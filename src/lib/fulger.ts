@@ -168,8 +168,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   let allTools = [
     ...tools,
     IMAGINE_TOOL,
-    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 3 : 2 },
-    { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 3 : 2, max_content_tokens: 8000 },
+    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 10 : 5 },
+    { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 10 : 3, max_content_tokens: 8000 },
   ];
   const messages: BetaMessageParam[] = cuOra(history.map(toParam));
   const run = (speed: "fast" | "standard") =>
