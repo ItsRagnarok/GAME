@@ -1,6 +1,6 @@
 import { DOWNLOAD } from "@/lib/lansari";
 
-// Aplicația de Android, servită de pe adresa lui Fulger (fulger.electrofield.ro/descarca/android).
+// Aplicația de Android, servită de pe adresa lui Fulger (fulger.app/descarca/android).
 // Fișierul vine mereu din ultima versiune construită; omul nu vede de unde.
 export async function GET() {
   const res = await fetch(DOWNLOAD.android, { redirect: "follow", cache: "no-store" }).catch(() => null);

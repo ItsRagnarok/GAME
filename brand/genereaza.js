@@ -69,7 +69,7 @@ const ASSETS = {
         <span style="font-size:52px;font-weight:700;letter-spacing:-.04em;color:#F4F4F1">Fulger</span></div>
       <div class="abs" style="left:80px;bottom:80px">
         <p style="font-size:92px;font-weight:700;letter-spacing:-.05em;line-height:.98;color:#F4F4F1">Vorbește ca tine.<br><span style="color:${LIME}">Scrie primul.</span></p>
-        <p style="margin-top:26px;font-size:30px;color:#A3A39C;font-weight:500">fulger.electrofield.ro</p>
+        <p style="margin-top:26px;font-size:30px;color:#A3A39C;font-weight:500">fulger.app</p>
       </div>`],
   // Story Instagram / WhatsApp: 1080×1920.
   "story": [1080, 1920, `<div class="abs" style="inset:0;background:${glow("50%", "38%", "48%", 0.26)},${INK}"></div>${grain}

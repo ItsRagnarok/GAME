@@ -21,7 +21,7 @@ public final class Apel {
     static final int ID = 4242;
     static final String RASPUNDE = "ro.fulger.app.RASPUNDE";
     static final String PREF = "fulger-apel";
-    static final String BAZA = "https://fulger.electrofield.ro";
+    static final String BAZA = "https://www.fulger.app";
 
     private Apel() {}
 

@@ -34,7 +34,7 @@ jobs:
             gh release edit "$TAG" --title "Fulger $NUME · Aplicația v$APP · Model Fulger v$MODEL${BUILD:+ ($BUILD)}" \
               --notes "Fulger pentru $NUME · Aplicația v$APP · Model Fulger v$MODEL${BUILD:+ ($BUILD)} · $(date -u '+%d.%m.%Y %H:%M') UTC
 
-          Aplicația deschide fulger.electrofield.ro, deci noutățile apar singure, fără reinstalare."
+          Aplicația deschide fulger.app, deci noutățile apar singure, fără reinstalare."
             # aceeași versiune și în versiune.json (build-ul rămâne, deci telefonul nu cere actualizare)
             if gh release download "$TAG" -p versiune.json -O v.json --clobber 2>/dev/null; then
               node -e "const f='v.json',j=JSON.parse(require('fs').readFileSync(f));j.ver='$APP';j.model='$MODEL';require('fs').writeFileSync(f,JSON.stringify(j))"

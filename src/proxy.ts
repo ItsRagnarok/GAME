@@ -12,9 +12,13 @@ export async function proxy(request: NextRequest) {
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
   // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni, /nucleu = panourile peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
-  // Adresa lui Fulger: fulger.electrofield.ro, fulger.app sau www.fulger.app.
+  // Adresa lui Fulger: fulger.app, fulger.app sau www.fulger.app.
   if (host.replace(/^www\./, "").startsWith("fulger.")) {
     const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
+    // Adresa veche (fulger.electrofield.ro): oamenii din browser merg pe www.fulger.app. Rămân aici doar
+    // cererile automate (/api: QStash, Google) și aplicațiile de telefon vechi, până se actualizează.
+    if (host === "fulger.electrofield.ro" && !path.startsWith("/api/") && !/FulgerApp\//.test(request.headers.get("user-agent") ?? ""))
+      return NextResponse.redirect(new URL(path + request.nextUrl.search, "https://www.fulger.app"), 308);
     const go = (to: string, keepQuery = true) =>
       NextResponse.redirect(new URL(to + (keepQuery ? request.nextUrl.search : ""), `${proto}://${host}`), 308);
     const serve = (to: string) => {
@@ -89,5 +93,5 @@ export async function proxy(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|prezentare.html|termeni.html|confidentialitate.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|prezentare.html|termeni.html|confidentialitate.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };
