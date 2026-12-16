@@ -149,7 +149,9 @@ export function Trasnet({
     let flash = 0, lf = 0, fx = 0, fy = 0;
     // arcul care împinge fulgerul (umflare / tresărire) și căldura lui (cât de tare strălucește)
     let sp = 0, sv = 0, caldura = 0;
-    let incarcat = 0, incarcatVazut = 0, asteapta = 0, deblocat = false;
+    // deblocat o dată, rămâne deblocat (ținut minte pe telefon); încărcarea neterminată se golește după 3 secunde fără atingere
+    let incarcat = 0, incarcatVazut = 0, asteapta = 0, ultimaIncarcare = 0;
+    let deblocat = !!zona && localStorage.getItem("fulger-deblocat") === "1";
     let tine = false, tineFacut = false, tineUrm = 0;
     let cx = 0, cy = 0;
     let poly: Pt[] = [];
@@ -192,6 +194,7 @@ export function Trasnet({
     const incarca = () => {
       if (asteapta) return;
       incarcat = Math.min(3, incarcat + 1);
+      ultimaIncarcare = el;
       sv += 1.5 + incarcat;
       if (!still) for (let i = 0; i < 2 + incarcat * 2; i++) arc(edge(), edge(), { crawl: true, rough: 18 * z, life: 0.2 + rnd() * 0.2 });
       sunetIncarca(incarcat);
@@ -281,6 +284,7 @@ export function Trasnet({
       lf *= Math.exp(-dt * 6);
       caldura += ((deblocat ? 0.3 : 0) + incarcat * 0.2 - caldura) * Math.min(1, dt * 2.5);
       incarcatVazut += (incarcat - incarcatVazut) * Math.min(1, dt * 10);
+      if (!deblocat && !asteapta && incarcat > 0 && el - ultimaIncarcare > 3) incarcat = 0;
       if (asteapta && el > asteapta) {
         incarcat = 0;
         asteapta = 0;
@@ -317,6 +321,9 @@ export function Trasnet({
           if (!still || !l.intro) sunetTrasnet();
           if (l.deblocheaza) {
             deblocat = true;
+            try {
+              localStorage.setItem("fulger-deblocat", "1");
+            } catch {}
             caldura = 1.4;
             sv += 3;
             sunetBubuit();
