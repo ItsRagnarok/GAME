@@ -77,10 +77,10 @@ function inceput(luna: boolean) {
   return Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), luna ? 1 : l.getUTCDate()) - off;
 }
 
-export type StareCredit = { sold: number | null; soldTs: number; dinSold: number; ramas: number | null; azi: number; luna: number; gol: boolean };
+export type StareCredit = { sold: number | null; soldTs: number; dinSold: number; ramas: number | null; azi: number; luna: number; total: number; gol: boolean };
 
 export async function stareCredit(): Promise<StareCredit> {
-  const [r] = await q<{ credit: string | null; credit_ts: string | null; gol: string | null; azi: number; luna: number; din: number; ultim: number | null }>(
+  const [r] = await q<{ credit: string | null; credit_ts: string | null; gol: string | null; azi: number; luna: number; din: number; ultim: number | null; total: number }>(
     `SELECT
       (SELECT v FROM setari WHERE k = 'credit_usd') AS credit,
       (SELECT v FROM setari WHERE k = 'credit_ts') AS credit_ts,
@@ -88,7 +88,8 @@ export async function stareCredit(): Promise<StareCredit> {
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS azi,
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS luna,
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= COALESCE((SELECT CAST(v AS INTEGER) FROM setari WHERE k = 'credit_ts'), 0)) AS din,
-      (SELECT MAX(ts) FROM consum_ai) AS ultim`,
+      (SELECT MAX(ts) FROM consum_ai) AS ultim,
+      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai) AS total`,
     [inceput(false), inceput(true)],
     6000,
   );
@@ -103,6 +104,7 @@ export async function stareCredit(): Promise<StareCredit> {
     ramas: sold == null ? null : Math.max(0, sold - dinSold),
     azi: Number(r?.azi) || 0,
     luna: Number(r?.luna) || 0,
+    total: Number(r?.total) || 0,
     // gol dacă ultima eroare de credit e după ultimul răspuns bun și după ultimul sold scris
     gol: golTs > Math.max(Number(r?.ultim) || 0, soldTs),
   };

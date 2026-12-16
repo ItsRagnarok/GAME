@@ -299,31 +299,45 @@ function BaniAI({ credit, voce }: { credit: StareCredit | null; voce: Voce }) {
         <p className="text-[13px] text-[#A3A39C]">Credit pentru răspunsuri · Anthropic</p>
         {!c ? (
           <p className="mt-2 text-[14px] text-[#A3A39C]">Nu pot citi acum.</p>
-        ) : c.gol ? (
-          <>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-[#FF6B5A]">S-a terminat</p>
-            <p className="mt-1 text-[13px] text-[#E8B3AB]">Fulger nu poate răspunde nimănui. Încarcă în consolă, apoi scrie aici soldul nou.</p>
-          </>
-        ) : c.sold == null ? (
-          <>
-            <p className="mt-1 text-2xl font-bold tracking-tight">Nesetat</p>
-            <p className="mt-1 text-[13px] text-[#A3A39C]">Scrie o dată soldul din consolă și de aici îl număr eu în jos.</p>
-          </>
         ) : (
           <>
-            <p className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${putin ? "text-[#FFB547]" : ""}`}>≈ {usd(c.ramas ?? 0)}</p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#232321]">
-              <i className={`block h-full origin-left ${putin ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ transform: `scaleX(${procent})` }} />
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[13px] text-[#A3A39C]">Rămas</p>
+                <p className={`text-3xl font-bold tracking-tight tabular-nums ${c.gol ? "text-[#FF6B5A]" : putin ? "text-[#FFB547]" : ""}`}>
+                  {c.gol ? usd(0) : c.ramas != null ? usd(c.ramas) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[13px] text-[#A3A39C]">Consumat{c.sold != null ? " din sold" : ""}</p>
+                <p className="text-3xl font-bold tracking-tight tabular-nums">{usd(c.sold != null ? c.dinSold : c.total)}</p>
+              </div>
             </div>
-            <p className="mt-2 text-[13px] text-[#A3A39C] tabular-nums">
-              Din {usd(c.sold)} scris pe {zi(c.soldTs)} · consumat {usd(c.dinSold)}
+            {c.sold != null && (
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#232321]">
+                <i className={`block h-full origin-left ${c.gol ? "bg-[#FF6B5A]" : putin ? "bg-[#FFB547]" : "bg-[#C6FF4A]"}`} style={{ transform: `scaleX(${c.gol ? 0 : procent})` }} />
+              </div>
+            )}
+            {c.gol && <p className="mt-3 text-[14px] font-semibold text-[#FF6B5A]">S-a terminat. Fulger nu poate răspunde nimănui până încarci.</p>}
+            <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-[#2A2A28] pt-3 text-[13px] tabular-nums">
+              <div>
+                <dt className="text-[#8C8C85]">Azi</dt>
+                <dd className="mt-0.5 font-semibold">{usd(c.azi)}</dd>
+              </div>
+              <div>
+                <dt className="text-[#8C8C85]">Luna asta</dt>
+                <dd className="mt-0.5 font-semibold">{usd(c.luna)}</dd>
+              </div>
+              <div>
+                <dt className="text-[#8C8C85]">{c.sold != null ? "Sold scris" : "Total"}</dt>
+                <dd className="mt-0.5 font-semibold">{usd(c.sold ?? c.total)}</dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[12px] text-[#8C8C85]">
+              {c.sold != null ? `Sold scris pe ${zi(c.soldTs)}. ` : "Scrie o dată soldul din consolă și de aici îl număr în jos. "}
+              Calculat din ce consumă Fulger; suma exactă e în consolă.
             </p>
           </>
-        )}
-        {c && (
-          <p className="mt-1 text-[13px] text-[#8C8C85] tabular-nums">
-            Azi {usd(c.azi)} · luna asta {usd(c.luna)}
-          </p>
         )}
         <SoldForm gol={!!c?.gol} />
       </div>
