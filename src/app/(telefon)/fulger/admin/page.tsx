@@ -13,6 +13,7 @@ import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
 import { FileTab } from "./file-tab";
+import { FiltruOameni } from "./filtru-oameni";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
@@ -39,6 +40,16 @@ type Stare = { label: string; tone: "on" | "warn" | "off" | "free"; detail: stri
 
 const zi = (ms: number) => new Date(ms).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric" });
 const ora = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" });
+const TZ = "Europe/Bucharest";
+/** Ziua locală (YYYY-MM-DD), ca „azi” și „ieri” să fie după ora României. */
+const ziLoc = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: TZ });
+const ziRel = (ms: number) => {
+  const d = ziLoc(ms);
+  if (d === ziLoc(Date.now())) return "azi";
+  if (d === ziLoc(Date.now() - 86_400_000)) return "ieri";
+  return `pe ${new Date(ms).toLocaleDateString("ro-RO", { timeZone: TZ, day: "numeric", month: "short" })}`;
+};
+const NOU_MS = 48 * 3_600_000;
 const cand = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return "acum";
@@ -119,7 +130,21 @@ async function Content() {
   // online = a dat semn de viață în ultimele 2 minute; cei online apar primii
   const ONLINE_MS = 2.5 * 60_000;
   const isOn = (u: Row) => Date.now() - (u.last_seen || 0) < ONLINE_MS;
-  rows.sort((x, y) => Number(isOn(y.u)) - Number(isOn(x.u)) || (isOn(x.u) ? 0 : (y.u.last_seen || 0) - (x.u.last_seen || 0)));
+  // cei înscriși cel mai recent sus (așa vin din baza de date)
+  const creat = (u: Row) => Date.parse(u.created_at) || 0;
+  const eNou = (u: Row) => Date.now() - creat(u) < NOU_MS;
+  const noi = rows.filter((r) => eNou(r.u)).length;
+  // înscrieri pe zi, 14 zile, după ora României
+  const zileI = Array.from({ length: 14 }, (_, i) => ziLoc(Date.now() - (13 - i) * 86_400_000));
+  const inscPeZi = new Map<string, number>();
+  for (const u of users) inscPeZi.set(ziLoc(creat(u)), (inscPeZi.get(ziLoc(creat(u))) ?? 0) + 1);
+  const bare = zileI.map((d) => inscPeZi.get(d) ?? 0);
+  const bMax = Math.max(1, ...bare);
+  const inAzi = bare[13];
+  const inIeri = bare[12];
+  const in7 = bare.slice(7).reduce((a, b) => a + b, 0);
+  const lunaAsta = ziLoc(Date.now()).slice(0, 7);
+  const inLuna = users.filter((u) => ziLoc(creat(u)).startsWith(lunaAsta)).length;
   const online = rows.filter((r) => isOn(r.u)).length;
   const paying = rows.filter((r) => (r.s.tone === "on" || r.s.label === "Se oprește") && !!r.u.stripe_sub);
   const active = rows.filter((r) => r.s.tone === "on" || r.s.label === "Se oprește").length;
@@ -164,7 +189,8 @@ async function Content() {
         </header>
         <Reimprospatare />
 
-        <section className="mt-2 rounded-[22px] border border-[#222220] bg-[radial-gradient(130%_120%_at_100%_0%,rgba(198,255,74,.14),transparent_60%),#141413] p-4">
+        <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+        <section className="rounded-[22px] border border-[#222220] bg-[radial-gradient(130%_120%_at_100%_0%,rgba(198,255,74,.14),transparent_60%),#141413] p-4">
           <p className="flex items-center gap-2 text-[13px] text-[#A3A39C]">
             <span className="relative flex size-2.5" aria-hidden>
               {online > 0 && <span className="absolute inset-0 animate-ping rounded-full bg-[#C6FF4A] opacity-60" />}
@@ -198,6 +224,47 @@ async function Content() {
             <span className="font-semibold text-[#F4F4F1] tabular-nums">{azi} azi</span>
           </p>
         </section>
+
+        <section className="flex flex-col rounded-[22px] border border-[#3A4A1C] bg-[#141413] p-4">
+          <p className="flex items-center gap-2 text-[13px] text-[#A3A39C]">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C6FF4A" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              <circle cx="9" cy="8" r="4" />
+              <path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6" />
+            </svg>
+            Înscrieri noi
+          </p>
+          <div className="mt-1 flex items-end gap-4">
+            <p className="flex items-baseline gap-2.5">
+              <span className="text-[52px] leading-none font-bold tracking-tight text-[#C6FF4A] tabular-nums">{noi}</span>
+              <span className="text-[14px] text-[#A3A39C]">în ultimele 2 zile</span>
+            </p>
+            <div className="flex h-[52px] flex-1 items-end gap-1" role="img" aria-label="Înscrieri pe zi, ultimele 14 zile">
+              {bare.map((n, i) => (
+                <span
+                  key={i}
+                  title={`${zileI[i]}: ${n}`}
+                  className={`flex-1 rounded-[3px] ${n ? (i >= 12 ? "bg-[#C6FF4A]" : "bg-[#7FA330]") : "bg-[#2A2A28]"}`}
+                  style={{ height: n ? `${Math.max(8, (n / bMax) * 52)}px` : "3px" }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="mt-auto flex flex-wrap gap-2 pt-3">
+            {(
+              [
+                ["Azi", inAzi],
+                ["Ieri", inIeri],
+                ["7 zile", in7],
+                ["Luna asta", inLuna],
+              ] as const
+            ).map(([l, n]) => (
+              <span key={l} className="rounded-full bg-[#1C1C1B] px-2.5 py-1 text-[12px] text-[#CFCFC8]">
+                {l} <b className="text-[#F4F4F1] tabular-nums">{n}</b>
+              </span>
+            ))}
+          </div>
+        </section>
+        </div>
 
         <section className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className={tile}>
@@ -235,12 +302,12 @@ async function Content() {
         </section>
 
         <FileTab labels={["Oameni", "Bani", "Consum", "Unelte"]}>
-          <section className="overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413]">
+          <FiltruOameni total={rows.length} noi={noi}>
             {rows.length === 0 && <p className="p-5 text-[#A3A39C]">Niciun cont încă.</p>}
             {rows.map(({ u, s, a, bani, sub, inv }) => (
-              <details key={u.email} className="group border-[#222220] [&+&]:border-t">
+              <details key={u.email} data-nou={eNou(u) ? "" : undefined} className={`group border-[#222220] [&+&]:border-t ${eNou(u) ? "bg-[#171A12]" : ""}`}>
                 <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-[#262624] text-[14px] font-bold">
+                  <span className={`relative grid size-9 shrink-0 place-items-center rounded-full text-[14px] font-bold ${eNou(u) ? "bg-[#2B3A12] text-[#C6FF4A]" : "bg-[#262624]"}`}>
                     {u.email.charAt(0).toUpperCase()}
                     {isOn(u) && <span className="absolute -right-0.5 -bottom-0.5 size-[11px] rounded-full border-2 border-[#141413] bg-[#C6FF4A]" />}
                   </span>
@@ -250,9 +317,13 @@ async function Content() {
                       {u.pro === 1 && <span className="shrink-0 rounded border border-[#C6FF4A] px-1 text-[10px] leading-[15px] font-bold text-[#C6FF4A]">PRO</span>}
                     </span>
                     <span className="truncate text-[12.5px] text-[#A3A39C]">
-                      {isOn(u) ? "online acum" : u.last_seen ? cand(u.last_seen) : "nevăzut încă"} · {a?.n ?? 0} mesaje
+                      <span className={eNou(u) ? "text-[#E2FF9E]" : ""}>
+                        înscris {ziRel(creat(u))}, {ora(creat(u))}
+                      </span>{" "}
+                      · {isOn(u) ? "online acum" : u.last_seen ? (Date.now() - u.last_seen < 86_400_000 ? `activ ${cand(u.last_seen)}` : `activ ${ziRel(u.last_seen)}`) : "nevăzut încă"} · {a?.n ?? 0} mesaje
                     </span>
                   </span>
+                  {eNou(u) && <span className="shrink-0 rounded-full bg-[#C6FF4A] px-2.5 py-1 text-[11.5px] font-bold text-[#0E0E0D]">Nou</span>}
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${TONE[s.tone]}`}>{s.label}</span>
                 </summary>
                 <div className="border-t border-[#222220] bg-[#111110] px-3.5 pt-1 pb-4">
@@ -297,7 +368,7 @@ async function Content() {
                 </div>
               </details>
             ))}
-          </section>
+          </FiltruOameni>
 
           <section>
             <div className="overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413]">
