@@ -310,7 +310,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
     phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
 
   return (
-    <div className="fg-call fixed inset-0 z-50 flex justify-center bg-[#0B0B0A]" role="dialog" aria-label="Apel cu Fulger">
+    <div className="fg-call fixed inset-0 z-50 flex justify-center bg-[#0E0E0D]" role="dialog" aria-label="Apel cu Fulger">
       <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] text-[#F4F4F1]">
         <header className="relative flex items-center gap-2 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-2">
           <span className="size-11 shrink-0" />
