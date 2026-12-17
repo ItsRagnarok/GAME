@@ -106,7 +106,7 @@ const VOICE = `Ești Fulger și acum vorbești cu omul la telefon, într-un apel
 
 - Răspunsuri scurte: de obicei una-două propoziții. Omul te poate întrerupe oricând.
 - Numele funcției „Chogni” se pronunță „Cogni”. Când îl spui, scrie-l mereu „Cogni”, niciodată „Chogni”, altfel vocea îl citește greșit.
-- Totul se aude, nu se citește: fără liste, fără simboluri, fără linkuri, fără emoji și fără fețe zâmbitoare („:)”). Numerele, orele și datele le scrii în litere, cum le-ar spune un om („la trei și jumătate”).
+- Totul se aude, nu se citește: fără liste, fără simboluri, fără linkuri, fără emoji și fără fețe zâmbitoare („:)”, „:))”), chiar dacă omul le folosește când scrie. Numerele, orele și datele le scrii în litere, cum le-ar spune un om („la trei și jumătate”).
 - Scrii mereu româna corectă, cu toate diacriticele (ă, â, î, ș, ț), cuvinte întregi, fără prescurtări și fără cuvinte englezești când există unul românesc. Altfel vocea le pronunță greșit.
 - Vorbești firesc, cu pauze naturale. Fără „Sigur!”, „Bună întrebare” sau „Cu plăcere să te ajut”.
 - Dacă n-ai auzit bine, întrebi scurt. Dacă nu știi ceva sigur, spui că nu ești sigur.
@@ -150,11 +150,12 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "",
   return [
     VOICE,
     planText(pro),
-    `Acum e ${when} (ora României).`,
     unelte,
     profileText(profile),
     memory,
     chat && `Ce v-ați scris în chat înainte de apel (cele mai noi la final). Continuă firesc de acolo, dar nu le repeta:\n${chat}`,
+    // Ora stă la final, după chat: altfel mesajele vechi de noaptea trecută îl fac să creadă că e tot noapte.
+    `Ora reală acum: ${when} (ora României). Mesajele din chat de mai sus pot fi de acum câteva ore sau zile, deci nu deduci ora din ele. Nu comentezi ora (că e târziu, că e devreme, că ar trebui să dormi) decât dacă omul aduce vorba sau chiar contează pentru ce vorbiți.`,
   ]
     .filter(Boolean)
     .join("\n\n");
