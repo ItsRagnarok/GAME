@@ -3,6 +3,31 @@ import { fulgerAllowed, fulgerGate, passwordOk } from "@/lib/auth";
 
 const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") || p.startsWith("/api/fulger") || p.startsWith("/api/auth/");
 
+const LIMBA = "fulger-limba";
+
+/**
+ * „/” arată prezentarea în limba omului: alegerea lui (butonul RO / EN) are întâietate,
+ * apoi țara (România și Moldova: română), apoi limba browserului. Roboții de căutare primesc
+ * mereu româna la „/”; engleza o găsesc la /en.
+ */
+function limbaPrezentare(request: NextRequest, serve: (to: string) => NextResponse) {
+  const ales = request.nextUrl.searchParams.get("lb");
+  if (ales === "ro" || ales === "en") {
+    const res = serve(ales === "en" ? "/en.html" : "/prezentare.html");
+    res.cookies.set(LIMBA, ales, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    return res;
+  }
+  const cookie = request.cookies.get(LIMBA)?.value;
+  if (cookie === "ro" || cookie === "en") return serve(cookie === "en" ? "/en.html" : "/prezentare.html");
+  const ua = request.headers.get("user-agent") ?? "";
+  if (/bot|crawl|spider|slurp|facebookexternalhit|preview/i.test(ua)) return serve("/prezentare.html");
+  const tara = (request.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
+  if (tara === "RO" || tara === "MD") return serve("/prezentare.html");
+  const limbi = (request.headers.get("accept-language") ?? "").toLowerCase();
+  if (!limbi || /(^|,)\s*ro\b/.test(limbi)) return serve("/prezentare.html");
+  return serve("/en.html");
+}
+
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
@@ -27,7 +52,13 @@ export async function proxy(request: NextRequest) {
     if (path === "/") {
       // Aplicația de telefon nu arată prezentarea: intră direct în chat sau la logare.
       if (/FulgerApp\//.test(request.headers.get("user-agent") ?? "")) return to((await fulgerAllowed(request)) ? "/chat" : "/login");
-      return serve("/prezentare.html");
+      return limbaPrezentare(request, serve);
+    }
+    // Prezentarea în engleză; cine intră aici o vrea în engleză și data viitoare.
+    if (path === "/en") {
+      const res = serve("/en.html");
+      res.cookies.set(LIMBA, "en", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+      return res;
     }
     if (path === "/login") {
       const gate = await fulgerGate(request);
@@ -91,5 +122,5 @@ export async function proxy(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|prezentare.html|termeni.html|confidentialitate.html|iphone.html|ghid-iphone/|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|prezentare.html|termeni.html|confidentialitate.html|iphone.html|en.html|ghid-iphone/|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };
