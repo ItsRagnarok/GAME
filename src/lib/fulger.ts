@@ -1,4 +1,5 @@
 import "server-only";
+import { ENGLEZA } from "./limba";
 import { fetchCuConsum, noteazaCost } from "./consum";
 import { profileText, type Profile } from "./fulger-profil";
 import Anthropic from "@anthropic-ai/sdk";
@@ -124,11 +125,15 @@ function toParam(t: FulgerTurn): BetaMessageParam {
  * Ora de acum, lipită la finalul ultimului mesaj al omului. Nu o punem în instrucțiuni:
  * acolo s-ar schimba în fiecare minut și toată conversația ar fi plătită la preț întreg, fără cache.
  */
-function cuOra(msgs: BetaMessageParam[]): BetaMessageParam[] {
+/** Contul e în engleză (instrucțiunea de limbă e printre instrucțiuni)? Atunci o repetăm și lângă ultimul mesaj, unde contează cel mai mult. */
+const eEngleza = (memory: string) => memory.includes(ENGLEZA);
+const NOTA_EN = "\n\n[LANGUAGE: this person uses Fulger in English. Write your reply ONLY in English, even if they or the history wrote in Romanian.]";
+
+function cuOra(msgs: BetaMessageParam[], en = false): BetaMessageParam[] {
   const last = msgs.at(-1);
   if (!last || last.role !== "user") return msgs;
   const when = new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
-  const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)` };
+  const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)${en ? NOTA_EN : ""}` };
   const base: BetaContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...last.content];
   // Punctul de cache stă înaintea notei cu ora: la mesajul următor tot ce e până aici se citește din cache.
   base[base.length - 1] = { ...base[base.length - 1], cache_control: CACHE } as BetaContentBlockParam;
@@ -171,7 +176,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 10 : 5 },
     { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 10 : 3, max_content_tokens: 8000 },
   ];
-  const messages: BetaMessageParam[] = cuOra(history.map(toParam));
+  const messages: BetaMessageParam[] = cuOra(history.map(toParam), eEngleza(memory));
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
       {
@@ -335,7 +340,7 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     system: systemFor(profile, false, memory),
     // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
-    messages: [...cuCache(history), { role: "user", content: note }],
+    messages: [...cuCache(history), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
 
   const d = res.parsed_output;
@@ -421,7 +426,7 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te 
     output_config: { effort: "low", format: betaZodOutputFormat(ChogniOut) },
     system: systemFor(profile, false, memory),
     // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
-    messages: [...cuCache(history), { role: "user", content: note }],
+    messages: [...cuCache(history), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
   const d = res.parsed_output;
   if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "", suna: false, motiv_apel: "" };
