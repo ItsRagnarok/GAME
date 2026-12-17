@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { headers } from "next/headers";
-import { accountOf } from "@/lib/auth";
+import { accountOf, sessionEmail } from "@/lib/auth";
+import { limbaDinCerere, limbaSalvata, setLimba, type Limba } from "@/lib/limba";
 import { Fulger } from "./fulger";
 
 export const metadata: Metadata = {
@@ -31,6 +32,19 @@ export default function FulgerPage() {
 
 /** Al cui e contul: datele din telefon sunt ale unui singur cont. */
 async function CuCont() {
-  const cont = await accountOf(await headers());
-  return <Fulger cont={cont} />;
+  const h = await headers();
+  const cont = await accountOf(h);
+  // Limba: cea salvată a contului; la prima intrare se alege singură (cookie-ul pus după țară) și se salvează.
+  let limba: Limba = limbaDinCerere(h);
+  let limbaNoua = false;
+  if (cont !== "eu" || (await sessionEmail(h))) {
+    const salvata = await limbaSalvata(cont).catch(() => null);
+    if (salvata) limba = salvata;
+    else {
+      await setLimba(cont, limba).catch(() => {});
+      // Anunțul doar dacă s-a salvat (altfel ar apărea la fiecare intrare).
+      limbaNoua = limba === "en" && (await limbaSalvata(cont).catch(() => null)) === "en";
+    }
+  }
+  return <Fulger cont={cont} limba={limba} limbaNoua={limbaNoua} />;
 }

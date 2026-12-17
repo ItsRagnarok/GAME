@@ -1,4 +1,5 @@
 import "server-only";
+import { limbaCont, pentruModel } from "./limba";
 import { cuScop } from "./consum";
 import { stareBuget } from "./buget";
 import { createHash } from "node:crypto";
@@ -227,7 +228,7 @@ async function gandeste(account: string, origin: string, s: Stored, opts: { push
   const history = (await stareBuget(account)).peste ? [] : await historyOf(account, s.conv);
   if (!history.length) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   const cand = s.mod === "interval" ? `din ${s.ore} în ${s.ore} ${s.ore === 1 ? "oră" : "ore"}` : `o dată pe zi, la ${s.ora}`;
-  const memory = s.profile?.invata === false ? "" : memoryText(await memories(account));
+  const memory = [s.profile?.invata === false ? "" : memoryText(await memories(account)), pentruModel(await limbaCont(account))].filter(Boolean).join("\n\n");
   const poateSuna = opts.push && s.suna && !!s.sub && oreDeApel() && Date.now() - (s.ultimulApel ?? 0) > 20 * 3600_000;
   const d = await cuScop(account, "Chogni", () => chogniThink(history, { subiect: s.subiect || undefined, fel: s.fel, cand, poateSuna }, s.profile, memory));
   const conv = s.conv || s.scrieIn;

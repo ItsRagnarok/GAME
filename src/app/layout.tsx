@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { TEMA_SCRIPT } from "./(telefon)/fulger/tema";
+import { LIMBA_SCRIPT } from "./(telefon)/fulger/limba";
+import { Traducere } from "./(telefon)/fulger/traducere";
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
 
@@ -15,6 +17,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ro" className={`${geist.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-stone-50 font-sans text-stone-800">
         <script dangerouslySetInnerHTML={{ __html: TEMA_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LIMBA_SCRIPT }} />
+        <Traducere />
         {children}
       </body>
     </html>

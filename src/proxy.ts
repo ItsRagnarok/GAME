@@ -19,16 +19,31 @@ function limbaPrezentare(request: NextRequest, serve: (to: string) => NextRespon
   }
   const cookie = request.cookies.get(LIMBA)?.value;
   if (cookie === "ro" || cookie === "en") return serve(cookie === "en" ? "/en.html" : "/prezentare.html");
-  const ua = request.headers.get("user-agent") ?? "";
-  if (/bot|crawl|spider|slurp|facebookexternalhit|preview/i.test(ua)) return serve("/prezentare.html");
-  const tara = (request.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
-  if (tara === "RO" || tara === "MD") return serve("/prezentare.html");
-  const limbi = (request.headers.get("accept-language") ?? "").toLowerCase();
-  if (!limbi || /(^|,)\s*ro\b/.test(limbi)) return serve("/prezentare.html");
-  return serve("/en.html");
+  return serve(limbaGhicita(request) === "en" ? "/en.html" : "/prezentare.html");
 }
 
+/** Limba ghicită (fără alegerea omului): roboții și România/Moldova în română, altfel după țară sau browser. */
+function limbaGhicita(request: NextRequest): "ro" | "en" {
+  const ua = request.headers.get("user-agent") ?? "";
+  if (/bot|crawl|spider|slurp|facebookexternalhit|preview/i.test(ua)) return "ro";
+  const tara = (request.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
+  if (tara === "RO" || tara === "MD") return "ro";
+  const limbi = (request.headers.get("accept-language") ?? "").toLowerCase();
+  if (!limbi || /(^|,)\s*ro\b/.test(limbi)) return "ro";
+  return "en";
+}
+
+/** Toate cererile trec pe aici; cine n-are încă limba aleasă primește cookie-ul ghicit (după țară), ca aplicația să știe limba. */
 export async function proxy(request: NextRequest) {
+  const res = await rute(request);
+  const p = request.nextUrl.pathname;
+  if (res && !p.startsWith("/api/") && !request.cookies.get(LIMBA) && !res.cookies.get(LIMBA) && !/bot|crawl|spider|slurp|preview/i.test(request.headers.get("user-agent") ?? "")) {
+    res.cookies.set(LIMBA, limbaGhicita(request), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  }
+  return res;
+}
+
+async function rute(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Conturile și plata își verifică singure sesiunea.

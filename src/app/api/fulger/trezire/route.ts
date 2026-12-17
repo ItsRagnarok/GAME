@@ -1,4 +1,5 @@
 import { decideNudge } from "@/lib/fulger";
+import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { stareBuget } from "@/lib/buget";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   const now = Date.now();
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);
-  const memory = profile?.invata === false ? "" : memoryText(await memories(plan.account ?? "eu"));
+  const memory = [profile?.invata === false ? "" : memoryText(await memories(plan.account ?? "eu")), pentruModel(await limbaCont(plan.account ?? "eu"))].filter(Boolean).join("\n\n");
   const d = await cuScop(plan.account ?? "eu", "Îți scrie singur", () => decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), profile, memory));
   const origin = originOf(request);
 

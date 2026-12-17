@@ -217,7 +217,10 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
         convRef.current.startSession({
           conversationToken: data.token,
           connectionType: "webrtc",
-          overrides: { agent: { prompt: { prompt: data.prompt, ...(typeof data.llm === "string" ? { llm: data.llm } : {}) }, firstMessage: data.firstMessage, language: "ro" } },
+          overrides: {
+            agent: { prompt: { prompt: data.prompt, ...(typeof data.llm === "string" ? { llm: data.llm } : {}) }, firstMessage: data.firstMessage, language: data.limba === "en" ? "en" : "ro" },
+            ...(typeof data.voce === "string" ? { tts: { voiceId: data.voce } } : {}),
+          },
         });
       } catch (e) {
         if (off) return;
@@ -467,7 +470,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
             <button aria-label="Închide apelul" onClick={hangUp} className="grid size-16 place-items-center rounded-full bg-[#E5484D] text-white">
               <CallIcon name="phone" size={28} style={{ transform: "rotate(135deg)" }} />
             </button>
-            <span className="text-xs text-[#A3A39C]">Închide</span>
+            <span data-en="Hang up" className="text-xs text-[#A3A39C]">Închide</span>
           </div>
         </div>
       </div>
