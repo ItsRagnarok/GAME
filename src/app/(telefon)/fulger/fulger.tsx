@@ -12,6 +12,7 @@ import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
+import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
 import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
 
@@ -212,7 +213,15 @@ function rng(seed: number) {
 
 type Vars = CSSProperties & Record<`--${string}`, string>;
 
-export function Fulger({ cont }: { cont: string }) {
+export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string; limba?: Limba; limbaNoua?: boolean }) {
+  // Limba contului vine de pe server; cookie-ul (pentru texte) trebuie să fie la fel. Dacă nu e, îl punem și reîncărcăm o dată.
+  const [anuntLimba, setAnuntLimba] = useState(limbaNoua);
+  useEffect(() => {
+    if (limbaCookie() === limba) return;
+    if (sessionStorage.getItem("fulger-limba-sync") === limba) return schimbaLimba(limba, false);
+    sessionStorage.setItem("fulger-limba-sync", limba);
+    schimbaLimba(limba);
+  }, [limba]);
   const [state, setState] = useState<State>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   /** Chogni: fără el nu-ți scrie niciodată singur; „tacere” = după cât timp de liniște. */
@@ -1529,9 +1538,9 @@ export function Fulger({ cont }: { cont: string }) {
                               ))}
                             </div>
                           )}
-                          {m.content && <p className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
+                          {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
                         </>
-                      ) : <div className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
+                      ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
                     {m.error && (
                       <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[color:var(--fg-acc)] disabled:opacity-40">
@@ -1789,6 +1798,7 @@ export function Fulger({ cont }: { cont: string }) {
         {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
         {menu && <Menu {...menuProps} onClose={() => setMenu(false)} />}
+      {anuntLimba && <LimbaAnunt onClose={() => setAnuntLimba(false)} />}
         {page === "personalizare" && (
           <Personalize
             profile={profile}
@@ -2218,6 +2228,82 @@ const Chev = () => (
   </svg>
 );
 
+const BIFA = <path d="M20 6 9 17l-5-5" />;
+
+/** Setări › Limbă: română sau engleză. În engleză: toată aplicația, Fulger și apelurile sunt doar în engleză. */
+function LimbaSectiune() {
+  const [l, setL] = useState<Limba>("ro");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setL(limbaCookie()), []);
+  const alege = async (n: Limba) => {
+    if (n === l || busy) return;
+    setL(n);
+    setBusy(true);
+    await fetch("/api/fulger/limba", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ limba: n }) }).catch(() => {});
+    schimbaLimba(n);
+  };
+  return (
+    <div>
+      <p className={SEC}>Limbă</p>
+      <div className="rounded-[20px] border border-[#1F1F1E] bg-[#141413] p-4">
+        <div role="radiogroup" aria-label="Limba aplicației" className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#0E0E0D] p-1.5">
+          {(["ro", "en"] as const).map((x) => (
+            <button
+              key={x}
+              translate="no"
+              role="radio"
+              aria-checked={l === x}
+              disabled={busy}
+              onClick={() => void alege(x)}
+              className={`min-h-[46px] rounded-xl text-[15px] transition-colors ${l === x ? "bg-[color:var(--fg-acc)] font-semibold text-[#0E0E0D]" : "font-medium text-[#B5B5AE]"}`}
+            >
+              {x === "ro" ? "Română" : "English"}
+            </button>
+          ))}
+        </div>
+        {l === "en" ? (
+          <ul className="mt-3.5 space-y-2">
+            {["Toată aplicația e în engleză", "Fulger îți scrie doar în engleză", "Apelurile sunt doar în engleză, cu o voce englezească"].map((t) => (
+              <li key={t} className="flex items-start gap-2.5 text-[14.5px] leading-snug text-[#D8D8D2]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-px shrink-0 text-[color:var(--fg-acc)]" aria-hidden="true">{BIFA}</svg>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3.5 text-[14px] leading-snug text-[#A3A39C]">Pe English, toată aplicația, Fulger și apelurile sunt doar în engleză.</p>
+        )}
+        <p className="mt-3.5 border-t border-[#1F1F1E] pt-3 text-[13px] leading-snug text-[#8A8A84]">Aleasă singură după țara ta, la prima intrare în cont.</p>
+      </div>
+    </div>
+  );
+}
+
+/** După prima intrare, dacă limba s-a pus singură pe engleză (după țară): spunem și lăsăm omul să schimbe. */
+function LimbaAnunt({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const ro = async () => {
+    setBusy(true);
+    await fetch("/api/fulger/limba", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ limba: "ro" }) }).catch(() => {});
+    schimbaLimba("ro");
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 lg:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="lb-titlu" onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] rounded-t-[28px] border-t border-[#2A2A28] bg-[#161615] px-5.5 pt-6 pb-[max(28px,env(safe-area-inset-bottom))] lg:rounded-[28px] lg:border">
+        <span className="grid size-[52px] place-items-center rounded-2xl bg-[#1B2408] text-[color:var(--fg-acc)]">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z" /></svg>
+        </span>
+        <h2 id="lb-titlu" className="mt-4 text-[24px] leading-tight font-bold tracking-[-0.02em]">Fulger e în engleză</h2>
+        <p className="mt-2 text-[15.5px] leading-relaxed text-[#B5B5AE]">L-am pus după țara ta. Fulger îți va scrie și va vorbi la telefon doar în engleză. Poți schimba oricând din Setări.</p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button onClick={onClose} disabled={busy} className="min-h-[52px] rounded-full bg-[color:var(--fg-acc)] text-base font-semibold text-[#0E0E0D]">Rămâi pe engleză</button>
+          <button translate="no" onClick={() => void ro()} disabled={busy} className="min-h-[50px] rounded-full border border-[#2A2A28] text-[15px] font-medium text-[#D8D8D2]">Schimbă în română</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Settings(props: {
   onClose: () => void;
   notify: NotifyKind;
@@ -2325,6 +2411,8 @@ function Settings(props: {
             )}
           </div>
         </div>
+
+        <LimbaSectiune />
 
         <div>
           <p className={SEC}>Aspect</p>

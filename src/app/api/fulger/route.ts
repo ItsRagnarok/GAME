@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
   ]);
+  const limba = await limbaCont(account);
   // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
   const buget = await stareBuget(account, pro);
   if (buget.peste) return new Response(mesajBuget(buget), { status: 429 });
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
     async start(controller) {
       try {
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, memoryText(known), pro, ctx)) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(known), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx)) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }

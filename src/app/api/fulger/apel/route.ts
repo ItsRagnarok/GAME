@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
 import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting } from "@/lib/apel";
@@ -58,12 +59,18 @@ export async function POST(request: Request) {
         firstMessage: rosteste(d.firstMessage),
       });
     }
+    // Contul în engleză: apelul e doar în engleză, cu vocea englezească.
+    const limba = await limbaCont(account);
+    const en = limba === "en";
+    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro);
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,
-      prompt: callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro),
+      prompt: en ? `${prompt}\n\n${ENGLEZA_APEL}` : prompt,
       // te-a sunat el: începe direct cu motivul
-      firstMessage: rosteste(typeof body?.motiv === "string" && body.motiv.trim() ? `Salut, eu sunt. ${body.motiv.trim().slice(0, 200)}` : greeting(history)),
+      firstMessage: rosteste(motiv ? `${en ? "Hey, it's me." : "Salut, eu sunt."} ${motiv.slice(0, 200)}` : greeting(history, new Date(), limba)),
+      limba,
+      ...(en ? { voce: VOCE_EN } : {}),
     });
   } catch (err) {
     console.error(err);

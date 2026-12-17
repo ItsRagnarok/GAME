@@ -58,6 +58,7 @@ const AGENT_CONFIG = {
     overrides: {
       conversation_config_override: {
         agent: { first_message: true, language: true, prompt: { prompt: true, llm: true } },
+        tts: { voice_id: true },
       },
     },
   },
@@ -160,8 +161,12 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "",
 }
 
 /** Primul lucru pe care îl spune, după oră și dacă ați mai vorbit. */
-export function greeting(history: FulgerTurn[], now = new Date()) {
+export function greeting(history: FulgerTurn[], now = new Date(), limba: "ro" | "en" = "ro") {
   const h = Number(now.toLocaleString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hour12: false }));
+  if (limba === "en") {
+    if (history.length) return h >= 22 || h < 5 ? "Hey. Still up? Go on." : "Hey. I'm listening.";
+    return h < 11 && h >= 5 ? "Good morning. I'm listening." : h >= 22 || h < 5 ? "Hey. What's keeping you up?" : "Hey. I'm listening.";
+  }
   if (history.length) return h >= 22 || h < 5 ? "Salut. Încă treaz? Zi." : "Salut. Te aud, zi.";
   return h < 11 && h >= 5 ? "Bună dimineața. Te aud." : h >= 22 || h < 5 ? "Salut. Ce te ține treaz?" : "Salut. Te aud, zi.";
 }

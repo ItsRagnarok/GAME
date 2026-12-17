@@ -1,4 +1,5 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { limbaCont, pentruModel } from "@/lib/limba";
 import { stareBuget } from "@/lib/buget";
 import { cuScop } from "@/lib/consum";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     // Peste bugetul lunii: nu mai scrie singur (ar consuma mai departe).
     if ((await stareBuget(account)).peste) return Response.json({ scrie: false, mesaj: "", motiv: "Bugetul lunii e consumat.", revino_peste_minute: 720 });
     const profile = cleanProfile(body?.profile);
-    const mem = profile.invata ? memoryText(await memories(account)) : "";
+    const mem = [profile.invata ? memoryText(await memories(account)) : "", pentruModel(await limbaCont(account))].filter(Boolean).join("\n\n");
     const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
     if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv)).catch((err) => console.error(err));
     return Response.json(d);
