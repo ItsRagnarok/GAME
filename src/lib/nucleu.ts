@@ -8,11 +8,12 @@ import { cuScop } from "./consum";
 import { mapMemory, type NucleuMsg } from "./fulger";
 import { CONVS, memoryOn, type Conv } from "./memorie";
 import { q } from "./d1";
+import { limbaCont, type Limba } from "./limba";
 
 export type NucleuItem = { id: string; fel: "p" | "c"; text: string; conv?: Conv; at: number };
 export type Nucleu = { items: NucleuItem[]; legaturi: [string, string][]; lucrez: boolean };
 
-type Cache = { sig: string; at: number; items: NucleuItem[]; legaturi: [string, string][]; lucru?: number };
+type Cache = { sig: string; at: number; items: NucleuItem[]; legaturi: [string, string][]; lucru?: number; limba?: Limba; pEn?: Record<string, string> };
 
 const KEY = "nucleu";
 const ms = (iso: unknown) => {
@@ -59,12 +60,16 @@ async function state(account: string) {
 /** Ce se desenează acum. Dacă s-a schimbat ceva în conversații, pornește refacerea hărții (apelantul o rulează după răspuns). */
 export async function nucleu(account: string, doarDacaDeschis = false): Promise<{ out: Nucleu; refresh: (() => Promise<void>) | null }> {
   if (!memoryOn()) return { out: { items: [], legaturi: [], lucrez: false }, refresh: null };
-  const [{ felul, per, sig }, cache] = await Promise.all([state(account), readCache(account)]);
+  const [{ felul, per, sig: baza }, cache, limba] = await Promise.all([state(account), readCache(account), limbaCont(account)]);
+  const sig = `${baza}/${limba}`;
+  // Harta făcută în cealaltă limbă nu se arată: se reface imediat, fără să aștepte cele 30 de minute.
+  const altaLimba = !!cache && (cache.limba ?? "ro") !== limba;
   // Din fundal (după un mesaj) pregătim harta doar pentru cine a deschis-o măcar o dată.
   if (doarDacaDeschis && !cache) return { out: { items: [], legaturi: [], lucrez: false }, refresh: null };
-  const pItems: NucleuItem[] = felul.map((f) => ({ id: `p${f.id}`, fel: "p", text: f.text, at: ms(f.created_at) }));
+  const pEn = limba === "en" && !altaLimba ? (cache?.pEn ?? {}) : {};
+  const pItems: NucleuItem[] = felul.map((f) => ({ id: `p${f.id}`, fel: "p", text: pEn[`p${f.id}`] || f.text, at: ms(f.created_at) }));
   const live = new Set(CONVS.filter((c) => (per[c]?.n ?? 0) > 0));
-  const cItems = (cache?.items ?? []).filter((i) => i.fel === "c" && i.conv && live.has(i.conv));
+  const cItems = altaLimba ? [] : (cache?.items ?? []).filter((i) => i.fel === "c" && i.conv && live.has(i.conv));
   const items = [...pItems, ...cItems];
   const ids = new Set(items.map((i) => i.id));
   const legaturi = (cache?.legaturi ?? []).filter(([a, b]) => ids.has(a) && ids.has(b));
@@ -72,16 +77,19 @@ export async function nucleu(account: string, doarDacaDeschis = false): Promise<
   const now = Date.now();
   const busy = !!cache?.lucru && now - cache.lucru < 150_000;
   // Se reface cel mult o dată la 30 de minute (fiecare refacere costă), nu la fiecare mesaj nou.
-  const stale = !cache || (cache.sig !== sig && now - (cache.at || 0) > 30 * 60_000);
-  const needs = stale && live.size > 0 && !busy;
+  const stale = !cache || altaLimba || (cache.sig !== sig && now - (cache.at || 0) > 30 * 60_000);
+  // Engleză cu rânduri noi din felul lui, încă netraduse: refacem și pentru ele.
+  const netradus = limba === "en" && !altaLimba && felul.some((f) => !pEn[`p${f.id}`]);
+  const ceva = live.size > 0 || (limba === "en" && felul.length > 0);
+  const needs = (stale || (netradus && now - (cache?.at || 0) > 30 * 60_000)) && ceva && !busy;
   const out: Nucleu = { items, legaturi, lucrez: busy || needs };
   if (!needs) {
     // Nimic de citit în conversații: harta e doar felul lui.
-    if (stale && live.size === 0 && !busy) await writeCache(account, { sig, at: now, items: [], legaturi: [] }).catch(() => {});
+    if (stale && live.size === 0 && !busy) await writeCache(account, { sig, at: now, items: [], legaturi: [], limba }).catch(() => {});
     return { out, refresh: null };
   }
   await writeCache(account, { ...(cache ?? { items: [], legaturi: [] }), sig: cache?.sig ?? "", at: cache?.at ?? 0, lucru: now });
-  return { out, refresh: () => rebuild(account, sig, felul) };
+  return { out, refresh: () => rebuild(account, sig, felul, limba) };
 }
 
 /** După un mesaj: dacă harta e veche, o reface acum, ca la deschidere să fie gata. */
@@ -90,7 +98,7 @@ export async function pregatesteNucleu(account: string) {
   if (refresh) await refresh();
 }
 
-async function rebuild(account: string, sig: string, felul: { id: number; text: string }[]) {
+async function rebuild(account: string, sig: string, felul: { id: number; text: string }[], limba: Limba) {
   try {
     const rows: { id: number; conv: Conv; role: "user" | "assistant"; content: string; created_at: string }[] = [];
     for (const c of CONVS) {
@@ -102,7 +110,7 @@ async function rebuild(account: string, sig: string, felul: { id: number; text: 
       rows.push(...r.reverse());
     }
     const msgs: NucleuMsg[] = rows.map((r, i) => ({ n: i + 1, conv: r.conv, role: r.role, content: r.content }));
-    const map = await cuScop(account, "Nucleu memorie", () => mapMemory(msgs, felul.map((f) => f.text)));
+    const map = await cuScop(account, "Nucleu memorie", () => mapMemory(msgs, felul.map((f) => f.text), limba === "en"));
     if (!map) throw new Error("Harta memoriei n-a ieșit.");
     const seen = new Set<string>();
     const cIds: string[] = [];
@@ -132,7 +140,12 @@ async function rebuild(account: string, sig: string, felul: { id: number; text: 
       pairs.add(k);
       legaturi.push([a, b]);
     }
-    await writeCache(account, { sig, at: Date.now(), items, legaturi });
+    const pEn: Record<string, string> = {};
+    if (limba === "en") felul.forEach((f, i) => {
+      const t = map.felul_en[i]?.trim();
+      if (t) pEn[`p${f.id}`] = t.slice(0, 160);
+    });
+    await writeCache(account, { sig, at: Date.now(), items, legaturi, limba, pEn });
     console.log(`Nucleu: ${items.length} amintiri din conversații, ${legaturi.length} legături`);
   } catch (err) {
     console.error("Nucleu:", err);

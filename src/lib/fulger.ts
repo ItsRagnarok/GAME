@@ -454,11 +454,14 @@ const NucleuOut = z.object({
   legaturi: z
     .array(z.object({ a: z.string(), b: z.string() }))
     .describe("Perechi de etichete (p0, p1… pentru felul lui, c0, c1… pentru amintirile de mai sus, în ordinea lor) care țin logic una de alta. Doar legături reale, cel mult 40."),
+  felul_en: z
+    .array(z.string())
+    .describe("Doar dacă ți se cere engleza: fiecare rând din felul lui (p0, p1…) tradus în engleză, în aceeași ordine, la fel de scurt. Altfel listă goală."),
 });
 
 export type NucleuMsg = { n: number; conv: "main" | "a2"; role: "user" | "assistant"; content: string };
 
-export async function mapMemory(msgs: NucleuMsg[], felul: string[]) {
+export async function mapMemory(msgs: NucleuMsg[], felul: string[], en = false) {
   const text = msgs
     .map((m) => `[#${m.n}] (${m.conv === "main" ? "conversația 1" : "conversația 2"}) ${m.role === "user" ? "Omul" : "Fulger"}: ${m.content.replace(/\s+/g, " ").slice(0, 500)}`)
     .join("\n");
@@ -468,7 +471,7 @@ Felul lui:
 ${felul.length ? felul.map((f, i) => `p${i}: ${f}`).join("\n") : "(nimic încă)"}
 
 Conversațiile:
-${text || "(goale)"}`;
+${text || "(goale)"}${en ? "\n\nOmul folosește aplicația în engleză: scrie titlurile amintirilor în engleză (la persoana a treia, „Looking for a city helmet.”) și pune în felul_en fiecare rând din felul lui tradus în engleză, în aceeași ordine." : ""}`;
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,
     // Răspunsul tăiat la jumătate nu se poate citi și s-ar plăti degeaba: loc destul, gândire puțină.
