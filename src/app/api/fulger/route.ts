@@ -11,6 +11,7 @@ import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
 import { asiguraChogni } from "@/lib/chogni";
+import { pregatesteNucleu } from "@/lib/nucleu";
 import { daMesajDemo, demoAl, iaMesajDemo } from "@/lib/demo";
 
 export const maxDuration = 120;
@@ -96,6 +97,7 @@ export async function POST(request: Request) {
         await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
       }
+      await pregatesteNucleu(account).catch((err) => console.error("Nucleu fundal:", err));
     } catch (err) {
       console.error(err);
     }

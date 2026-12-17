@@ -57,9 +57,11 @@ async function state(account: string) {
 }
 
 /** Ce se desenează acum. Dacă s-a schimbat ceva în conversații, pornește refacerea hărții (apelantul o rulează după răspuns). */
-export async function nucleu(account: string): Promise<{ out: Nucleu; refresh: (() => Promise<void>) | null }> {
+export async function nucleu(account: string, doarDacaDeschis = false): Promise<{ out: Nucleu; refresh: (() => Promise<void>) | null }> {
   if (!memoryOn()) return { out: { items: [], legaturi: [], lucrez: false }, refresh: null };
   const [{ felul, per, sig }, cache] = await Promise.all([state(account), readCache(account)]);
+  // Din fundal (după un mesaj) pregătim harta doar pentru cine a deschis-o măcar o dată.
+  if (doarDacaDeschis && !cache) return { out: { items: [], legaturi: [], lucrez: false }, refresh: null };
   const pItems: NucleuItem[] = felul.map((f) => ({ id: `p${f.id}`, fel: "p", text: f.text, at: ms(f.created_at) }));
   const live = new Set(CONVS.filter((c) => (per[c]?.n ?? 0) > 0));
   const cItems = (cache?.items ?? []).filter((i) => i.fel === "c" && i.conv && live.has(i.conv));
@@ -80,6 +82,12 @@ export async function nucleu(account: string): Promise<{ out: Nucleu; refresh: (
   }
   await writeCache(account, { ...(cache ?? { items: [], legaturi: [] }), sig: cache?.sig ?? "", at: cache?.at ?? 0, lucru: now });
   return { out, refresh: () => rebuild(account, sig, felul) };
+}
+
+/** După un mesaj: dacă harta e veche, o reface acum, ca la deschidere să fie gata. */
+export async function pregatesteNucleu(account: string) {
+  const { refresh } = await nucleu(account, true);
+  if (refresh) await refresh();
 }
 
 async function rebuild(account: string, sig: string, felul: { id: number; text: string }[]) {

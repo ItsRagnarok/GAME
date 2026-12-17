@@ -206,7 +206,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         if (!res.ok) setErr(d.error ?? "Nu am putut citi memoria acum.");
         else setErr("");
         setData({ items: d.items ?? [], legaturi: d.legaturi ?? [], lucrez: !!d.lucrez });
-        if (d.lucrez && tries++ < 10) timer = setTimeout(load, 6000);
+        if (d.lucrez && tries++ < 50) timer = setTimeout(load, 3000);
       } catch {
         if (!stop) setErr("Nu am putut citi memoria acum.");
       }
@@ -569,11 +569,11 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
                   <p className="text-[11px] text-[#8C8C85]">personalitate</p>
                 </div>
                 <div className="rounded-xl bg-[#1C1C1B] px-3 py-2">
-                  <p className="text-[18px] font-semibold text-[#8FA8FF] tabular-nums">{nC}</p>
+                  <p className="text-[18px] font-semibold text-[#8FA8FF] tabular-nums">{data?.lucrez && !nC ? "…" : nC}</p>
                   <p className="text-[11px] text-[#8C8C85]">din conversații</p>
                 </div>
                 <div className="rounded-xl bg-[#1C1C1B] px-3 py-2">
-                  <p className="text-[18px] font-semibold tabular-nums">{nL}</p>
+                  <p className="text-[18px] font-semibold tabular-nums">{data?.lucrez && !nL ? "…" : nL}</p>
                   <p className="text-[11px] text-[#8C8C85]">legături</p>
                 </div>
               </div>
