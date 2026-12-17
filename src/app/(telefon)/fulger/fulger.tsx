@@ -1376,10 +1376,29 @@ export function Fulger({ cont }: { cont: string }) {
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
+  /** Meniul: pe telefon se deschide din stânga, pe calculator stă mereu lângă chat. */
+  const menuProps = {
+    onOpen: openPage,
+    convs: convs.map((c) => ({
+      id: c,
+      title: titleOf(c === conv ? msgs : readState(c).messages),
+      active: c === conv,
+      unread: unread === c,
+    })),
+    onSwitch: switchConv,
+    onNewConv: convs.length < 2 && !streaming ? newConv : null,
+    onDelete: removeConv,
+    busy: streaming,
+    account,
+    pro,
+    chogni: chogni.on ? (chogni.mod === "ora" ? `pornit · ${chogni.ora}` : `pornit · ${chogni.ore} h`) : null,
+  };
 
   return (
     <div ref={appRef} className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
-      <div key={demoAscuns ? "demo" : "app"} className={`relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1] ${demoAscuns ? "invisible" : ""}`}>
+      <div key={demoAscuns ? "demo" : "app"} className={`relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1] lg:max-w-none lg:flex-row ${demoAscuns ? "invisible" : ""}`}>
+        {loaded && <Menu {...menuProps} docked current={page} onClose={noop} />}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           {dust.map((style, i) => (
             <span key={i} className="fg-dust" style={style} />
@@ -1387,11 +1406,11 @@ export function Fulger({ cont }: { cont: string }) {
         </div>
 
         {/* Antet: arată ca un contact, nu ca un produs. */}
-        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur`}>
+        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur lg:pl-5`}>
           <button
             onClick={() => setMenu(true)}
             aria-label="Meniu"
-            className="relative grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)]"
+            className="relative grid size-11 shrink-0 lg:hidden place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)]"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M4 7h16M4 12h16M4 17h10" />
@@ -1474,7 +1493,7 @@ export function Fulger({ cont }: { cont: string }) {
           <Welcome />
         ) : (
           <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 pb-2" aria-live="polite">
-            <div className="flex min-h-full flex-col justify-end gap-1">
+            <div className="mx-auto flex min-h-full w-full max-w-[780px] flex-col justify-end gap-1">
               {msgs.map((m, i) => {
                 const prev = msgs[i - 1], next = msgs[i + 1];
                 const mine = m.role === "user";
@@ -1557,7 +1576,7 @@ export function Fulger({ cont }: { cont: string }) {
         )}
         <form
           hidden={!!demo && demo.mesaje >= demo.max.mesaje}
-          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
+          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -1769,25 +1788,7 @@ export function Fulger({ cont }: { cont: string }) {
         {demoVede === "chogni" && !calling && !incoming && <DemoChogni onCallMe={demoTeSunaAcum} />}
         {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
-        {menu && (
-          <Menu
-            onClose={() => setMenu(false)}
-            onOpen={openPage}
-            convs={convs.map((c) => ({
-              id: c,
-              title: titleOf(c === conv ? msgs : readState(c).messages),
-              active: c === conv,
-              unread: unread === c,
-            }))}
-            onSwitch={switchConv}
-            onNewConv={convs.length < 2 && !streaming ? newConv : null}
-            onDelete={removeConv}
-            busy={streaming}
-            account={account}
-            pro={pro}
-            chogni={chogni.on ? (chogni.mod === "ora" ? `pornit · ${chogni.ora}` : `pornit · ${chogni.ore} h`) : null}
-          />
-        )}
+        {menu && <Menu {...menuProps} onClose={() => setMenu(false)} />}
         {page === "personalizare" && (
           <Personalize
             profile={profile}
@@ -1846,10 +1847,13 @@ export function Fulger({ cont }: { cont: string }) {
             admin={admin}
           />
         )}
+        </div>
       </div>
     </div>
   );
 }
+
+const noop = () => {};
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
@@ -2040,7 +2044,7 @@ function Welcome() {
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-/** Îndemn la instalare: pe iPhone explică „Adaugă pe ecranul principal”, pe Android deschide fereastra de instalare. */
+/** Îndemn la instalare: pe iPhone duce la ghidul cu poze (/iphone), pe Android deschide fereastra de instalare. */
 function Install() {
   const [kind, setKind] = useState<"ios" | "android" | null>(null);
   const evt = useRef<InstallPrompt | null>(null);
@@ -2081,17 +2085,16 @@ function Install() {
       <div className="min-w-0 flex-1 text-[13px] leading-snug">
         <p className="text-[15px] font-semibold">Instalează Fulger</p>
         {kind === "ios" ? (
-          <p className="mt-0.5 text-[#A3A39C]">
-            Apasă{" "}
-            <svg className="inline -mt-1" width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--fg-acc)" }} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Partajează">
-              <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" />
-            </svg>{" "}
-            jos în Safari, apoi „Adaugă pe ecranul principal”.
-          </p>
+          <p className="mt-0.5 text-[#A3A39C]">Pune-l pe ecran, ca pe o aplicație. Durează un minut.</p>
         ) : (
           <p className="mt-0.5 text-[#A3A39C]">Ca o aplicație, pe ecranul telefonului.</p>
         )}
       </div>
+      {kind === "ios" && (
+        <a href="/iphone" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]">
+          Vezi cum
+        </a>
+      )}
       {kind === "android" && (
         <button
           onClick={async () => {

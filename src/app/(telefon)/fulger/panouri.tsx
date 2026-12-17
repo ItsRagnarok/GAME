@@ -12,13 +12,14 @@ const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
 export type Page = "personalizare" | "chogni" | "conexiuni" | "nucleu" | "setari";
 
-function useEscape(onClose: () => void, box: React.RefObject<HTMLElement | null>) {
+function useEscape(onClose: () => void, box: React.RefObject<HTMLElement | null>, on = true) {
   useEffect(() => {
+    if (!on) return;
     box.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, box]);
+  }, [onClose, box, on]);
 }
 
 function Icon({ d, size = 22 }: { d: ReactNode; size?: number }) {
@@ -84,15 +85,20 @@ export function Menu(props: {
   pro: boolean;
   /** Ex. „pornit · 1 h”; null = oprit. */
   chogni: string | null;
+  /** Pe calculator: meniul stă mereu deschis, în stânga chatului. */
+  docked?: boolean;
+  /** Panoul deschis acum (se vede aprins în meniul fix). */
+  current?: Page | null;
 }) {
   const box = useRef<HTMLElement>(null);
   const [confirm, setConfirm] = useState<ConvItem["id"] | null>(null);
-  useEscape(props.onClose, box);
+  useEscape(props.onClose, box, !props.docked);
   const item = (key: Page, label: string, right?: ReactNode, lime = false) => (
     <button
       key={key}
       onClick={() => props.onOpen(key)}
-      className="flex min-h-[50px] w-full items-center gap-3.5 rounded-[14px] px-2.5 text-left text-[16px] transition-colors hover:bg-white/5"
+      aria-current={props.docked && props.current === key ? "page" : undefined}
+      className={`flex min-h-[50px] w-full items-center gap-3.5 rounded-[14px] px-2.5 text-left text-[16px] transition-colors hover:bg-white/5 ${props.docked ? "min-h-11 text-[15px] " : ""}${props.docked && props.current === key ? "bg-[#1C1C1B]" : ""}`}
     >
       <span className={lime ? "text-[color:var(--fg-acc)]" : "text-[#A3A39C]"}>
         <Icon d={ICONS[key]} />
@@ -103,15 +109,8 @@ export function Menu(props: {
   );
   const initial = (props.account ?? "F").trim().charAt(0).toUpperCase();
 
-  return (
-    <div className="absolute inset-0 z-30">
-      <button aria-label="Închide meniul" onClick={props.onClose} className="absolute inset-0 bg-black/60" />
-      <nav
-        ref={box}
-        tabIndex={-1}
-        aria-label="Meniu"
-        className="fg-drawer absolute inset-y-0 left-0 flex w-[318px] max-w-[86%] flex-col overflow-y-auto border-r border-[#1F1F1E] bg-[#121211] pt-[max(24px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] outline-none"
-      >
+  const body = (
+    <>
         <div className="flex items-center gap-3 px-5 pb-6">
           <div className="grid size-11 place-items-center rounded-[14px] border border-[#2A2A28] bg-[#0E0E0D] text-[color:var(--fg-acc)]">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -207,6 +206,25 @@ export function Menu(props: {
           {/* Versiunea curentă; se schimbă singură la fiecare versiune nouă (din package.json). */}
           <p className="mt-3 px-1.5 text-[11.5px] text-[#4E4E4A] tabular-nums">Aplicația {FULGER_APP} · Model {FULGER_MODEL}</p>
         </div>
+    </>
+  );
+
+  if (props.docked)
+    return (
+      <nav aria-label="Meniu" className="relative z-20 hidden w-[288px] shrink-0 flex-col overflow-y-auto border-r border-[#1F1F1E] bg-[#121211] pt-6 pb-5 lg:flex">
+        {body}
+      </nav>
+    );
+  return (
+    <div className="absolute inset-0 z-30">
+      <button aria-label="Închide meniul" onClick={props.onClose} className="absolute inset-0 bg-black/60" />
+      <nav
+        ref={box}
+        tabIndex={-1}
+        aria-label="Meniu"
+        className="fg-drawer absolute inset-y-0 left-0 flex w-[318px] max-w-[86%] flex-col overflow-y-auto border-r border-[#1F1F1E] bg-[#121211] pt-[max(24px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] outline-none"
+      >
+        {body}
       </nav>
     </div>
   );
@@ -230,7 +248,7 @@ function PageShell(props: { title: string; onBack: () => void; children: ReactNo
         </button>
         <h2 className="text-xl font-semibold">{props.title}</h2>
       </header>
-      <div className="min-h-0 w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-5 pb-6">{props.children}</div>
+      <div className="min-h-0 w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-5 pb-6 lg:px-[max(18px,calc((100%-640px)/2))]">{props.children}</div>
       {props.footer}
     </section>
   );
