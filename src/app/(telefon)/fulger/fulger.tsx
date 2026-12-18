@@ -15,6 +15,7 @@ import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
+import { TUR_KEY, Tur } from "./tur";
 import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
 
 type Msg = {
@@ -368,6 +369,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [proPret, setProPret] = useState({ pret: "75 lei", nota: "" });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
+  /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
+  const [tur, setTur] = useState(false);
   const demoRef = useRef<DemoInfo | null>(null);
   demoRef.current = demo;
   const [demoVede, setDemoVede] = useState<"start" | "chogni" | "final" | null>(null);
@@ -1425,6 +1428,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const last = msgs.at(-1);
   const waiting = streaming && last?.role === "assistant" && !last.content;
   const empty = loaded && msgs.length === 0;
+  useEffect(() => {
+    if (tur || !loaded || !account || demo || menu || page || calling || incoming) return;
+    const force = new URLSearchParams(location.search).has("tur");
+    if (!force && (!empty || localStorage.getItem(TUR_KEY))) return;
+    const t = setTimeout(() => setTur(true), force ? 1500 : 2600);
+    return () => clearTimeout(t);
+  }, [tur, loaded, account, demo, menu, page, calling, incoming, empty]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
@@ -1857,6 +1867,17 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             }}
           />
         )}
+        {tur && (
+          <Tur
+            onMenu={setMenu}
+            onChogni={(open) => (open ? openPage("chogni") : closePage())}
+            onDone={() => {
+              localStorage.setItem(TUR_KEY, "1");
+              setTur(false);
+              if (new URLSearchParams(location.search).has("tur")) history.replaceState(null, "", location.pathname);
+            }}
+          />
+        )}
         {page === "chogni" && (
           <Chogni
             onBack={closePage}
@@ -2083,7 +2104,7 @@ function Welcome() {
         ref={zona}
         className="relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center gap-6 overflow-hidden px-8 py-6 text-center select-none [-webkit-touch-callout:none]"
       >
-        <div ref={mark} className="size-28" />
+        <div ref={mark} data-tur="fulger" className="size-28" />
         <Trasnet anchor={mark} zona={zona} />
         <div className="flex flex-col gap-2">
           <h1 className="fg-up text-3xl font-bold tracking-tight" style={{ animationDelay: ".7s" }}>
