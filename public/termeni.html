@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Termeni și condiții · Fulger</title>
 <link rel="icon" href="/fulger.svg">
+<script>try{var t=localStorage.getItem("fulger-tema");if(t&&t!=="verde")document.documentElement.dataset.tema=t}catch(e){}</script>
 <style>
+:root{--acc:#C6FF4A}html[data-tema="albastru"]{--acc:#00D2FF}html[data-tema="mov"]{--acc:#A35CF0}html[data-tema="alb"]{--acc:#F4F4F1}html[data-tema="portocaliu"]{--acc:#FF6B00}html[data-tema="roz"]{--acc:#FF2E93}
+
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:#0E0E0D;color:#D9D9D3;font:400 16px/1.65 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:720px;margin:0 auto;padding:40px 22px 64px}
 .top{display:flex;align-items:center;gap:10px;color:#F4F4F1;text-decoration:none;font-weight:700;font-size:18px;margin-bottom:36px}
-.top svg{color:#C6FF4A}
+.top svg{color:var(--acc)}
 h1{color:#F4F4F1;font-size:32px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px}
 .upd{color:#8A8A83;font-size:14px;margin:0 0 32px}
 h2{color:#F4F4F1;font-size:19px;margin:34px 0 8px}
 p,li{margin:0 0 10px}
 ul{padding-left:20px;margin:0 0 10px}
-a{color:#C6FF4A}
+a{color:var(--acc)}
 .box{border:1px solid #2A2A28;background:#151514;border-radius:16px;padding:16px 18px;margin:18px 0}
 footer{border-top:1px solid #222220;margin-top:48px;padding-top:18px;color:#6E6E68;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
 footer a{color:#A3A39C}
