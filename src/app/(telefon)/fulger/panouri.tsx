@@ -96,6 +96,7 @@ export function Menu(props: {
   const item = (key: Page, label: string, right?: ReactNode, lime = false) => (
     <button
       key={key}
+      data-tur={key}
       onClick={() => props.onOpen(key)}
       aria-current={props.docked && props.current === key ? "page" : undefined}
       className={`flex min-h-[50px] w-full items-center gap-3.5 rounded-[14px] px-2.5 text-left text-[16px] transition-colors hover:bg-white/5 ${props.docked ? "min-h-11 text-[15px] " : ""}${props.docked && props.current === key ? "bg-[#1C1C1B]" : ""}`}
@@ -996,7 +997,7 @@ export function Chogni(props: {
   const citLabel = cit === "subiect" ? f.subiect.trim() || "un subiect" : cit === "conv" && two ? props.convs.find((c) => c.id === (f.conv || activeConv))?.title || "o conversație" : "tot ce ați vorbit";
   const row = (key: typeof open, title: string, value: string, body: ReactNode) => (
     <div>
-      <button onClick={() => setOpen(open === key ? "" : key)} aria-expanded={open === key} className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left">
+      <button data-tur={key} onClick={() => setOpen(open === key ? "" : key)} aria-expanded={open === key} className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left">
         <span className="flex-1 text-[15.5px]">{title}</span>
         <span className="max-w-[45%] truncate text-[14px] text-[#A3A39C]">{value}</span>
         <span className={`text-[#6E6E68] transition-transform ${open === key ? "rotate-90" : ""}`}>
@@ -1043,6 +1044,7 @@ export function Chogni(props: {
     >
       <div className="flex min-w-0 flex-col gap-6">
         <div
+          data-tur="chogni-card"
           className="relative overflow-hidden rounded-[24px] border border-[#23231F] p-5"
           style={{ background: f.on ? "radial-gradient(120% 90% at 100% 0%, color-mix(in srgb,var(--fg-acc) 20%,transparent), color-mix(in srgb,var(--fg-acc) 0%,transparent) 60%), #151514" : "#151514" }}
         >
@@ -1144,7 +1146,7 @@ export function Chogni(props: {
                   <p className="text-[12.5px] leading-snug text-[#8A8A83]">Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie.</p>
                 </div>,
               )}
-              <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">
+              <div data-tur="suna" className="flex min-h-[64px] items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-[15.5px]">Te poate suna</p>
                   <p className="mt-0.5 text-[12.5px] leading-snug text-[#8A8A83]">Doar când chiar contează, între 9 și 21, cel mult o dată pe zi.</p>
