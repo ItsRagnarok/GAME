@@ -5,4 +5,10 @@
   <url><loc>https://www.fulger.app/iphone</loc><priority>0.5</priority></url>
   <url><loc>https://www.fulger.app/termeni</loc><priority>0.2</priority></url>
   <url><loc>https://www.fulger.app/confidentialitate</loc><priority>0.2</priority></url>
+  <url><loc>https://www.fulger.app/blog</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.fulger.app/blog/asistent-ai-personal</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.fulger.app/blog/ai-gratis-sau-platit</loc><lastmod>2026-12-16</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.fulger.app/blog/chat-inteligenta-artificiala</loc><lastmod>2026-12-15</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.fulger.app/blog/chat-gpt-gratis</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.fulger.app/blog/chatgpt-in-romana</loc><lastmod>2026-12-13</lastmod><priority>0.7</priority></url>
 </urlset>
