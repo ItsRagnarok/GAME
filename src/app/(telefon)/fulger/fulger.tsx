@@ -11,7 +11,6 @@ import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanC
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
-import { fumLaIntrare, setTrasnet, trasnetSetare } from "./trasnet";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
@@ -216,8 +215,6 @@ function rng(seed: number) {
 type Vars = CSSProperties & Record<`--${string}`, string>;
 
 export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string; limba?: Limba; limbaNoua?: boolean }) {
-  // Venit cu trăsnet de la intrare: ecranul se deschide prin fum.
-  useEffect(() => fumLaIntrare(), []);
   // Limba contului vine de pe server; cookie-ul (pentru texte) trebuie să fie la fel. Dacă nu e, îl punem și reîncărcăm o dată.
   const [anuntLimba, setAnuntLimba] = useState(limbaNoua);
   useEffect(() => {
@@ -2388,33 +2385,6 @@ function VibratiiSectiune() {
   );
 }
 
-/** Setări › Animații: intrarea cu trăsnet (se poate opri). */
-function AnimatiiSectiune() {
-  const [on, setOn] = useState(true);
-  useEffect(() => setOn(trasnetSetare()), []);
-  return (
-    <div>
-      <p className={SEC}>Animații</p>
-      <div className="rounded-[20px] border border-[#1F1F1E] bg-[#141413] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <span>
-            <span className="block text-[15.5px] font-medium">Intrare cu trăsnet</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-[#8A8A83]">Un fulger și fum când intri în cont.</span>
-          </span>
-          <Switch
-            on={on}
-            label="Intrare cu trăsnet"
-            onChange={() => {
-              setTrasnet(!on);
-              setOn(!on);
-            }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** După prima intrare, dacă limba s-a pus singură pe engleză (după țară): spunem și lăsăm omul să schimbe. */
 function LimbaAnunt({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -2550,7 +2520,6 @@ function Settings(props: {
 
         <LimbaSectiune />
         <VibratiiSectiune />
-        <AnimatiiSectiune />
 
         <div>
           <p className={SEC}>Aspect</p>
