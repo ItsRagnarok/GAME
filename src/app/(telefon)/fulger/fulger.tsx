@@ -10,6 +10,7 @@ import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
+import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
@@ -557,6 +558,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       }
       const mine = got.filter((g) => g.conv === convRef.current).map(({ conv: _c, ...m }) => (void _c, m));
       if (!mine.length) return;
+      if (!document.hidden) void vibreaza("singur");
       setState((x) => {
         const seen = new Set(x.messages.slice(-60).map((m) => m.content));
         const fresh = mine.filter((g) => !seen.has(g.content) && (seen.add(g.content), true));
@@ -966,6 +968,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       setStreaming(true);
       setInput("");
       setBurst((n) => n + 1);
+      void vibreaza("trimite");
       const start = Date.now();
       const userMsg: Msg = { role: "user", content, at: start, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}) };
       const messages: Msg[] = [...(base ?? stateRef.current.messages), userMsg];
@@ -1002,9 +1005,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           const { done, value } = await reader.read();
           if (done) break;
           reply += decoder.decode(value, { stream: true });
-          if (ttft === undefined && reply.length) ttft = performance.now() - t0;
+          if (ttft === undefined && reply.length) {
+            ttft = performance.now() - t0;
+            if (reply.indexOf(ERROR_MARK) < 0) void vibreaza("raspuns");
+          }
           const err = reply.indexOf(ERROR_MARK);
           if (err >= 0) {
+            void vibreaza("eroare");
             update({ content: reply.slice(err + 1) || "Ceva n-a mers.", error: true });
             reply = "";
             break;
@@ -1015,7 +1022,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         if (reply && imgs?.length) setPozeInfo((x) => (x ? { ...x, folosite: x.folosite + imgs.length } : x));
       } catch (e) {
         if (controller.signal.aborted) update({ content: reply || "(oprit)", total: performance.now() - t0 });
-        else update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
+        else {
+          void vibreaza("eroare");
+          update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
+        }
       } finally {
         abort.current = null;
         busy.current = false;
@@ -1089,6 +1099,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (a?.key === aheadKey(s) && a.steps[0] && a.steps[0].at <= Date.now()) {
       let x = s;
       for (const st of a.steps) if (st.at <= Date.now()) x = applyDecision(x, st.d, st.at);
+      if (!document.hidden && a.steps.some((st) => st.at <= Date.now() && st.d.scrie)) void vibreaza("singur");
       setState(x);
       return;
     }
@@ -1105,6 +1116,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if ("error" in d) throw new Error(d.error);
       const now = Date.now();
       setState((x) => applyDecision(x, d, now));
+      if (d.scrie && !document.hidden) void vibreaza("singur");
       if (d.scrie && document.hidden) {
         unseen.current += 1;
         document.title = `(${unseen.current}) ${TITLE}`;
@@ -1236,6 +1248,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
 
   function switchConv(c: ConvId) {
     if (busy.current || c === convRef.current) return;
+    void vibreaza("gest");
     abort.current?.abort();
     ahead.current = null;
     localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
@@ -1423,7 +1436,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         {/* Antet: arată ca un contact, nu ca un produs. */}
         <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur lg:pl-5`}>
           <button
-            onClick={() => setMenu(true)}
+            onClick={() => {
+              void vibreaza("gest");
+              setMenu(true);
+            }}
             aria-label="Meniu"
             className="relative grid size-11 shrink-0 lg:hidden place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)]"
           >
@@ -2285,6 +2301,66 @@ function LimbaSectiune() {
   );
 }
 
+/** Setări › Vibrații: pornite sau oprite și cât de tare. Apare doar unde telefonul chiar poate vibra. */
+function VibratiiSectiune() {
+  const [unde, setUnde] = useState<"aplicatie" | "site" | "nu">("nu");
+  const [on, setOn] = useState(true);
+  const [k, setK] = useState<Intensitate>("medie");
+  useEffect(() => {
+    setUnde(undeVibreaza());
+    setOn(vibratiiPornite());
+    setK(intensitateAleasa());
+  }, []);
+  if (unde === "nu") return null;
+  return (
+    <div>
+      <p className={SEC}>Vibrații</p>
+      <div className="rounded-[20px] border border-[#1F1F1E] bg-[#141413] p-4">
+        <div className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block text-[15.5px] font-medium">Vibrații</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-[#8A8A83]">Împreună cu sunetele, la mesaje și la apel.</span>
+          </span>
+          <Switch
+            on={on}
+            label="Vibrații"
+            onChange={() => {
+              setVibratii(!on);
+              setOn(!on);
+              if (!on) void vibreaza("atingere", k);
+            }}
+          />
+        </div>
+        {on && (
+          <div role="radiogroup" aria-label="Cât de tare" className="mt-3.5 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#0E0E0D] p-1.5">
+            {(
+              [
+                ["fina", "Fină"],
+                ["medie", "Medie"],
+                ["puternica", "Puternică"],
+              ] as const
+            ).map(([x, l]) => (
+              <button
+                key={x}
+                role="radio"
+                aria-checked={k === x}
+                onClick={() => {
+                  setIntensitate(x);
+                  setK(x);
+                  void vibreaza("atingere", x);
+                }}
+                className={`min-h-[46px] rounded-xl text-[15px] transition-colors ${k === x ? "bg-[color:var(--fg-acc)] font-semibold text-[#0E0E0D]" : "font-medium text-[#B5B5AE]"}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** După prima intrare, dacă limba s-a pus singură pe engleză (după țară): spunem și lăsăm omul să schimbe. */
 function LimbaAnunt({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -2419,6 +2495,7 @@ function Settings(props: {
         </div>
 
         <LimbaSectiune />
+        <VibratiiSectiune />
 
         <div>
           <p className={SEC}>Aspect</p>
