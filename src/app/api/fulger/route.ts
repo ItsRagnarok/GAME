@@ -3,7 +3,7 @@ import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
-import { cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
+import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { toolCtx } from "@/lib/conexiuni";
@@ -61,8 +61,11 @@ export async function POST(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
+        // Test pe contul de admin: mesajele simple le ia modelul mic, restul cel obișnuit.
+        const ruta = account === "eu" && !pro;
+        const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(known), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx)) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(known), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic)) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
@@ -74,6 +77,7 @@ export async function POST(request: Request) {
           invata: !!profile.invata,
           stil_invatat: known.length,
           conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => !!v && typeof v !== "string").map(([k]) => k),
+          ...(ruta ? { ruta: mic ? "mic" : "mare" } : {}),
         });
       } catch (err) {
         console.error(err);
