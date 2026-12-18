@@ -1430,11 +1430,12 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const empty = loaded && msgs.length === 0;
   useEffect(() => {
     if (tur || !loaded || !account || demo || menu || page || calling || incoming) return;
-    const force = new URLSearchParams(location.search).has("tur");
+    // pe contul de admin turul pornește o dată ca la un cont nou, chiar dacă are deja conversații
+    const force = new URLSearchParams(location.search).has("tur") || (admin && !localStorage.getItem(TUR_KEY + "-admin"));
     if (!force && (!empty || localStorage.getItem(TUR_KEY))) return;
     const t = setTimeout(() => setTur(true), force ? 1500 : 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, account, demo, menu, page, calling, incoming, empty]);
+  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
@@ -1873,6 +1874,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             onChogni={(open) => (open ? openPage("chogni") : closePage())}
             onDone={() => {
               localStorage.setItem(TUR_KEY, "1");
+              if (admin) localStorage.setItem(TUR_KEY + "-admin", "1");
               setTur(false);
               if (new URLSearchParams(location.search).has("tur")) history.replaceState(null, "", location.pathname);
             }}
