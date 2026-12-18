@@ -154,15 +154,3 @@ html:has(.fg-app) body {
 @keyframes fg-shake { 0%, 55%, 100% { transform: rotate(0); } 60% { transform: rotate(-14deg); } 65% { transform: rotate(14deg); } 70% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } 80% { transform: rotate(0); } }
 .fg-nudge { animation: fg-c-ringing 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fg-ts-ping, .fg-shake, .fg-nudge { animation: none; } }
-
-/* Intrarea cu trăsnet (vezi (telefon)/fulger/trasnet.ts) */
-.tr-charge{animation:tr-charge .16s linear infinite;box-shadow:0 0 0 2px var(--fg-acc,#C6FF4A),0 0 30px var(--fg-acc,#C6FF4A)}
-@keyframes tr-charge{50%{box-shadow:0 0 0 2px #fff,0 0 50px var(--fg-acc,#C6FF4A)}}
-html.tr-shake body{animation:tr-shake .5s cubic-bezier(.36,.07,.19,.97)}
-@keyframes tr-shake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(5px,-3px)}30%,50%,70%{transform:translate(-9px,4px)}40%,60%{transform:translate(9px,-4px)}}
-html.tr-glitch body>*{animation:tr-glitch .09s steps(2) infinite}
-@keyframes tr-glitch{0%{filter:drop-shadow(3px 0 0 rgba(198,255,74,.7)) drop-shadow(-3px 0 0 rgba(0,210,255,.5));opacity:1}50%{filter:drop-shadow(-4px 0 0 rgba(198,255,74,.7)) drop-shadow(4px 0 0 rgba(255,255,255,.4));opacity:.55}}
-html.tr-stinge body{transition:opacity .25s;opacity:0}
-html[data-fum]{background:#090908}
-html[data-fum] body{opacity:0}
-html.tr-stinge{background:#090908}

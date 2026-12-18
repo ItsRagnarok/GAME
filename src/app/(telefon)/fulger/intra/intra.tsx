@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FulgerMode } from "@/lib/auth";
-import { lovesteIntrarea } from "../trasnet";
 
 const ERRORS: Record<string, string> = {
   nepermis: "Contul ăsta nu are acces la Fulger.",
@@ -174,7 +173,6 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
     e.preventDefault();
     setBusy(true);
     setMsg("");
-    const tr = lovesteIntrarea((e.nativeEvent as SubmitEvent).submitter);
     try {
       const res = await fetch(nou ? "/api/cont/nou" : "/api/cont/intra", {
         method: "POST",
@@ -182,12 +180,11 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
         body: JSON.stringify({ email, parola, tine }),
       });
       const data = await res.json().catch(() => null);
-      if (res.ok && data?.next) return tr ? tr.du(data.next) : location.replace(data.next);
+      if (res.ok && data?.next) return location.replace(data.next);
       setMsg(data?.error ?? "Ceva n-a mers. Mai încearcă.");
     } catch {
       setMsg("Nu m-am putut conecta. Mai încearcă.");
     }
-    tr?.opreste();
     setBusy(false);
   }
 
@@ -224,7 +221,6 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
 function GoogleButton({ error }: { error: string | null }) {
   const [astept, setAstept] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const buton = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (!astept) return;
@@ -236,9 +232,7 @@ function GoogleButton({ error }: { error: string | null }) {
       if (!stop && r?.gata) {
         stop = true;
         sessionStorage.removeItem("fulger-intra-app");
-        const tr = lovesteIntrarea(buton.current);
-        if (tr) tr.du(r.next);
-        else location.replace(r.next);
+        location.replace(r.next);
       }
     };
     const t = setInterval(verifica, 2000);
@@ -258,14 +252,7 @@ function GoogleButton({ error }: { error: string | null }) {
 
   async function porneste(e: React.MouseEvent) {
     const inApp = /FulgerApp\//.test(navigator.userAgent);
-    if (!inApp) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      // în browser: trăsnetul, apoi linkul normal spre Google
-      const tr = lovesteIntrarea(e.currentTarget as HTMLElement);
-      if (!tr) return;
-      e.preventDefault();
-      return tr.du("/api/auth/google", true);
-    }
+    if (!inApp) return; // în browser: linkul normal
     e.preventDefault();
     const n = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
     sessionStorage.setItem("fulger-intra-app", n);
@@ -284,7 +271,7 @@ function GoogleButton({ error }: { error: string | null }) {
           {err}
         </p>
       )}
-      <a ref={buton} href="/api/auth/google" onClick={porneste} className="flex min-h-14 items-center justify-center gap-3 rounded-3xl bg-white text-[17px] font-semibold text-[#1F1F1F]">
+      <a href="/api/auth/google" onClick={porneste} className="flex min-h-14 items-center justify-center gap-3 rounded-3xl bg-white text-[17px] font-semibold text-[#1F1F1F]">
         <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -311,19 +298,17 @@ function CodeForm() {
     e.preventDefault();
     if (!code.trim()) return;
     setState("busy");
-    const tr = lovesteIntrarea((e.nativeEvent as SubmitEvent).submitter);
     try {
       const res = await fetch("/api/fulger/intra", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      if (res.ok) return tr ? tr.du("/fulger") : location.replace("/fulger");
+      if (res.ok) return location.replace("/fulger");
       setState(res.status === 401 ? "wrong" : "error");
     } catch {
       setState("error");
     }
-    tr?.opreste();
   }
 
   return (
