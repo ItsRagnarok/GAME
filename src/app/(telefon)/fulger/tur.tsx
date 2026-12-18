@@ -167,11 +167,13 @@ export function Tur(props: {
   /** Deschide sau închide panoul Chogni. Turul nu schimbă nicio setare. */
   onChogni: (open: boolean) => void;
   onDone: () => void;
+  /** Pornit din Setări: fără întrebarea de la început. */
+  direct?: boolean;
 }) {
   const { onMenu, onChogni, onDone } = props;
   const [vp, setVp] = useState({ w: 0, h: 0 });
   /** -1 = întrebarea de la început; PASI.length = finalul. */
-  const [pas, setPas] = useState(-1);
+  const [pas, setPas] = useState(props.direct ? 0 : -1);
   const [rect, setRect] = useState<Rect | null>(null);
   const [text, setText] = useState("");
   const [lov, setLov] = useState<Lovitura | null>(null);

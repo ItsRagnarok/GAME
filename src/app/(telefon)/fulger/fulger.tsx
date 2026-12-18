@@ -370,7 +370,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
-  const [tur, setTur] = useState(false);
+  const [tur, setTur] = useState<false | "intreaba" | "direct">(false);
   const demoRef = useRef<DemoInfo | null>(null);
   demoRef.current = demo;
   const [demoVede, setDemoVede] = useState<"start" | "chogni" | "final" | null>(null);
@@ -1433,7 +1433,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     // pe contul de admin turul pornește o dată ca la un cont nou, chiar dacă are deja conversații
     const force = new URLSearchParams(location.search).has("tur") || (admin && !localStorage.getItem(TUR_KEY + "-admin"));
     if (!force && (!empty || localStorage.getItem(TUR_KEY))) return;
-    const t = setTimeout(() => setTur(true), force ? 1500 : 2600);
+    const t = setTimeout(() => setTur("intreaba"), force ? 1500 : 2600);
     return () => clearTimeout(t);
   }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
@@ -1870,6 +1870,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         )}
         {tur && (
           <Tur
+            direct={tur === "direct"}
             onMenu={setMenu}
             onChogni={(open) => (open ? openPage("chogni") : closePage())}
             onDone={() => {
@@ -1924,6 +1925,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             proPret={proPret}
             onPro={() => setPro(true)}
             admin={admin}
+            onTur={() => {
+              closePage();
+              setTimeout(() => setTur("direct"), 350);
+            }}
           />
         )}
         </div>
@@ -2447,6 +2452,8 @@ function Settings(props: {
   proPret: { pret: string; nota: string };
   onPro: () => void;
   admin?: boolean;
+  /** Pornește din nou turul cu trăsnet. */
+  onTur: () => void;
 }) {
   const { onClose } = props;
   const [confirmOut, setConfirmOut] = useState(false);
@@ -2550,6 +2557,17 @@ function Settings(props: {
             <button onClick={() => setTeme(true)} className={`${ROW} w-full text-left`}>
               <RowIcon lime d={<><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" /></>} />
               <RowText title="Temă" sub={tema} />
+              <Chev />
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <p className={SEC}>Ajutor</p>
+          <div className={GRP}>
+            <button onClick={props.onTur} className={`${ROW} w-full text-left`}>
+              <RowIcon lime d={<path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" fill="currentColor" />} />
+              <RowText title="Refă turul" sub="Îți arată din nou ce poate Fulger" />
               <Chev />
             </button>
           </div>

@@ -52,5 +52,11 @@
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ca să vorbești cu Fulger în apel.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Ca să-i trimiți lui Fulger o poză făcută acum.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Ca să-i trimiți lui Fulger poze din galerie.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Ca să salvezi în galerie pozele din chat.</string>
 </dict>
 </plist>
