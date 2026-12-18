@@ -60,9 +60,9 @@
 
   <div class="sec">Intensitate</div>
   <div class="chips" id="chips">
-    <button class="chip" data-k="0.6">Fină</button>
+    <button class="chip" data-k="0.7">Fină</button>
     <button class="chip on" data-k="1">Medie</button>
-    <button class="chip" data-k="2">Puternică</button>
+    <button class="chip" data-k="1.7">Puternică</button>
   </div>
 
   <div class="sec">Încearcă-le pe rând</div>
@@ -89,26 +89,34 @@
   const android = /Android/.test(ua);
   const canVibrate = typeof navigator.vibrate === "function";
   const dev = document.getElementById("dev");
+  const iosV = ios ? Number((/OS (\d+)_/.exec(ua) || [])[1] || (/Version\/(\d+)/.exec(ua) || [])[1] || 0) : 0;
   dev.innerHTML = android
-    ? "<b>Android:</b> se simt toate tiparele și intensitatea."
+    ? (canVibrate
+        ? "<b>Android:</b> se simt toate tiparele și intensitatea. Dacă nu simți nimic, verifică în setările telefonului că vibrația la atingere e pornită și că telefonul nu e pe modul Nu deranja."
+        : "<b>Android, dar browserul ăsta nu poate vibra.</b> Deschide pagina în Chrome.")
     : ios
-      ? "<b>iPhone:</b> aici se simt doar atingeri simple, fără intensitate (Apple nu lasă mai mult pe site). Merge de la iOS 18 în sus. În aplicație ar fi mai fine, după o versiune nouă."
+      ? (iosV && iosV < 18
+          ? `<b>iPhone cu iOS ${iosV}:</b> pe site, iPhone-ul poate da atingeri doar de la iOS 18 în sus. Actualizează telefonul sau încercăm direct în aplicație.`
+          : "<b>iPhone:</b> aici se simt doar atingeri simple, fără intensitate (Apple nu lasă mai mult pe site). Trebuie pornit Setări › Sunete și haptice › Haptice sistem.")
       : "<b>Calculator:</b> nu vibrează. Deschide pagina pe telefon.";
 
   let k = 1, on = true;
 
   // iPhone: singurul fel în care un site poate da o atingere e comutatorul nativ din iOS 18.
-  let lbl;
-  if (ios) {
-    lbl = document.createElement("label");
-    lbl.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-99px";
-    const inp = document.createElement("input");
-    inp.type = "checkbox";
-    inp.setAttribute("switch", "");
-    lbl.appendChild(inp);
-    document.body.appendChild(lbl);
+  function iosTap() {
+    try {
+      const l = document.createElement("label");
+      l.ariaHidden = "true";
+      l.style.display = "none";
+      const i = document.createElement("input");
+      i.type = "checkbox";
+      i.setAttribute("switch", "");
+      l.appendChild(i);
+      document.head.appendChild(l);
+      l.click();
+      document.head.removeChild(l);
+    } catch (e) {}
   }
-  const iosTap = () => lbl && lbl.click();
 
   // Tipar: [vibrează, pauză, vibrează, ...] în milisecunde.
   function buzz(p) {
@@ -116,22 +124,26 @@
     if (canVibrate && !ios) {
       navigator.vibrate(p.map((v, i) => (i % 2 ? v : Math.max(4, Math.round(v * k)))));
     } else if (ios) {
+      // Prima atingere imediat (în apăsare), următoarele după pauză.
+      iosTap();
       let t = 0;
-      p.forEach((v, i) => { if (i % 2 === 0) setTimeout(iosTap, t); t += v + (i % 2 === 0 ? 0 : 0); });
+      p.forEach((v, i) => { if (i > 0 && i % 2 === 0) setTimeout(iosTap, t); t += v + (i % 2 ? 0 : 60); });
     }
   }
 
   const P = {
-    trimite: [12],
-    raspuns: [8],
-    singur: [14, 90, 14],
-    gest: [6],
-    apelDa: [22],
-    apelNu: [14, 70, 28],
-    eroare: [35, 60, 35],
+    trimite: [30],
+    raspuns: [22],
+    singur: [35, 110, 35],
+    gest: [18],
+    apelDa: [50],
+    apelNu: [35, 90, 60],
+    eroare: [70, 90, 70],
+    lung: [500],
   };
 
   const items = [
+    { t: "Test: merge vibrația?", d: "O vibrație lungă, cât să fie sigur că o simți.", b: [["Simte", "lung"]] },
     { t: "1. Trimiți un mesaj", d: "O atingere scurtă, ca o confirmare.", b: [["Simte", "trimite"]] },
     { t: "2. Fulger începe să răspundă", d: "O atingere mică la primul cuvânt.", b: [["Simte", "raspuns"]] },
     { t: "3. Îți scrie singur / Chogni", d: "Două atingeri scurte, cât ești în aplicație.", b: [["Simte", "singur"]] },
