@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     const out: Record<string, { role: string; content: string; kind: string; at: number }[]> = {};
     for (const c of CONVS) {
       const rows = await q<{ id: number; role: string; content: string; kind: string; created_at: string }>(
-        "SELECT id, role, content, kind, created_at FROM messages WHERE account = ? AND conv = ? ORDER BY id DESC LIMIT 200",
+        "SELECT id, role, content, kind, created_at FROM messages WHERE account = ? AND conv = ? AND created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ORDER BY id DESC LIMIT 200",
         [account, c],
         6000,
       );

@@ -103,7 +103,7 @@ async function rebuild(account: string, sig: string, felul: { id: number; text: 
     const rows: { id: number; conv: Conv; role: "user" | "assistant"; content: string; created_at: string }[] = [];
     for (const c of CONVS) {
       const r = await q<{ id: number; conv: Conv; role: "user" | "assistant"; content: string; created_at: string }>(
-        "SELECT id, conv, role, content, created_at FROM messages WHERE account = ? AND conv = ? ORDER BY id DESC LIMIT 70",
+        "SELECT id, conv, role, content, created_at FROM messages WHERE account = ? AND conv = ? AND created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ORDER BY id DESC LIMIT 70",
         [account, c],
         8000,
       );

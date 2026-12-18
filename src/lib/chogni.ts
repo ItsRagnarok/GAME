@@ -162,7 +162,7 @@ async function semnatura(account: string, conv: "" | Conv): Promise<string> {
  */
 async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]> {
   const rows = await q<{ role: "user" | "assistant"; content: string; conv: string; created_at: string }>(
-    `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ?${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 80) ORDER BY id`,
+    `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ? AND created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 80) ORDER BY id`,
     conv ? [account, conv] : [account],
     6000,
   );

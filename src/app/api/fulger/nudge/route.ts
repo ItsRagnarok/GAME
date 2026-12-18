@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const profile = cleanProfile(body?.profile);
     const mem = [profile.invata ? memoryText(await memories(account)) : "", pentruModel(await limbaCont(account))].filter(Boolean).join("\n\n");
     const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
-    if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv)).catch((err) => console.error(err));
+    if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv), when).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {
     console.error(err);
