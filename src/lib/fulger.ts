@@ -425,8 +425,8 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te 
     max_tokens: 6000,
     output_config: { effort: "low", format: betaZodOutputFormat(ChogniOut) },
     system: systemFor(profile, false, memory),
-    // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
-    messages: [...cuCache(history), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
+    // Fără cache: Chogni rulează la cel puțin o oră distanță, deci cache-ul (scris la preț dublu) expira înainte să fie citit.
+    messages: [...history.map((t) => ({ role: t.role, content: t.content || "…" })), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
   const d = res.parsed_output;
   if (res.stop_reason === "refusal" || !d) return { scrie: false, titlu: "", mesaj: "", suna: false, motiv_apel: "" };

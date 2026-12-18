@@ -793,16 +793,22 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     }
   }, [scheduleNative]);
 
+  // Nu la fiecare mesaj: cât vorbiți, ce gândește dinainte s-ar arunca la mesajul următor.
+  // Pornește după 2 minute de liniște sau imediat ce ieși din aplicație.
   useEffect(() => {
     if (!isNative || !pushOn || !state.nextCheckAt || streaming) return;
-    void thinkAhead();
+    if (document.hidden) return void thinkAhead();
+    const t = setTimeout(() => void thinkAhead(), 120_000);
+    return () => clearTimeout(t);
   }, [isNative, pushOn, state.nextCheckAt, state.messages.length, state.unanswered, streaming, thinkAhead]);
 
   useEffect(() => {
     if (!isNative) return;
     const onVis = () => {
-      if (document.hidden) scheduleNative();
-      else {
+      if (document.hidden) {
+        scheduleNative();
+        if (pushOnRef.current) void thinkAhead();
+      } else {
         void native.current?.cancel({ notifications: NOTIF_IDS.map((id) => ({ id })) }).catch(() => {});
         if (planned.current) {
           planned.current = false;
@@ -813,7 +819,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [isNative, scheduleNative, pullInbox]);
+  }, [isNative, scheduleNative, pullInbox, thinkAhead]);
 
   // Se actualizează singur: când pe server e o versiune nouă a site-ului, pagina se reîncarcă
   // (doar dacă nu scrii și nu așteaptă un răspuns). Chatul rămâne, e salvat în telefon.
