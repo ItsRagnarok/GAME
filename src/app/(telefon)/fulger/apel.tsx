@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Profile } from "@/lib/fulger-profil";
 import { aSpus, REPLICI_DEMO, TEST_APEL, TEST_CHOGNI } from "@/lib/demo-cuvinte";
 import { sunet } from "./sunete";
+import { vibreaza } from "@/lib/vibratii";
 
 // Apelul vocal cu Fulger: ecranul din mockup („Apel-*”), legat la ElevenLabs.
 
@@ -117,6 +118,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
       }
     },
     onConnect: () => {
+      void vibreaza("apelDa");
       started.current = Date.now();
       setPhase("listen");
     },
@@ -297,6 +299,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
   }, []);
 
   const hangUp = () => {
+    void vibreaza("apelNu");
     try {
       conv.endSession();
     } catch {}

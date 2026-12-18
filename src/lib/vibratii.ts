@@ -3,9 +3,58 @@ import { Capacitor } from "@capacitor/core";
 /**
  * Vibrațiile lui Fulger. În aplicație (iPhone și Android) folosesc motorul de haptice al
  * telefonului, cu atingeri fine; pe site merg doar pe Android (iPhone nu lasă site-urile să vibreze).
+ * Merg împreună cu sunetele: fiecare sunet are vibrația lui, în același moment.
  */
-export type FelVibratie = "trimite" | "raspuns" | "singur" | "gest" | "apelDa" | "apelNu" | "eroare" | "lung";
+export type FelVibratie =
+  // momentele din chat
+  | "trimite"
+  | "raspuns"
+  | "singur"
+  | "gest"
+  | "apelDa"
+  | "apelNu"
+  | "eroare"
+  | "lung"
+  // lângă sunete
+  | "atingere"
+  | "tick"
+  | "succes"
+  | "trasnet"
+  | "bubuit"
+  | "scanteie"
+  | "incarca"
+  | "supra"
+  | "pocnet";
 export type Intensitate = "fina" | "medie" | "puternica";
+
+const CHEIE = "fulger-vibratii";
+const CHEIE_K = "fulger-vibratii-k";
+
+export function vibratiiPornite(): boolean {
+  try {
+    return localStorage.getItem(CHEIE) !== "0";
+  } catch {
+    return true;
+  }
+}
+export function setVibratii(on: boolean) {
+  try {
+    localStorage.setItem(CHEIE, on ? "1" : "0");
+  } catch {}
+}
+export function intensitateAleasa(): Intensitate {
+  try {
+    const v = localStorage.getItem(CHEIE_K);
+    return v === "fina" || v === "puternica" ? v : "medie";
+  } catch {
+    return "medie";
+  }
+}
+export function setIntensitate(i: Intensitate) {
+  try {
+    localStorage.setItem(CHEIE_K, i);
+  } catch {}
+}
 
 type Haptics = {
   impact(o: { style: "LIGHT" | "MEDIUM" | "HEAVY" }): Promise<void>;
@@ -34,8 +83,10 @@ export function undeVibreaza(): "aplicatie" | "site" | "nu" {
   return "nu";
 }
 
-const STIL = { fina: "LIGHT", medie: "MEDIUM", puternica: "HEAVY" } as const;
-const MAI_USOR = { fina: "LIGHT", medie: "LIGHT", puternica: "MEDIUM" } as const;
+type Stil = "LIGHT" | "MEDIUM" | "HEAVY";
+const TREPTE: Stil[] = ["LIGHT", "MEDIUM", "HEAVY"];
+/** Un stil urcat sau coborât după intensitatea aleasă (fină: o treaptă mai jos, puternică: una mai sus). */
+const stil = (baza: Stil, i: Intensitate): Stil => TREPTE[Math.max(0, Math.min(2, TREPTE.indexOf(baza) + (i === "fina" ? -1 : i === "puternica" ? 1 : 0)))];
 const K = { fina: 0.7, medie: 1, puternica: 1.7 } as const;
 const TIPAR: Record<FelVibratie, number[]> = {
   trimite: [30],
@@ -46,30 +97,64 @@ const TIPAR: Record<FelVibratie, number[]> = {
   apelNu: [35, 90, 60],
   eroare: [70, 90, 70],
   lung: [500],
+  atingere: [20],
+  tick: [12],
+  succes: [25, 70, 40],
+  trasnet: [80],
+  bubuit: [60, 60, 120],
+  scanteie: [10],
+  incarca: [18],
+  supra: [40, 60, 40],
+  pocnet: [35],
 };
+/** Cele care vin des (scântei, tras cu degetul): cel mult una la atâtea milisecunde. */
+const RAR: Partial<Record<FelVibratie, number>> = { scanteie: 70, tick: 90, incarca: 120, raspuns: 400 };
+const ultima: Partial<Record<FelVibratie, number>> = {};
 const dupa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function vibreaza(fel: FelVibratie, i: Intensitate = "medie") {
+/** Vibrează. Fără intensitate dată: folosește alegerea din Setări și nu face nimic dacă sunt oprite. */
+export async function vibreaza(fel: FelVibratie, forta?: Intensitate) {
+  if (typeof window === "undefined") return;
+  if (!forta && !vibratiiPornite()) return;
+  const i = forta ?? intensitateAleasa();
+  const acum = Date.now();
+  const rar = RAR[fel];
+  if (rar && acum - (ultima[fel] ?? 0) < rar) return;
+  ultima[fel] = acum;
   const h = nativ();
   try {
     if (h) {
       switch (fel) {
         case "trimite":
-          return await h.impact({ style: STIL[i] });
+        case "atingere":
+          return await h.impact({ style: stil("MEDIUM", i) });
         case "raspuns":
-          return await h.impact({ style: MAI_USOR[i] });
+        case "scanteie":
+        case "incarca":
+          return await h.impact({ style: stil("LIGHT", i) });
+        case "pocnet":
+          return await h.impact({ style: stil("MEDIUM", i) });
+        case "trasnet":
+          return await h.impact({ style: "HEAVY" });
+        case "bubuit":
+          await h.impact({ style: stil("MEDIUM", i) });
+          await dupa(90);
+          return await h.impact({ style: "HEAVY" });
+        case "supra":
         case "singur":
-          await h.impact({ style: STIL[i] });
+          await h.impact({ style: stil("MEDIUM", i) });
           await dupa(130);
-          return await h.impact({ style: STIL[i] });
+          return await h.impact({ style: stil("MEDIUM", i) });
         case "gest":
+        case "tick":
           await h.selectionStart();
           await h.selectionChanged();
           return await h.selectionEnd();
         case "apelDa":
+        case "succes":
           return await h.notification({ type: "SUCCESS" });
         case "apelNu":
-          await h.impact({ style: MAI_USOR[i] });
+          await h.impact({ style: stil("LIGHT", i) });
           await dupa(110);
           return await h.impact({ style: "HEAVY" });
         case "eroare":

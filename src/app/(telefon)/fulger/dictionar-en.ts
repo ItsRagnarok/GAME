@@ -3,6 +3,12 @@
 
 export const EXACT: Record<string, string> = {
  "Limbă": "Language",
+ "Vibrații": "Vibrations",
+ "Împreună cu sunetele, la mesaje și la apel.": "Together with sounds, for messages and calls.",
+ "Cât de tare": "How strong",
+ "Fină": "Light",
+ "Medie": "Medium",
+ "Puternică": "Strong",
  "Limba aplicației": "App language",
  "Toată aplicația e în engleză": "The whole app is in English",
  "Fulger îți scrie doar în engleză": "Fulger writes to you only in English",

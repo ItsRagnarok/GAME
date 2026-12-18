@@ -3,6 +3,7 @@
 // „Fulger te sună”: ecranul de apel care intră (ca în mockup). Sună și vibrează până răspunzi, respingi sau trec 45 de secunde.
 
 import { useEffect, useRef } from "react";
+import { vibreaza } from "@/lib/vibratii";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const PHONE = "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2";
@@ -109,7 +110,7 @@ export function TeSuna(props: {
       </div>
       <div className="flex justify-between px-14 pt-3.5 pb-[max(40px,calc(env(safe-area-inset-bottom)+24px))] [@media(max-height:760px)]:pb-[max(18px,calc(env(safe-area-inset-bottom)+10px))]">
         <div className="flex flex-col items-center gap-2">
-          <button onClick={props.onDecline} aria-label="Respinge" className="grid size-[72px] place-items-center rounded-full bg-[#E5484D] text-white">
+          <button onClick={() => { void vibreaza("apelNu"); props.onDecline(); }} aria-label="Respinge" className="grid size-[72px] place-items-center rounded-full bg-[#E5484D] text-white">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="rotate-[135deg]">
               <path d={PHONE} />
             </svg>
@@ -117,7 +118,7 @@ export function TeSuna(props: {
           <span className="text-[13px] text-[#A3A39C]">Respinge</span>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <button onClick={props.onAnswer} aria-label="Răspunde" className="fg-nudge grid size-[72px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D]">
+          <button onClick={() => { void vibreaza("apelDa"); props.onAnswer(); }} aria-label="Răspunde" className="fg-nudge grid size-[72px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D]">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={PHONE} />
             </svg>

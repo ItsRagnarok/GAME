@@ -1,6 +1,9 @@
 "use client";
 
 // Efecte sonore mici, făcute din tonuri (fără fișiere): scurte, încete, doar la momentele care contează.
+// Fiecare sunet vine cu vibrația lui, în același moment (dacă vibrațiile sunt pornite în Setări).
+
+import { vibreaza, type FelVibratie } from "@/lib/vibratii";
 
 export type Sunet = "intra" | "pas" | "bifat" | "gata" | "final";
 
@@ -68,7 +71,10 @@ function fas(c: AudioContext, start: number, dur: number, vol: number) {
   src.start(start);
 }
 
+const VIB_SUNET: Record<Sunet, FelVibratie> = { intra: "atingere", pas: "tick", bifat: "atingere", gata: "succes", final: "succes" };
+
 export function sunet(s: Sunet) {
+  void vibreaza(VIB_SUNET[s]);
   const c = audio();
   if (!c) return;
   const t = c.currentTime + 0.02;
@@ -152,6 +158,7 @@ if (typeof document !== "undefined") {
 
 /** Când lovește fulgerul. */
 export function sunetTrasnet() {
+  void vibreaza("trasnet");
   cuSunet((c) => {
     const t = c.currentTime + 0.01;
     pocnituri(c, t, 26, 0.34, 0.5 * VOL_FULGER, 2000, 8000);
@@ -161,17 +168,21 @@ export function sunetTrasnet() {
 
 /** La fiecare scânteie din jurul fulgerului; `k` de la 0 (mică) la 1 (mare); `peste` = peste câte secunde. */
 export function sunetScanteie(k: number, peste = 0) {
+  if (peste > 0) setTimeout(() => void vibreaza("scanteie"), peste * 1000);
+  else void vibreaza("scanteie");
   cuSunet((c) => pocnituri(c, c.currentTime + 0.01 + peste, 3 + Math.round(5 * k), 0.06 + 0.1 * k, 0.3 * VOL_FULGER, 3000, 9000));
 }
 
 // Atingerile pe fulger, în chatul gol
 /** Arcul spre deget: pârâit mai lung cu cât e mai departe (`k` 0–1). */
 export function sunetSpreDeget(k: number) {
+  void vibreaza("tick");
   cuSunet((c) => pocnituri(c, c.currentTime + 0.01, 3 + Math.round(9 * k), 0.06 + 0.16 * k, 0.4 * VOL_FULGER, 2500, 9000));
 }
 
 /** Încărcarea (1, 2, 3): un ton care urcă la fiecare atingere, cu pocnituri. */
 export function sunetIncarca(nivel: number) {
+  void vibreaza(nivel >= 3 ? "pocnet" : "incarca");
   cuSunet((c) => {
     const t = c.currentTime + 0.01, f = 160 * Math.pow(1.5, nivel - 1);
     ton(c, f, t, 0.4, 0.12 * VOL_FULGER, "triangle", f * 1.6);
@@ -182,6 +193,7 @@ export function sunetIncarca(nivel: number) {
 
 /** Bubuitul de sub trăsnetul care deblochează fulgerul. */
 export function sunetBubuit() {
+  void vibreaza("bubuit");
   cuSunet((c) => {
     const t = c.currentTime + 0.01;
     ton(c, 70, t, 0.7, 0.8 * VOL_FULGER, "sine", 30);
@@ -191,6 +203,7 @@ export function sunetBubuit() {
 
 /** Supraîncărcarea: pârâit des și puternic, cu un bubuit mic dedesubt. */
 export function sunetSupra() {
+  void vibreaza("supra");
   cuSunet((c) => {
     const t = c.currentTime + 0.01;
     pocnituri(c, t, 60, 0.5, 0.6 * VOL_FULGER, 1500, 9000);
@@ -201,6 +214,7 @@ export function sunetSupra() {
 
 /** „Pocnet scurt”: trăsnet sec cu o lovitură joasă (la conversație nouă). */
 export function sunetPocnet() {
+  void vibreaza("pocnet");
   const c = audio();
   if (!c) return;
   const t = c.currentTime + 0.02;
