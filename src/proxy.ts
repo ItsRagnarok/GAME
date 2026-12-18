@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fulgerAllowed, fulgerGate, passwordOk } from "@/lib/auth";
+import { BLOG_SLUGS } from "@/lib/blog-adrese";
 
 const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") || p.startsWith("/api/fulger") || p.startsWith("/api/auth/");
 
@@ -91,6 +92,15 @@ async function rute(request: NextRequest) {
     // Paginile legale, publice (le cere și Google pentru intrarea cu Google).
     if (path === "/termeni") return serve("/termeni.html");
     if (path === "/confidentialitate") return serve("/confidentialitate.html");
+    // Blogul: pagini gata făcute în public/blog (scripts/blog.mjs), cu adrese curate.
+    if (path === "/blog") return serve("/blog/index.html");
+    if (path === "/blog/" || path === "/blog/index.html") return go("/blog", false);
+    if (path.startsWith("/blog/")) {
+      const slug = path.slice(6).replace(/\.html$/, "");
+      if (BLOG_SLUGS.includes(slug)) return path.endsWith(".html") ? go(`/blog/${slug}`, false) : serve(`/blog/${slug}.html`);
+      if (/^(stil|viu)\.[0-9a-f]{8}\.(css|js)$/.test(slug) || slug === "rss.xml") return NextResponse.next();
+      return go("/blog", false);
+    }
     // Ghidul pentru iPhone: cum îl pui pe ecran din Safari.
     if (path === "/iphone") return serve("/iphone.html");
     // Descărcarea aplicației, de pe adresa noastră (fără GitHub la vedere).

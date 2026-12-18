@@ -31,7 +31,10 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
 
   return (
     <div className="fg-app fixed inset-0 overflow-y-auto bg-[#0B0B0A]">
-      <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col items-center justify-center gap-6 bg-[#0E0E0D] px-7 py-10 font-sans text-[#F4F4F1]">
+      <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <PanouCalculator />
+      <div className="lg:bg-[#0E0E0D]">
+      <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col items-center justify-center gap-6 bg-[#0E0E0D] px-7 py-10 font-sans text-[#F4F4F1] lg:max-w-[420px]">
         <a href="/" aria-label="Fulger, înapoi la prezentare" className="grid size-20 place-items-center rounded-[24px] border-[1.5px] border-[#2A2A28] bg-[#141413] text-[#C6FF4A]">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
             <path d={BOLT} />
@@ -86,7 +89,60 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
         )}
 
       </main>
+      </div>
+      </div>
     </div>
+  );
+}
+
+/** Pe calculator (ecran lat), în stânga intrării: ce e Fulger, pe scurt. Pe telefon nu apare. */
+function PanouCalculator() {
+  return (
+    <aside
+      className="relative hidden min-h-dvh flex-col justify-between gap-8 overflow-hidden border-r border-[#2A2A28] p-[clamp(28px,4vw,64px)] font-sans text-[#F4F4F1] lg:flex"
+      style={{ background: "radial-gradient(90% 70% at 15% 0%, #1E2A12 0, #11130F 50%, #0B0B0A 100%)" }}
+    >
+      <a href="/" className="flex items-center gap-2.5 self-start text-xl font-bold tracking-tight text-[#F4F4F1]">
+        <span className="grid size-[38px] place-items-center rounded-xl border border-[#2A2A28] bg-[#1A1A19] text-[#C6FF4A]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <path d={BOLT} />
+          </svg>
+        </span>
+        Fulger
+      </a>
+      <div className="grid gap-5">
+        <p className="text-[clamp(40px,4.6vw,68px)] font-bold leading-[.98] tracking-[-0.045em]">
+          Vorbește ca tine.
+          <br />
+          <span className="text-[#C6FF4A]">Scrie primul.</span>
+        </p>
+        <p className="max-w-[440px] text-lg leading-relaxed text-[#A3A39C]">Îi scrii, îl suni sau îl lași să revină el când e ceva de spus. Pe telefon și pe calculator, cu aceleași conversații.</p>
+      </div>
+      <div className="grid max-w-[440px] gap-2.5" aria-hidden>
+        <p className="max-w-[85%] justify-self-start rounded-[18px_18px_18px_6px] bg-[#262624] px-4 py-2.5 text-[15px] leading-snug">Ai aflat ceva la interviu? Ziceai că te sună azi.</p>
+        <p className="max-w-[85%] justify-self-end rounded-[18px_18px_6px_18px] bg-[#C6FF4A] px-4 py-2.5 text-[15px] font-medium leading-snug text-[#0E0E0D]">Da, m-au chemat la a doua discuție</p>
+        <p className="max-w-[85%] justify-self-start rounded-[18px_18px_18px_6px] bg-[#262624] px-4 py-2.5 text-[15px] leading-snug">Bravo. Vrei să le pregătim întrebările în seara asta?</p>
+        <div className="flex items-center gap-3 justify-self-start rounded-[18px_18px_18px_6px] border border-[#2A2A28] bg-[#1A1A19] px-4 py-2.5 text-[15px]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#22301A] text-[#C6FF4A]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+            </svg>
+          </span>
+          <span>
+            <b className="font-semibold">Apel vocal</b>
+            <br />
+            <span className="text-sm text-[#8A8A83]">20:47 · 1 min 38 s</span>
+          </span>
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-2.5" aria-label="Ce face">
+        {["Te sună", "Îți scrie primul", "Ține minte", "Mementouri", "Gmail și Calendar"].map((f) => (
+          <li key={f} className="rounded-full border border-[#2A2A28] bg-[#121211] px-3 py-1.5 text-sm text-[#CFCFC8]">
+            {f}
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 
