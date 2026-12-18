@@ -34,64 +34,42 @@ const ZI = [
   { ora: "21:30", cand: "Seara", t: "Îți scrie el", m: "Ai aflat ceva la interviu? Ziceai că te sună azi." },
 ];
 
-// Ilustrații animate, câte una pe articol (desen, nu fotografie).
-const fundal = (id) => `<defs><radialGradient id="${id}" cx="70%" cy="20%" r="70%"><stop offset="0" stop-color="#C6FF4A" stop-opacity=".22"/><stop offset="1" stop-color="#C6FF4A" stop-opacity="0"/></radialGradient></defs><rect width="400" height="240" fill="url(#${id})"/>`;
-const mic = (x, y, s = 1) => `<path d="M${13 * s + x} ${2 * s + y}l${-9 * s} ${12 * s}h${7 * s}l${-1 * s} ${8 * s} ${9 * s}-${12 * s}h${-7 * s}z" fill="#C6FF4A" class="strike"/>`;
-const ILU = {
-  "chatgpt-in-romana": () => `
-    <rect x="40" y="42" width="230" height="64" rx="22" fill="#262624"/><rect x="60" y="62" width="150" height="9" rx="4.5" fill="#55554F"/><rect x="60" y="80" width="110" height="9" rx="4.5" fill="#44443F"/>
-    <rect x="150" y="124" width="210" height="52" rx="22" fill="#C6FF4A"/><text x="172" y="157" font-size="19" font-weight="600" fill="#0E0E0D">Salut, ce faci?</text>
-    <rect x="40" y="190" width="86" height="34" rx="17" fill="#262624"/><circle class="d1" cx="66" cy="207" r="5" fill="#A3A39C"/><circle class="d2" cx="83" cy="207" r="5" fill="#A3A39C"/><circle class="d3" cx="100" cy="207" r="5" fill="#A3A39C"/>
-    ${mic(318, 44, 2.6)}`,
-  "chat-gpt-gratis": () => `
-    <g transform="rotate(-8 130 100)"><path d="M60 60h120l34 40-34 40H60z" fill="#1A1A19" stroke="#C6FF4A" stroke-width="2.5"/><circle cx="188" cy="100" r="7" fill="#0E0E0D" stroke="#C6FF4A" stroke-width="2"/><text x="78" y="112" font-size="40" font-weight="700" fill="#F4F4F1">0 lei</text></g>
-    <text x="40" y="186" font-size="14" fill="#A3A39C">Poze azi</text><rect x="40" y="196" width="320" height="16" rx="8" fill="#262624"/><rect class="fill" x="40" y="196" width="320" height="16" rx="8" fill="#C6FF4A"/><rect x="352" y="190" width="3" height="28" fill="#FF6B6B"/><text x="300" y="186" font-size="14" fill="#FF8B8B">limită</text>
-    ${mic(300, 52, 2.4)}`,
-  "chat-inteligenta-artificiala": () => `
-    <rect x="110" y="18" width="180" height="210" rx="28" fill="#0B0B0A" stroke="#33332F" stroke-width="2"/>
-    <g class="ln1"><rect x="128" y="44" width="110" height="26" rx="13" fill="#C6FF4A"/></g>
-    <g class="ln2"><rect x="128" y="80" width="144" height="12" rx="6" fill="#3A3A37"/><rect x="128" y="98" width="120" height="12" rx="6" fill="#3A3A37"/></g>
-    <g class="ln3"><rect x="128" y="116" width="134" height="12" rx="6" fill="#3A3A37"/><rect x="128" y="134" width="90" height="12" rx="6" fill="#3A3A37"/></g>
-    <g class="ln4"><rect x="128" y="160" width="100" height="26" rx="13" fill="#C6FF4A"/><rect class="crs" x="236" y="164" width="3" height="18" fill="#C6FF4A"/></g>
-    ${mic(36, 60, 2.6)}${mic(320, 140, 1.8)}`,
-  "ai-gratis-sau-platit": () => `
-    <rect x="196" y="100" width="8" height="110" rx="4" fill="#44443F"/><rect x="150" y="206" width="100" height="14" rx="7" fill="#33332F"/>
-    <g class="beam"><rect x="80" y="96" width="240" height="8" rx="4" fill="#A3A39C"/><circle cx="200" cy="100" r="9" fill="#C6FF4A"/>
-      <path d="M84 104l-26 52h52z" fill="none" stroke="#55554F" stroke-width="2"/><ellipse cx="84" cy="158" rx="34" ry="8" fill="#262624"/><text x="58" y="148" font-size="17" font-weight="700" fill="#C6FF4A">25 lei</text>
-      <path d="M316 104l-26 52h52z" fill="none" stroke="#55554F" stroke-width="2"/><ellipse cx="316" cy="158" rx="34" ry="8" fill="#262624"/><circle cx="316" cy="134" r="16" fill="none" stroke="#F4F4F1" stroke-width="3"/><path d="M316 125v10l7 4" stroke="#F4F4F1" stroke-width="3" fill="none" stroke-linecap="round"/></g>
-    ${mic(34, 24, 2)}`,
-  "asistent-ai-personal": () => `
-    <circle class="wave" cx="200" cy="120" r="60" fill="none" stroke="#C6FF4A" stroke-width="2"/><circle class="wave b" cx="200" cy="120" r="60" fill="none" stroke="#C6FF4A" stroke-width="2"/><circle class="wave c" cx="200" cy="120" r="60" fill="none" stroke="#C6FF4A" stroke-width="2"/>
-    <rect x="168" y="62" width="64" height="116" rx="14" fill="#1A1A19" stroke="#55554F" stroke-width="2"/><g transform="translate(186 104)"><path d="${BOLT}" fill="#C6FF4A" transform="scale(1.2)"/></g>
-    <g class="bell"><rect x="40" y="40" width="96" height="40" rx="14" fill="#262624"/><text x="56" y="66" font-size="16" font-weight="600" fill="#F4F4F1">09:00</text><circle cx="120" cy="60" r="5" fill="#C6FF4A"/></g>
-    <rect x="270" y="160" width="100" height="40" rx="14" fill="#262624"/><text x="286" y="186" font-size="15" font-weight="600" fill="#C6FF4A">Te sună</text>`,
+// Câte o fotografie pe articol (mare în articol, mică pe cardurile din listă).
+const FOTO = {
+  "asistent-ai-personal": "Telefon cu un apel primit, pe o masă de bucătărie seara, lângă o cană de ceai",
+  "chatgpt-in-romana": "Mâini care scriu la un laptop, la lumina unei lămpi, cu luminile orașului în spate",
+  "chat-gpt-gratis": "Monede, un bon și un telefon întors pe o masă de cafenea, lângă un espresso",
+  "chat-inteligenta-artificiala": "Mâinile unei femei în vârstă care ține un telefon, deasupra unei fețe de masă brodate",
+  "ai-gratis-sau-platit": "O clepsidră, un teanc de monede și un caiet, văzute de sus",
 };
-let nIlu = 0;
-const ilu = (slug) => { const id = `gl${++nIlu}`; return `<svg class="ilu" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${fundal(id)}${ILU[slug] ? ILU[slug]() : ""}</svg>`; };
+const foto = (slug, { mic = false, grabit = false } = {}) => `<img class="foto" src="/blog/img/${slug}${mic ? "-mic" : ""}.jpg" alt="${esc(FOTO[slug] || "")}" width="${mic ? 640 : 1400}" height="${mic ? 360 : 788}"${grabit ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 
 // Bucățile interactive, gata desenate (merg de citit și fără JavaScript).
-const calcRez = (h, v) => { const c = Math.round(h * v), r = c - 25; return r >= 0 ? `<b>+${r} lei pe lună</b>Timpul scutit valorează ${c} lei. Fulger costă 25. Ieși pe plus.` : `<b>Varianta gratuită îți ajunge</b>Timpul scutit valorează ${c} lei, mai puțin decât un abonament. Deocamdată nu plăti.`; };
+const PLAN = 25;
+const calcRez = (h, v) => { const c = Math.round(h * v), r = c - PLAN; return r >= 0 ? `<b id="c-num">+${r} lei pe lună</b><span id="c-tx">Timpul scutit valorează ${c} lei, Fulger costă ${PLAN}. Ieși pe plus.${Math.floor(c / PLAN) >= 2 ? ` Primești de ${Math.floor(c / PLAN)} ori cât dai.` : ""}</span>` : `<b id="c-num">−${-r} lei pe lună</b><span id="c-tx">Timpul scutit valorează ${c} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.</span>`; };
 const W = {
-  ton: () => `<div class="w"><h3 class="wh">Aceeași întrebare, două tonuri</h3><p class="sub">Tu scrii: „Mă doare capul de atâta muncă azi.”</p><div class="tabs"><button type="button" id="t-a" aria-pressed="true">Sună a traducere</button><button type="button" id="t-b" aria-pressed="false">Sună a om</button></div><div class="msg me">Mă doare capul de atâta muncă azi.</div><div class="msg" id="t-out" aria-live="polite">${esc(TON.a)}</div><p class="ex">Exemplu scris de noi, ca să se vadă diferența.</p></div>`,
+  ton: () => `<div class="w"><h3 class="wh">Aceeași întrebare, două răspunsuri</h3><p class="sub">Tu scrii: „Mă doare capul de atâta muncă azi.”</p><div class="tabs"><button type="button" id="t-a" aria-pressed="false">Un AI obișnuit</button><button type="button" id="t-b" aria-pressed="true">${boltIc(15)} Fulger</button></div><div class="msg me">Mă doare capul de atâta muncă azi.</div><div class="cine fu" id="t-cine">${boltIc(14)} Fulger îți răspunde așa</div><div class="msg fu" id="t-out" aria-live="polite">${esc(TON.b)}</div><p class="ex">Exemplu scris de noi, ca să se vadă diferența.</p></div>`,
   preturi: () => `<div class="w"><h3 class="wh">Pe lună, la data scrierii</h3><div class="bars">${[["ChatGPT Free", 0, "0 lei"], ["Fulger", 25, "25 lei la lansare"], ["Fulger Pro", 75, "75 lei la lansare"], ["ChatGPT Plus", 100, "20 $, cam 100 lei"]].map(([n, v, t]) => `<div class="bar${n.startsWith("Fulger") ? " f" : ""}"><span>${n}</span><span class="t"><i style="width:${Math.max(v * 0.62, 3)}%"></i><b>${t}</b></span></div>`).join("")}</div></div>`,
   demo: () => `<div class="w"><h3 class="wh">Încearcă: alege o întrebare</h3><div class="chips">${DEMO.map((d, i) => `<button type="button" data-d="${i}">${esc(d.q)}</button>`).join("")}</div><div id="d-out" aria-live="polite"></div><p class="ex">Răspunsuri de exemplu, scrise de noi.</p></div>`,
-  calc: () => `<div class="w"><h3 class="wh">Calculatorul de o oră</h3><p class="sub">Mută și vezi.</p><div class="rng"><label for="c-h">Ore scutite pe lună <output id="o-h">2</output></label><input type="range" id="c-h" min="0" max="10" step="0.5" value="2"></div><div class="rng"><label for="c-v">Cât valorează o oră din timpul tău <output id="o-v">40 lei</output></label><input type="range" id="c-v" min="10" max="200" step="5" value="40"></div><div class="res" id="c-r" aria-live="polite">${calcRez(2, 40)}</div></div>`,
+  calc: () => `<div class="w"><h3 class="wh">Calculatorul de o oră</h3><p class="sub">Mută și vezi dacă merită.</p><div class="tabs" role="group" aria-label="Alege abonamentul"><button type="button" data-pl="25" aria-pressed="true">Fulger · 25 lei</button><button type="button" data-pl="75" aria-pressed="false">Fulger Pro · 75 lei</button></div><div class="rng"><label for="c-h">Ore scutite pe lună <output id="o-h">2 ore</output></label><input type="range" id="c-h" min="0" max="20" step="0.5" value="2"><p class="ex">Un mail lung, o cerere, o factură lămurită, o seară de căutat pe net.</p></div><div class="rng"><label for="c-v">Cât valorează o oră din timpul tău <output id="o-v">40 lei</output></label><input type="range" id="c-v" min="10" max="200" step="5" value="40"></div><div class="cmp" aria-hidden="true"><div><span>Timpul scutit</span><i><b id="c-b1" style="width:100%"></b></i><em id="c-t1">80 lei</em></div><div><span id="c-pn">Fulger</span><i><b id="c-b2" class="p" style="width:31.25%"></b></i><em id="c-t2">25 lei</em></div></div><div class="res" id="c-r" aria-live="polite">${calcRez(2, 40)}</div></div>`,
   zi: () => `<div class="w"><div class="zi"><div class="st">${ZI.map((z, i) => `<button type="button" data-z="${i}" aria-pressed="${i === 0}"><small>${z.ora}</small>${z.cand}</button>`).join("")}</div><div class="ph" id="z-ph" aria-live="polite"><div class="nt"><span><b>${ZI[0].t} · ${ZI[0].ora}</b><span>${esc(ZI[0].m)}</span></span></div></div></div></div>`,
 };
 
 // Fișierele de stil și partea vie, cu numele schimbat la fiecare modificare (ca să nu rămână vechi în cache).
 const v = (s) => createHash("sha1").update(s).digest("hex").slice(0, 8);
 const css = readFileSync("blog/stil.css", "utf8");
-const js = readFileSync("blog/viu.js", "utf8").replace("/*DATE*/", `const TON = ${JSON.stringify(TON)};\nconst DEMO = ${JSON.stringify(DEMO)};\nconst ZI = ${JSON.stringify(ZI)};`);
+const text = (h) => h.replace(/<\/h[2-4]>/g, ". ").replace(/<div data-w="\w+"><\/div>/g, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const CAUTA = [...ARTICOLE].sort((a, b) => b.data.localeCompare(a.data)).map((a) => ({ s: a.slug, t: a.titlu, c: a.cuvant, d: a.descriere, p: a.pescurt, x: text(a.corp), z: zi(a.data), m: a.minute }));
+const js = readFileSync("blog/viu.js", "utf8").replace("/*DATE*/", `const TON = ${JSON.stringify(TON)};\nconst DEMO = ${JSON.stringify(DEMO)};\nconst ZI = ${JSON.stringify(ZI)};\nconst CAUTA = ${JSON.stringify(CAUTA)};`);
 for (const f of readdirSync(OUT)) if (/^(stil|viu)\.[0-9a-f]{8}\.(css|js)$/.test(f)) unlinkSync(`${OUT}/${f}`);
 const CSS = `/blog/stil.${v(css)}.css`, JS = `/blog/viu.${v(js)}.js`;
 writeFileSync(`public${CSS}`, css);
 writeFileSync(`public${JS}`, js);
 
 const ORG = { "@type": "Organization", "@id": `${SITE}/#org`, name: "Fulger", url: `${SITE}/`, logo: `${SITE}/fulger-512.png` };
-const antet = `<header class="hd"><a class="logo" href="/"><span class="bolt">${boltIc()}</span>Fulger</a><nav aria-label="Meniu"><a class="en" href="/en" lang="en">EN</a><a class="hs" href="/#ce-face">Ce face</a><a class="hs" href="/#urmeaza">Ce urmează</a><a href="/blog" aria-current="page">Blog</a><a class="in" href="/login">Intră</a></nav></header>`;
+const antet = `<header class="hd"><a class="logo" href="/"><span class="bolt">${boltIc()}</span>Fulger</a><nav aria-label="Meniu"><a class="en" href="/en" lang="en">EN</a><a class="hs" href="/#ce-face">Ce face</a><a class="hs" href="/#urmeaza">Ce urmează</a><a href="/blog" aria-current="page">Blog</a><button class="cb" type="button" data-cauta aria-haspopup="dialog" aria-label="Caută în blog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Caută</span></button><a class="in" href="/login">Intră</a></nav></header>`;
 const subsol = `<footer class="ft"><div class="wrap"><span>Fulger</span><a href="/blog">Blog</a><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><span style="margin-left:auto">Făcut în România</span></div></footer>`;
-const pagina = ({ titlu, descriere, url, tip, ld, corp }) => `<!DOCTYPE html>
+const pagina = ({ titlu, descriere, url, tip, ld, corp, img = `${SITE}/fulger-banner.png`, imgW = 1200, imgH = 630 }) => `<!DOCTYPE html>
 <html lang="ro">
 <head>
 <meta charset="utf-8">
@@ -108,7 +86,9 @@ const pagina = ({ titlu, descriere, url, tip, ld, corp }) => `<!DOCTYPE html>
 <meta property="og:title" content="${esc(titlu)}">
 <meta property="og:description" content="${esc(descriere)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}/fulger-banner.png">
+<meta property="og:image" content="${img}">
+<meta property="og:image:width" content="${imgW}">
+<meta property="og:image:height" content="${imgH}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="Blog Fulger" href="${SITE}/blog/rss.xml">
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": ld }).replace(/</g, "\\u003c")}</script>
@@ -126,7 +106,6 @@ ${corp}
 
 const lista = [...ARTICOLE].sort((a, b) => b.data.localeCompare(a.data));
 const urlArt = (a) => `${SITE}/blog/${a.slug}`;
-const zb = `<svg class="zb" width="100%" height="100%" aria-hidden="true"><polyline class="zline" style="--l:600" points="0,0 40,6 70,-2 110,5 150,0 190,6 230,-1 270,5 310,0 360,6 420,0" fill="none" stroke="#C6FF4A" stroke-width="2"/></svg>`;
 const [prim, ...rest] = lista;
 
 // Lista articolelor.
@@ -146,11 +125,11 @@ writeFileSync(`${OUT}/index.html`, pagina({
         <p>Pe înțeles, despre inteligența artificială: cum o folosești, cât costă și ce merită.</p>
         <p class="hint">Apasă pe fulger.</p>
       </div>
-      <svg class="big" viewBox="0 0 300 300" aria-hidden="true"><defs><radialGradient id="hg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#C6FF4A" stop-opacity=".45"/><stop offset="1" stop-color="#C6FF4A" stop-opacity="0"/></radialGradient></defs><circle cx="150" cy="150" r="140" fill="url(#hg)"/><g class="strike"><path d="M168 24 92 158h54l-16 118 86-150h-58z" fill="#C6FF4A"/><path d="M168 24 92 158h54l-16 118" fill="none" stroke="#EEFFC9" stroke-width="2.5" opacity=".7"/></g></svg>
+      <svg class="big" viewBox="0 0 300 300" aria-hidden="true"><defs><filter id="ub" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter><linearGradient id="bf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4FF9A"/><stop offset=".45" stop-color="#C6FF4A"/><stop offset="1" stop-color="#9BD62A"/></linearGradient></defs><path d="M168 24 92 158h54l-16 118 86-150h-58z" fill="#000" opacity=".55" filter="url(#ub)" transform="translate(16 20)"/><path d="M168 24 92 158h54l-16 118 86-150h-58z" fill="#5E8A16" transform="translate(5 6)"/><g class="strike"><path d="M168 24 92 158h54l-16 118 86-150h-58z" fill="url(#bf)"/><path d="M168 24 92 158h54l-16 118" fill="none" stroke="#F3FFD6" stroke-width="2.5" stroke-linejoin="round" opacity=".75"/></g></svg>
     </div>
   </div>
-  <a class="lead" href="/blog/${prim.slug}">${zb}<div class="art">${ilu(prim.slug)}</div><div class="tx"><span class="tag">${esc(prim.cuvant)}</span><h2>${esc(prim.titlu)}</h2><p>${esc(prim.descriere)}</p><span class="meta"><time datetime="${iso(prim.data)}">${zi(prim.data)}</time> · ${prim.minute} min de citit</span><span class="go">Citește ${boltIc(16)}</span></div></a>
-  <div class="grid">${rest.map((a) => `<a class="card" href="/blog/${a.slug}">${zb}<div class="thumb">${ilu(a.slug)}</div><span class="tag">${esc(a.cuvant)}</span><h3>${esc(a.titlu)}</h3><p>${esc(a.descriere)}</p><span class="meta"><time datetime="${iso(a.data)}">${zi(a.data)}</time> · ${a.minute} min de citit</span></a>`).join("")}</div>
+  <a class="lead" href="/blog/${prim.slug}"><div class="art">${foto(prim.slug)}</div><div class="tx"><span class="tag">${esc(prim.cuvant)}</span><h2>${esc(prim.titlu)}</h2><p>${esc(prim.descriere)}</p><span class="meta"><time datetime="${iso(prim.data)}">${zi(prim.data)}</time> · ${prim.minute} min de citit</span><span class="go">Citește ${boltIc(16)}</span></div></a>
+  <div class="grid">${rest.map((a) => `<a class="card" href="/blog/${a.slug}"><div class="thumb">${foto(a.slug, { mic: true })}</div><span class="tag">${esc(a.cuvant)}</span><h3>${esc(a.titlu)}</h3><p>${esc(a.descriere)}</p><span class="meta"><time datetime="${iso(a.data)}">${zi(a.data)}</time> · ${a.minute} min de citit</span></a>`).join("")}</div>
 </main>
 ${subsol}`,
 }));
@@ -160,14 +139,14 @@ for (const a of ARTICOLE) {
   const corp = a.corp.replace(/<div data-w="(\w+)"><\/div>/g, (_, k) => (W[k] ? W[k]() : "")).replace(/<table>/g, '<div class="tb"><table>').replace(/<\/table>/g, "</table></div>");
   const marca = /ChatGPT/.test(a.corp + a.titlu) ? `<p class="mark">ChatGPT este marcă înregistrată a OpenAI. Fulger nu este afiliat cu OpenAI.</p>` : "";
   writeFileSync(`${OUT}/${a.slug}.html`, pagina({
-    titlu: a.titlu, descriere: a.descriere, url: urlArt(a), tip: "article",
-    ld: [ORG, { "@type": "BlogPosting", "@id": `${urlArt(a)}#articol`, headline: a.titlu, description: a.descriere, url: urlArt(a), mainEntityOfPage: urlArt(a), inLanguage: "ro", datePublished: iso(a.data), dateModified: iso(a.data), keywords: a.cuvant, image: `${SITE}/fulger-banner.png`, author: { "@type": "Organization", name: "Echipa Fulger", url: `${SITE}/` }, publisher: { "@id": `${SITE}/#org` }, isPartOf: { "@id": `${SITE}/blog#blog` } },
+    titlu: a.titlu, descriere: a.descriere, url: urlArt(a), tip: "article", img: `${SITE}/blog/img/${a.slug}.jpg`, imgW: 1400, imgH: 788,
+    ld: [ORG, { "@type": "BlogPosting", "@id": `${urlArt(a)}#articol`, headline: a.titlu, description: a.descriere, url: urlArt(a), mainEntityOfPage: urlArt(a), inLanguage: "ro", datePublished: iso(a.data), dateModified: iso(a.data), keywords: a.cuvant, image: { "@type": "ImageObject", url: `${SITE}/blog/img/${a.slug}.jpg`, width: 1400, height: 788 }, author: { "@type": "Organization", name: "Echipa Fulger", url: `${SITE}/` }, publisher: { "@id": `${SITE}/#org` }, isPartOf: { "@id": `${SITE}/blog#blog` } },
       { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Fulger", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE}/blog` }, { "@type": "ListItem", position: 3, name: a.titlu, item: urlArt(a) }] }],
     corp: `${antet}
 <div class="prog" aria-hidden="true"><i id="pg"></i></div>
 <main><article class="ar">
 <a class="back" href="/blog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Toate articolele</a>
-<div class="ahero">${ilu(a.slug)}</div>
+<div class="ahero">${foto(a.slug, { grabit: true })}</div>
 <h1>${esc(a.titlu)}</h1>
 <p class="ds">${esc(a.descriere)}</p>
 <span class="meta">Echipa Fulger · <time datetime="${iso(a.data)}">${zi(a.data)}</time> · ${a.minute} min de citit</span>
