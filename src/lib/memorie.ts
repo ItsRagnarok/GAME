@@ -69,6 +69,8 @@ export async function markWiped(account: string, conv: Conv): Promise<number> {
 /** Salvează un schimb de mesaje. Întoarce câte mesaje sunt în total (ca să știm când să învețe). */
 export async function saveExchange(account: string, user: string, reply: string, kind = "chat", conv: Conv = "main"): Promise<number> {
   if (!memoryOn() || !reply.trim()) return 0;
+  // Omul a scris: ce gândise Fulger dinainte pentru mai târziu nu mai apare.
+  await q("DELETE FROM messages WHERE account = ? AND conv = ? AND kind = 'nudge' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [account, conv]).catch(() => {});
   await q("INSERT INTO messages (account, conv, role, content, kind) VALUES (?, ?, 'user', ?, ?), (?, ?, 'assistant', ?, ?)", [
     account, conv, user.slice(0, 8000), kind, account, conv, reply.slice(0, 8000), kind,
   ]);
@@ -77,8 +79,13 @@ export async function saveExchange(account: string, user: string, reply: string,
 }
 
 /** Salvează un mesaj scris de Fulger din proprie inițiativă. */
-export async function saveOwn(account: string, text: string, kind = "nudge", conv: Conv = "main") {
+export async function saveOwn(account: string, text: string, kind = "nudge", conv: Conv = "main", cand?: Date) {
   if (!memoryOn() || !text.trim()) return;
+  // Gândit dinainte (aplicația din telefon): îl datăm la ora la care apare, ca să nu se vadă mai devreme pe alt dispozitiv.
+  if (cand && cand.getTime() > Date.now() + 5000) {
+    await q("INSERT INTO messages (account, conv, role, content, kind, created_at) VALUES (?, ?, 'assistant', ?, ?, ?)", [account, conv, text.slice(0, 8000), kind, cand.toISOString()]);
+    return;
+  }
   await q("INSERT INTO messages (account, conv, role, content, kind) VALUES (?, ?, 'assistant', ?, ?)", [account, conv, text.slice(0, 8000), kind]);
 }
 
