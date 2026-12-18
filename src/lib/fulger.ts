@@ -161,7 +161,7 @@ const MAX_TOOL_ROUNDS = 6;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx): AsyncGenerator<string> {
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false): AsyncGenerator<string> {
   const tools = connTools(ctx);
   const sys = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Al doilea punct de cache, la finalul instrucțiunilor: rămân în cache chiar când se schimbă conversația.
@@ -177,12 +177,13 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 10 : 3, max_content_tokens: 8000 },
   ];
   const messages: BetaMessageParam[] = cuOra(history.map(toParam), eEngleza(memory));
+  // Modelul mic răspunde fără unelte: dispecerul îl alege doar pentru mesaje care nu cer nimic de căutat sau de făcut.
   const run = (speed: "fast" | "standard") =>
     anthropic().beta.messages.stream(
       {
         // Doar Pro (Opus 5.5) are rezervă automată dacă modelul refuză.
-        ...(pro ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
-        model: pro ? MODEL_PRO : MODEL,
+        ...(pro && !mic ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+        model: mic ? MODEL_MIC : pro ? MODEL_PRO : MODEL,
         max_tokens: 16000,
         // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
         ...(speed === "fast" ? { speed } : {}),
@@ -190,8 +191,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         output_config: { effort: pro ? "medium" : "low" },
         system,
         messages,
-        tools: allTools,
-        tool_choice: { type: "auto" as const },
+        ...(mic ? {} : { tools: allTools, tool_choice: { type: "auto" as const } }),
       },
       // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
       { maxRetries: speed === "fast" ? 0 : 2 },
@@ -230,6 +230,12 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         ...(speed !== "standard" || fast ? { viteza: speed } : {}),
       });
     } catch (err) {
+      // Modelul mic n-a mers: răspunde cel mare, fără ca omul să observe.
+      if (mic && !sentNow) {
+        console.warn("Modelul mic n-a mers, trec pe cel mare:", (err as Error).message);
+        mic = false;
+        continue;
+      }
       // Dacă deschiderea paginilor (web_fetch) e refuzată, reia fără ea, ca Fulger să răspundă oricum.
       if (!sentNow && err instanceof Anthropic.BadRequestError && /web_fetch/i.test(err.message) && allTools.some((t) => t.name === "web_fetch")) {
         console.warn("web_fetch refuzat, reiau fără:", err.message);
@@ -266,6 +272,41 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
     );
     messages.push({ role: "user", content: results });
     round++;
+  }
+}
+
+// ── Dispecerul: alege dacă la mesajul ăsta răspunde modelul mic (ieftin) sau cel mare. ──
+
+const Ruta = z.object({ mare: z.boolean().describe("true dacă trebuie să răspundă modelul mare; false doar pentru mesaje simple de conversație.") });
+const RUTA_SYSTEM = `Ești dispecerul lui Fulger, un AI de chat în română. Decizi cine răspunde la ultimul mesaj al omului: modelul mic (rapid, bun la conversație simplă, fără internet și fără unelte) sau modelul mare (deștept, cu internet și unelte).
+
+Alegi MIC (mare = false) doar pentru: salut, mulțumiri, reacții scurte (ok, haha, super, mersi), small talk, glume ușoare, confirmări care nu cer nimic de făcut, întrebări foarte simple de cultură generală cu un răspuns scurt și sigur.
+
+Alegi MARE (mare = true) pentru orice altceva: ce trebuie căutat pe internet sau e actual (prețuri, vreme, știri, program, rezultate), mailuri, calendar, mementouri, poze, linkuri, calcule, cod, sfaturi, planuri, explicații, comparații, decizii, texte de scris sau corectat, subiecte emoționale sau delicate, sau când un „da”, „ok”, „hai” răspunde la o ofertă a lui Fulger de a face ceva.
+
+Dacă ai cel mai mic dubiu, alegi MARE.`;
+
+/** true = răspunde modelul mare. La orice problemă sau întârziere: modelul mare. */
+export async function alegeMare(history: FulgerTurn[]): Promise<boolean> {
+  const last = history.at(-1);
+  if (!last || last.role !== "user" || last.images?.length || last.content.length > 400) return true;
+  const prev = history.at(-2)?.role === "assistant" ? history.at(-2)!.content.slice(-600) : "";
+  try {
+    const res = await anthropic().beta.messages.parse(
+      {
+        model: MODEL_MIC,
+        max_tokens: 200,
+        thinking: { type: "disabled" },
+        output_config: { effort: "low", format: betaZodOutputFormat(Ruta) },
+        system: RUTA_SYSTEM,
+        messages: [{ role: "user", content: `${prev ? `Ultimul mesaj al lui Fulger: «${prev}»\n\n` : ""}Mesajul omului: «${last.content.slice(0, 400)}»` }],
+      },
+      { timeout: 2500, maxRetries: 0 },
+    );
+    return res.stop_reason === "refusal" || !res.parsed_output ? true : res.parsed_output.mare;
+  } catch (err) {
+    console.warn("Dispecer:", (err as Error).message);
+    return true;
   }
 }
 
