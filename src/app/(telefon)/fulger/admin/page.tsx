@@ -12,6 +12,7 @@ import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
+import { ProbaVibratii } from "./proba-vibratii";
 import { FileTab } from "./file-tab";
 import { FiltruOameni } from "./filtru-oameni";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
@@ -401,6 +402,7 @@ async function Content() {
 
           <section>
             <TestApel />
+            <ProbaVibratii />
             <MasurarePanou r={masura} />
           </section>
         </FileTab>
