@@ -89,7 +89,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   // totul deodată (nu unul după altul), ca pagina să se deschidă repede
-  const [masura, luna, users, activity, invata, credit, voce, consum, pezi] = await Promise.all([
+  const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow] = await Promise.all([
     rezumat().catch(() => null),
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
@@ -99,6 +99,7 @@ async function Content() {
     stareVoce(),
     stareConsum().catch(() => null),
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
+    q<{ value: string }>("SELECT value FROM settings WHERE account = 'eu' AND key = 'admin-noi-vazuti'").catch(() => []),
   ]);
   const subs = new Map<string, LiveSub | null>();
   const invs = new Map<string, Inv[]>();
@@ -133,8 +134,28 @@ async function Content() {
   const isOn = (u: Row) => Date.now() - (u.last_seen || 0) < ONLINE_MS;
   // cei înscriși cel mai recent sus (așa vin din baza de date)
   const creat = (u: Row) => Date.parse(u.created_at) || 0;
-  const eNou = (u: Row) => Date.now() - creat(u) < NOU_MS;
+  const recent = (u: Row) => Date.now() - creat(u) < NOU_MS;
+  // „Nou” până îl vezi: prima dată când apare în admin se notează; mai rămâne „Nou” 10 minute, apoi dispare.
+  const vazuti: Record<string, number> = (() => {
+    try {
+      return JSON.parse(vazutiRow[0]?.value ?? "{}");
+    } catch {
+      return {};
+    }
+  })();
+  const VAZUT_MS = 10 * 60_000;
+  const eNou = (u: Row) => recent(u) && (!vazuti[u.email] || Date.now() - vazuti[u.email] < VAZUT_MS);
   const noi = rows.filter((r) => eNou(r.u)).length;
+  const inscrisiRecent = rows.filter((r) => recent(r.u)).length;
+  const deNotat = rows.filter((r) => recent(r.u) && !vazuti[r.u.email]);
+  if (deNotat.length) {
+    const nou: Record<string, number> = {};
+    for (const r of rows) if (recent(r.u)) nou[r.u.email] = vazuti[r.u.email] ?? Date.now();
+    await q(
+      "INSERT INTO settings (account, key, value) VALUES ('eu', 'admin-noi-vazuti', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value",
+      [JSON.stringify(nou)],
+    ).catch(() => {});
+  }
   // înscrieri pe zi, 14 zile, după ora României
   const zileI = Array.from({ length: 14 }, (_, i) => ziLoc(Date.now() - (13 - i) * 86_400_000));
   const inscPeZi = new Map<string, number>();
@@ -236,7 +257,7 @@ async function Content() {
           </p>
           <div className="mt-1 flex items-end gap-4">
             <p className="flex items-baseline gap-2.5">
-              <span className="text-[52px] leading-none font-bold tracking-tight text-[#C6FF4A] tabular-nums">{noi}</span>
+              <span className="text-[52px] leading-none font-bold tracking-tight text-[#C6FF4A] tabular-nums">{inscrisiRecent}</span>
               <span className="text-[14px] text-[#A3A39C]">în ultimele 2 zile</span>
             </p>
             <div className="flex h-[52px] flex-1 items-end gap-1" role="img" aria-label="Înscrieri pe zi, ultimele 14 zile">

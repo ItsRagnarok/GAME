@@ -25,9 +25,9 @@ export function FiltruOameni({ total, noi, children }: { total: number; noi: num
       </div>
       <div data-filtru={f} className="[&[data-filtru=noi]>details:not([data-nou])]:hidden">
         {children}
-        {f === "noi" && noi === 0 && <p className="p-5 text-[14px] text-[#A3A39C]">Nicio înscriere în ultimele 2 zile.</p>}
+        {f === "noi" && noi === 0 && <p className="p-5 text-[14px] text-[#A3A39C]">Niciun om nou pe care să nu-l fi văzut.</p>}
       </div>
-      <p className="border-t border-[#222220] px-4 py-2.5 text-[12px] text-[#8C8C85]">„Nou” = înscris în ultimele 2 zile.</p>
+      <p className="border-t border-[#222220] px-4 py-2.5 text-[12px] text-[#8C8C85]">„Nou” = înscris în ultimele 2 zile și încă nevăzut de tine. După ce îl vezi, mai rămâne „Nou” 10 minute.</p>
     </section>
   );
 }
