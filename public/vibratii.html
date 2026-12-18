@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E0E0D">
+<title>Fulger · probă vibrații</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0E0E0D; --card:#171716; --line:#262624; --tx:#F2F2EE; --mut:#8E8E87; --lime:#C6FF4A; --red:#FF6B5B; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--tx); font-family:Geist,system-ui,sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 32px); max-width:480px; margin:0 auto; }
+  h1 { font-size:22px; font-weight:700; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--mut); font-size:14px; line-height:1.45; margin:0 0 18px; }
+  .dev { font-size:13px; line-height:1.45; padding:10px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--mut); margin-bottom:18px; }
+  .dev b { color:var(--tx); font-weight:600; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .sec { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:22px 0 10px; }
+  .chips { display:flex; gap:8px; }
+  .chip { flex:1; padding:10px 0; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--tx); font:500 14px Geist,system-ui; }
+  .chip.on { background:var(--lime); color:#0E0E0D; border-color:var(--lime); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:10px; }
+  .card h3 { margin:0 0 3px; font-size:15px; font-weight:600; }
+  .card p { margin:0; color:var(--mut); font-size:13px; line-height:1.4; }
+  .btn { flex:none; border:0; border-radius:999px; padding:10px 16px; background:#222220; color:var(--lime); font:600 14px Geist,system-ui; }
+  .btn:active, .chip:active { transform:scale(.96); }
+  .btns { display:flex; gap:8px; }
+  .sw { position:relative; width:50px; height:30px; border-radius:999px; background:#333330; border:0; flex:none; transition:background .2s; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .2s; }
+  .sw.on { background:var(--lime); }
+  .sw.on::after { transform:translateX(20px); }
+  .chat { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; }
+  .msgs { min-height:150px; max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:4px 2px 10px; }
+  .b { max-width:82%; padding:9px 12px; border-radius:16px; font-size:15px; line-height:1.4; }
+  .b.eu { align-self:flex-end; background:var(--lime); color:#0E0E0D; border-bottom-right-radius:5px; }
+  .b.el { align-self:flex-start; background:#232321; border-bottom-left-radius:5px; }
+  .b.err { align-self:center; background:none; color:var(--red); font-size:13px; }
+  .in { display:flex; gap:8px; }
+  .in input { flex:1; min-width:0; background:#0E0E0D; border:1px solid var(--line); border-radius:999px; padding:11px 14px; color:var(--tx); font:15px Geist,system-ui; outline:none; }
+  .send { width:44px; height:44px; border-radius:50%; border:0; background:var(--lime); display:grid; place-items:center; flex:none; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .tools .btn { padding:8px 12px; font-size:13px; }
+  .flash { animation:fl .25s; }
+  @keyframes fl { from { box-shadow:0 0 0 3px rgba(198,255,74,.5); } to { box-shadow:0 0 0 0 rgba(198,255,74,0); } }
+  .foot { color:var(--mut); font-size:12px; line-height:1.5; margin-top:22px; }
+</style>
+</head>
+<body>
+  <h1>Vibrații</h1>
+  <p class="sub">Probă. Apasă pe fiecare și spune-mi ce ți se pare prea tare, prea slab sau inutil.</p>
+  <div class="dev" id="dev"></div>
+
+  <div class="card row">
+    <div><h3>Vibrații</h3><p>Butonul care ar sta în Setări.</p></div>
+    <button class="sw on" id="sw" aria-label="Vibrații"></button>
+  </div>
+
+  <div class="sec">Intensitate</div>
+  <div class="chips" id="chips">
+    <button class="chip" data-k="0.6">Fină</button>
+    <button class="chip on" data-k="1">Medie</button>
+    <button class="chip" data-k="2">Puternică</button>
+  </div>
+
+  <div class="sec">Încearcă-le pe rând</div>
+  <div id="list"></div>
+
+  <div class="sec">Chat de probă</div>
+  <div class="chat">
+    <div class="msgs" id="msgs"><div class="b el">Scrie-mi ceva și simte când pleacă mesajul și când încep să răspund.</div></div>
+    <form class="in" id="f">
+      <input id="t" placeholder="Scrie un mesaj" autocomplete="off">
+      <button class="send" aria-label="Trimite"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E0E0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </form>
+    <div class="tools">
+      <button class="btn" id="singur">Îmi scrie singur (peste 3 s)</button>
+      <button class="btn" id="eroare">Simulează o eroare</button>
+    </div>
+  </div>
+
+  <p class="foot">Pagina e doar pentru probă și nu apare nicăieri în aplicație.</p>
+
+<script>
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const canVibrate = typeof navigator.vibrate === "function";
+  const dev = document.getElementById("dev");
+  dev.innerHTML = android
+    ? "<b>Android:</b> se simt toate tiparele și intensitatea."
+    : ios
+      ? "<b>iPhone:</b> aici se simt doar atingeri simple, fără intensitate (Apple nu lasă mai mult pe site). Merge de la iOS 18 în sus. În aplicație ar fi mai fine, după o versiune nouă."
+      : "<b>Calculator:</b> nu vibrează. Deschide pagina pe telefon.";
+
+  let k = 1, on = true;
+
+  // iPhone: singurul fel în care un site poate da o atingere e comutatorul nativ din iOS 18.
+  let lbl;
+  if (ios) {
+    lbl = document.createElement("label");
+    lbl.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-99px";
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.setAttribute("switch", "");
+    lbl.appendChild(inp);
+    document.body.appendChild(lbl);
+  }
+  const iosTap = () => lbl && lbl.click();
+
+  // Tipar: [vibrează, pauză, vibrează, ...] în milisecunde.
+  function buzz(p) {
+    if (!on) return;
+    if (canVibrate && !ios) {
+      navigator.vibrate(p.map((v, i) => (i % 2 ? v : Math.max(4, Math.round(v * k)))));
+    } else if (ios) {
+      let t = 0;
+      p.forEach((v, i) => { if (i % 2 === 0) setTimeout(iosTap, t); t += v + (i % 2 === 0 ? 0 : 0); });
+    }
+  }
+
+  const P = {
+    trimite: [12],
+    raspuns: [8],
+    singur: [14, 90, 14],
+    gest: [6],
+    apelDa: [22],
+    apelNu: [14, 70, 28],
+    eroare: [35, 60, 35],
+  };
+
+  const items = [
+    { t: "1. Trimiți un mesaj", d: "O atingere scurtă, ca o confirmare.", b: [["Simte", "trimite"]] },
+    { t: "2. Fulger începe să răspundă", d: "O atingere mică la primul cuvânt.", b: [["Simte", "raspuns"]] },
+    { t: "3. Îți scrie singur / Chogni", d: "Două atingeri scurte, cât ești în aplicație.", b: [["Simte", "singur"]] },
+    { t: "4. Gesturi", d: "Schimbi conversația, ții apăsat ca să copiezi, glisezi.", b: [["Simte", "gest"]] },
+    { t: "5. Apelul", d: "Când răspunzi și când închizi.", b: [["Răspunzi", "apelDa"], ["Închizi", "apelNu"]] },
+    { t: "6. Ceva n-a mers", d: "Un bâzâit dublu, ca să-ți dai seama fără să citești.", b: [["Simte", "eroare"]] },
+  ];
+  const list = document.getElementById("list");
+  items.forEach((it) => {
+    const c = document.createElement("div");
+    c.className = "card row";
+    c.innerHTML = `<div><h3>${it.t}</h3><p>${it.d}</p></div><div class="btns"></div>`;
+    const bs = c.querySelector(".btns");
+    it.b.forEach(([lab, key]) => {
+      const x = document.createElement("button");
+      x.className = "btn";
+      x.textContent = lab;
+      x.onclick = () => { buzz(P[key]); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); };
+      bs.appendChild(x);
+    });
+    list.appendChild(c);
+  });
+
+  document.querySelectorAll(".chip").forEach((c) => c.onclick = () => {
+    document.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
+    c.classList.add("on");
+    k = Number(c.dataset.k);
+    buzz(P.gest);
+  });
+
+  const sw = document.getElementById("sw");
+  sw.onclick = () => { on = !on; sw.classList.toggle("on", on); if (on) buzz(P.gest); };
+
+  const msgs = document.getElementById("msgs");
+  const add = (cls, txt) => { const d = document.createElement("div"); d.className = "b " + cls; d.textContent = txt; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; };
+  const replies = ["Am înțeles. Hai să vedem ce facem cu asta.", "Bună idee. Eu aș începe cu primul pas, restul vine de la sine.", "Haha, da. Spune-mi mai multe."];
+  let ri = 0;
+  function reply(text) {
+    const words = text.split(" ");
+    let d, i = 0;
+    const step = () => {
+      if (i === 0) { d = add("el", ""); buzz(P.raspuns); }
+      d.textContent += (i ? " " : "") + words[i++];
+      msgs.scrollTop = msgs.scrollHeight;
+      if (i < words.length) setTimeout(step, 70);
+    };
+    setTimeout(step, 900);
+  }
+  document.getElementById("f").onsubmit = (e) => {
+    e.preventDefault();
+    const t = document.getElementById("t");
+    const v = t.value.trim();
+    if (!v) return;
+    add("eu", v);
+    t.value = "";
+    buzz(P.trimite);
+    reply(replies[ri++ % replies.length]);
+  };
+  document.getElementById("singur").onclick = () => {
+    setTimeout(() => { add("el", "M-am gândit la ce ziceai mai devreme. Am o idee, vrei s-o auzi?"); buzz(P.singur); }, 3000);
+  };
+  document.getElementById("eroare").onclick = () => { add("err", "N-am putut trimite. Mai încearcă."); buzz(P.eroare); };
+</script>
+</body>
+</html>
