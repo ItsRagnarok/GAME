@@ -98,7 +98,7 @@ async function rute(request: NextRequest) {
     if (path.startsWith("/blog/")) {
       const slug = path.slice(6).replace(/\.html$/, "");
       if (BLOG_SLUGS.includes(slug)) return path.endsWith(".html") ? go(`/blog/${slug}`, false) : serve(`/blog/${slug}.html`);
-      if (/^(stil|viu)\.[0-9a-f]{8}\.(css|js)$/.test(slug) || slug === "rss.xml") return NextResponse.next();
+      if (/^(stil|viu)\.[0-9a-f]{8}\.(css|js)$/.test(slug) || /^img\/[a-z0-9-]+\.jpg$/.test(slug) || slug === "rss.xml") return NextResponse.next();
       return go("/blog", false);
     }
     // Ghidul pentru iPhone: cum îl pui pe ecran din Safari.
