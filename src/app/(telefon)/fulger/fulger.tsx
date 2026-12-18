@@ -396,6 +396,62 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const field = useRef<HTMLTextAreaElement>(null);
   const unseen = useRef(0);
 
+  // Același cont pe mai multe dispozitive: aducem de pe server tot ce lipsește aici (mesaje scrise pe alt telefon sau pe PC).
+  const lastSync = useRef(0);
+  const streamingRef = useRef(false);
+  streamingRef.current = streaming;
+  const syncServer = useCallback(async () => {
+    if (streamingRef.current) return; // răspunsul încă vine: îl comparăm data viitoare, întreg
+    lastSync.current = Date.now();
+    const d: { conv?: Record<string, { role: string; content: string; kind: string; at: number }[]> } | null = await fetch("/api/fulger/conversatie", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (!d?.conv) return;
+    // același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele
+    const cheie = (role: string, t: string) =>
+      `${role}|${t.replace(/^\[a trimis [^\]]*\]\s*/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 120)}`;
+    const wiped = readWiped();
+    let list = [...convsRef.current];
+    let goTo: ConvId | null = null;
+    for (const c of ["main", "a2"] as ConvId[]) {
+      const srv = d.conv[c] ?? [];
+      if (!srv.length) continue;
+      const st = c === convRef.current ? stateRef.current : readState(c);
+      const have = new Set(st.messages.map((m) => cheie(m.role, m.content)));
+      const lipsa: Msg[] = srv
+        .filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0) && !have.has(cheie(m.role, m.content)) && (have.add(cheie(m.role, m.content)), true))
+        .map((m) => ({ role: m.role as Msg["role"], content: m.content, at: m.at, ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}) }));
+      if (!lipsa.length) continue;
+      const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
+      localStorage.setItem(stateKey(c), JSON.stringify(nx));
+      if (c === convRef.current) setState(nx);
+      else setUnread(c);
+      if (!list.includes(c)) list = [...list, c];
+      // conversația deschisă acum n-are niciun răspuns bun: deschidem pe cea adusă
+      if (c !== convRef.current && !stateRef.current.messages.some((m) => m.role === "assistant" && !m.error)) goTo = c;
+    }
+    if (list.length !== convsRef.current.length) setConvs(list);
+    if (goTo) {
+      localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+      convRef.current = goTo;
+      setConv(goTo);
+      setState(readState(goTo));
+    }
+  }, []);
+
+  // Când revii pe pagină (alt tab, telefonul deblocat), vezi și ce ai scris între timp pe celălalt dispozitiv.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastSync.current > 15_000) void syncServer();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+    };
+  }, [syncServer]);
+
   // Încarcă conversația și setările din telefon.
   useEffect(() => {
     // Alt cont pe același telefon: ștergem tot ce era al contului de dinainte (mesaje, Chogni, profil).
@@ -420,40 +476,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if (pr) setProfile(cleanProfile(JSON.parse(pr)));
     } catch {}
     setLoaded(true);
-    // Dacă telefonul a pierdut conversațiile (aplicația pusă din nou, alt telefon), le aducem înapoi de pe server.
-    fetch("/api/fulger/conversatie", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { conv?: Record<string, { role: string; content: string; kind: string; at: number }[]> } | null) => {
-        if (!d?.conv) return;
-        let list = [...convsRef.current];
-        let goTo: ConvId | null = null;
-        for (const c of ["main", "a2"] as ConvId[]) {
-          const srv = d.conv[c] ?? [];
-          if (!srv.length) continue;
-          const st = c === convRef.current ? stateRef.current : readState(c);
-          const have = new Set(st.messages.map((m) => `${m.role}|${m.content.trim()}`));
-          // doar ce e mai vechi decât tot ce are telefonul: altfel ar dubla mesajele scrise puțin diferit
-          const prim = Math.min(...st.messages.map((m) => m.at), Infinity);
-          const lipsa: Msg[] = srv
-            .filter((m) => (m.role === "user" || m.role === "assistant") && m.at < prim - 2000 && !have.has(`${m.role}|${m.content.trim()}`))
-            .map((m) => ({ role: m.role as Msg["role"], content: m.content, at: m.at, ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}) }));
-          if (!lipsa.length) continue;
-          const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
-          localStorage.setItem(stateKey(c), JSON.stringify(nx));
-          if (c === convRef.current) setState(nx);
-          if (!list.includes(c)) list = [...list, c];
-          // conversația deschisă acum n-are niciun răspuns bun: deschidem pe cea adusă înapoi
-          if (c !== convRef.current && !stateRef.current.messages.some((m) => m.role === "assistant" && !m.error)) goTo = c;
-        }
-        if (list.length !== convsRef.current.length) setConvs(list);
-        if (goTo) {
-          localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
-          convRef.current = goTo;
-          setConv(goTo);
-          setState(readState(goTo));
-        }
-      })
-      .catch(() => {});
+    // Mesajele scrise pe alt telefon sau pe PC (sau pierdute la o reinstalare) vin de pe server.
+    void syncServer();
     fetch("/api/fulger/chogni")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
