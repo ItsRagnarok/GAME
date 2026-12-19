@@ -129,7 +129,8 @@ export function Trasnet({
     let W = 0, H = 0;
     const resize = () => {
       const r = cv.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Pe Android, pânza pe tot ecranul la rezoluție mai mică: arată la fel, dar nu mai trage telefonul în jos.
+      const dpr = Math.min(!inline && /Android/i.test(navigator.userAgent) ? 1.5 : 2, window.devicePixelRatio || 1);
       W = r.width;
       H = r.height;
       cv.width = Math.round(W * dpr);
@@ -141,7 +142,7 @@ export function Trasnet({
     ro.observe(cv);
 
     const t0 = performance.now();
-    let last = 0, raf = 0, next = 1.1, el = 0;
+    let last = 0, raf = 0, next = 1.1, el = 0, cadru = 0;
     let arcs: Arc[] = [];
     let sparks: Spark[] = [];
     // trăsnetele din cer: primul la intrare, apoi cel care deblochează fulgerul
@@ -295,10 +296,13 @@ export function Trasnet({
         lant();
       }
       ctx.clearRect(0, 0, W, H);
-      const box = anchor.current?.getBoundingClientRect();
-      const o = inline ? cv.getBoundingClientRect() : { left: 0, top: 0 };
-      cx = box ? box.left - o.left + box.width / 2 : W / 2;
-      cy = box ? box.top - o.top + box.height / 2 : H / 2;
+      // Locul fulgerului îl măsurăm de câteva ori pe secundă, nu la fiecare cadru.
+      if (cadru++ % 8 === 0 || !cx) {
+        const box = anchor.current?.getBoundingClientRect();
+        const o = inline ? cv.getBoundingClientRect() : { left: 0, top: 0 };
+        cx = box ? box.left - o.left + box.width / 2 : W / 2;
+        cy = box ? box.top - o.top + box.height / 2 : H / 2;
+      }
       poly = BOLT.map(([x, y]) => [cx + (x - 12.05) * S, cy + (y - 12) * S] as Pt);
 
       // trăsnetele care lovesc, fiecare de două ori

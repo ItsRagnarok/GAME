@@ -949,15 +949,46 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     };
   }, []);
 
+  // Salvarea în telefon: nu la fiecare bucățică de text cât scrie Fulger (pe Android încetinea tot),
+  // ci la scurt timp după; dacă ieși din aplicație între timp, se salvează pe loc.
+  const deSalvat = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (loaded) localStorage.setItem(stateKey(convRef.current), JSON.stringify(state));
-  }, [state, loaded]);
+    if (!loaded) return;
+    const k = stateKey(convRef.current);
+    const s = state;
+    const scrie = () => {
+      deSalvat.current = null;
+      try {
+        localStorage.setItem(k, JSON.stringify(s));
+      } catch {}
+    };
+    deSalvat.current = scrie;
+    const id = setTimeout(scrie, streaming ? 1200 : 150);
+    return () => clearTimeout(id);
+  }, [state, loaded, streaming]);
+  useEffect(() => {
+    const acum = () => deSalvat.current?.();
+    const ascuns = () => document.visibilityState === "hidden" && acum();
+    window.addEventListener("pagehide", acum);
+    document.addEventListener("visibilitychange", ascuns);
+    return () => {
+      acum();
+      window.removeEventListener("pagehide", acum);
+      document.removeEventListener("visibilitychange", ascuns);
+    };
+  }, []);
   useEffect(() => {
     if (loaded) localStorage.setItem(CONVS_KEY, JSON.stringify({ list: convs, active: conv }));
   }, [convs, conv, loaded]);
 
+  const cateMesaje = useRef(0);
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+    const el = scroller.current;
+    if (!el) return;
+    const nou = state.messages.length !== cateMesaje.current;
+    cateMesaje.current = state.messages.length;
+    if (nou || thinking) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    else el.scrollTop = el.scrollHeight;
   }, [state.messages, thinking]);
 
   // Când apare tastatura (sau se schimbă înălțimea chatului), rămânem jos la ultimele mesaje,
@@ -1068,6 +1099,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const t0 = performance.now();
       let ttft: number | undefined;
       let reply = "";
+      let ultimaAfisare = 0;
       const controller = new AbortController();
       abort.current = controller;
       try {
@@ -1119,7 +1151,11 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             reply = "";
             break;
           }
-          update({ content: reply, ttft });
+          const acum = performance.now();
+          if (acum - ultimaAfisare > 60) {
+            ultimaAfisare = acum;
+            update({ content: reply, ttft });
+          }
         }
         if (reply) update({ content: reply, ttft, total: performance.now() - t0, at: Date.now() });
         if (reply && imgs?.length) setPozeInfo((x) => (x ? { ...x, folosite: x.folosite + imgs.length } : x));
@@ -1596,7 +1632,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         </div>
 
         {/* Antet: arată ca un contact, nu ca un produs. */}
-        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D]/85 pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 backdrop-blur lg:pl-5`}>
+        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D] pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 lg:pl-5`}>
           <button
             onClick={() => {
               void vibreaza("gest");
@@ -1804,7 +1840,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         )}
         <form
           hidden={!!demo && demo.mesaje >= demo.max.mesaje}
-          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D]/92 px-3 pt-2.5 backdrop-blur lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
+          className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D] px-3 pt-2.5 lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
