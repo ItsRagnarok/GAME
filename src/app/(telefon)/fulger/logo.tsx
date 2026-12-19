@@ -55,6 +55,7 @@ export function Trasnet({
     const ctx = cv.getContext("2d");
     if (!ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const usor = /Android/i.test(navigator.userAgent);
     const S = size, z = size / 4.1;
     // culorile: baza temei și nuanțele ei spre alb (miezul, scânteile, lumina)
     let C = "", CORE = "", SPARK = "", FLASH = "", HOT = "", FILL = "";
@@ -114,6 +115,21 @@ export function Trasnet({
       for (let i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      if (usor) {
+        // Pe Android umbra difuză e foarte scumpă (la supraîncărcare sunt zeci de arcuri deodată):
+        // aceeași strălucire, din câteva linii transparente puse una peste alta.
+        ctx.shadowBlur = 0;
+        const g = width * Math.max(0.5, z);
+        for (const [lw, al, col] of [[13, 0.06, C], [7.5, 0.15, C], [4, 0.5, C]] as const) {
+          ctx.strokeStyle = `rgba(${col},${(al * alpha).toFixed(3)})`;
+          ctx.lineWidth = g * lw;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(${CORE},${alpha.toFixed(3)})`;
+        ctx.lineWidth = width * 1.6 * Math.max(0.6, z);
+        ctx.stroke();
+        return;
+      }
       ctx.shadowColor = `rgba(${C},0.9)`;
       ctx.shadowBlur = 18 * z;
       ctx.strokeStyle = `rgba(${C},${(0.35 * alpha).toFixed(3)})`;
