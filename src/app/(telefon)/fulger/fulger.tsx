@@ -157,10 +157,23 @@ const stateKey = (c: ConvId) => (c === "main" ? STATE_KEY : `${STATE_KEY}:${c}`)
 function readState(c: ConvId): State {
   try {
     const s = localStorage.getItem(stateKey(c));
-    return s ? { ...EMPTY, ...JSON.parse(s) } : EMPTY;
+    return s ? curataVocale({ ...EMPTY, ...JSON.parse(s) }) : EMPTY;
   } catch {
     return EMPTY;
   }
+}
+/** Mesajele vocale venite de pe server au „(vocal)” în față: le arătăm ca mesaj vocal și scoatem dublurile. */
+const VOCAL = /^\(vocal\)\s*/;
+function curataVocale(st: State): State {
+  if (!st.messages?.some((m) => m.role === "user" && VOCAL.test(m.content))) return st;
+  const out: Msg[] = [];
+  for (const m of st.messages) {
+    if (m.role !== "user" || !VOCAL.test(m.content)) { out.push(m); continue; }
+    const content = m.content.replace(VOCAL, "");
+    const dublura = st.messages.some((x) => x !== m && x.role === "user" && x.content === content && Math.abs(x.at - m.at) < 30 * 60_000);
+    if (!dublura) out.push({ ...m, content, voce: m.voce ?? 0 });
+  }
+  return { ...st, messages: out };
 }
 /** Titlul din meniu: începutul primului tău mesaj. */
 function titleOf(messages: Msg[]) {
@@ -479,7 +492,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (!d?.conv) return;
     // același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele
     const cheie = (role: string, t: string) =>
-      `${role}|${t.replace(/^\[a trimis [^\]]*\]\s*/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 120)}`;
+      `${role}|${t.replace(VOCAL, "").replace(/^\[a trimis [^\]]*\]\s*/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 120)}`;
     const wiped = readWiped();
     let list = [...convsRef.current];
     let goTo: ConvId | null = null;
@@ -490,7 +503,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const have = new Set(st.messages.map((m) => cheie(m.role, m.content)));
       const lipsa: Msg[] = srv
         .filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0) && !have.has(cheie(m.role, m.content)) && (have.add(cheie(m.role, m.content)), true))
-        .map((m) => ({ role: m.role as Msg["role"], content: m.content, at: m.at, ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}) }));
+        .map((m) => ({
+          role: m.role as Msg["role"],
+          content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
+          at: m.at,
+          ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
+          ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
+        }));
       if (!lipsa.length) continue;
       const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
       localStorage.setItem(stateKey(c), JSON.stringify(nx));
@@ -1892,7 +1911,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                                 <rect x="9" y="3" width="6" height="11" rx="3" />
                                 <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
                               </svg>
-                              Mesaj vocal · {durata(m.voce)}
+                              {m.voce > 0 ? `Mesaj vocal · ${durata(m.voce)}` : "Mesaj vocal"}
                             </span>
                           )}
                           {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
