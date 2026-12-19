@@ -33,7 +33,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 }
 
-async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, readOnly = true): Promise<T> {
+async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, readOnly = true, ms = 20_000): Promise<T> {
   if (!pornita(a)) throw new Error("fara-parola");
   const c = new ImapFlow({
     host: host(),
@@ -43,17 +43,32 @@ async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, readOnly = true
     logger: false,
     disableAutoIdle: true,
     clientInfo: { name: "Fulger" },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 25_000,
   });
-  await withTimeout(c.connect(), 15_000);
-  try {
+  c.on("error", () => {});
+  // tot drumul (intrare, deschiderea cutiei, citirea) are o limită: altfel panoul ar aștepta la nesfârșit
+  const lucru = (async () => {
+    await c.connect();
     const lock = await c.getMailboxLock("INBOX", { readOnly });
     try {
       return await fn(c);
     } finally {
       lock.release();
     }
-  } finally {
-    await c.logout().catch(() => c.close());
+  })();
+  try {
+    const r = await withTimeout(lucru, ms);
+    await withTimeout(c.logout(), 3_000).catch(() => c.close());
+    return r;
+  } catch (e) {
+    const x = e as { code?: string; message?: string; responseText?: string };
+    console.error(`posta: ${a} pe ${host()}:993 nu merge:`, x?.code ?? "", x?.message ?? "", x?.responseText ?? "");
+    try {
+      c.close();
+    } catch {}
+    throw e;
   }
 }
 
@@ -61,6 +76,7 @@ const motiv = (e: unknown) => {
   const x = e as { authenticationFailed?: boolean; responseText?: string; message?: string };
   if (x?.message === "fara-parola") return "Lipsește parola în Vercel";
   if (x?.authenticationFailed || /auth|login|credentials|password/i.test(`${x?.responseText ?? ""} ${x?.message ?? ""}`)) return "Parola nu merge";
+  if (x?.message === "timeout") return "Serverul de mail nu răspunde la timp";
   return "Serverul de mail nu răspunde";
 };
 
@@ -200,7 +216,8 @@ export async function trimite(t: Trimitere) {
 }
 
 async function puneInTrimise(a: Adresa, raw: Buffer) {
-  const c = new ImapFlow({ host: host(), port: 993, secure: true, auth: { user: emailDe(a), pass: parola(a) }, logger: false, disableAutoIdle: true });
+  const c = new ImapFlow({ host: host(), port: 993, secure: true, auth: { user: emailDe(a), pass: parola(a) }, logger: false, disableAutoIdle: true, connectionTimeout: 10_000 });
+  c.on("error", () => {});
   await withTimeout(c.connect(), 10_000);
   try {
     const foldere = await c.list();
