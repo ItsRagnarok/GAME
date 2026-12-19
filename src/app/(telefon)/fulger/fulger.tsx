@@ -16,6 +16,7 @@ import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
 import { TUR_KEY, Tur } from "./tur";
+import { LegToast, NivelNou, ProvocareCard, RezumatDuminica, incarcaLeg, trimiteLeg, type Leg, type Provocare } from "./legatura";
 import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
 
 type Msg = {
@@ -417,6 +418,12 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
   const [tur, setTur] = useState<false | "intreaba" | "direct">(false);
+  // Cât te știe Fulger: provocarea zilei, nivelul nou, rezumatul de duminică.
+  const [leg, setLeg] = useState<Leg | null>(null);
+  const [provActiva, setProvActiva] = useState<Provocare | null>(null);
+  const [legToast, setLegToast] = useState<Leg | null>(null);
+  const [nivelNou, setNivelNou] = useState<Leg | null>(null);
+  const [rezumatDeschis, setRezumatDeschis] = useState(false);
   /** Turul pornește singur doar dacă contul nu l-a văzut niciodată (ținut minte pe server, nu pe telefon). */
   const [turVazut, setTurVazut] = useState<boolean | null>(null);
   const demoRef = useRef<DemoInfo | null>(null);
@@ -1172,8 +1179,26 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     }
   };
 
+  /** Pune întrebarea provocării ca mesaj de la Fulger și deschide tastatura. */
+  const startProvocare = (p: Provocare) => {
+    setProvActiva(p);
+    setState((s) => ({ ...s, messages: [...s.messages, { role: "assistant", content: p.q, at: Date.now(), nudge: true }] }));
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>("textarea")?.focus(), 120);
+  };
+
   const submit = () => {
     if (busy.current || thinking || (!input.trim() && !attach.length)) return;
+    if (provActiva && input.trim()) {
+      const p = provActiva;
+      setProvActiva(null);
+      void trimiteLeg({ fac: "raspuns", id: p.id, text: input.trim() }).then((d) => {
+        if (!d) return;
+        setLeg(d);
+        setLegToast(d);
+        setTimeout(() => setLegToast(null), 3800);
+        if (d.nivel > d.nivelVazut) setTimeout(() => setNivelNou(d), 2600);
+      });
+    }
     const a = attach;
     setAttach([]);
     setPozeNote("");
@@ -1515,6 +1540,21 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       viu = false;
     };
   }, [account, demo]);
+
+  // Cât te știe Fulger: o dată la intrare (și după ce închizi Nucleu memorie). Duminică seara se deschide rezumatul.
+  useEffect(() => {
+    if (!account || demo) return;
+    let viu = true;
+    void incarcaLeg().then((d) => {
+      if (!viu || !d) return;
+      setLeg(d);
+      if (d.rezumat && !tur) setTimeout(() => viu && setRezumatDeschis(true), 1800);
+    });
+    return () => {
+      viu = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account, demo]);
   useEffect(() => {
     if (tur || !loaded || !account || demo || menu || page || calling || incoming) return;
     const force = new URLSearchParams(location.search).has("tur");
@@ -1642,6 +1682,39 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           </div>
         )}
 
+        {leg?.azi && !provActiva && !demo && !tur && loaded && (
+          <ProvocareCard
+            p={leg.azi}
+            serie={leg.serie}
+            puncte={leg.puncte}
+            onRaspunde={() => startProvocare(leg.azi!)}
+            onAscunde={() => {
+              setLeg((l) => (l ? { ...l, azi: null } : l));
+              void trimiteLeg({ fac: "ascunde" });
+            }}
+          />
+        )}
+        {legToast && <LegToast pct={legToast.pct} serie={legToast.serie} />}
+        {nivelNou && (
+          <NivelNou
+            leg={nivelNou}
+            onGata={() => {
+              const n = nivelNou.nivel;
+              setNivelNou(null);
+              void trimiteLeg({ fac: "nivel", nivel: n }).then((d) => d && setLeg(d));
+            }}
+          />
+        )}
+        {rezumatDeschis && leg?.rezumat && (
+          <RezumatDuminica
+            r={leg.rezumat}
+            onClose={() => {
+              setRezumatDeschis(false);
+              setLeg((l) => (l ? { ...l, rezumat: null } : l));
+              void trimiteLeg({ fac: "rezumat" });
+            }}
+          />
+        )}
         {empty ? (
           <Welcome />
         ) : (
@@ -1999,7 +2072,16 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           />
         )}
         {page === "conexiuni" && <Connections onBack={closePage} />}
-        {page === "nucleu" && <Nucleu onBack={closePage} invata={profile.invata !== false} />}
+        {page === "nucleu" && (
+          <Nucleu
+            onBack={closePage}
+            invata={profile.invata !== false}
+            onSpune={(p) => {
+              closePage();
+              startProvocare(p);
+            }}
+          />
+        )}
         {cereAcord && <AcordAntrenare onAlege={alegeAcord} onClose={() => setCereAcord(null)} />}
         {sheet && (
           <Settings

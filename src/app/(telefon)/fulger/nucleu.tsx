@@ -1,5 +1,7 @@
 "use client";
 
+import { CatTeStie, type Provocare } from "./legatura";
+
 // Nucleul de memorie: un creier din particule. Forma e acolo de la început (gri);
 // fiecare amintire adevărată aprinde un grup de particule. Verde = felul tău (rămâne),
 // albastru = ce știe din cele două conversații (pleacă odată cu ele). Amintirile care țin
@@ -156,7 +158,7 @@ function when(at: number) {
   return days < 60 ? "acum o lună" : `acum ${Math.round(days / 30)} luni`;
 }
 
-export function Nucleu(props: { onBack: () => void; invata: boolean }) {
+export function Nucleu(props: { onBack: () => void; invata: boolean; onSpune?: (p: Provocare) => void }) {
   const box = useRef<HTMLElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -487,6 +489,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean }) {
         {data ? (items.length ? `${items.length} ${items.length === 1 ? "amintire" : "amintiri"} · trage cu degetul ca să-l învârți` : "Trage cu degetul ca să-l învârți") : "Se adună…"}
         {data?.lucrez && <span className="text-[#8FA8FF]"> · se uită prin conversații…</span>}
       </p>
+      {props.onSpune && <CatTeStie onSpune={props.onSpune} />}
 
       <div
         ref={wrap}
