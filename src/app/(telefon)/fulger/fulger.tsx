@@ -3152,39 +3152,75 @@ function Billing() {
 /** Butonul 👍 / 👎 de sub un răspuns. */
 /** Un singur răspuns citit odată: dacă pornești altul, primul se oprește. */
 let seCiteste: (() => void) | null = null;
+/** O clipă de liniște: o pornim chiar în atingere, ca iPhone-ul să lase playerul să cânte și după ce vine vocea. */
+let liniste: string | null = null;
+function linisteWav() {
+  if (liniste) return liniste;
+  const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+  v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  return (liniste = URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
+}
 
 /** „Ascultă”: răspunsul lui Fulger citit cu vocea lui (apare sub răspunsurile la mesajele vocale). */
 function Asculta({ text }: { text: string }) {
-  const [st, setSt] = useState<"" | "incarc" | "canta">("");
+  const [st, setSt] = useState<"" | "incarc" | "canta" | "eroare">("");
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
   const apasa = () => {
-    if (st) return stop.current?.();
+    if (st === "incarc" || st === "canta") return stop.current?.();
     seCiteste?.();
-    // Playerul pornește chiar în atingere, ca să-l lase și iPhone-ul.
-    const audio = new Audio(`/api/fulger/voce?t=${encodeURIComponent(text.slice(0, 1500))}`);
-    const opreste = () => {
+    const audio = new Audio(linisteWav());
+    audio.setAttribute("playsinline", "");
+    void audio.play().catch(() => {});
+    const ctrl = new AbortController();
+    let url = "";
+    let gata = false;
+    const opreste = (eroare = false) => {
+      if (gata) return;
+      gata = true;
+      ctrl.abort();
       audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      setSt("");
-      if (seCiteste === opreste) seCiteste = null;
+      if (url) URL.revokeObjectURL(url);
+      setSt(eroare ? "eroare" : "");
+      if (eroare) setTimeout(() => setSt((x) => (x === "eroare" ? "" : x)), 2500);
+      if (seCiteste === stop.current) seCiteste = null;
       stop.current = null;
     };
-    stop.current = opreste;
-    seCiteste = opreste;
-    audio.onplaying = () => setSt("canta");
-    audio.onended = opreste;
-    audio.onerror = opreste;
+    const opresteSimplu = () => opreste();
+    stop.current = opresteSimplu;
+    seCiteste = opresteSimplu;
     setSt("incarc");
-    void audio.play().catch(opreste);
+    void (async () => {
+      try {
+        const res = await fetch("/api/fulger/voce", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: text.slice(0, 1500) }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) throw new Error();
+        const blob = await res.blob();
+        if (gata) return;
+        url = URL.createObjectURL(blob);
+        audio.onplaying = () => !gata && setSt("canta");
+        audio.onended = () => opreste();
+        audio.onerror = () => opreste(true);
+        audio.src = url;
+        await audio.play();
+      } catch {
+        if (!gata) opreste(true);
+      }
+    })();
   };
   return (
     <button
       type="button"
       onClick={apasa}
-      aria-label={st ? "Oprește" : "Ascultă răspunsul"}
-      className={`-my-2 ml-0.5 inline-flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold ${st ? "text-[color:var(--fg-acc)]" : "text-[#8A8A83] hover:text-[#CFCFC8]"}`}
+      aria-label={st === "incarc" || st === "canta" ? "Oprește" : "Ascultă răspunsul"}
+      className={`-my-2 ml-0.5 inline-flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold ${st === "incarc" || st === "canta" ? "text-[color:var(--fg-acc)]" : "text-[#8A8A83] hover:text-[#CFCFC8]"}`}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {st === "canta" ? (
@@ -3196,7 +3232,7 @@ function Asculta({ text }: { text: string }) {
           </>
         )}
       </svg>
-      {st === "incarc" ? "Se încarcă" : st === "canta" ? "Oprește" : "Ascultă"}
+      {st === "incarc" ? "Se încarcă" : st === "canta" ? "Oprește" : st === "eroare" ? "Nu a mers" : "Ascultă"}
     </button>
   );
 }
