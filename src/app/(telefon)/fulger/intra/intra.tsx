@@ -20,11 +20,13 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
   const [parola, setParola] = useState(false);
   const [tab, setTab] = useState<"intra" | "nou">("intra");
   const [code] = useState(!accounts);
+  const [invitat, setInvitat] = useState(false);
 
   useEffect(() => {
     if (mode === "open" && !accounts) return location.replace("/fulger");
     const q = new URLSearchParams(location.search);
     if (q.get("cont") === "nou") setTab("nou");
+    if (q.get("inv") === "1") setInvitat(true);
     const e = q.get("eroare");
     if (e) setError(e === "nepermis" && q.get("email") ? `${q.get("email")} nu are acces la Fulger.` : (ERRORS[e] ?? ERRORS.google));
   }, [mode, accounts]);
@@ -53,6 +55,11 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
           </p>
         </div>
 
+        {invitat && !code && (
+          <p className="w-full rounded-2xl border border-[#3a4a14] bg-[#171A12] px-4 py-3 text-center text-[14.5px] leading-snug text-[#E6F7C8]">
+            Un prieten te-a invitat: primești <b className="text-[#C6FF4A]">7 zile de Fulger</b> pe noi, fără card.
+          </p>
+        )}
         {code ? (
           <CodeForm />
         ) : google && !parola ? (

@@ -76,6 +76,12 @@ async function rute(request: NextRequest) {
       res.cookies.set(LIMBA, "en", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       return res;
     }
+    // Linkul de invitație: ține minte codul (30 de zile) și duce la „Cont nou”.
+    if (/^\/i\/[a-z0-9]{6,12}$/.test(path)) {
+      const res = to("/login?cont=nou&inv=1");
+      res.cookies.set("fulger_inv", path.slice(3), { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax", httpOnly: true });
+      return res;
+    }
     if (path === "/login") {
       const gate = await fulgerGate(request);
       if (gate === "ok") return to("/chat");

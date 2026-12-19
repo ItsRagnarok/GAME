@@ -5,6 +5,8 @@ import { payLink, pretLei } from "@/lib/plata-link";
 import { originOf, publishLater } from "@/lib/push";
 import { isSecure } from "@/lib/abonament";
 import { accountsOn, cleanEmail, createUser, emailOk } from "@/lib/conturi";
+import { codBun, laContNou } from "@/lib/invita";
+import { readCookie } from "@/lib/auth";
 
 /** Cont nou: email + parolă. După asta, omul ajunge la plată. */
 export async function POST(request: Request) {
@@ -17,6 +19,13 @@ export async function POST(request: Request) {
   try {
     const u = await createUser(email, parola);
     if (!u) return Response.json({ error: "Ai deja cont cu emailul ăsta. Intră cu parola." }, { status: 409 });
+    // Venit cu link de invitație: 7 zile pe noi (dacă prietenul care l-a invitat are abonament).
+    const cod = readCookie(request.headers, "fulger_inv");
+    const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
+    if (cadou) {
+      const cookie = await sessionCookie({ email, paidUntil: cadou, remember: body?.tine !== false }, isSecure(request));
+      return Response.json({ ok: true, next: "/chat?bun-venit=1" }, { headers: [["set-cookie", cookie], ["set-cookie", "fulger_inv=; Path=/; Max-Age=0"]] });
+    }
     if (emailOn() && !isOwnerEmail(email) && u.paid_until <= Date.now()) {
       const origin = originOf(request);
       after(async () => {

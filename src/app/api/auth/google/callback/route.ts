@@ -1,5 +1,6 @@
 import { after } from "next/server";
-import { emailAllowed, isOwnerEmail, linkOk, sessionCookie } from "@/lib/auth";
+import { emailAllowed, isOwnerEmail, linkOk, readCookie, sessionCookie } from "@/lib/auth";
+import { codBun, laContNou } from "@/lib/invita";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { appGata, googleOn, loginEmail } from "@/lib/google";
 import { findUser } from "@/lib/conturi";
@@ -39,7 +40,10 @@ export async function GET(request: Request) {
     // Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit.
     if (!(await findUser(email))) {
       await q("INSERT OR IGNORE INTO users (email, pass) VALUES (?, '')", [email]);
-      if (emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
+      // Venit cu link de invitație: 7 zile pe noi.
+      const cod = readCookie(request.headers, "fulger_inv");
+      const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
+      if (!cadou && emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
         after(async () => {
           await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
           await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
