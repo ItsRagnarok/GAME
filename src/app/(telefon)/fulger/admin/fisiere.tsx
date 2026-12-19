@@ -149,6 +149,9 @@ export function Fisiere() {
   const [nou, setNou] = useState<string | null>(null);
   const [trag, setTrag] = useState(false);
   const [nota, setNota] = useState("");
+  const [alese, setAlese] = useState<Set<string> | null>(null); // null = nu alegi acum
+  const [stergAlese, setStergAlese] = useState(false);
+  const [stergDosar, setStergDosar] = useState(false);
   const [loc, setLoc] = useState<{ ocupat: number; limita: number } | null>(
     null,
   );
@@ -215,22 +218,23 @@ export function Fisiere() {
           u.map((x) => (x.cheie === cheie ? { ...x, procent } : x)),
         );
       try {
-        const start = await cere<{ id: string; bucata: number; bucati: number }>(
-          API,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              nou: {
-                nume: file.name,
-                dosar: aici,
-                tip: file.type,
-                marime: file.size,
-              },
-            }),
-            signal: opreste.signal,
-          },
-        );
+        const start = await cere<{
+          id: string;
+          bucata: number;
+          bucati: number;
+        }>(API, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            nou: {
+              nume: file.name,
+              dosar: aici,
+              tip: file.type,
+              marime: file.size,
+            },
+          }),
+          signal: opreste.signal,
+        });
         id = start.id;
         // Câte trei bucăți deodată; fiecare bucată se mai încearcă de două ori dacă pică.
         let urm = 0;
@@ -308,6 +312,118 @@ export function Fisiere() {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: f.id, dosar: nouF.dosar, nume: ce.nume }),
+      });
+    } catch (e) {
+      setNota((e as Error).message);
+      void incarca();
+    }
+  };
+
+  const comuta = (id: string) =>
+    setAlese((a) => {
+      const n = new Set(a ?? []);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const toateAlese =
+    !!alese && vizibile.length > 0 && vizibile.every((f) => alese.has(f.id));
+  const inDosar = (lista ?? []).filter((f) => dosar && f.dosar === dosar);
+
+  const stergeMulte = async (ids: string[], mesaj: string) => {
+    if (!ids.length) return;
+    setLista((l) => l?.filter((x) => !ids.includes(x.id)) ?? l);
+    try {
+      await cere(API, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ids }),
+        signal: AbortSignal.timeout(120_000),
+      });
+      setNota(mesaj);
+    } catch (e) {
+      setNota((e as Error).message);
+    }
+    void incarca();
+  };
+
+  const mutaMulte = async (ids: string[], d: string, mesaj: string) => {
+    if (!ids.length) return;
+    setLista(
+      (l) => l?.map((x) => (ids.includes(x.id) ? { ...x, dosar: d } : x)) ?? l,
+    );
+    try {
+      await cere(API, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ids, dosar: d }),
+      });
+      setNota(mesaj);
+    } catch (e) {
+      setNota((e as Error).message);
+      void incarca();
+    }
+  };
+
+  /** Descarcă pe rând; browserul poate întreba o dată dacă lași mai multe descărcări. */
+  const descarcaMulte = (fs: Fisier[]) =>
+    fs.forEach((f, i) =>
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = leg(f, true);
+        a.download = f.nume;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }, i * 700),
+    );
+
+  const pleacaDinDosar = (vechi: string, nou: string) => {
+    setDosareNoi((d) =>
+      nou
+        ? d.map((x) => (x === vechi ? nou : x))
+        : d.filter((x) => x !== vechi),
+    );
+    setDosar(nou);
+  };
+
+  const stergeDosarul = async (cuFisiere: boolean) => {
+    const d = dosar;
+    const ids = inDosar.map((f) => f.id);
+    setStergDosar(false);
+    pleacaDinDosar(d, "");
+    if (!ids.length) return setNota(`Am șters dosarul „${d}”.`);
+    if (cuFisiere)
+      await stergeMulte(
+        ids,
+        `Am șters dosarul „${d}” și ${ids.length === 1 ? "fișierul din el" : `cele ${ids.length} fișiere din el`}.`,
+      );
+    else
+      await mutaMulte(
+        ids,
+        "",
+        `Am șters dosarul „${d}”. Fișierele au rămas, la Toate.`,
+      );
+  };
+
+  const redenumesteDosarul = async () => {
+    const d = dosar;
+    const n = window
+      .prompt("Nume nou pentru dosar", d)
+      ?.replace(/[\\/]+/g, " ")
+      .trim()
+      .slice(0, 60);
+    if (!n || n === d) return;
+    setLista(
+      (l) => l?.map((x) => (x.dosar === d ? { ...x, dosar: n } : x)) ?? l,
+    );
+    pleacaDinDosar(d, n);
+    if (!inDosar.length) return;
+    try {
+      await cere(API, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ dosarVechi: d, dosar: n }),
       });
     } catch (e) {
       setNota((e as Error).message);
@@ -476,6 +592,65 @@ export function Fisiere() {
         )}
       </div>
 
+      {dosar && (
+        <div className="mt-2 flex items-center gap-0.5 pl-1">
+          <span className="min-w-0 flex-1 truncate text-[13px] text-[#A3A39C]">
+            Dosarul „{dosar}” ·{" "}
+            {inDosar.length === 1 ? "1 fișier" : `${inDosar.length} fișiere`}
+          </span>
+          <button
+            type="button"
+            className="min-h-9 shrink-0 rounded-full px-2.5 text-[13.5px] font-semibold text-[#CFCFC8] hover:bg-[#1E1E1D]"
+            onClick={() => void redenumesteDosarul()}
+          >
+            Redenumește
+          </button>
+          <button
+            type="button"
+            className="min-h-9 shrink-0 rounded-full px-2.5 text-[13.5px] font-semibold text-[#FF8A80] hover:bg-[#1E1E1D]"
+            onClick={() =>
+              inDosar.length ? setStergDosar(true) : void stergeDosarul(false)
+            }
+          >
+            Șterge dosarul
+          </button>
+        </div>
+      )}
+      {dosar && stergDosar && (
+        <div className={`${card} mt-2 p-3.5`}>
+          <p className="text-[14.5px]">
+            Ce faci cu{" "}
+            {inDosar.length === 1
+              ? "fișierul"
+              : `cele ${inDosar.length} fișiere`}{" "}
+            din „{dosar}”?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="min-h-10 rounded-full bg-[#FF453A] px-4 text-[14px] font-semibold text-white"
+              onClick={() => void stergeDosarul(true)}
+            >
+              Le șterg și pe ele
+            </button>
+            <button
+              type="button"
+              className="min-h-10 rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
+              onClick={() => void stergeDosarul(false)}
+            >
+              Le păstrez, șterg doar dosarul
+            </button>
+            <button
+              type="button"
+              className="min-h-10 px-2 text-[14px] text-[#A3A39C]"
+              onClick={() => setStergDosar(false)}
+            >
+              Nu
+            </button>
+          </div>
+        </div>
+      )}
+
       {(lista?.length ?? 0) > 6 && (
         <input
           value={cauta}
@@ -492,7 +667,139 @@ export function Fisiere() {
         </p>
       )}
 
-      <div className={`${card} mt-3 overflow-hidden`}>
+      {!!lista?.length && (
+        <div className="mt-3 flex min-h-9 items-center gap-1 px-1">
+          {alese === null ? (
+            <button
+              type="button"
+              className="min-h-9 rounded-full px-3 text-[13.5px] font-semibold text-[#CFCFC8] hover:bg-[#1E1E1D]"
+              onClick={() => {
+                setAlese(new Set());
+                setDeschis(null);
+              }}
+            >
+              Selectează
+            </button>
+          ) : (
+            <>
+              <span className="mr-auto px-2 text-[13.5px] font-semibold tabular-nums">
+                {alese.size === 0
+                  ? "Alege fișierele"
+                  : alese.size === 1
+                    ? "1 selectat"
+                    : `${alese.size} selectate`}
+              </span>
+              <button
+                type="button"
+                className="min-h-9 rounded-full px-3 text-[13.5px] font-semibold text-[#CFCFC8] hover:bg-[#1E1E1D]"
+                onClick={() =>
+                  setAlese((a) => {
+                    const n = new Set(a ?? []);
+                    for (const f of vizibile)
+                      if (toateAlese) n.delete(f.id);
+                      else n.add(f.id);
+                    return n;
+                  })
+                }
+              >
+                {toateAlese ? "Niciunul" : "Toate"}
+              </button>
+              <button
+                type="button"
+                className="min-h-9 rounded-full px-3 text-[13.5px] font-semibold text-[#C6FF4A] hover:bg-[#1E1E1D]"
+                onClick={() => {
+                  setAlese(null);
+                  setStergAlese(false);
+                }}
+              >
+                Gata
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {alese && alese.size > 0 && (
+        <div className={`${card} mt-2 p-3`}>
+          {stergAlese ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-auto text-[14px]">
+                Ștergi de tot{" "}
+                {alese.size === 1 ? "fișierul ales" : `${alese.size} fișiere`}?
+              </span>
+              <button
+                type="button"
+                className="min-h-10 rounded-full bg-[#FF453A] px-4 text-[14px] font-semibold text-white"
+                onClick={() => {
+                  const ids = [...alese];
+                  setStergAlese(false);
+                  setAlese(null);
+                  void stergeMulte(
+                    ids,
+                    ids.length === 1
+                      ? "Am șters fișierul."
+                      : `Am șters ${ids.length} fișiere.`,
+                  );
+                }}
+              >
+                Da, șterge
+              </button>
+              <button
+                type="button"
+                className="min-h-10 px-2 text-[14px] text-[#A3A39C]"
+                onClick={() => setStergAlese(false)}
+              >
+                Nu
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value="__"
+                aria-label="Mută în dosar"
+                onChange={(e) => {
+                  const d = e.target.value === "_" ? "" : e.target.value;
+                  const ids = [...alese];
+                  setAlese(null);
+                  void mutaMulte(
+                    ids,
+                    d,
+                    `Am mutat ${ids.length === 1 ? "fișierul" : `${ids.length} fișiere`} ${d ? `în „${d}”` : "la Fără dosar"}.`,
+                  );
+                }}
+                className="min-h-10 rounded-full border border-[#2A2A28] bg-[#0E0E0D] px-3.5 text-[14px] font-semibold text-[#F4F4F1]"
+              >
+                <option value="__" disabled>
+                  Mută în…
+                </option>
+                <option value="_">Fără dosar</option>
+                {dosare.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="min-h-10 rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
+                onClick={() =>
+                  descarcaMulte((lista ?? []).filter((f) => alese.has(f.id)))
+                }
+              >
+                Descarcă
+              </button>
+              <button
+                type="button"
+                className="min-h-10 rounded-full px-4 text-[14px] font-semibold text-[#FF8A80]"
+                onClick={() => setStergAlese(true)}
+              >
+                Șterge
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className={`${card} mt-2 overflow-hidden`}>
         {lista === null && (
           <p className="p-4 text-[14px] text-[#A3A39C]">
             Se încarcă fișierele…
@@ -509,14 +816,18 @@ export function Fisiere() {
         )}
         {vizibile.map((f) => {
           const k = fel(f);
-          const des = deschis === f.id;
+          const des = deschis === f.id && !alese;
+          const ales = !!alese?.has(f.id);
           return (
             <div key={f.id} className="border-[#222220] [&+&]:border-t">
               <div className="flex min-h-[64px] items-center gap-1 pr-2">
                 <button
                   type="button"
-                  aria-expanded={des}
-                  onClick={() => setDeschis(des ? null : f.id)}
+                  aria-expanded={alese ? undefined : des}
+                  aria-pressed={alese ? ales : undefined}
+                  onClick={() =>
+                    alese ? comuta(f.id) : setDeschis(des ? null : f.id)
+                  }
                   className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3.5 text-left"
                 >
                   <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1E1E1D] text-[#C6FF4A]">
@@ -541,13 +852,28 @@ export function Fisiere() {
                     </span>
                   </span>
                 </button>
-                <a
-                  href={leg(f, true)}
-                  aria-label={`Descarcă ${f.nume}`}
-                  className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-[#1E1E1D]"
-                >
-                  <Icon d={DOWN} s={20} />
-                </a>
+                {alese ? (
+                  <button
+                    type="button"
+                    onClick={() => comuta(f.id)}
+                    aria-label={`${ales ? "Scoate" : "Alege"} ${f.nume}`}
+                    className="grid size-11 shrink-0 place-items-center"
+                  >
+                    <span
+                      className={`grid size-6 place-items-center rounded-full border-2 ${ales ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#4A4A46]"}`}
+                    >
+                      {ales && <Icon d="M5 12.5l4.5 4.5L19 7.5" s={14} />}
+                    </span>
+                  </button>
+                ) : (
+                  <a
+                    href={leg(f, true)}
+                    aria-label={`Descarcă ${f.nume}`}
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-[#1E1E1D]"
+                  >
+                    <Icon d={DOWN} s={20} />
+                  </a>
+                )}
               </div>
               {des && (
                 <div className="border-t border-[#222220] bg-[#111110] px-3.5 py-3">
