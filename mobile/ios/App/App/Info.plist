@@ -51,7 +51,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ca să vorbești cu Fulger în apel.</string>
+	<string>Ca să vorbești cu Fulger în apel și să-i trimiți mesaje vocale.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Ca să-i trimiți lui Fulger o poză făcută acum.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
