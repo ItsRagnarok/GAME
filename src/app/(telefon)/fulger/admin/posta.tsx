@@ -25,8 +25,8 @@ async function cere<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(45_000), ...init }).catch((e: Error) => {
     throw new Error(e?.name === "TimeoutError" ? "Serverul de mail nu răspunde. Mai încearcă o dată." : "Nu s-a putut încărca.");
   });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d?.error || "N-a mers.");
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw new Error(d?.error || "Serverul n-a răspuns cum trebuie. Mai încearcă o dată.");
   return d as T;
 }
 
@@ -55,7 +55,7 @@ export function Posta() {
     setEroare("");
     setMailuri(null);
     try {
-      const [c, l] = await Promise.all([cere<{ cutii: Cutie[] }>("/api/admin/posta"), cere<{ mailuri: Mail[] }>(`/api/admin/posta?a=${a}`)]);
+      const [c, l] = await Promise.all([cere<{ cutii: Cutie[] }>("/api/fulger/posta"), cere<{ mailuri: Mail[] }>(`/api/fulger/posta?a=${a}`)]);
       setCutii(c.cutii);
       setMailuri(l.mailuri);
     } catch (e) {
@@ -73,7 +73,7 @@ export function Posta() {
     setNota("");
     setLucrez(true);
     try {
-      const d = await cere<{ mail: MailIntreg }>(`/api/admin/posta?a=${m.adresa}&uid=${m.uid}`);
+      const d = await cere<{ mail: MailIntreg }>(`/api/fulger/posta?a=${m.adresa}&uid=${m.uid}`);
       setDeschis(d.mail);
       setScrie(null);
       setMailuri((l) => l?.map((x) => (x.adresa === m.adresa && x.uid === m.uid ? { ...x, citit: true } : x)) ?? l);
@@ -103,7 +103,7 @@ export function Posta() {
     setLucrez(true);
     setNota("");
     try {
-      await cere("/api/admin/posta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(scrie) });
+      await cere("/api/fulger/posta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(scrie) });
       setNota(`Trimis de pe ${scrie.de}@fulger.app către ${scrie.catre}.`);
       setScrie(null);
     } catch (e) {
