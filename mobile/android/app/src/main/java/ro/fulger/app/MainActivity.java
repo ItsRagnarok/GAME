@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // descărcările din Fișiere intră direct în galerie
+        registerPlugin(Galerie.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         WebView w = getBridge() != null ? getBridge().getWebView() : null;
