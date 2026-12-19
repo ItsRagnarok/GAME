@@ -37,6 +37,8 @@ type Msg = {
   images?: string[];
   /** Ce a făcut Fulger ca să răspundă (a căutat în mail, pe internet...), în ordine. */
   pasi?: string[];
+  /** Mesaj vocal: câte secunde a vorbit omul („content” e ce a zis, scris). */
+  voce?: number;
 };
 
 /** Pașii lui Fulger, cum îi vede omul: în timp ce lucrează și după. */
@@ -249,10 +251,15 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "
 const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] =>
   messages
     .filter((m) => !m.error && (m.content.trim() || m.images?.length))
-    .map(({ role, content, images }) => ({
+    .map(({ role, content, images, voce }) => ({
       role,
-      content: images?.length ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}` : content,
+      content: images?.length
+        ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}`
+        : voce != null
+          ? `(vocal) ${content}`
+          : content,
     }));
+const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Generator pseudo-aleator cu seed, ca particulele să fie la fel pe server și în browser. */
 function rng(seed: number) {
@@ -343,6 +350,11 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [pozeInfo, setPozeInfo] = useState<{ folosite: number; limita: number | null } | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
+  // Mesajul vocal: cât înregistrezi și cât scrie ce ai zis.
+  const [rec, setRec] = useState<number | null>(null); // când a pornit
+  const [recSec, setRecSec] = useState(0);
+  const [ascult, setAscult] = useState(false);
+  const recRef = useRef<{ mr: MediaRecorder; stream: MediaStream; parts: Blob[]; start: number; anulat: boolean } | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [notify, setNotify] = useState<NotifyKind>("off");
@@ -1074,7 +1086,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   }, []);
 
   const send = useCallback(
-    async (text: string, base?: Msg[], imgs?: Poza[]) => {
+    async (text: string, base?: Msg[], imgs?: Poza[], voce?: number) => {
       const content = text.trim();
       if ((!content && !imgs?.length) || busy.current) return;
       busy.current = true;
@@ -1083,7 +1095,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       setBurst((n) => n + 1);
       void vibreaza("trimite");
       const start = Date.now();
-      const userMsg: Msg = { role: "user", content, at: start, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}) };
+      const userMsg: Msg = { role: "user", content, at: start, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}), ...(voce != null ? { voce } : {}) };
       const messages: Msg[] = [...(base ?? stateRef.current.messages), userMsg];
       const history = toHistory(messages);
       if (imgs?.length) history[history.length - 1] = { role: "user", content, images: imgs.map((p) => p.full) };
@@ -1214,6 +1226,88 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       setPozeNote("N-am putut deschide poza. Încearcă alta.");
     }
   };
+
+  // ---- Mesaje vocale ----
+  const opresteVocal = (anuleaza: boolean) => {
+    const r = recRef.current;
+    if (!r) return;
+    r.anulat = anuleaza;
+    recRef.current = null;
+    setRec(null);
+    if (r.mr.state !== "inactive") r.mr.stop();
+    else r.stream.getTracks().forEach((t) => t.stop());
+  };
+  const gataVocal = async (r: { mr: MediaRecorder; parts: Blob[]; start: number; anulat: boolean }) => {
+    if (r.anulat) return;
+    const sec = Math.max(1, Math.round((Date.now() - r.start) / 1000));
+    const tip = r.mr.mimeType || r.parts[0]?.type || "audio/webm";
+    const blob = new Blob(r.parts, { type: tip });
+    if (Date.now() - r.start < 700 || !blob.size) return setPozeNote("Prea scurt. Apasă pe microfon, vorbește, apoi trimite.");
+    setAscult(true);
+    try {
+      const res = await fetch("/api/fulger/vocal", { method: "POST", headers: { "content-type": tip, "x-durata": String(sec) }, body: blob });
+      const d = (await res.json().catch(() => null)) as { text?: string; eroare?: string } | null;
+      if (!res.ok || !d?.text) throw new Error(d?.eroare || "Nu am putut înțelege mesajul vocal. Mai încearcă.");
+      setAscult(false);
+      void send(d.text, undefined, undefined, sec);
+    } catch (e) {
+      setAscult(false);
+      setPozeNote(e instanceof Error ? e.message : "Nu a mers. Mai încearcă.");
+    }
+  };
+  const incepeVocal = async () => {
+    if (recRef.current || ascult || busy.current) return;
+    setPozeNote("");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
+      return setPozeNote("Pe telefonul ăsta nu pot înregistra aici. Încearcă din aplicația Fulger.");
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch {
+      return setPozeNote("Ca să-mi trimiți vocale, lasă-mă să folosesc microfonul, din setările telefonului.");
+    }
+    const fel = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported?.(t));
+    let mr: MediaRecorder;
+    try {
+      mr = new MediaRecorder(stream, fel ? { mimeType: fel, audioBitsPerSecond: 48_000 } : undefined);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      return setPozeNote("Nu pot porni înregistrarea. Mai încearcă.");
+    }
+    const r = { mr, stream, parts: [] as Blob[], start: Date.now(), anulat: false };
+    mr.ondataavailable = (e) => {
+      if (e.data.size) r.parts.push(e.data);
+    };
+    mr.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      void gataVocal(r);
+    };
+    recRef.current = r;
+    mr.start(1000);
+    setRecSec(0);
+    setRec(r.start);
+    void vibreaza("tick");
+  };
+  useEffect(() => {
+    if (rec == null) return;
+    const id = setInterval(() => {
+      const s = Math.floor((Date.now() - rec) / 1000);
+      setRecSec(s);
+      if (s >= 180) opresteVocal(false); // cel mult 3 minute
+    }, 250);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec]);
+  // Dacă ieși din aplicație în timp ce înregistrezi, înregistrarea se anulează (nu rămâne microfonul pornit).
+  useEffect(() => {
+    const ascuns = () => document.visibilityState === "hidden" && opresteVocal(true);
+    document.addEventListener("visibilitychange", ascuns);
+    return () => {
+      document.removeEventListener("visibilitychange", ascuns);
+      opresteVocal(true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Pune întrebarea provocării ca mesaj de la Fulger și deschide tastatura. */
   const startProvocare = (p: Provocare) => {
@@ -1792,6 +1886,15 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                               ))}
                             </div>
                           )}
+                          {m.voce != null && (
+                            <span className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold opacity-70">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                <rect x="9" y="3" width="6" height="11" rx="3" />
+                                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                              </svg>
+                              Mesaj vocal · {durata(m.voce)}
+                            </span>
+                          )}
                           {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
                         </>
                       ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
@@ -1808,6 +1911,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                           <>
                             <Nota sus on={m.nota === 1} onClick={() => noteaza(i, 1)} />
                             <Nota on={m.nota === -1} onClick={() => noteaza(i, -1)} />
+                            {prev?.voce != null && !!m.content.trim() && <Asculta text={m.content} />}
                           </>
                         )}
                       </span>
@@ -1872,6 +1976,24 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   )}
                 </div>
               )}
+              {attach.length > 0 && !input.trim() && !streaming && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const a = attach;
+                    setAttach([]);
+                    setPozeNote("");
+                    void send(a.length > 1 ? "Ce scrie în hârtiile astea și ce am de făcut?" : "Ce scrie în hârtia asta și ce am de făcut?", undefined, a);
+                  }}
+                  className="inline-flex min-h-9 items-center gap-2 self-start rounded-full border border-[color:var(--fg-acc)]/40 px-3.5 text-[13.5px] font-semibold text-[color:var(--fg-acc)] active:scale-[.98]"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 3v5h5M9 13h6M9 17h4" />
+                  </svg>
+                  Explică-mi ce scrie
+                </button>
+              )}
               {pozeNote && <p className="text-[12.5px] leading-snug text-[#FFB86B]">{pozeNote}</p>}
             </div>
           )}
@@ -1886,6 +2008,30 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               e.target.value = "";
             }}
           />
+          {rec != null || ascult ? (
+            <div className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[23px] border border-[#2A2A28] bg-[#171716] pr-4 pl-1.5" aria-live="polite">
+              {rec != null ? (
+                <>
+                  <button type="button" onClick={() => opresteVocal(true)} aria-label="Anulează mesajul vocal" className="grid size-9 shrink-0 place-items-center rounded-full text-[#A3A39C] hover:text-[#F4F4F1]">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                    </svg>
+                  </button>
+                  <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-[#FF5A4E]" />
+                  <span className="text-[15px] tabular-nums">{durata(recSec)}</span>
+                  <span className="min-w-0 truncate text-[14px] text-[#8A8A83]">Te ascult…</span>
+                </>
+              ) : (
+                <span className="flex items-center gap-2 pl-3 text-[14px] text-[#A3A39C]">
+                  <span className="fg-typing" />
+                  <span className="fg-typing" />
+                  <span className="fg-typing" />
+                  <span className="ml-1">Scriu ce ai zis</span>
+                </span>
+              )}
+            </div>
+          ) : (
+          <>
           <button
             type="button"
             onClick={() => {
@@ -1930,6 +2076,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             placeholder="Mesaj"
             className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[23px] border border-[#2A2A28] bg-[#171716] px-[18px] py-[11px] text-base leading-6 text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[color:var(--fg-acc)] focus:outline-none"
           />
+          </>
+          )}
           <div className="relative size-[46px] shrink-0">
             {streaming ? (
               <button
@@ -1939,6 +2087,31 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 className="grid size-[46px] place-items-center rounded-full border border-[color:var(--fg-acc)] text-[color:var(--fg-acc)]"
               >
                 <span className="size-3.5 rounded-[3px] bg-current" />
+              </button>
+            ) : rec != null ? (
+              <button
+                type="button"
+                onClick={() => opresteVocal(false)}
+                aria-label="Trimite mesajul vocal"
+                className="grid size-[46px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D]"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 19V5" />
+                  <path d="M5 12l7-7 7 7" />
+                </svg>
+              </button>
+            ) : !input.trim() && !attach.length ? (
+              <button
+                type="button"
+                onClick={() => void incepeVocal()}
+                disabled={thinking || ascult}
+                aria-label="Trimite un mesaj vocal"
+                className="grid size-[46px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
+              >
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
               </button>
             ) : (
               <button
@@ -2977,6 +3150,57 @@ function Billing() {
 
 
 /** Butonul 👍 / 👎 de sub un răspuns. */
+/** Un singur răspuns citit odată: dacă pornești altul, primul se oprește. */
+let seCiteste: (() => void) | null = null;
+
+/** „Ascultă”: răspunsul lui Fulger citit cu vocea lui (apare sub răspunsurile la mesajele vocale). */
+function Asculta({ text }: { text: string }) {
+  const [st, setSt] = useState<"" | "incarc" | "canta">("");
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+  const apasa = () => {
+    if (st) return stop.current?.();
+    seCiteste?.();
+    // Playerul pornește chiar în atingere, ca să-l lase și iPhone-ul.
+    const audio = new Audio(`/api/fulger/voce?t=${encodeURIComponent(text.slice(0, 1500))}`);
+    const opreste = () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      setSt("");
+      if (seCiteste === opreste) seCiteste = null;
+      stop.current = null;
+    };
+    stop.current = opreste;
+    seCiteste = opreste;
+    audio.onplaying = () => setSt("canta");
+    audio.onended = opreste;
+    audio.onerror = opreste;
+    setSt("incarc");
+    void audio.play().catch(opreste);
+  };
+  return (
+    <button
+      type="button"
+      onClick={apasa}
+      aria-label={st ? "Oprește" : "Ascultă răspunsul"}
+      className={`-my-2 ml-0.5 inline-flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold ${st ? "text-[color:var(--fg-acc)]" : "text-[#8A8A83] hover:text-[#CFCFC8]"}`}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {st === "canta" ? (
+          <path d="M8 5v14M16 5v14" />
+        ) : (
+          <>
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+          </>
+        )}
+      </svg>
+      {st === "incarc" ? "Se încarcă" : st === "canta" ? "Oprește" : "Ascultă"}
+    </button>
+  );
+}
+
 function Nota({ sus, on, onClick }: { sus?: boolean; on: boolean; onClick: () => void }) {
   return (
     <button
