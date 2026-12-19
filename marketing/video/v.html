@@ -26,8 +26,18 @@ html,body{width:540px;height:960px;overflow:hidden;background:#0E0E0D;font-famil
 .call{inset:0;background:linear-gradient(180deg,#141a0b,#0E0E0D 60%);display:flex;flex-direction:column;align-items:center;padding-top:150px}
 .ring{position:absolute;left:50%;top:259px;width:170px;height:170px;margin-left:-85px;border-radius:50%;border:2px solid rgba(198,255,74,.5)}
 .cap{left:36px;right:36px;text-align:center;font-size:25px;line-height:1.3;font-weight:600}
+.gz{position:absolute;inset:0;z-index:50;pointer-events:none}.gz canvas{position:absolute;inset:0;width:100%;height:100%}
 .btn{width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
 </style></head><body><div id="st"></div>
+<script>
+// Ceas virtual: fiecare cadru al clipului mută timpul exact cât trebuie, iar animația reală a fulgerului merge pe el.
+let VT=0;const RAFQ=[];let rs=11;
+Math.random=()=>((rs=(rs*16807)%2147483647)/2147483647);
+performance.now=()=>VT*1000;
+window.requestAnimationFrame=(f)=>{RAFQ.push(f);return RAFQ.length};
+window.cancelAnimationFrame=()=>{};
+try{if(new URLSearchParams(location.search).get("s")==="atinge")localStorage.removeItem("fulger-deblocat");else localStorage.setItem("fulger-deblocat","1")}catch(e){}
+</script><script src="trasnet.js"></script>
 <script>
 const BOLT="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const masc=()=>`<svg viewBox="0 0 24 24"><path fill="#C6FF4A" d="${BOLT}"/></svg>`;
@@ -37,6 +47,12 @@ const st=document.getElementById("st");
 const T=[];
 function el(cls,html,style=""){const d=document.createElement("div");d.className="a "+cls;d.innerHTML=html;d.style.cssText=style;st.appendChild(d);return d}
 const SEEN=new WeakSet();
+/** Fulgerul real din aplicație, pornit la secunda `t`, pe locul lui `anchor`. */
+const FG=[];const ATINGERI=[];
+function fulgerReal(anchor,t,size){const g=document.createElement("div");g.className="gz";st.appendChild(g);FG.push({anchor,t,size,g,pornit:false});return g}
+/** O atingere pe ecran la secunda t (x,y), ținută `cat` secunde. */
+function atinge(t,x,y,cat=.06){ATINGERI.push({t,x,y,tip:"pointerdown"},{t:t+cat,x,y,tip:"pointerup"})}
+
 function an(e,kf,start,dur,ease="cubic-bezier(.2,.8,.2,1)"){const fill=SEEN.has(e)?"forwards":"both";SEEN.add(e);T.push(e.animate(kf,{delay:start*1000,duration:dur*1000,fill,easing:ease}))}
 const inUp=(e,t,d=.45)=>an(e,[{opacity:0,transform:"translateY(26px) scale(.97)"},{opacity:1,transform:"none"}],t,d);
 const out=(e,t,d=.35)=>an(e,[{opacity:1},{opacity:0}],t,d,"linear");
@@ -62,20 +78,72 @@ const S={
  poza:{hook:"Ce mănânc diseară?",eu:"Ce gătesc din asta?",foto:true,pasi:[["Mă uit pe poză","M-am uitat pe poză"]],
    rasp:"Ai ouă, ardei și telemea. Fă o omletă cu ardei și telemea, cu ceapă verde deasupra. Gata în 10 minute.",tag:["Vede ce-i arăți.","Și te ajută cu el."]},
  apel:{hook:"19:30. Ziceai că azi mergi la sală.",apel:true,tag:["Te sună","când chiar trebuie."]},
+ stil:{hook:"Nu știi cum să-i zici?",eu:"Zi-i lui Vlad că nu pot sâmbătă.",pasi:[["Mă uit cum scrii tu","M-am uitat cum scrii"]],
+   rasp:"Uite, cum ai zice tu: „Frate, sâmbătă nu pot, am treabă cu ai mei. Bagăm duminică?”",tag:["Scrie ca tine.","Nu ca un robot."]},
+ chogni:{hook:"Încă n-ai deschis ochii.",lock:true,tag:["Îți scrie primul.","Când chiar contează."]},
+ nivel:{hook:"Cu cât vorbiți mai mult…",nivel:true,tag:["Te știe tot mai bine.","Fără să te explici."]},
+ atinge:{hook:"Atinge fulgerul.",atinge:true,tag:["E viu.","Încearcă și tu."]},
 };
 const s=S[new URLSearchParams(location.search).get("s")||"mail"];
 
 // 0–2.2: cârligul + personajul
 const hook=el("hook",ws(s.hook.split(" "),.5,.13),"opacity:1");wordsAnim(hook);
-const m=el("masc",masc());pop(m,.15);
-scantei(270,505,.25,18);[.3,.42,1.0,1.15,1.6,1.75,1.9].forEach(t=>arc(270,505,t));
-const mi=m.querySelector("svg");an(mi,[{opacity:1}],0,.01);flicker(mi,.95);flicker(mi,1.65);
-an(m,[{transform:"translate(0,0) scale(1)"},{transform:"translate(-6px,-14px) rotate(-6deg) scale(1.04)",offset:.5},{transform:"translate(0,0) scale(1)"}],.8,1.1,"ease-in-out");
-out(hook,2.05,.3);
-an(m,[{opacity:1,transform:"none"},{opacity:0,transform:"translate(-212px,-385px) scale(.3)"}],2.1,.5,"cubic-bezier(.6,0,.3,1)");
+const m=el("masc",masc());
+const ancora=el("masc","","opacity:0");
+const g0=fulgerReal(ancora,0,6.25);
+/** Degetul: un cerc care apasă unde atingi. */
+function deget(t,x,y,cat=.06){atinge(t,x,y,cat);const d=el("",``,`left:${x-24}px;top:${y-24}px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.12);z-index:70`);
+ an(d,[{opacity:0,transform:"scale(1.5)"},{opacity:1,transform:"scale(.85)",offset:.4},{opacity:1,transform:"scale(.85)",offset:Math.min(.9,.4+cat)},{opacity:0,transform:"scale(1.2)"}],t-.12,.5+cat,"ease-out")}
+if(s.atinge){
+ // fără intro: tot clipul e jocul cu fulgerul
+}else if(s.nivel){
+ atinge(1.25,112,352);
+ out(hook,2.05,.3);
+ an(ancora,[{transform:"none"},{transform:"translateY(-190px)"}],2.1,.55,"cubic-bezier(.6,0,.3,1)");
+}else{
+ atinge(1.25,112,352);atinge(1.72,270,505);
+ an(g0,[{opacity:1},{opacity:0}],2.05,.15,"linear");an(m,[{opacity:0},{opacity:1}],2.05,.05,"linear");
+ out(hook,2.05,.3);
+ an(m,[{opacity:1,transform:"none"},{opacity:0,transform:s.lock?"translate(-206px,-150px) scale(.28)":"translate(-212px,-385px) scale(.3)"}],2.1,.5,"cubic-bezier(.6,0,.3,1)");
+}
 
 let end=9.8;
-if(!s.apel){
+if(s.lock){
+ const ls=el("",`<div style="position:absolute;left:0;right:0;top:120px;text-align:center"><div style="font-size:19px;color:#CFCFC8;font-weight:500">Sâmbătă, 20 decembrie</div><div style="font-size:104px;font-weight:700;letter-spacing:-.05em;line-height:1.05;margin-top:4px">08:00</div></div>`,"inset:0");an(ls,[{opacity:0},{opacity:1}],2.15,.45,"linear");
+ const n=el("",`<div style="display:flex;gap:13px;align-items:flex-start"><div style="width:44px;height:44px;border-radius:12px;background:#0E0E0D;display:grid;place-items:center;flex:none">${bolt(28)}</div>
+  <div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:16px"><b>Fulger</b><span style="color:#8A8A83">acum</span></div>
+  <div style="margin-top:4px;font-size:19px;line-height:1.38;color:#E8E8E3">Bună dimineața. Azi ai ședința la 10, factura la curent e scadentă azi și e ziua Mariei. Îi scriu ceva frumos?</div></div></div>`,
+  "left:20px;right:20px;top:330px;padding:16px;border-radius:24px;background:rgba(40,40,38,.92);border:1px solid #33332f");
+ an(n,[{opacity:0,transform:"translateY(-40px) scale(.96)"},{opacity:1,transform:"none"}],2.45,.5,"cubic-bezier(.2,.9,.3,1.1)");
+ const tg=el("",`<span style="padding:6px 12px;border-radius:20px;background:#171716;border:1px solid #3a4a14;font-size:15px;font-weight:600;color:#C6FF4A;letter-spacing:.06em">CHOGNI</span>`,"left:0;right:0;top:300px;text-align:center");an(tg,[{opacity:0},{opacity:1}],2.9,.3,"linear");
+ const eu=el("b me","Da, scurt și frumos.","top:560px");inUp(eu,5.6);
+ const r=el("b fu","„La mulți ani, Maria! Să ai un an ușor și plin de chef.” Ți l-am pus gata de trimis.","top:640px");inUp(r,6.5);
+ end=9.4;
+}else if(s.nivel){
+ const R=118,C=2*Math.PI*R;
+ const ring=el("",`<svg width="300" height="300" viewBox="0 0 300 300" style="position:absolute;left:120px;top:165px;transform:rotate(-90deg)"><circle cx="150" cy="150" r="${R}" fill="none" stroke="#262624" stroke-width="10"/><circle class="pr" cx="150" cy="150" r="${R}" fill="none" stroke="#C6FF4A" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="filter:drop-shadow(0 0 8px rgba(198,255,74,.6))"/></svg>`,"inset:0");
+ an(ring,[{opacity:0},{opacity:1}],2.3,.4,"linear");
+ const pr=ring.querySelector(".pr");an(pr,[{strokeDashoffset:C},{strokeDashoffset:C*(1-.47)}],2.4,1.1,"cubic-bezier(.2,.8,.2,1)");an(pr,[{strokeDashoffset:C*(1-.47)},{strokeDashoffset:C*(1-.5)}],3.7,.6,"ease-in-out");
+ const pc=[47,48,49,50];pc.forEach((v,i)=>{const d=el("",`<div style="text-align:center;font-size:58px;font-weight:700;letter-spacing:-.04em">${v}%</div>`,"left:0;right:0;top:490px");
+  const t0=i?3.7+i*.2:2.6;an(d,[{opacity:0},{opacity:1}],t0,.08,"linear");if(i<3)an(d,[{opacity:1},{opacity:0}],3.7+(i+1)*.2,.05,"linear")});
+ const l1=el("",`<div style="text-align:center;font-size:22px;color:#A3A39C">Cât te știe Fulger · <span>Cunoștință</span></div>`,"left:0;right:0;top:568px");an(l1,[{opacity:0},{opacity:1}],2.7,.3,"linear");out(l1,4.3,.15);
+ const l2=el("",`<div style="text-align:center;font-size:22px;color:#A3A39C">Cât te știe Fulger · <b style="color:#C6FF4A">Prieten</b></div>`,"left:0;right:0;top:568px");pop(l2,4.4);
+ atinge(4.3,270,315);
+ const h=el("",`<div style="text-align:center;font-size:36px;font-weight:700;letter-spacing:-.03em">Gata, suntem prieteni.</div>`,"left:0;right:0;top:615px");inUp(h,4.8);
+ ["Bei cafeaua lungă.","Andrei nu bea vin.","Marți și joi ai sală."].forEach((x,i)=>{const d=el("step",`${chk}<span style="font-size:20px;color:#E8E8E3">${x}</span>`,`left:150px;top:${700+i*40}px`);inUp(d,5.7+i*.45,.35)});
+ an(g0,[{opacity:1},{opacity:0}],9.0,.25,"linear");
+ end=9.3;
+}else if(s.atinge){
+ hook.style.bottom="auto";hook.style.top="150px";
+ const cap=(txt,t0,t1)=>{const d=el("",`<div style="text-align:center;font-size:24px;color:#C6FF4A;font-weight:600">${txt}</div>`,"left:0;right:0;top:690px");an(d,[{opacity:0},{opacity:1}],t0,.2,"linear");if(t1)out(d,t1,.2);return d};
+ cap("O dată. De două ori. De trei ori.",1.2,2.9);
+ deget(1.4,270,505);deget(1.95,270,505);deget(2.5,270,505);
+ cap("L-ai trezit.",3.1,4.1);
+ cap("Acum ține apăsat.",4.2,5.9);deget(4.4,270,505,1.5);
+ cap("Și dă-i drumul scurt.",6.0,7.6);deget(6.6,270,505);
+ an(g0,[{opacity:1},{opacity:0}],7.9,.25,"linear");out(hook,7.7,.3);
+ end=8.0;
+}else if(!s.apel){
  const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Fulger</div><div class="sub">activ acum</div></div>`);inUp(top,2.45,.4);
  let y=150, t=2.75;
  if(s.foto){const f=el("foto",`<img src="frigider.jpg" style="display:block;width:100%;height:100%;object-fit:cover">`,`top:${y}px`);inUp(f,t);y+=262;t+=.5}
@@ -92,7 +160,7 @@ if(!s.apel){
 }else{
  const c=el("call",`<div style="font-size:15px;color:#A3A39C;letter-spacing:.06em">CHOGNI</div><div style="margin-top:8px;font-size:34px;font-weight:700">Fulger te sună</div>
   <div style="margin-top:58px;width:140px;height:140px;border-radius:40px;background:#171716;border:1px solid #3a4a14;display:grid;place-items:center">${masc().replace("<svg",'<svg width="96" height="96"')}</div>`);an(c,[{opacity:0},{opacity:1}],2.3,.4,"linear");
- [2.6,2.75,3.3,3.5,4.0,4.15].forEach(t=>arc(270,344,t,75,140));
+ const cs=c.querySelector("svg");cs.style.opacity=0;const gc=fulgerReal(cs,2.3,4);an(gc,[{opacity:1},{opacity:0}],8.7,.3,"linear");
 for(let k=0;k<3;k++){const r=el("ring","");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],2.5+k*.45,1.3,"ease-out");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],3.85+k*.45,1.3,"ease-out")}
  const bt=el("",`<div style="position:absolute;left:96px;top:740px" class="btn" ><div class="btn" style="background:#FF5A4A">${'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</div></div><div style="position:absolute;left:366px;top:740px"><div class="btn acc" style="background:#C6FF4A"><svg width="34" height="34" viewBox="0 0 24 24" fill="#0E0E0D"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div></div>`,"inset:0");an(bt,[{opacity:0},{opacity:1}],2.5,.3,"linear");
  an(bt.querySelector(".acc"),[{transform:"scale(1)"},{transform:"scale(.85)"},{transform:"scale(1)"}],4.3,.3);
@@ -106,9 +174,12 @@ for(let k=0;k<3;k++){const r=el("ring","");an(r,[{opacity:0,transform:"scale(.8)
 // final
 const e=el("end",`${bolt(74)}<h2>${s.tag[0]}<br><span style="color:#C6FF4A">${s.tag[1]}</span></h2><p><b>Fulger</b> · în română · 25 lei pe lună</p><p style="margin-top:8px;font-size:22px;color:#F4F4F1;font-weight:600">fulger.app</p>`);
 an(e,[{opacity:0},{opacity:1}],end,.35,"linear");
-an(e.querySelector("svg"),[{transform:"scale(.4)"},{transform:"scale(1.15)",offset:.6},{transform:"scale(1)"}],end+.05,.55);
-scantei(270,300,end+.1,16);[end+.15,end+.3,end+1.1].forEach(t=>arc(270,300,t,50,120));
+const es=e.querySelector("svg");es.style.opacity=0;const ge=fulgerReal(es,end-.05,3.1);ge.style.zIndex=60;an(ge,[{opacity:0},{opacity:1}],end,.05,"linear");
 window.DUR=end+2.6;
-window.seek=(t)=>{for(const a of T){a.pause();a.currentTime=t*1000}};
+window.seek=(t)=>{for(const a of T){a.pause();a.currentTime=t*1000}
+ for(const f of FG)if(!f.pornit&&t>=f.t){f.pornit=true;pornesteFulger(f.anchor,st,f.g,f.size)}
+ while(VT<t-1e-6){VT=Math.min(t,VT+1/60);
+  for(const a of ATINGERI)if(!a.gata&&VT>=a.t){a.gata=true;st.dispatchEvent(new PointerEvent(a.tip,{clientX:a.x,clientY:a.y,pointerType:"touch",bubbles:true}))}
+  const q=RAFQ.splice(0);q.forEach(f=>f(VT*1000))}};
 window.seek(0);
 </script></body></html>
