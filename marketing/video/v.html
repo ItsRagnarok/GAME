@@ -36,6 +36,14 @@ Math.random=()=>((rs=(rs*16807)%2147483647)/2147483647);
 performance.now=()=>VT*1000;
 window.requestAnimationFrame=(f)=>{RAFQ.push(f);return RAFQ.length};
 window.cancelAnimationFrame=()=>{};
+// Sunetul: toate sunetele aplicației cântă într-un studio fără difuzoare, pe același ceas; la final iese o pistă audio.
+const SR=48000,OAC=new OfflineAudioContext(2,SR*24,SR);
+window.AudioContext=function(){return new Proxy(OAC,{get(t,k){if(k==="currentTime")return VT;if(k==="state")return "running";if(k==="resume")return()=>Promise.resolve();const v=t[k];return typeof v==="function"?v.bind(t):v}})};
+navigator.vibrate=()=>true;
+window.pista=async()=>{const b=await OAC.startRendering();const n=b.length,L=b.getChannelData(0),R=b.getChannelData(1);const buf=new DataView(new ArrayBuffer(44+n*4));
+ const w=(o,str)=>{for(let i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i))};w(0,"RIFF");buf.setUint32(4,36+n*4,true);w(8,"WAVEfmt ");buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,2,true);buf.setUint32(24,SR,true);buf.setUint32(28,SR*4,true);buf.setUint16(32,4,true);buf.setUint16(34,16,true);w(36,"data");buf.setUint32(40,n*4,true);
+ for(let i=0;i<n;i++){buf.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true);buf.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true)}
+ const u=new Uint8Array(buf.buffer);let bin="";for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(bin)};
 try{if(new URLSearchParams(location.search).get("s")==="atinge")localStorage.removeItem("fulger-deblocat");else localStorage.setItem("fulger-deblocat","1")}catch(e){}
 </script><script src="trasnet.js"></script>
 <script>
@@ -48,8 +56,17 @@ const T=[];
 function el(cls,html,style=""){const d=document.createElement("div");d.className="a "+cls;d.innerHTML=html;d.style.cssText=style;st.appendChild(d);return d}
 const SEEN=new WeakSet();
 /** Fulgerul real din aplicație, pornit la secunda `t`, pe locul lui `anchor`. */
-const FG=[];const ATINGERI=[];
-function fulgerReal(anchor,t,size){const g=document.createElement("div");g.className="gz";st.appendChild(g);FG.push({anchor,t,size,g,pornit:false});return g}
+const FG=[];const ATINGERI=[];const SUN=[];
+/** Un sunet din aplicație la secunda t: "intra","pas","bifat","gata","final","pocnet" sau o funcție. */
+function snd(t,x){SUN.push({t,x})}
+/** Un ritm discret sub tot clipul: kick, hi-hat și un bas, ca să nu fie mut. */
+function ritm(t0,t1,bpm=112){const c=OAC,b=60/bpm,note=[55,43.65,65.41,49];const out=c.createGain();out.gain.value=.55;out.connect(c.destination);
+ const zg=c.createBuffer(1,SR,SR);const d=zg.getChannelData(0);for(let i=0;i<SR;i++)d[i]=Math.random()*2-1;
+ for(let t=t0,i=0;t<t1;t+=b,i++){const fin=Math.min(1,(t1-t)/1.2);
+  const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(.42*fin,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(g).connect(out);o.start(t);o.stop(t+.32);
+  const h=c.createBufferSource();h.buffer=zg;const hf=c.createBiquadFilter();hf.type="highpass";hf.frequency.value=7000;const hg=c.createGain();const th=t+b/2;hg.gain.setValueAtTime(.05*fin,th);hg.gain.exponentialRampToValueAtTime(.0001,th+.05);h.connect(hf).connect(hg).connect(out);h.start(th,Math.random()*.5);h.stop(th+.06);
+  if(i%2===0){const f=note[(i/2|0)%4],bo=c.createOscillator(),bg=c.createGain(),lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=300;bo.type="sawtooth";bo.frequency.value=f;bg.gain.setValueAtTime(0,t);bg.gain.linearRampToValueAtTime(.09*fin,t+.02);bg.gain.exponentialRampToValueAtTime(.0001,t+b*1.9);bo.connect(lp).connect(bg).connect(out);bo.start(t);bo.stop(t+b*2)}}}
+function fulgerReal(anchor,t,size,color="#C6FF4A"){const g=document.createElement("div");g.className="gz";st.appendChild(g);FG.push({anchor,t,size,g,color,pornit:false});return g}
 /** O atingere pe ecran la secunda t (x,y), ținută `cat` secunde. */
 function atinge(t,x,y,cat=.06){ATINGERI.push({t,x,y,tip:"pointerdown"},{t:t+cat,x,y,tip:"pointerup"})}
 
@@ -83,6 +100,22 @@ const S={
  chogni:{hook:"Încă n-ai deschis ochii.",lock:true,tag:["Îți scrie primul.","Când chiar contează."]},
  nivel:{hook:"Cu cât vorbiți mai mult…",nivel:true,tag:["Te știe tot mai bine.","Fără să te explici."]},
  atinge:{hook:"Atinge fulgerul.",atinge:true,tag:["E viu.","Încearcă și tu."]},
+ noapte:{hook:"POV: e 02:14 și nu poți dormi.",eu:"nu pot să dorm iar",pasi:[["Îmi amintesc ce mi-ai zis","Mi-am amintit"]],
+   rasp:"Iar ai băut cafea la 5 după-amiaza. Lasă telefonul, mâine la 9 ai ședința. Îți pun alarma la 7:30?",tag:["Te știe.","Chiar și la 2 noaptea."]},
+ factura:{hook:"Ai plătit curentul?",eu:"Am vreo factură de plătit?",pasi:[["Mă uit în mail","M-am uitat în mail"]],
+   rasp:"Două: curentul, 214 lei, scadent joi. Și internetul, 58 lei, scadent luni. Îți pun mementouri?",tag:["Nu mai uiți","de nicio factură."]},
+ lista:{hook:"Ce știe Fulger despre mine după o lună:",lista:true,tag:["Nu te mai explici.","Te știe."]},
+ calendar:{hook:"Mâine ce am?",eu:"Ce am mâine?",pasi:[["Mă uit în calendar","M-am uitat în calendar"]],
+   rasp:"La 10 dentistul, la 13 prânz cu Ioana, la 18 ședința de bloc. Între 14 și 17 ești liber.",tag:["Îți știe ziua.","Înainte să întrebi."]},
+ web:{hook:"Unde mâncăm diseară?",eu:"Un loc bun de pizza, deschis acum, aproape de mine?",pasi:[["Caut pe internet","Am căutat pe internet"]],
+   rasp:"Am găsit trei deschise până la 23, toate la 10 minute de tine. Cea mai bine notată are 4,8 stele și cuptor cu lemne. Îți dau linkul?",tag:["Caută pentru tine.","Tu doar alegi."]},
+ notion:{hook:"Lista de cumpărături, iar pe hârtie?",eu:"Pune în Notion: lapte, ouă, cafea și baterii.",pasi:[["Scriu în Notion","Am scris în Notion"]],
+   rasp:"Gata, sunt în lista ta „Cumpărături”. Iei cafea cam la două săptămâni. Ți-o adaug singur data viitoare?",tag:["Ține ordine.","Ca să nu mai ții tu."]},
+ firma:{hook:"Clientul așteaptă de ieri.",eu:"Răspunde-i lui Popescu că livrăm luni.",pasi:[["Citesc mailul","Am citit mailul"]],
+   rasp:"Uite răspunsul: „Bună ziua, vă confirm livrarea pentru luni, până la ora 12. Mulțumim pentru răbdare.” Ți l-am lăsat gata de trimis.",tag:["Și mailul firmei.","Fără să-ți pierzi ziua."]},
+ duminica:{hook:"E duminică, 18:00.",duminica:true,tag:["Săptămâna ta,","pe scurt."]},
+ invita:{hook:"Adu un prieten.",invita:true,tag:["Adu un prieten.","Luna ta e pe noi."]},
+ teme:{hook:"Alege-ți culoarea.",teme:true,tag:["Fulgerul tău.","În culoarea ta."]},
 };
 const s=S[new URLSearchParams(location.search).get("s")||"mail"];
 
@@ -90,11 +123,14 @@ const s=S[new URLSearchParams(location.search).get("s")||"mail"];
 const hook=el("hook",ws(s.hook.split(" "),.5,.13),"opacity:1");wordsAnim(hook);
 const m=el("masc",masc());
 const ancora=el("masc","","opacity:0");
-const g0=fulgerReal(ancora,0,6.25);
+if(s.teme)try{localStorage.setItem("fulger-tema","verde")}catch(e){}
+const g0=fulgerReal(ancora,0,6.25,s.teme?null:"#C6FF4A");
 /** Degetul: un cerc care apasă unde atingi. */
 function deget(t,x,y,cat=.06){atinge(t,x,y,cat);const d=el("",``,`left:${x-24}px;top:${y-24}px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.12);z-index:70`);
  an(d,[{opacity:0,transform:"scale(1.5)"},{opacity:1,transform:"scale(.85)",offset:.4},{opacity:1,transform:"scale(.85)",offset:Math.min(.9,.4+cat)},{opacity:0,transform:"scale(1.2)"}],t-.12,.5+cat,"ease-out")}
-if(s.atinge){
+if(s.teme){
+ atinge(1.25,112,352);out(hook,2.05,.3);
+}else if(s.atinge){
  // fără intro: tot clipul e jocul cu fulgerul
 }else if(s.nivel){
  atinge(1.25,112,352);
@@ -114,10 +150,10 @@ if(s.lock){
   <div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:16px"><b>Fulger</b><span style="color:#8A8A83">acum</span></div>
   <div style="margin-top:4px;font-size:19px;line-height:1.38;color:#E8E8E3">Bună dimineața. Azi ai ședința la 10, factura la curent e scadentă azi și e ziua Mariei. Îi scriu ceva frumos?</div></div></div>`,
   "left:20px;right:20px;top:330px;padding:16px;border-radius:24px;background:rgba(40,40,38,.92);border:1px solid #33332f");
- an(n,[{opacity:0,transform:"translateY(-40px) scale(.96)"},{opacity:1,transform:"none"}],2.45,.5,"cubic-bezier(.2,.9,.3,1.1)");
+ an(n,[{opacity:0,transform:"translateY(-40px) scale(.96)"},{opacity:1,transform:"none"}],2.45,.5,"cubic-bezier(.2,.9,.3,1.1)");snd(2.4,"intra");
  const tg=el("",`<span style="padding:6px 12px;border-radius:20px;background:#171716;border:1px solid #3a4a14;font-size:15px;font-weight:600;color:#C6FF4A;letter-spacing:.06em">CHOGNI</span>`,"left:0;right:0;top:300px;text-align:center");an(tg,[{opacity:0},{opacity:1}],2.9,.3,"linear");
- const eu=el("b me","Da, scurt și frumos.","top:560px");inUp(eu,5.6);
- const r=el("b fu","„La mulți ani, Maria! Să ai un an ușor și plin de chef.” Ți l-am pus gata de trimis.","top:640px");inUp(r,6.5);
+ const eu=el("b me","Da, scurt și frumos.","top:560px");inUp(eu,5.6);snd(5.6,"pas");
+ const r=el("b fu","„La mulți ani, Maria! Să ai un an ușor și plin de chef.” Ți l-am pus gata de trimis.","top:640px");inUp(r,6.5);snd(6.5,"intra");
  end=9.4;
 }else if(s.nivel){
  const R=118,C=2*Math.PI*R;
@@ -127,12 +163,53 @@ if(s.lock){
  const pc=[47,48,49,50];pc.forEach((v,i)=>{const d=el("",`<div style="text-align:center;font-size:58px;font-weight:700;letter-spacing:-.04em">${v}%</div>`,"left:0;right:0;top:490px");
   const t0=i?3.7+i*.2:2.6;an(d,[{opacity:0},{opacity:1}],t0,.08,"linear");if(i<3)an(d,[{opacity:1},{opacity:0}],3.7+(i+1)*.2,.05,"linear")});
  const l1=el("",`<div style="text-align:center;font-size:22px;color:#A3A39C">Cât te știe Fulger · <span>Cunoștință</span></div>`,"left:0;right:0;top:568px");an(l1,[{opacity:0},{opacity:1}],2.7,.3,"linear");out(l1,4.3,.15);
- const l2=el("",`<div style="text-align:center;font-size:22px;color:#A3A39C">Cât te știe Fulger · <b style="color:#C6FF4A">Prieten</b></div>`,"left:0;right:0;top:568px");pop(l2,4.4);
+ const l2=el("",`<div style="text-align:center;font-size:22px;color:#A3A39C">Cât te știe Fulger · <b style="color:#C6FF4A">Prieten</b></div>`,"left:0;right:0;top:568px");pop(l2,4.4);snd(4.45,"final");
  atinge(4.3,270,315);
  const h=el("",`<div style="text-align:center;font-size:36px;font-weight:700;letter-spacing:-.03em">Gata, suntem prieteni.</div>`,"left:0;right:0;top:615px");inUp(h,4.8);
- ["Bei cafeaua lungă.","Andrei nu bea vin.","Marți și joi ai sală."].forEach((x,i)=>{const d=el("step",`${chk}<span style="font-size:20px;color:#E8E8E3">${x}</span>`,`left:150px;top:${700+i*40}px`);inUp(d,5.7+i*.45,.35)});
+ ["Bei cafeaua lungă.","Andrei nu bea vin.","Marți și joi ai sală."].forEach((x,i)=>{const d=el("step",`${chk}<span style="font-size:20px;color:#E8E8E3">${x}</span>`,`left:150px;top:${700+i*40}px`);inUp(d,5.7+i*.45,.35);snd(5.7+i*.45,"bifat")});
  an(g0,[{opacity:1},{opacity:0}],9.0,.25,"linear");
  end=9.3;
+}else if(s.lista){
+ const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Fulger</div><div class="sub">te știe 92% · Ca tine</div></div>`);inUp(top,2.45,.4);
+ const tl=el("",`<div style="font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.12">Ce știe despre mine<br><span style="color:#C6FF4A">după o lună:</span></div>`,"left:28px;right:28px;top:150px");inUp(tl,2.6);
+ const L=["Că zic „bă” la fiecare propoziție.","Că nu răspund la mailuri vinerea.","Că Andrei nu bea vin.","Că am sală marți și joi. Și că o sar.","Că-mi place cafeaua lungă, fără zahăr.","Că mă las mereu pe ultima sută de metri."];
+ L.forEach((x,i)=>{const t0=3.4+i*.75;const d=el("",`<div style="display:flex;gap:12px;align-items:flex-start;font-size:23px;line-height:1.3"><span style="flex:none;margin-top:2px;width:30px;height:30px;border-radius:9px;background:#1c1c1a;display:grid;place-items:center;font-size:15px;font-weight:700;color:#C6FF4A">${i+1}</span><span>${x}</span></div>`,`left:28px;right:28px;top:${270+i*78}px`);inUp(d,t0,.35);snd(t0,"bifat")});
+ end=3.4+L.length*.75+1.3;
+}else if(s.teme){
+ const T=[["verde","Verde Neon","#c6ff4a"],["albastru","Albastru Electric","#00D2FF"],["mov","Mov Cyber","#A35CF0"],["alb","Alb Pur","#F4F4F1"],["portocaliu","Portocaliu Foc","#FF6B00"],["roz","Roz Electrizant","#FF2E93"]];
+ const tl=el("",`<div style="text-align:center;font-size:40px;font-weight:700;letter-spacing:-.035em">Alege-ți culoarea.</div>`,"left:0;right:0;top:170px");inUp(tl,2.3);
+ T.forEach(([id,nume,c],i)=>{const t0=2.4+i*.95;
+  const lb=el("",`<div style="text-align:center;font-size:30px;font-weight:700;color:${c}">${nume}</div>`,"left:0;right:0;top:660px");an(lb,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],t0,.25);if(i<5)out(lb,t0+.85,.12);
+  const bg=el("",``,`inset:0;background:radial-gradient(70% 45% at 50% 52%,${c}22,transparent 70%)`);an(bg,[{opacity:0},{opacity:1}],t0,.2,"linear");if(i<5)out(bg,t0+.9,.2);
+  if(i)snd(t0,()=>{localStorage.setItem("fulger-tema",id);window.dispatchEvent(new Event("fulger-tema"))});
+  atinge(t0+.02,270,505);
+  const dot=el("",``,`left:${270-6*44/2+i*44+8}px;top:740px;width:28px;height:28px;border-radius:50%;background:${c};box-shadow:0 0 0 3px #0E0E0D`);an(dot,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:"scale(1)"}],2.4+i*.12,.3);
+  const ring=el("",``,`left:${270-6*44/2+i*44+4}px;top:736px;width:36px;height:36px;border-radius:50%;border:2px solid ${c}`);an(ring,[{opacity:0},{opacity:1}],t0,.1,"linear");if(i<5)out(ring,t0+.9,.1);
+ });
+ an(g0,[{opacity:1},{opacity:0}],8.3,.25,"linear");
+ end=8.5;
+}else if(s.duminica){
+ const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Fulger</div><div class="sub">duminică, 18:00</div></div>`);inUp(top,2.45,.4);
+ const card=el("",`<div style="font-size:14px;letter-spacing:.08em;color:#C6FF4A;font-weight:700">REZUMATUL SĂPTĂMÂNII</div>
+  <div style="margin-top:10px;font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.12">Săptămâna asta am aflat 4 lucruri despre tine.</div>
+  <div style="margin-top:18px;display:flex;align-items:center;gap:14px"><svg width="64" height="64" viewBox="0 0 64 64" style="transform:rotate(-90deg)"><circle cx="32" cy="32" r="26" fill="none" stroke="#262624" stroke-width="7"/><circle class="pr" cx="32" cy="32" r="26" fill="none" stroke="#C6FF4A" stroke-width="7" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><div><div style="font-size:26px;font-weight:700">64%</div><div style="font-size:16px;color:#A3A39C">te știe · Prieten</div></div></div>`,
+  "left:24px;right:24px;top:140px;padding:22px;border-radius:26px;background:#171716;border:1px solid #3a4a14");inUp(card,2.7,.45);snd(2.7,"intra");
+ an(card.querySelector(".pr"),[{strokeDashoffset:163.4},{strokeDashoffset:163.4*(1-.64)}],3.2,1,"cubic-bezier(.2,.8,.2,1)");
+ ["Te enervează ședințele de luni.","Ai început să alergi.","Sora ta e în Anglia.","Vrei să schimbi jobul până-n vară."].forEach((x,i)=>{const t0=4.2+i*.7;const d=el("step",`${chk}<span style="font-size:21px;color:#E8E8E3">${x}</span>`,`left:30px;top:${480+i*44}px`);inUp(d,t0,.35);snd(t0,"bifat")});
+ const sh=el("",`<span style="display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:30px;background:#C6FF4A;color:#0E0E0D;font-size:21px;font-weight:700">Trimite-l cuiva</span>`,"left:0;right:0;top:700px;text-align:center");pop(sh,7.3);snd(7.3,"gata");
+ end=8.9;
+}else if(s.invita){
+ const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Invită un prieten</div><div class="sub">în Setări</div></div>`);inUp(top,2.45,.4);
+ const card=el("",`<div style="font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15">El primește 7 zile pe noi.<br><span style="color:#C6FF4A">Tu, o lună pe noi când se abonează.</span></div>
+  <div style="margin-top:20px;padding:14px 16px;border-radius:16px;background:#0E0E0D;border:1px dashed #3a4a14;font-size:20px;color:#CFCFC8">fulger.app/i/<b style="color:#F4F4F1">ana7x2k</b></div>
+  <div style="margin-top:16px;text-align:center;padding:14px;border-radius:30px;background:#C6FF4A;color:#0E0E0D;font-size:20px;font-weight:700" class="bt">Trimite linkul</div>`,
+  "left:24px;right:24px;top:150px;padding:22px;border-radius:26px;background:#171716;border:1px solid #3a4a14");inUp(card,2.7,.45);snd(2.7,"intra");
+ an(card.querySelector(".bt"),[{transform:"scale(1)"},{transform:"scale(.94)"},{transform:"scale(1)"}],4.4,.3);snd(4.4,"pas");
+ const n1=el("",`<div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:11px;background:#0E0E0D;display:grid;place-items:center">${bolt(24)}</div><div style="font-size:19px;line-height:1.35"><b>Andrei a intrat în Fulger.</b><br><span style="color:#A3A39C">Are 7 zile pe noi.</span></div></div>`,"left:24px;right:24px;top:520px;padding:15px;border-radius:22px;background:rgba(40,40,38,.92);border:1px solid #33332f");
+ an(n1,[{opacity:0,transform:"translateY(-24px)"},{opacity:1,transform:"none"}],5.2,.45,"cubic-bezier(.2,.9,.3,1.1)");snd(5.2,"intra");
+ const n2=el("",`<div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:11px;background:#0E0E0D;display:grid;place-items:center">${bolt(24)}</div><div style="font-size:19px;line-height:1.35"><b>Andrei s-a abonat.</b><br><span style="color:#C6FF4A">Luna ta viitoare e pe noi.</span></div></div>`,"left:24px;right:24px;top:625px;padding:15px;border-radius:22px;background:rgba(40,40,38,.92);border:1px solid #33332f");
+ an(n2,[{opacity:0,transform:"translateY(-24px)"},{opacity:1,transform:"none"}],6.6,.45,"cubic-bezier(.2,.9,.3,1.1)");snd(6.6,"final");
+ end=8.6;
 }else if(s.atinge){
  hook.style.bottom="auto";hook.style.top="150px";
  const cap=(txt,t0,t1)=>{const d=el("",`<div style="text-align:center;font-size:24px;color:#C6FF4A;font-weight:600">${txt}</div>`,"left:0;right:0;top:690px");an(d,[{opacity:0},{opacity:1}],t0,.2,"linear");if(t1)out(d,t1,.2);return d};
@@ -147,15 +224,15 @@ if(s.lock){
  const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Fulger</div><div class="sub">activ acum</div></div>`);inUp(top,2.45,.4);
  let y=150, t=2.75;
  if(s.foto){const f=el("foto",`<img src="frigider.jpg" style="display:block;width:100%;height:100%;object-fit:cover">`,`top:${y}px`);inUp(f,t);y+=262;t+=.5}
- const eu=el("b me",s.eu,`top:${y}px`);inUp(eu,t);y+=78;t+=.55;
+ const eu=el("b me",s.eu,`top:${y}px`);inUp(eu,t);snd(t,"pas");y+=78;t+=.55;
  s.pasi.forEach((p,i)=>{
-  const a=el("step",`<span class="pl">${bolt(16)}</span><span class="t1">${p[0]}…</span>`,`top:${y+i*30}px`);inUp(a,t+i*.85,.3);
+  const a=el("step",`<span class="pl">${bolt(16)}</span><span class="t1">${p[0]}…</span>`,`top:${y+i*30}px`);inUp(a,t+i*.85,.3);snd(t+i*.85,"pas");
   an(a.querySelector(".pl"),[{opacity:.35},{opacity:1},{opacity:.35}],t+i*.85,.5,"ease-in-out");an(a.querySelector(".pl"),[{opacity:.35},{opacity:1},{opacity:.35}],t+i*.85+.5,.5,"ease-in-out");
-  const b=el("step",`${chk}<span style="color:#8A8A83">${p[1]}</span>`,`top:${y+i*30}px`);an(b,[{opacity:0},{opacity:1}],t+i*.85+.85,.15,"linear");out(a,t+i*.85+.85,.12);
+  const b=el("step",`${chk}<span style="color:#8A8A83">${p[1]}</span>`,`top:${y+i*30}px`);an(b,[{opacity:0},{opacity:1}],t+i*.85+.85,.15,"linear");out(a,t+i*.85+.85,.12);snd(t+i*.85+.85,"bifat");
  });
  t+=s.pasi.length*.85+.25;y+=s.pasi.length*30+14;
- const r=el("b fu",s.rasp,`top:${y}px`);inUp(r,t,.45);t+=1.9;
- const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,`top:${Math.min(y+210,760)}px`);pop(g,t);
+ const r=el("b fu",s.rasp,`top:${y}px`);inUp(r,t,.45);snd(t,"intra");t+=1.9;
+ const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,`top:${Math.min(y+210,760)}px`);pop(g,t);snd(t,"gata");
  end=t+1.05;
 }else{
  const c=el("call",`<div style="font-size:15px;color:#A3A39C;letter-spacing:.06em">CHOGNI</div><div style="margin-top:8px;font-size:34px;font-weight:700">Fulger te sună</div>
@@ -163,23 +240,27 @@ if(s.lock){
  const cs=c.querySelector("svg");cs.style.opacity=0;const gc=fulgerReal(cs,2.3,4);an(gc,[{opacity:1},{opacity:0}],8.7,.3,"linear");
 for(let k=0;k<3;k++){const r=el("ring","");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],2.5+k*.45,1.3,"ease-out");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],3.85+k*.45,1.3,"ease-out")}
  const bt=el("",`<div style="position:absolute;left:96px;top:740px" class="btn" ><div class="btn" style="background:#FF5A4A">${'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</div></div><div style="position:absolute;left:366px;top:740px"><div class="btn acc" style="background:#C6FF4A"><svg width="34" height="34" viewBox="0 0 24 24" fill="#0E0E0D"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div></div>`,"inset:0");an(bt,[{opacity:0},{opacity:1}],2.5,.3,"linear");
- an(bt.querySelector(".acc"),[{transform:"scale(1)"},{transform:"scale(.85)"},{transform:"scale(1)"}],4.3,.3);
+ an(bt.querySelector(".acc"),[{transform:"scale(1)"},{transform:"scale(.85)"},{transform:"scale(1)"}],4.3,.3);snd(4.3,"bifat");
+ // soneria: două tonuri care se repetă până răspunzi
+ for(let t=2.5;t<4.2;t+=.7)[[660,0],[880,.12],[660,.24]].forEach(([f,d])=>{const o=OAC.createOscillator(),g=OAC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.06,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+.2);o.connect(g).connect(OAC.destination);o.start(t+d);o.stop(t+d+.22)});
+ window.VOCE=[["voce-apel.mp3",4.85]];
  out(bt,4.6,.25);
  const tm=el("",`<div style="position:absolute;left:0;right:0;top:118px;text-align:center;font-size:17px;color:#C6FF4A">00:04</div>`,"inset:0");an(tm,[{opacity:0},{opacity:1}],4.7,.2,"linear");
- const c1=el("cap",ws("Ziceai că azi mergi la sală. Încă în picioare?".split(" "),4.9,.14),"top:590px;opacity:1");wordsAnim(c1);
- const c2=el("cap",`<span style="color:#C6FF4A">Tu:</span> Bine, bine, merg.`,"top:700px;font-weight:500;color:#CFCFC8");inUp(c2,6.9,.4);
- const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,"top:800px");pop(g,8.0);
+ const c1=el("cap","Ziceai că azi mergi la sală. Încă în picioare?".split(" ").map((w,i)=>`<span class="w" data-t="${4.85+[0,0.48,0.8,1.12,1.44,1.6,2.36,2.587,2.68][i]}" style="display:inline-block;opacity:0">${w}</span>`).join(" "),"top:590px;opacity:1");wordsAnim(c1);
+ const c2=el("cap",`<span style="color:#C6FF4A">Tu:</span> Bine, bine, merg.`,"top:700px;font-weight:500;color:#CFCFC8");inUp(c2,6.9,.4);snd(6.9,"pas");
+ const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,"top:800px");pop(g,8.0);snd(8.0,"gata");
  end=9.0;
 }
 // final
 const e=el("end",`${bolt(74)}<h2>${s.tag[0]}<br><span style="color:#C6FF4A">${s.tag[1]}</span></h2><p><b>Fulger</b> · în română · 25 lei pe lună</p><p style="margin-top:8px;font-size:22px;color:#F4F4F1;font-weight:600">fulger.app</p>`);
 an(e,[{opacity:0},{opacity:1}],end,.35,"linear");
 const es=e.querySelector("svg");es.style.opacity=0;const ge=fulgerReal(es,end-.05,3.1);ge.style.zIndex=60;an(ge,[{opacity:0},{opacity:1}],end,.05,"linear");
-window.DUR=end+2.6;
+window.DUR=end+2.6;ritm(.25,window.DUR);
 window.seek=(t)=>{for(const a of T){a.pause();a.currentTime=t*1000}
- for(const f of FG)if(!f.pornit&&t>=f.t){f.pornit=true;pornesteFulger(f.anchor,st,f.g,f.size)}
+ for(const f of FG)if(!f.pornit&&t>=f.t){f.pornit=true;pornesteFulger(f.anchor,st,f.g,f.size,f.color||undefined)}
  while(VT<t-1e-6){VT=Math.min(t,VT+1/60);
   for(const a of ATINGERI)if(!a.gata&&VT>=a.t){a.gata=true;st.dispatchEvent(new PointerEvent(a.tip,{clientX:a.x,clientY:a.y,pointerType:"touch",bubbles:true}))}
+  for(const z of SUN)if(!z.gata&&VT>=z.t){z.gata=true;if(typeof z.x==="function")z.x();else if(z.x==="pocnet")sunete.sunetPocnet();else sunete.sunet(z.x)}
   const q=RAFQ.splice(0);q.forEach(f=>f(VT*1000))}};
 window.seek(0);
 </script></body></html>

@@ -1,0 +1,6 @@
+mail:verde memorie:verde atinge:verde
+apel:albastru calendar:albastru noapte:albastru
+chogni:mov nivel:mov stil:mov
+lista:alb notion:alb firma:alb
+poza:portocaliu factura:portocaliu web:portocaliu
+duminica:roz invita:roz teme:roz
