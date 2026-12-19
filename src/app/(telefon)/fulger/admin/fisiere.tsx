@@ -1,10 +1,9 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // Fila „Fișiere” din admin: un drive doar pentru tine. Urci orice (documente, poze, video), le pui în dosare,
-// le deschizi, le descarci sau le ștergi. Fișierele merg direct în stocarea privată, lista stă în baza de date.
+// le deschizi, le descarci sau le ștergi. Totul stă în baza noastră de date, tăiat în bucăți.
 
 type Fisier = {
   id: string;
@@ -14,7 +13,6 @@ type Fisier = {
   marime: number;
   dosar: string;
   creat: number;
-  mic?: string;
 };
 type Urcare = {
   cheie: string;
@@ -25,6 +23,11 @@ type Urcare = {
 };
 
 const API = "/api/fulger/fisiere";
+const leg = (f: Pick<Fisier, "id">, descarca = false) =>
+  `${API}?id=${encodeURIComponent(f.id)}${descarca ? "&d=1" : ""}`;
+/** Poze mici în listă doar pentru pozele ușoare, ca lista să se încarce repede. */
+const mic = (f: Fisier) =>
+  f.tip.startsWith("image/") && f.marime < 5_000_000 ? leg(f) : "";
 const TZ = "Europe/Bucharest";
 const card = "rounded-[18px] border border-[#222220] bg-[#141413]";
 const inp =
@@ -146,6 +149,9 @@ export function Fisiere() {
   const [nou, setNou] = useState<string | null>(null);
   const [trag, setTrag] = useState(false);
   const [nota, setNota] = useState("");
+  const [loc, setLoc] = useState<{ ocupat: number; limita: number } | null>(
+    null,
+  );
 
   // Se încarcă doar când ajungi la filă.
   useEffect(() => {
@@ -161,7 +167,13 @@ export function Fisiere() {
   const incarca = useCallback(async () => {
     setEroare("");
     try {
-      setLista((await cere<{ fisiere: Fisier[] }>(API)).fisiere);
+      const d = await cere<{
+        fisiere: Fisier[];
+        ocupat: number;
+        limita: number;
+      }>(API, { signal: AbortSignal.timeout(90_000) });
+      setLista(d.fisiere);
+      setLoc({ ocupat: d.ocupat, limita: d.limita });
     } catch (e) {
       setEroare((e as Error).message);
       setLista([]);
@@ -197,35 +209,74 @@ export function Fisiere() {
       const cheie = `${file.name}-${file.size}-${Math.random()}`;
       const opreste = new AbortController();
       setUrcari((u) => [...u, { cheie, nume: file.name, procent: 0, opreste }]);
-      const curat = file.name.replace(/[\\/#?]+/g, "-").slice(-120) || "fisier";
+      let id = "";
+      const pas = (procent: number) =>
+        setUrcari((u) =>
+          u.map((x) => (x.cheie === cheie ? { ...x, procent } : x)),
+        );
       try {
-        const b = await upload(
-          `fisiere/${aici ? aici.replace(/[^\p{L}\p{N} _.-]+/gu, "") || "dosar" : "_"}/${curat}`,
-          file,
+        const start = await cere<{ id: string; bucata: number; bucati: number }>(
+          API,
           {
-            access: "private",
-            handleUploadUrl: API,
-            multipart: file.size > 50 * 1024 * 1024,
-            contentType: file.type || undefined,
-            abortSignal: opreste.signal,
-            onUploadProgress: (p) =>
-              setUrcari((u) =>
-                u.map((x) =>
-                  x.cheie === cheie ? { ...x, procent: p.percentage } : x,
-                ),
-              ),
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              nou: {
+                nume: file.name,
+                dosar: aici,
+                tip: file.type,
+                marime: file.size,
+              },
+            }),
+            signal: opreste.signal,
           },
+        );
+        id = start.id;
+        // Câte trei bucăți deodată; fiecare bucată se mai încearcă de două ori dacă pică.
+        let urm = 0;
+        let gata = 0;
+        const una = async (nr: number) => {
+          for (let i = 0; ; i++) {
+            try {
+              await cere(`${API}?id=${encodeURIComponent(id)}&nr=${nr}`, {
+                method: "PUT",
+                headers: { "content-type": "application/octet-stream" },
+                body: file.slice(nr * start.bucata, (nr + 1) * start.bucata),
+                signal:
+                  typeof AbortSignal.any === "function"
+                    ? AbortSignal.any([
+                        opreste.signal,
+                        AbortSignal.timeout(60_000),
+                      ])
+                    : opreste.signal,
+              });
+              return;
+            } catch (e) {
+              if (opreste.signal.aborted || i >= 2) throw e;
+              await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+            }
+          }
+        };
+        await Promise.all(
+          Array.from({ length: Math.min(3, start.bucati) }, async () => {
+            while (urm < start.bucati) {
+              await una(urm++);
+              pas((++gata / start.bucati) * 100);
+            }
+          }),
         );
         const { fisier } = await cere<{ fisier: Fisier }>(API, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            gata: { cale: b.pathname, nume: file.name, dosar: aici },
-          }),
+          body: JSON.stringify({ gata: { id } }),
         });
         setLista((l) => [fisier, ...(l ?? [])]);
         setUrcari((u) => u.filter((x) => x.cheie !== cheie));
       } catch (e) {
+        if (id)
+          void fetch(`${API}?id=${encodeURIComponent(id)}`, {
+            method: "DELETE",
+          }).catch(() => {});
         const m = opreste.signal.aborted
           ? "Oprit."
           : (e as Error)?.message || "Nu s-a putut urca.";
@@ -234,7 +285,7 @@ export function Fisiere() {
         );
       }
     }
-    void incarca(); // ca pozele noi să primească previzualizare
+    void incarca(); // ca să se vadă și locul rămas
   };
 
   const sterge = async (f: Fisier) => {
@@ -295,7 +346,7 @@ export function Fisiere() {
             <p className="text-[17px] font-semibold">Fișierele tale</p>
             <p className="mt-0.5 text-[13px] text-[#A3A39C] tabular-nums">
               {lista
-                ? `${lista.length} ${lista.length === 1 ? "fișier" : "fișiere"} · ${marime(total)}`
+                ? `${lista.length} ${lista.length === 1 ? "fișier" : "fișiere"} · ${marime(loc?.ocupat ?? total)}${loc ? ` din ${marime(loc.limita)}` : ""}`
                 : "Se încarcă…"}{" "}
               · le vezi doar tu
             </p>
@@ -469,9 +520,9 @@ export function Fisiere() {
                   className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3.5 text-left"
                 >
                   <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1E1E1D] text-[#C6FF4A]">
-                    {f.mic ? (
+                    {mic(f) ? (
                       <img
-                        src={f.mic}
+                        src={mic(f)}
                         alt=""
                         className="size-full object-cover"
                         loading="lazy"
@@ -491,7 +542,7 @@ export function Fisiere() {
                   </span>
                 </button>
                 <a
-                  href={`${API}?id=${encodeURIComponent(f.id)}&d=1`}
+                  href={leg(f, true)}
                   aria-label={`Descarcă ${f.nume}`}
                   className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-[#1E1E1D]"
                 >
@@ -500,16 +551,25 @@ export function Fisiere() {
               </div>
               {des && (
                 <div className="border-t border-[#222220] bg-[#111110] px-3.5 py-3">
-                  {k === "poza" && f.mic && (
+                  {k === "poza" && (
                     <img
-                      src={f.mic}
+                      src={leg(f)}
                       alt={f.nume}
                       className="mb-3 max-h-[360px] w-full rounded-xl object-contain"
                     />
                   )}
+                  {k === "video" && (
+                    <video
+                      src={leg(f)}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="mb-3 max-h-[360px] w-full rounded-xl bg-black"
+                    />
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <a
-                      href={`${API}?id=${encodeURIComponent(f.id)}`}
+                      href={leg(f)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-10 items-center rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
@@ -517,7 +577,7 @@ export function Fisiere() {
                       Deschide
                     </a>
                     <a
-                      href={`${API}?id=${encodeURIComponent(f.id)}&d=1`}
+                      href={leg(f, true)}
                       className="inline-flex min-h-10 items-center rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
                     >
                       Descarcă

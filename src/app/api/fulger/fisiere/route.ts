@@ -1,108 +1,114 @@
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import { d1On } from "@/lib/d1";
 import { isOwnerEmail, sessionEmail } from "@/lib/auth";
 import {
-  adaugaFisier,
+  aduVechi,
+  BUCATA,
+  citeste,
   curataDosar,
-  legatura,
+  curataNeterminate,
+  folosit,
+  incepeFisier,
+  LIMITA,
   listaFisiere,
   mutaFisier,
-  PREFIX,
+  puneBucata,
   stergeFisier,
-  stocarePornita,
+  terminaFisier,
   unFisier,
 } from "@/lib/fisiere";
 
-export const maxDuration = 60;
+// Drive-ul adminului, ținut în baza de date. Urcarea merge în trei pași:
+// POST { nou } → PUT ?id=&nr= (fiecare bucată, octeți simpli) → POST { gata }.
+
+export const maxDuration = 300;
 
 async function admin(request: Request) {
   const me = await sessionEmail(request.headers);
   return !!me && isOwnerEmail(me);
 }
-const nu = () =>
-  Response.json({ error: "Doar adminul poate face asta." }, { status: 403 });
+const nu = () => Response.json({ error: "Doar adminul poate face asta." }, { status: 403 });
 const eroare = (e: unknown, status = 502) =>
-  Response.json(
-    { error: (e as Error)?.message || "Nu a mers. Mai încearcă o dată." },
-    { status },
-  );
-const fara = () =>
-  Response.json(
-    { error: "Stocarea pentru fișiere nu e pornită încă." },
-    { status: 503 },
-  );
+  Response.json({ error: (e as Error)?.message || "Nu a mers. Mai încearcă o dată." }, { status });
+const fara = () => Response.json({ error: "Baza de date nu e legată." }, { status: 503 });
 
-/** Fără parametri: lista fișierelor (cu legături de previzualizare pentru poze).
- *  ?id=…: trimite la fișier (?d=1 îl descarcă). */
+const numeAntet = (s: string) =>
+  encodeURIComponent(s).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** Fără parametri: lista și cât loc e folosit. ?id=…: fișierul (?d=1 îl descarcă). Știe și bucăți (Range), pentru video. */
 export async function GET(request: Request) {
   if (!(await admin(request))) return nu();
-  if (!stocarePornita()) return fara();
+  if (!d1On()) return fara();
   const u = new URL(request.url);
   const id = u.searchParams.get("id");
   try {
-    if (id) {
-      const f = await unFisier(id);
-      if (!f)
-        return Response.json(
-          { error: "Fișierul nu mai există." },
-          { status: 404 },
-        );
-      return Response.redirect(
-        await legatura(f.cale, u.searchParams.get("d") === "1"),
-        302,
-      );
+    if (!id) {
+      await aduVechi().catch(() => 0);
+      await curataNeterminate().catch(() => {});
+      const [fisiere, ocupat] = await Promise.all([listaFisiere(), folosit()]);
+      return Response.json({ fisiere, ocupat, limita: LIMITA });
     }
-    const lista = await listaFisiere();
-    const cuPoza = await Promise.all(
-      lista.map(async (f) =>
-        f.tip.startsWith("image/") && f.marime < 15_000_000
-          ? { ...f, mic: await legatura(f.cale).catch(() => "") }
-          : f,
-      ),
-    );
-    return Response.json({ fisiere: cuPoza });
+
+    const f = await unFisier(id);
+    if (!f) return Response.json({ error: "Fișierul nu mai există." }, { status: 404 });
+    const antet: Record<string, string> = {
+      "content-type": f.tip || "application/octet-stream",
+      "content-disposition": `${u.searchParams.get("d") === "1" ? "attachment" : "inline"}; filename*=UTF-8''${numeAntet(f.nume)}`,
+      "accept-ranges": "bytes",
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+    };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+    if (m && f.marime > 0 && (m[1] || m[2])) {
+      let start = m[1] ? Number(m[1]) : Math.max(0, f.marime - Number(m[2]));
+      const end = m[1] && m[2] ? Math.min(Number(m[2]), f.marime - 1) : f.marime - 1;
+      if (start >= f.marime || start > end)
+        return new Response(null, { status: 416, headers: { "content-range": `bytes */${f.marime}` } });
+      start = Math.max(0, start);
+      return new Response(citeste(f, start, end), {
+        status: 206,
+        headers: { ...antet, "content-length": String(end - start + 1), "content-range": `bytes ${start}-${end}/${f.marime}` },
+      });
+    }
+    return new Response(citeste(f, 0, f.marime - 1), { headers: { ...antet, "content-length": String(f.marime) } });
   } catch (e) {
     return eroare(e);
   }
 }
 
-/** Două feluri de cereri:
- *  - de la urcare (blob.generate-client-token): dă voie browserului să urce direct în stocare;
- *  - { gata: { cale, nume, dosar } }: trece în listă fișierul abia urcat. */
+/** { nou: { nume, dosar, tip, marime } } începe o urcare; { gata: { id } } o încheie. */
 export async function POST(request: Request) {
-  if (!stocarePornita()) return fara();
-  const body = (await request.json().catch(() => null)) as
-    | (HandleUploadBody & {
-        gata?: { cale: string; nume: string; dosar: string };
-      })
-    | null;
-  if (!body) return Response.json({ error: "Cerere goală." }, { status: 400 });
-
-  if (body.gata) {
-    if (!(await admin(request))) return nu();
-    try {
-      return Response.json({
-        fisier: await adaugaFisier(
-          String(body.gata.cale),
-          String(body.gata.nume || ""),
-          curataDosar(body.gata.dosar),
-        ),
-      });
-    } catch (e) {
-      return eroare(e, 400);
-    }
-  }
-
   if (!(await admin(request))) return nu();
+  if (!d1On()) return fara();
+  const body = (await request.json().catch(() => null)) as {
+    nou?: { nume?: string; dosar?: string; tip?: string; marime?: number };
+    gata?: { id?: string };
+  } | null;
   try {
-    const r = await handleUpload({
-      body,
-      request,
-      onBeforeGenerateToken: async (pathname) => {
-        if (!pathname.startsWith(PREFIX)) throw new Error("Cale greșită.");
-        return { addRandomSuffix: true, maximumSizeInBytes: 5 * 1024 ** 3 };
-      },
-    });
-    return Response.json(r);
+    if (body?.nou) {
+      const n = body.nou;
+      return Response.json(
+        await incepeFisier(String(n.nume || "").trim(), curataDosar(n.dosar), String(n.tip || ""), Number(n.marime)),
+      );
+    }
+    if (body?.gata?.id) return Response.json({ fisier: await terminaFisier(String(body.gata.id)) });
+    return Response.json({ error: "Cerere goală." }, { status: 400 });
+  } catch (e) {
+    return eroare(e, 400);
+  }
+}
+
+/** ?id=…&nr=…: o bucată din fișier, ca octeți simpli. */
+export async function PUT(request: Request) {
+  if (!(await admin(request))) return nu();
+  if (!d1On()) return fara();
+  const u = new URL(request.url);
+  const id = u.searchParams.get("id") ?? "";
+  const nr = Number(u.searchParams.get("nr"));
+  try {
+    const date = new Uint8Array(await request.arrayBuffer());
+    if (date.byteLength > BUCATA) return Response.json({ error: "Bucată prea mare." }, { status: 413 });
+    await puneBucata(id, nr, date);
+    return Response.json({ ok: true });
   } catch (e) {
     return eroare(e, 400);
   }
@@ -113,27 +119,20 @@ export async function PATCH(request: Request) {
   if (!(await admin(request))) return nu();
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const id = typeof b.id === "string" ? b.id : "";
-  if (!id)
-    return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
+  if (!id) return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
   try {
-    await mutaFisier(
-      id,
-      curataDosar(b.dosar),
-      typeof b.nume === "string" ? b.nume.trim() : undefined,
-    );
+    await mutaFisier(id, curataDosar(b.dosar), typeof b.nume === "string" ? b.nume.trim() : undefined);
     return Response.json({ ok: true });
   } catch (e) {
     return eroare(e);
   }
 }
 
-/** ?id=…: șterge fișierul de tot. */
+/** ?id=…: șterge fișierul de tot (și o urcare oprită la jumătate). */
 export async function DELETE(request: Request) {
   if (!(await admin(request))) return nu();
-  if (!stocarePornita()) return fara();
   const id = new URL(request.url).searchParams.get("id");
-  if (!id)
-    return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
+  if (!id) return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
   try {
     await stergeFisier(id);
     return Response.json({ ok: true });
