@@ -2,6 +2,8 @@ import SwiftUI
 import WebKit
 import Capacitor
 import Photos
+import PhotosUI
+import UniformTypeIdentifiers
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -68,7 +70,7 @@ final class FiltruNavigare: NSObject, WKNavigationDelegate {
 /// incepe → adauga (de câte ori e nevoie) → termina. Pozele și video-urile intră în Poze;
 /// restul se deschid în foaia de partajare, de unde le pui în Fișiere sau unde vrei.
 @objc(GaleriePlugin)
-public class GaleriePlugin: CAPPlugin, CAPBridgedPlugin {
+public class GaleriePlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerDelegate {
     public let identifier = "GaleriePlugin"
     public let jsName = "Galerie"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -76,7 +78,88 @@ public class GaleriePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "adauga", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "termina", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "renunta", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "alege", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "citeste", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "elibereaza", returnType: CAPPluginReturnPromise),
     ]
+
+    // ——— Urcare în calitate originală ———
+    // Alegerea obișnuită din pagină face pozele JPEG și micșorează video-urile.
+    // Aici le luăm din Poze exact cum sunt (HEIC, video 4K) și pagina le citește pe bucăți.
+
+    private var alegere: CAPPluginCall?
+    private var alese: [String: URL] = [:]
+    private let lacat = NSLock()
+
+    @objc func alege(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let vc = self.bridge?.viewController else { call.reject("Nu pot deschide Poze."); return }
+            var cfg = PHPickerConfiguration(photoLibrary: .shared())
+            cfg.selectionLimit = 0
+            cfg.preferredAssetRepresentationMode = .current
+            cfg.filter = .any(of: [.images, .videos, .livePhotos])
+            let p = PHPickerViewController(configuration: cfg)
+            p.delegate = self
+            self.alegere = call
+            vc.present(p, animated: true)
+        }
+    }
+
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let call = alegere else { return }
+        alegere = nil
+        var iesire = [[String: Any]?](repeating: nil, count: results.count)
+        let grup = DispatchGroup()
+        for (i, r) in results.enumerated() {
+            let prov = r.itemProvider
+            let tipuri = prov.registeredTypeIdentifiers.compactMap { UTType($0) }
+            guard let t = tipuri.first(where: { $0.conforms(to: .image) }) ?? tipuri.first(where: { $0.conforms(to: .movie) }) ?? tipuri.first else { continue }
+            grup.enter()
+            prov.loadFileRepresentation(forTypeIdentifier: t.identifier) { [weak self] url, _ in
+                defer { grup.leave() }
+                guard let self = self, let url = url else { return }
+                let id = UUID().uuidString
+                let dosar = FileManager.default.temporaryDirectory.appendingPathComponent("ales-\(id)", isDirectory: true)
+                let ext = url.pathExtension.isEmpty ? (t.preferredFilenameExtension ?? "") : url.pathExtension
+                let baza = prov.suggestedName ?? url.deletingPathExtension().lastPathComponent
+                let nume = ext.isEmpty ? baza : "\(baza).\(ext)"
+                let tinta = dosar.appendingPathComponent(nume.replacingOccurrences(of: "/", with: "-"))
+                do {
+                    try FileManager.default.createDirectory(at: dosar, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: url, to: tinta)
+                } catch { return }
+                let marime = (try? FileManager.default.attributesOfItem(atPath: tinta.path)[.size] as? NSNumber)??.intValue ?? 0
+                let tip = UTType(filenameExtension: ext)?.preferredMIMEType ?? t.preferredMIMEType ?? "application/octet-stream"
+                self.lacat.lock()
+                self.alese[id] = tinta
+                iesire[i] = ["id": id, "nume": nume, "tip": tip, "marime": marime]
+                self.lacat.unlock()
+            }
+        }
+        grup.notify(queue: .main) {
+            call.resolve(["fisiere": iesire.compactMap { $0 }])
+        }
+    }
+
+    @objc func citeste(_ call: CAPPluginCall) {
+        lacat.lock()
+        let url = alese[call.getString("id") ?? ""]
+        lacat.unlock()
+        let de = call.getInt("de") ?? 0, cat = call.getInt("cat") ?? 0
+        guard let url = url, let h = try? FileHandle(forReadingFrom: url) else { call.reject("Fișierul ales nu mai e."); return }
+        defer { h.closeFile() }
+        h.seek(toFileOffset: UInt64(max(0, de)))
+        call.resolve(["date": h.readData(ofLength: max(0, cat)).base64EncodedString()])
+    }
+
+    @objc func elibereaza(_ call: CAPPluginCall) {
+        lacat.lock()
+        let url = alese.removeValue(forKey: call.getString("id") ?? "")
+        lacat.unlock()
+        if let url = url { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        call.resolve()
+    }
 
     private func temp(_ id: String) -> URL {
         let curat = id.filter { $0.isLetter || $0.isNumber || $0 == "-" }
