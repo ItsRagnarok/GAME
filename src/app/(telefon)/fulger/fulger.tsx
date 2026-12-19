@@ -371,6 +371,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
   const [tur, setTur] = useState<false | "intreaba" | "direct">(false);
+  /** Turul pornește singur doar dacă contul nu l-a văzut niciodată (ținut minte pe server, nu pe telefon). */
+  const [turVazut, setTurVazut] = useState<boolean | null>(null);
   const demoRef = useRef<DemoInfo | null>(null);
   demoRef.current = demo;
   const [demoVede, setDemoVede] = useState<"start" | "chogni" | "final" | null>(null);
@@ -1429,13 +1431,31 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const waiting = streaming && last?.role === "assistant" && !last.content;
   const empty = loaded && msgs.length === 0;
   useEffect(() => {
+    if (!account || demo) return;
+    let viu = true;
+    const local = !!(localStorage.getItem(TUR_KEY) || localStorage.getItem(TUR_KEY + "-admin"));
+    fetch("/api/fulger/tur")
+      .then((r) => (r.ok ? r.json() : { vazut: null }))
+      .then((d: { vazut: boolean | null }) => {
+        if (!viu) return;
+        // fără bază de date ne bazăm pe telefon; dacă l-a văzut deja aici, îl trecem și pe cont
+        if (d.vazut === null) return setTurVazut(local);
+        if (!d.vazut && local) void fetch("/api/fulger/tur", { method: "POST" }).catch(() => {});
+        setTurVazut(d.vazut || local);
+      })
+      .catch(() => viu && setTurVazut(local));
+    return () => {
+      viu = false;
+    };
+  }, [account, demo]);
+  useEffect(() => {
     if (tur || !loaded || !account || demo || menu || page || calling || incoming) return;
-    // pe contul de admin turul pornește o dată ca la un cont nou, chiar dacă are deja conversații
-    const force = new URLSearchParams(location.search).has("tur") || (admin && !localStorage.getItem(TUR_KEY + "-admin"));
-    if (!force && (!empty || localStorage.getItem(TUR_KEY))) return;
+    const force = new URLSearchParams(location.search).has("tur");
+    // doar la prima logare: contul n-a văzut turul și chatul e gol (pe admin, o dată, chiar cu conversații)
+    if (!force && (turVazut !== false || !(empty || admin))) return;
     const t = setTimeout(() => setTur("intreaba"), force ? 1500 : 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty]);
+  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty, turVazut]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
@@ -1876,6 +1896,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             onDone={() => {
               localStorage.setItem(TUR_KEY, "1");
               if (admin) localStorage.setItem(TUR_KEY + "-admin", "1");
+              if (turVazut !== true) void fetch("/api/fulger/tur", { method: "POST" }).catch(() => {});
+              setTurVazut(true);
               setTur(false);
               if (new URLSearchParams(location.search).has("tur")) history.replaceState(null, "", location.pathname);
             }}
