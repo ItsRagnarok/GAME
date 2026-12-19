@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { galerie, salveazaPeTelefon } from "@/lib/galerie";
+import {
+  alegeDinPoze,
+  dinPagina,
+  galerie,
+  pozeOriginale,
+  salveazaPeTelefon,
+  type DeUrcat,
+} from "@/lib/galerie";
 
 // Fila „Fișiere” din admin: un drive doar pentru tine. Urci orice (documente, poze, video), le pui în dosare,
 // le deschizi, le descarci sau le ștergi. Totul stă în baza noastră de date, tăiat în bucăți.
@@ -153,6 +160,7 @@ export function Fisiere() {
   const [alese, setAlese] = useState<Set<string> | null>(null); // null = nu alegi acum
   const [stergAlese, setStergAlese] = useState(false);
   const [stergDosar, setStergDosar] = useState(false);
+  const [aleg, setAleg] = useState(false); // pe iPhone: Poze (original) sau alte fișiere
   const [loc, setLoc] = useState<{ ocupat: number; limita: number } | null>(
     null,
   );
@@ -206,10 +214,11 @@ export function Fisiere() {
     [lista],
   );
 
-  const urca = async (files: FileList | File[]) => {
+  const urca = async (files: FileList | File[] | DeUrcat[]) => {
     setNota("");
     const aici = dosar;
-    for (const file of Array.from(files)) {
+    for (const x of Array.from(files as ArrayLike<File | DeUrcat>)) {
+      const file: DeUrcat = x instanceof File ? dinPagina(x) : x;
       const cheie = `${file.name}-${file.size}-${Math.random()}`;
       const opreste = new AbortController();
       setUrcari((u) => [...u, { cheie, nume: file.name, procent: 0, opreste }]);
@@ -246,7 +255,10 @@ export function Fisiere() {
               await cere(`${API}?id=${encodeURIComponent(id)}&nr=${nr}`, {
                 method: "PUT",
                 headers: { "content-type": "application/octet-stream" },
-                body: file.slice(nr * start.bucata, (nr + 1) * start.bucata),
+                body: (await file.bucata(
+                  nr * start.bucata,
+                  Math.min(file.size, (nr + 1) * start.bucata),
+                )) as BodyInit,
                 signal:
                   typeof AbortSignal.any === "function"
                     ? AbortSignal.any([
@@ -288,6 +300,8 @@ export function Fisiere() {
         setUrcari((u) =>
           u.map((x) => (x.cheie === cheie ? { ...x, eroare: m } : x)),
         );
+      } finally {
+        file.gata?.();
       }
     }
     void incarca(); // ca să se vadă și locul rămas
@@ -511,7 +525,9 @@ export function Fisiere() {
           </div>
           <button
             type="button"
-            onClick={() => input.current?.click()}
+            onClick={() =>
+              pozeOriginale() ? setAleg((a) => !a) : input.current?.click()
+            }
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C6FF4A] px-5 text-[15px] font-semibold text-[#0E0E0D] active:scale-[.98]"
           >
             <Icon d={UP} s={18} /> Încarcă
@@ -527,6 +543,41 @@ export function Fisiere() {
             }}
           />
         </div>
+        {aleg && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                setAleg(false);
+                try {
+                  const f = await alegeDinPoze();
+                  if (f.length) void urca(f);
+                } catch {
+                  setNota("Nu am putut deschide Poze. Mai încearcă o dată.");
+                }
+              }}
+              className="min-h-11 rounded-xl bg-[#0E0E0D] px-3 text-[14px] font-semibold active:scale-[.98]"
+            >
+              Poze și video
+              <span className="block text-[11.5px] font-normal text-[#A3A39C]">
+                calitate originală
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAleg(false);
+                input.current?.click();
+              }}
+              className="min-h-11 rounded-xl bg-[#0E0E0D] px-3 text-[14px] font-semibold active:scale-[.98]"
+            >
+              Alte fișiere
+              <span className="block text-[11.5px] font-normal text-[#A3A39C]">
+                documente, arhive
+              </span>
+            </button>
+          </div>
+        )}
         <p className="mt-2 text-[12.5px] text-[#6E6E68]">
           Orice fel: documente, poze, video, arhive.{" "}
           {dosar

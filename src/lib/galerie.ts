@@ -15,6 +15,11 @@ type Galerie = {
     nume: string;
   }): Promise<{ unde: "galerie" | "descarcari" | "partajat" | "anulat" }>;
   renunta(o: { id: string }): Promise<void>;
+  alege?(): Promise<{
+    fisiere: { id: string; nume: string; tip: string; marime: number }[];
+  }>;
+  citeste?(o: { id: string; de: number; cat: number }): Promise<{ date: string }>;
+  elibereaza?(o: { id: string }): Promise<void>;
 };
 type Cap = {
   registerPlugin?: (n: string) => unknown;
@@ -90,4 +95,49 @@ export async function salveazaPeTelefon(
     g.renunta({ id }).catch(() => {});
     throw e;
   }
+}
+
+/** Un fișier de urcat: din pagină (File) sau ales din Poze pe iPhone, în calitatea originală. */
+export type DeUrcat = {
+  name: string;
+  type: string;
+  size: number;
+  bucata(de: number, pana: number): Promise<Blob | Uint8Array>;
+  gata?(): void;
+};
+
+export function dinPagina(f: File): DeUrcat {
+  return {
+    name: f.name,
+    type: f.type,
+    size: f.size,
+    bucata: async (de, pana) => f.slice(de, pana),
+  };
+}
+
+/** Pe iPhone, în aplicație: alegerea din Poze care păstrează originalul (HEIC, video 4K). */
+export function pozeOriginale(): boolean {
+  const g = galerie();
+  if (!g || typeof g.alege !== "function") return false;
+  const cap = Capacitor as unknown as { getPlatform?: () => string };
+  return cap.getPlatform?.() === "ios";
+}
+
+export async function alegeDinPoze(): Promise<DeUrcat[]> {
+  const g = galerie();
+  if (!g?.alege || !g.citeste) return [];
+  const { fisiere } = await g.alege();
+  return fisiere.map((f) => ({
+    name: f.nume,
+    type: f.tip,
+    size: f.marime,
+    bucata: async (de, pana) => {
+      const { date } = await g.citeste!({ id: f.id, de, cat: pana - de });
+      const s = atob(date);
+      const b = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+      return b;
+    },
+    gata: () => void g.elibereaza?.({ id: f.id }).catch(() => {}),
+  }));
 }
