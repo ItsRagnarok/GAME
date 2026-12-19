@@ -15,6 +15,7 @@ import { TestApel } from "./test-apel";
 import { ProbaVibratii } from "./proba-vibratii";
 import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
+import { Fisiere } from "./fisiere";
 import { FiltruOameni } from "./filtru-oameni";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
@@ -324,7 +325,7 @@ async function Content() {
           </div>
         </section>
 
-        <FileTab labels={["Oameni", "Bani", "Consum", "Mail", "Unelte"]}>
+        <FileTab labels={["Oameni", "Bani", "Consum", "Mail", "Fișiere", "Unelte"]}>
           <FiltruOameni total={rows.length} noi={noi}>
             {rows.length === 0 && <p className="p-5 text-[#A3A39C]">Niciun cont încă.</p>}
             {rows.map(({ u, s, a, bani, sub, inv }) => (
@@ -424,6 +425,10 @@ async function Content() {
 
           <section>
             <Posta />
+          </section>
+
+          <section>
+            <Fisiere />
           </section>
 
           <section>
