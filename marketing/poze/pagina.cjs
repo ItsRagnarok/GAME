@@ -4,7 +4,7 @@ const out=path.join(__dirname,'out'),pg=path.join(__dirname,'pagina');
 fs.mkdirSync(path.join(pg,'img'),{recursive:true});
 for(const f of fs.readdirSync(out).filter(f=>f.endsWith('.png')))fs.copyFileSync(path.join(out,f),path.join(pg,'img',f));
 const G=[
- ['01-gand-','Fulger, pe gânduri','5 postări simple + 5 story-uri','Postează-le pe rând, câte una. Merg și ca un carusel de 5.','Fulger are și el gânduri. Pe care l-ai simțit personal?'],
+ ['01-gand-','Fulger, pe gânduri','6 postări simple + 6 story-uri, câte una pe fiecare temă','Postează-le pe rând, câte una. Merg și ca un carusel de 6.','Fulger are și el gânduri. Pe care l-ai simțit personal?'],
  ['02-ok','Răspunsul „ok”','Postare + story','','Ce dai, aia primești. Fulger îți scrie primul, îți ține minte tot, iar tu îi zici „ok”.'],
  ['03-breton','Breton','Postare + story','','Fulger ține minte și ce i-ai zis în martie. Mai ales ce i-ai zis în martie.'],
  ['04-frigider','Frigiderul','Postare + story','Poza din frigider e reală.','I-am trimis o poză cu frigiderul. A venit cu rețeta și cu reguli.'],

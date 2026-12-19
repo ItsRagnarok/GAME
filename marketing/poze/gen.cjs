@@ -61,22 +61,27 @@ const cadru = (h, inner, bg = BG) => `<div id="cadru" style="position:relative;w
 const sub = (c, n, tot, dark = true) => `<div style="position:absolute;left:30px;right:30px;bottom:26px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:${dark ? MU : '#2a2a28'};z-index:25">${bolt(14, dark ? c : INK)}fulger.app${tot ? `<span style="margin-left:auto;font-variant-numeric:tabular-nums">${n}/${tot}</span>` : ''}</div>`;
 
 // postare tip „text”, de pe contul Fulger (Fulger vorbește despre el)
-const gand = (c, text, ora, h, o = {}) => cadru(h, `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 40px">
- <div style="display:flex;align-items:center;gap:12px">${mark(52, c)}<div><div style="font-size:18px;font-weight:700;color:${FG};display:flex;align-items:center;gap:6px">Fulger</div><div style="font-size:15px;color:${DIM}">@fulger.romania</div></div></div>
- <div style="margin-top:22px;font-size:${o.fs || 32}px;line-height:1.3;letter-spacing:-.015em;color:${FG}">${text}</div>
- <div style="margin-top:22px;font-size:14.5px;color:${DIM}">${ora}</div></div>`);
+// tema albă: foaie deschisă, scris închis, fulger alb pe pătrățel negru
+const gand = (c, text, ora, h, o = {}) => {
+  const alb = c === TEME.alb, fg = alb ? INK : FG, dim = alb ? '#6E6E68' : DIM;
+  return cadru(h, `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 40px">
+ <div style="display:flex;align-items:center;gap:12px">${mark(52, c, alb ? INK : undefined)}<div><div style="font-size:18px;font-weight:700;color:${fg};display:flex;align-items:center;gap:6px">Fulger</div><div style="font-size:15px;color:${dim}">@fulger.romania</div></div></div>
+ <div style="margin-top:22px;font-size:${o.fs || 32}px;line-height:1.3;letter-spacing:-.015em;color:${fg}">${text}</div>
+ <div style="margin-top:22px;font-size:14.5px;color:${dim}">${ora}</div></div>`, alb ? c : BG);
+};
 
 // ---------- postările ----------
 const P = [];
 const add = (nume, h, html) => P.push({ nume, h, html });
 
-// 1. Gânduri de-ale lui Fulger: 5 postări simple, fiecare și ca story
+// 1. Gânduri de-ale lui Fulger: 6 postări simple, câte una pe fiecare temă, fiecare și ca story
 const GANDURI = [
   ['verde', 'am un memento „mă apuc de sală” din septembrie.<br><br>eu sunt aici în fiecare luni. sala la fel.<br><br>tu nu.', '07:02 · 15 dec.'],
   ['mov', 'mi-a cerut un mesaj de scuze pentru vecinul de jos.<br><br>nu l-am întrebat ce-a făcut.<br><br>sunt profesionist.', '23:47 · 9 dec.'],
   ['albastru', 'nu pot să-ți fac tema.<br><br>pot să ți-o explic până o faci singur.<br><br>știu. sunt cel mai rău.', '21:15 · 2 dec.'],
   ['portocaliu', 'cineva m-a întrebat la 3 noaptea dacă e normal să-i fie foame.<br><br>e normal.<br><br>și somnul e normal.', '03:06 · 28 nov.'],
   ['roz', 'am învățat să scriu ca tine.<br><br>acum și eu zic „gen” de trei ori pe frază.<br><br>mersi, gen.', '18:30 · 20 nov.'],
+  ['alb', 'cineva mi-a scris „scuze că te deranjez”.<br><br>sunt o aplicație.<br><br>m-a emoționat puțin.', '11:20 · 12 dec.'],
 ];
 GANDURI.forEach(([t, txt, ora], i) => {
   add(`01-gand-${i + 1}-postare`, POST, gand(TEME[t], txt, ora, POST));
