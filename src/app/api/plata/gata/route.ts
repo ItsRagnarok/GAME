@@ -2,6 +2,7 @@ import { session, sessionCookie } from "@/lib/auth";
 import { isSecure } from "@/lib/abonament";
 import { setPaid, setPro } from "@/lib/conturi";
 import { getCheckout, paidUntilOf, type Sub } from "@/lib/stripe";
+import { laPlata } from "@/lib/invita";
 
 /** Stripe se întoarce aici după plată: verificăm la Stripe și deschidem contul. */
 export async function GET(request: Request) {
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
       const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
       await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
       if (c.metadata?.plan === "pro") await setPro(email, true);
+      await laPlata(email).catch((err) => console.error("Invitație răsplătită:", err));
       return to("/chat?bun-venit=1", await sessionCookie({ email, paidUntil: until, remember: true }, isSecure(request)));
     } catch (err) {
       console.error("După plată (din email):", err);
@@ -35,6 +37,7 @@ export async function GET(request: Request) {
     const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
     await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
     if (c.metadata?.plan === "pro") await setPro(email, true);
+    await laPlata(email).catch((err) => console.error("Invitație răsplătită:", err));
     return to("/chat?bun-venit=1", await sessionCookie({ ...s, email, paidUntil: until }, isSecure(request)));
   } catch (err) {
     console.error("După plată:", err);

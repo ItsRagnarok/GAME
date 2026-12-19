@@ -2396,6 +2396,60 @@ const Chev = () => (
 const BIFA = <path d="M20 6 9 17l-5-5" />;
 
 /** Setări › Limbă: română sau engleză. În engleză: toată aplicația, Fulger și apelurile sunt doar în engleză. */
+/** Invită un prieten: el are 7 zile pe noi; tu, o lună când se abonează. */
+function InvitaSectiune() {
+  const [d, setD] = useState<{ cod: string | null; adusi?: number; abonati?: number; zile?: number } | null>(null);
+  const [gata, setGata] = useState("");
+  useEffect(() => {
+    void fetch("/api/fulger/invita", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setD)
+      .catch(() => {});
+  }, []);
+  if (!d?.cod) return null;
+  const link = `https://www.fulger.app/i/${d.cod}`;
+  const trimite = async () => {
+    const text = `Încearcă Fulger: îți scrie primul, te sună și învață cum vorbești. Cu linkul meu ai ${d.zile ?? 7} zile pe noi.`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Fulger", text, url: link });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${link}`);
+      setGata("Linkul e copiat. Lipește-l unde vrei.");
+    } catch {
+      setGata(link);
+    }
+  };
+  return (
+    <div>
+      <p className={SEC}>Invită un prieten</p>
+      <div className={GRP}>
+        <div className="px-4 py-4">
+          <p className="text-[15.5px] leading-snug font-semibold">El are {d.zile ?? 7} zile de Fulger pe noi. Tu, o lună pe noi când se abonează.</p>
+          <button onClick={() => void trimite()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--fg-acc)] text-[15px] font-semibold text-[#0E0E0D]">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+            </svg>
+            Trimite linkul
+          </button>
+          {gata && <p className="mt-2 text-[13px] break-all text-[#A3A39C]">{gata}</p>}
+          {!!d.adusi && (
+            <p className="mt-2.5 text-[13px] text-[#8A8A83]">
+              Ai adus {d.adusi === 1 ? "un prieten" : `${d.adusi} prieteni`}
+              {d.abonati ? ` · ${d.abonati === 1 ? "unul s-a abonat" : `${d.abonati} s-au abonat`}, deci ai ${d.abonati === 1 ? "o lună" : `${d.abonati} luni`} pe noi` : ""}.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LimbaSectiune() {
   const [l, setL] = useState<Limba>("ro");
   const [busy, setBusy] = useState(false);
@@ -2639,6 +2693,7 @@ function Settings(props: {
           </div>
         </div>
 
+        <InvitaSectiune />
         <LimbaSectiune />
         <VibratiiSectiune />
 
