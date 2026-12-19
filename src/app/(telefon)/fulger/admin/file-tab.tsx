@@ -27,7 +27,7 @@ export function FileTab({ labels, children }: { labels: string[]; children: Reac
             role="tab"
             aria-selected={ales === i}
             onClick={() => alege(i)}
-            className={`min-h-10 flex-1 rounded-xl text-[13.5px] font-semibold transition-colors ${ales === i ? "bg-[#C6FF4A] text-[#0E0E0D]" : "text-[#CFCFC8] hover:bg-white/5"}`}
+            className={`min-h-10 flex-1 rounded-xl px-0.5 text-[12.5px] font-semibold sm:text-[13.5px] transition-colors ${ales === i ? "bg-[#C6FF4A] text-[#0E0E0D]" : "text-[#CFCFC8] hover:bg-white/5"}`}
           >
             {l}
           </button>

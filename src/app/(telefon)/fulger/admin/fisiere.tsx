@@ -1,0 +1,587 @@
+"use client";
+
+import { upload } from "@vercel/blob/client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+// Fila „Fișiere” din admin: un drive doar pentru tine. Urci orice (documente, poze, video), le pui în dosare,
+// le deschizi, le descarci sau le ștergi. Fișierele merg direct în stocarea privată, lista stă în baza de date.
+
+type Fisier = {
+  id: string;
+  nume: string;
+  cale: string;
+  tip: string;
+  marime: number;
+  dosar: string;
+  creat: number;
+  mic?: string;
+};
+type Urcare = {
+  cheie: string;
+  nume: string;
+  procent: number;
+  eroare?: string;
+  opreste: AbortController;
+};
+
+const API = "/api/fulger/fisiere";
+const TZ = "Europe/Bucharest";
+const card = "rounded-[18px] border border-[#222220] bg-[#141413]";
+const inp =
+  "w-full rounded-xl border border-[#2A2A28] bg-[#0E0E0D] px-3.5 py-2.5 text-[16px] text-[#F4F4F1] outline-none placeholder:text-[#6E6E68] focus:border-[#C6FF4A]/60";
+const chip = (on: boolean) =>
+  `min-h-9 shrink-0 rounded-full border px-3.5 text-[13.5px] font-medium ${on ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#2A2A28] text-[#CFCFC8] hover:border-[#3A3A38]"}`;
+
+const marime = (b: number) =>
+  b >= 1024 ** 3
+    ? `${(b / 1024 ** 3).toFixed(2)} GB`
+    : b >= 1_048_576
+      ? `${(b / 1_048_576).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(b / 1024))} KB`;
+const cand = (ms: number) => {
+  const d = new Date(ms);
+  const azi =
+    new Date().toLocaleDateString("sv-SE", { timeZone: TZ }) ===
+    d.toLocaleDateString("sv-SE", { timeZone: TZ });
+  return azi
+    ? `azi, ${d.toLocaleTimeString("ro-RO", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}`
+    : d.toLocaleDateString("ro-RO", {
+        timeZone: TZ,
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+async function cere<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(45_000),
+    ...init,
+  }).catch(() => {
+    throw new Error("Nu s-a putut încărca. Mai încearcă o dată.");
+  });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d)
+    throw new Error(
+      d?.error || "Serverul n-a răspuns cum trebuie. Mai încearcă o dată.",
+    );
+  return d as T;
+}
+
+type Fel =
+  | "poza"
+  | "video"
+  | "audio"
+  | "pdf"
+  | "text"
+  | "tabel"
+  | "arhiva"
+  | "altul";
+function fel(f: Pick<Fisier, "tip" | "nume">): Fel {
+  const t = f.tip,
+    n = f.nume.toLowerCase();
+  if (t.startsWith("image/")) return "poza";
+  if (t.startsWith("video/")) return "video";
+  if (t.startsWith("audio/")) return "audio";
+  if (t === "application/pdf" || n.endsWith(".pdf")) return "pdf";
+  if (/\.(xlsx?|csv|ods|numbers)$/.test(n)) return "tabel";
+  if (/\.(zip|rar|7z|tar|gz)$/.test(n)) return "arhiva";
+  if (
+    t.startsWith("text/") ||
+    /\.(docx?|odt|rtf|txt|md|pages|pptx?|key)$/.test(n)
+  )
+    return "text";
+  return "altul";
+}
+const ICON: Record<Fel, string> = {
+  poza: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9.5a1.5 1.5 0 1 0 0-.01",
+  video: "M4 6h11v12H4zM15 10l5-3v10l-5-3",
+  audio:
+    "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+  pdf: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4",
+  text: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 15h7M9 18h5",
+  tabel: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
+  arhiva: "M5 4h14v16H5zM12 4v2M12 8v2M12 12v2M10.5 15h3v3h-3z",
+  altul: "M6 3h9l4 4v14H6zM14 3v5h5",
+};
+const Icon = ({
+  d,
+  s = 22,
+  c = "currentColor",
+}: {
+  d: string;
+  s?: number;
+  c?: string;
+}) => (
+  <svg
+    width={s}
+    height={s}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={c}
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d={d} />
+  </svg>
+);
+const UP = "M12 16V4M7 9l5-5 5 5M5 20h14";
+const DOWN = "M12 4v12M7 11l5 5 5-5M5 20h14";
+
+export function Fisiere() {
+  const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [vazut, setVazut] = useState(false);
+  const [lista, setLista] = useState<Fisier[] | null>(null);
+  const [eroare, setEroare] = useState("");
+  const [dosar, setDosar] = useState<string>(""); // "" = toate
+  const [dosareNoi, setDosareNoi] = useState<string[]>([]);
+  const [cauta, setCauta] = useState("");
+  const [urcari, setUrcari] = useState<Urcare[]>([]);
+  const [deschis, setDeschis] = useState<string | null>(null);
+  const [sterg, setSterg] = useState<string | null>(null);
+  const [nou, setNou] = useState<string | null>(null);
+  const [trag, setTrag] = useState(false);
+  const [nota, setNota] = useState("");
+
+  // Se încarcă doar când ajungi la filă.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const o = new IntersectionObserver(
+      (e) => e.some((x) => x.isIntersecting) && setVazut(true),
+    );
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+
+  const incarca = useCallback(async () => {
+    setEroare("");
+    try {
+      setLista((await cere<{ fisiere: Fisier[] }>(API)).fisiere);
+    } catch (e) {
+      setEroare((e as Error).message);
+      setLista([]);
+    }
+  }, []);
+  useEffect(() => {
+    if (vazut) void incarca();
+  }, [vazut, incarca]);
+
+  const dosare = useMemo(() => {
+    const s = new Set<string>(dosareNoi);
+    for (const f of lista ?? []) if (f.dosar) s.add(f.dosar);
+    return [...s].sort((a, b) => a.localeCompare(b, "ro"));
+  }, [lista, dosareNoi]);
+
+  const vizibile = useMemo(() => {
+    const c = cauta.trim().toLowerCase();
+    return (lista ?? []).filter(
+      (f) =>
+        (!dosar || f.dosar === dosar) &&
+        (!c || f.nume.toLowerCase().includes(c)),
+    );
+  }, [lista, dosar, cauta]);
+  const total = useMemo(
+    () => (lista ?? []).reduce((a, f) => a + f.marime, 0),
+    [lista],
+  );
+
+  const urca = async (files: FileList | File[]) => {
+    setNota("");
+    const aici = dosar;
+    for (const file of Array.from(files)) {
+      const cheie = `${file.name}-${file.size}-${Math.random()}`;
+      const opreste = new AbortController();
+      setUrcari((u) => [...u, { cheie, nume: file.name, procent: 0, opreste }]);
+      const curat = file.name.replace(/[\\/#?]+/g, "-").slice(-120) || "fisier";
+      try {
+        const b = await upload(
+          `fisiere/${aici ? aici.replace(/[^\p{L}\p{N} _.-]+/gu, "") || "dosar" : "_"}/${curat}`,
+          file,
+          {
+            access: "private",
+            handleUploadUrl: API,
+            multipart: file.size > 50 * 1024 * 1024,
+            contentType: file.type || undefined,
+            abortSignal: opreste.signal,
+            onUploadProgress: (p) =>
+              setUrcari((u) =>
+                u.map((x) =>
+                  x.cheie === cheie ? { ...x, procent: p.percentage } : x,
+                ),
+              ),
+          },
+        );
+        const { fisier } = await cere<{ fisier: Fisier }>(API, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            gata: { cale: b.pathname, nume: file.name, dosar: aici },
+          }),
+        });
+        setLista((l) => [fisier, ...(l ?? [])]);
+        setUrcari((u) => u.filter((x) => x.cheie !== cheie));
+      } catch (e) {
+        const m = opreste.signal.aborted
+          ? "Oprit."
+          : (e as Error)?.message || "Nu s-a putut urca.";
+        setUrcari((u) =>
+          u.map((x) => (x.cheie === cheie ? { ...x, eroare: m } : x)),
+        );
+      }
+    }
+    void incarca(); // ca pozele noi să primească previzualizare
+  };
+
+  const sterge = async (f: Fisier) => {
+    setSterg(null);
+    setLista((l) => l?.filter((x) => x.id !== f.id) ?? l);
+    try {
+      await cere(`${API}?id=${encodeURIComponent(f.id)}`, { method: "DELETE" });
+      setNota(`Am șters „${f.nume}”.`);
+    } catch (e) {
+      setNota((e as Error).message);
+      void incarca();
+    }
+  };
+
+  const schimba = async (f: Fisier, ce: { dosar?: string; nume?: string }) => {
+    const nouF = { ...f, ...ce };
+    setLista((l) => l?.map((x) => (x.id === f.id ? nouF : x)) ?? l);
+    try {
+      await cere(API, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: f.id, dosar: nouF.dosar, nume: ce.nume }),
+      });
+    } catch (e) {
+      setNota((e as Error).message);
+      void incarca();
+    }
+  };
+
+  const faDosar = () => {
+    const n = (nou ?? "")
+      .replace(/[\\/]+/g, " ")
+      .trim()
+      .slice(0, 60);
+    setNou(null);
+    if (!n) return;
+    setDosareNoi((d) => (d.includes(n) ? d : [...d, n]));
+    setDosar(n);
+  };
+
+  return (
+    <div
+      ref={root}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setTrag(true);
+      }}
+      onDragLeave={() => setTrag(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setTrag(false);
+        if (e.dataTransfer.files.length) void urca(e.dataTransfer.files);
+      }}
+    >
+      <div className={`${card} p-4 ${trag ? "border-[#C6FF4A]" : ""}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-semibold">Fișierele tale</p>
+            <p className="mt-0.5 text-[13px] text-[#A3A39C] tabular-nums">
+              {lista
+                ? `${lista.length} ${lista.length === 1 ? "fișier" : "fișiere"} · ${marime(total)}`
+                : "Se încarcă…"}{" "}
+              · le vezi doar tu
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C6FF4A] px-5 text-[15px] font-semibold text-[#0E0E0D] active:scale-[.98]"
+          >
+            <Icon d={UP} s={18} /> Încarcă
+          </button>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) void urca(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        <p className="mt-2 text-[12.5px] text-[#6E6E68]">
+          Orice fel: documente, poze, video, arhive.{" "}
+          {dosar
+            ? `Ce urci acum intră în dosarul „${dosar}”.`
+            : "Pe calculator le poți și trage aici."}
+        </p>
+
+        {urcari.length > 0 && (
+          <div className="mt-3 flex flex-col gap-2">
+            {urcari.map((u) => (
+              <div
+                key={u.cheie}
+                className="rounded-xl bg-[#0E0E0D] px-3 py-2.5"
+              >
+                <div className="flex items-center gap-2 text-[13.5px]">
+                  <span className="min-w-0 flex-1 truncate">{u.nume}</span>
+                  {u.eroare ? (
+                    <button
+                      type="button"
+                      className="min-h-9 text-[#A3A39C]"
+                      onClick={() =>
+                        setUrcari((x) => x.filter((y) => y.cheie !== u.cheie))
+                      }
+                    >
+                      Închide
+                    </button>
+                  ) : (
+                    <>
+                      <span className="tabular-nums text-[#A3A39C]">
+                        {Math.round(u.procent)}%
+                      </span>
+                      <button
+                        type="button"
+                        className="min-h-9 px-1 text-[#A3A39C]"
+                        onClick={() => u.opreste.abort()}
+                      >
+                        Oprește
+                      </button>
+                    </>
+                  )}
+                </div>
+                {u.eroare ? (
+                  <p className="mt-1 text-[12.5px] text-[#FF8A80]">
+                    {u.eroare}
+                  </p>
+                ) : (
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#262624]">
+                    <i
+                      className="block h-full bg-[#C6FF4A] transition-[width]"
+                      style={{ width: `${u.procent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          className={chip(!dosar)}
+          onClick={() => setDosar("")}
+        >
+          Toate
+        </button>
+        {dosare.map((d) => (
+          <button
+            key={d}
+            type="button"
+            className={chip(dosar === d)}
+            onClick={() => setDosar(d)}
+          >
+            {d}
+          </button>
+        ))}
+        {nou === null ? (
+          <button
+            type="button"
+            className={chip(false)}
+            onClick={() => setNou("")}
+          >
+            + Dosar nou
+          </button>
+        ) : (
+          <form
+            className="flex shrink-0 gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              faDosar();
+            }}
+          >
+            <input
+              autoFocus
+              value={nou}
+              onChange={(e) => setNou(e.target.value)}
+              placeholder="Nume dosar"
+              className={`${inp} !w-40 !py-1.5`}
+            />
+            <button className="min-h-9 rounded-full bg-[#262624] px-3.5 text-[13.5px] font-semibold">
+              Gata
+            </button>
+          </form>
+        )}
+      </div>
+
+      {(lista?.length ?? 0) > 6 && (
+        <input
+          value={cauta}
+          onChange={(e) => setCauta(e.target.value)}
+          placeholder="Caută după nume"
+          className={`${inp} mt-2`}
+        />
+      )}
+
+      {nota && <p className="mt-2 px-1 text-[13px] text-[#A3A39C]">{nota}</p>}
+      {eroare && (
+        <p className="mt-3 rounded-xl border border-[#4A2A28] bg-[#1A1110] p-3 text-[14px] text-[#FFB4AB]">
+          {eroare}
+        </p>
+      )}
+
+      <div className={`${card} mt-3 overflow-hidden`}>
+        {lista === null && (
+          <p className="p-4 text-[14px] text-[#A3A39C]">
+            Se încarcă fișierele…
+          </p>
+        )}
+        {lista && vizibile.length === 0 && (
+          <p className="p-4 text-[14px] text-[#A3A39C]">
+            {lista.length === 0
+              ? "Încă nimic aici. Apasă Încarcă."
+              : cauta
+                ? "Nimic cu numele ăsta."
+                : "Dosarul e gol."}
+          </p>
+        )}
+        {vizibile.map((f) => {
+          const k = fel(f);
+          const des = deschis === f.id;
+          return (
+            <div key={f.id} className="border-[#222220] [&+&]:border-t">
+              <div className="flex min-h-[64px] items-center gap-1 pr-2">
+                <button
+                  type="button"
+                  aria-expanded={des}
+                  onClick={() => setDeschis(des ? null : f.id)}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3.5 text-left"
+                >
+                  <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1E1E1D] text-[#C6FF4A]">
+                    {f.mic ? (
+                      <img
+                        src={f.mic}
+                        alt=""
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <Icon d={ICON[k]} />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-[15px] font-semibold">
+                      {f.nume}
+                    </span>
+                    <span className="truncate text-[12.5px] text-[#A3A39C]">
+                      {marime(f.marime)} · {cand(f.creat)}
+                      {!dosar && f.dosar ? ` · ${f.dosar}` : ""}
+                    </span>
+                  </span>
+                </button>
+                <a
+                  href={`${API}?id=${encodeURIComponent(f.id)}&d=1`}
+                  aria-label={`Descarcă ${f.nume}`}
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-[#1E1E1D]"
+                >
+                  <Icon d={DOWN} s={20} />
+                </a>
+              </div>
+              {des && (
+                <div className="border-t border-[#222220] bg-[#111110] px-3.5 py-3">
+                  {k === "poza" && f.mic && (
+                    <img
+                      src={f.mic}
+                      alt={f.nume}
+                      className="mb-3 max-h-[360px] w-full rounded-xl object-contain"
+                    />
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={`${API}?id=${encodeURIComponent(f.id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
+                    >
+                      Deschide
+                    </a>
+                    <a
+                      href={`${API}?id=${encodeURIComponent(f.id)}&d=1`}
+                      className="inline-flex min-h-10 items-center rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
+                    >
+                      Descarcă
+                    </a>
+                    <button
+                      type="button"
+                      className="min-h-10 rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
+                      onClick={() => {
+                        const n = window.prompt("Nume nou", f.nume)?.trim();
+                        if (n && n !== f.nume) void schimba(f, { nume: n });
+                      }}
+                    >
+                      Redenumește
+                    </button>
+                    {sterg === f.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="min-h-10 rounded-full bg-[#FF453A] px-4 text-[14px] font-semibold text-white"
+                          onClick={() => void sterge(f)}
+                        >
+                          Da, șterge de tot
+                        </button>
+                        <button
+                          type="button"
+                          className="min-h-10 px-2 text-[14px] text-[#A3A39C]"
+                          onClick={() => setSterg(null)}
+                        >
+                          Nu
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="min-h-10 rounded-full px-4 text-[14px] font-semibold text-[#FF8A80]"
+                        onClick={() => setSterg(f.id)}
+                      >
+                        Șterge
+                      </button>
+                    )}
+                  </div>
+                  <label className="mt-3 flex items-center gap-2 text-[13px] text-[#A3A39C]">
+                    Dosar
+                    <select
+                      value={f.dosar}
+                      onChange={(e) =>
+                        void schimba(f, { dosar: e.target.value })
+                      }
+                      className="min-h-10 flex-1 rounded-xl border border-[#2A2A28] bg-[#0E0E0D] px-3 text-[16px] text-[#F4F4F1]"
+                    >
+                      <option value="">Fără dosar</option>
+                      {dosare.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
