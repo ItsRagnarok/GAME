@@ -1,0 +1,101 @@
+<!doctype html><html lang="ro"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:G;src:url(geist-latin.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:G;src:url(geist-latin-ext.woff2) format("woff2");font-weight:100 900;unicode-range:U+0100-024F,U+0218-021B}
+*{box-sizing:border-box;margin:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#0E0E0D;font-family:G,system-ui,sans-serif;color:#F4F4F1}
+#st{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 70% at 50% 18%,#1b210f 0%,#0E0E0D 60%)}
+.a{position:absolute;opacity:0}
+.hook{left:36px;right:36px;bottom:548px;text-align:center;font-size:44px;font-weight:700;letter-spacing:-.035em;line-height:1.08}
+.masc{left:50%;top:430px;width:150px;height:150px;margin-left:-75px}
+.masc svg{width:100%;height:100%;filter:drop-shadow(0 0 26px rgba(198,255,74,.45))}
+.top{left:24px;right:24px;top:46px;display:flex;align-items:center;gap:12px}
+.av{width:50px;height:50px;border-radius:15px;background:#1c1c1a;display:grid;place-items:center}
+.nm{font-size:21px;font-weight:600}.sub{font-size:14px;color:#8A8A83}
+.b{max-width:80%;padding:15px 19px;font-size:21px;line-height:1.38}
+.me{right:24px;background:#C6FF4A;color:#0E0E0D;font-weight:500;border-radius:24px 24px 7px 24px}
+.fu{left:24px;background:#1E1E1D;border-radius:24px 24px 24px 7px}
+.step{left:28px;display:flex;align-items:center;gap:9px;font-size:17px;color:#CFCFC8}
+.gata{left:0;right:0;top:640px;display:flex;justify-content:center}
+.gata span{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:30px;background:#171716;border:1px solid #3a4a14;font-size:22px;font-weight:700;color:#C6FF4A}
+.end{inset:0;background:#0E0E0D;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px}
+.end h2{font-size:48px;line-height:1.06;letter-spacing:-.04em;font-weight:700;margin-top:26px}
+.end p{margin-top:18px;font-size:20px;color:#A3A39C}
+.end b{color:#C6FF4A}
+.foto{right:24px;width:250px;height:250px;border-radius:22px;overflow:hidden;background:#dfe6ea;border:4px solid #C6FF4A}
+.call{inset:0;background:linear-gradient(180deg,#141a0b,#0E0E0D 60%);display:flex;flex-direction:column;align-items:center;padding-top:150px}
+.ring{position:absolute;left:50%;top:259px;width:170px;height:170px;margin-left:-85px;border-radius:50%;border:2px solid rgba(198,255,74,.5)}
+.cap{left:36px;right:36px;text-align:center;font-size:25px;line-height:1.3;font-weight:600}
+.btn{width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
+</style></head><body><div id="st"></div>
+<script>
+const BOLT="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
+const masc=(eyes=true)=>`<svg viewBox="0 0 24 24"><path fill="#C6FF4A" d="${BOLT}"/>${eyes?`<g class="eyes" style="transform-origin:12px 11.3px"><ellipse cx="10.6" cy="11.3" rx=".95" ry="1.25" fill="#0E0E0D"/><ellipse cx="14.2" cy="11.3" rx=".95" ry="1.25" fill="#0E0E0D"/></g>`:""}</svg>`;
+const bolt=(s,c="#C6FF4A")=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${c}" d="${BOLT}"/></svg>`;
+const chk=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C6FF4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const st=document.getElementById("st");
+const T=[];
+function el(cls,html,style=""){const d=document.createElement("div");d.className="a "+cls;d.innerHTML=html;d.style.cssText=style;st.appendChild(d);return d}
+const SEEN=new WeakSet();
+function an(e,kf,start,dur,ease="cubic-bezier(.2,.8,.2,1)"){const fill=SEEN.has(e)?"forwards":"both";SEEN.add(e);T.push(e.animate(kf,{delay:start*1000,duration:dur*1000,fill,easing:ease}))}
+const inUp=(e,t,d=.45)=>an(e,[{opacity:0,transform:"translateY(26px) scale(.97)"},{opacity:1,transform:"none"}],t,d);
+const out=(e,t,d=.35)=>an(e,[{opacity:1},{opacity:0}],t,d,"linear");
+const pop=(e,t)=>an(e,[{opacity:0,transform:"scale(.3)"},{opacity:1,transform:"scale(1.12)",offset:.6},{opacity:1,transform:"scale(1)"}],t,.6);
+function ws(words,t,step=.16){return words.map((w,i)=>`<span class="w" data-t="${t+i*step}" style="display:inline-block;opacity:0">${w}</span>`).join(" ")}
+function wordsAnim(root){root.querySelectorAll(".w").forEach(w=>an(w,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],+w.dataset.t,.35))}
+
+const S={
+ mail:{hook:"47 de mailuri necitite.",eu:"Am ceva important?",pasi:[["Mă uit în mail","M-am uitat în mail"],["Citesc mailul","Am citit mailul"]],
+   rasp:"Unul singur: contabila vrea extrasul de cont până vineri. Restul poate aștepta.",tag:["Îți citește mailul.","Tu citești doar ce contează."]},
+ memorie:{hook:"Vin prietenii sâmbătă.",eu:"Ce iau de la magazin?",pasi:[["Îmi amintesc ce vă place","Mi-am amintit"]],
+   rasp:"Bere pentru Andrei, că el nu bea vin. Cafea boabe, că tu o bei lungă. Și fără ficat, evident.",tag:["Ține minte","cum ești tu."]},
+ poza:{hook:"Frigiderul e aproape gol.",eu:"Ce gătesc din asta?",foto:true,pasi:[["Mă uit pe poză","M-am uitat pe poză"]],
+   rasp:"Ai ouă, ardei și brânză. Omletă cu ardei, în 10 minute. Îți scriu pașii?",tag:["Vede ce-i arăți.","Și te ajută cu el."]},
+ apel:{hook:"19:30. Ziceai că azi mergi la sală.",apel:true,tag:["Te sună","când chiar trebuie."]},
+};
+const s=S[new URLSearchParams(location.search).get("s")||"mail"];
+
+// 0–2.2: cârligul + personajul
+const hook=el("hook",ws(s.hook.split(" "),.5,.13),"opacity:1");wordsAnim(hook);
+const m=el("masc",masc());pop(m,.15);
+an(m.querySelector(".eyes"),[{transform:"scaleY(1)"},{transform:"scaleY(.1)",offset:.5},{transform:"scaleY(1)"}],1.35,.22,"linear");
+an(m,[{transform:"translate(0,0) scale(1)"},{transform:"translate(-6px,-14px) rotate(-6deg) scale(1.04)",offset:.5},{transform:"translate(0,0) scale(1)"}],.8,1.1,"ease-in-out");
+out(hook,2.05,.3);
+an(m,[{opacity:1,transform:"none"},{opacity:0,transform:"translate(-212px,-385px) scale(.3)"}],2.1,.5,"cubic-bezier(.6,0,.3,1)");
+
+let end=9.8;
+if(!s.apel){
+ const top=el("top",`<div class="av">${masc().replace("<svg",'<svg width="34" height="34"')}</div><div><div class="nm">Fulger</div><div class="sub">activ acum</div></div>`);inUp(top,2.45,.4);
+ let y=150, t=2.75;
+ if(s.foto){const f=el("foto",`<svg viewBox="0 0 250 250" width="250" height="250"><rect width="250" height="250" fill="#e9eef0"/><rect x="0" y="80" width="250" height="6" fill="#c8d0d4"/><rect x="0" y="170" width="250" height="6" fill="#c8d0d4"/><ellipse cx="60" cy="62" rx="18" ry="22" fill="#f6efe2"/><ellipse cx="92" cy="64" rx="18" ry="22" fill="#f3e9d6"/><path d="M150 40c20-8 40 2 42 20 2 16-14 22-30 20-22-2-30-30-12-40z" fill="#e8402a"/><rect x="40" y="120" width="90" height="44" rx="8" fill="#fff6cf"/><rect x="150" y="128" width="60" height="36" rx="6" fill="#6da34d"/><rect x="60" y="200" width="70" height="34" rx="6" fill="#d9e3e8"/></svg>`,`top:${y}px`);inUp(f,t);y+=270;t+=.5}
+ const eu=el("b me",s.eu,`top:${y}px`);inUp(eu,t);y+=78;t+=.55;
+ s.pasi.forEach((p,i)=>{
+  const a=el("step",`<span class="pl">${bolt(16)}</span><span class="t1">${p[0]}…</span>`,`top:${y+i*30}px`);inUp(a,t+i*.85,.3);
+  an(a.querySelector(".pl"),[{opacity:.35},{opacity:1},{opacity:.35}],t+i*.85,.5,"ease-in-out");an(a.querySelector(".pl"),[{opacity:.35},{opacity:1},{opacity:.35}],t+i*.85+.5,.5,"ease-in-out");
+  const b=el("step",`${chk}<span style="color:#8A8A83">${p[1]}</span>`,`top:${y+i*30}px`);an(b,[{opacity:0},{opacity:1}],t+i*.85+.85,.15,"linear");out(a,t+i*.85+.85,.12);
+ });
+ t+=s.pasi.length*.85+.25;y+=s.pasi.length*30+14;
+ const r=el("b fu",s.rasp,`top:${y}px`);inUp(r,t,.45);t+=1.9;
+ const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,`top:${Math.min(y+210,760)}px`);pop(g,t);
+ end=t+1.05;
+}else{
+ const c=el("call",`<div style="font-size:15px;color:#A3A39C;letter-spacing:.06em">CHOGNI</div><div style="margin-top:8px;font-size:34px;font-weight:700">Fulger te sună</div>
+  <div style="margin-top:58px;width:140px;height:140px;border-radius:40px;background:#171716;border:1px solid #3a4a14;display:grid;place-items:center">${masc().replace("<svg",'<svg width="96" height="96"')}</div>`);an(c,[{opacity:0},{opacity:1}],2.3,.4,"linear");
+ for(let k=0;k<3;k++){const r=el("ring","");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],2.5+k*.45,1.3,"ease-out");an(r,[{opacity:0,transform:"scale(.8)"},{opacity:.9,transform:"scale(.85)",offset:.06},{opacity:0,transform:"scale(1.7)"}],3.85+k*.45,1.3,"ease-out")}
+ const bt=el("",`<div style="position:absolute;left:96px;top:740px" class="btn" ><div class="btn" style="background:#FF5A4A">${'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</div></div><div style="position:absolute;left:366px;top:740px"><div class="btn acc" style="background:#C6FF4A"><svg width="34" height="34" viewBox="0 0 24 24" fill="#0E0E0D"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div></div>`,"inset:0");an(bt,[{opacity:0},{opacity:1}],2.5,.3,"linear");
+ an(bt.querySelector(".acc"),[{transform:"scale(1)"},{transform:"scale(.85)"},{transform:"scale(1)"}],4.3,.3);
+ out(bt,4.6,.25);
+ const tm=el("",`<div style="position:absolute;left:0;right:0;top:118px;text-align:center;font-size:17px;color:#C6FF4A">00:04</div>`,"inset:0");an(tm,[{opacity:0},{opacity:1}],4.7,.2,"linear");
+ const c1=el("cap",ws("Ziceai că azi mergi la sală. Încă în picioare?".split(" "),4.9,.14),"top:590px;opacity:1");wordsAnim(c1);
+ const c2=el("cap",`<span style="color:#C6FF4A">Tu:</span> Bine, bine, merg.`,"top:700px;font-weight:500;color:#CFCFC8");inUp(c2,6.9,.4);
+ const g=el("gata",`<span>${chk.replace('width="18" height="18"','width="24" height="24"')}Gata.</span>`,"top:800px");pop(g,8.0);
+ end=9.0;
+}
+// final
+const e=el("end",`${bolt(74)}<h2>${s.tag[0]}<br><span style="color:#C6FF4A">${s.tag[1]}</span></h2><p><b>Fulger</b> · în română · 25 lei pe lună</p><p style="margin-top:8px;font-size:22px;color:#F4F4F1;font-weight:600">fulger.app</p>`);
+an(e,[{opacity:0},{opacity:1}],end,.35,"linear");
+an(e.querySelector("svg"),[{transform:"scale(.4)"},{transform:"scale(1.15)",offset:.6},{transform:"scale(1)"}],end+.05,.55);
+window.DUR=end+2.6;
+window.seek=(t)=>{for(const a of T){a.pause();a.currentTime=t*1000}};
+window.seek(0);
+</script></body></html>
