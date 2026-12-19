@@ -122,6 +122,23 @@ export async function mutaFisier(id: string, dosar: string, nume?: string) {
   else await q("UPDATE fisiere SET dosar = ? WHERE id = ?", [dosar, id]);
 }
 
+/** Mută mai multe fișiere deodată în același dosar ("" = fără dosar). */
+export async function mutaMulte(ids: string[], dosar: string) {
+  for (let i = 0; i < ids.length; i += 50) {
+    const parte = ids.slice(i, i + 50);
+    await q(`UPDATE fisiere SET dosar = ? WHERE id IN (${parte.map(() => "?").join(",")})`, [dosar, ...parte]);
+  }
+}
+
+/** Redenumește un dosar: toate fișierele din el trec sub numele nou. */
+export async function redenumesteDosar(vechi: string, nou: string) {
+  await q("UPDATE fisiere SET dosar = ? WHERE dosar = ?", [nou, vechi]);
+}
+
+export async function stergeMulte(ids: string[]) {
+  for (const id of ids) await stergeFisier(id);
+}
+
 async function bucata(id: string, nr: number) {
   const [r] = await q<{ h: string }>("SELECT hex(date) h FROM fisiere_bucati WHERE fisier = ? AND nr = ?", [id, nr], 20_000);
   if (!r) throw new Error("Lipsește o bucată din fișier.");

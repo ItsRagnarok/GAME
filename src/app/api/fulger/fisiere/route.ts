@@ -11,8 +11,10 @@ import {
   LIMITA,
   listaFisiere,
   mutaFisier,
+  mutaMulte,
   puneBucata,
-  stergeFisier,
+  redenumesteDosar,
+  stergeMulte,
   terminaFisier,
   unFisier,
 } from "@/lib/fisiere";
@@ -114,10 +116,28 @@ export async function PUT(request: Request) {
   }
 }
 
-/** { id, dosar, nume? }: mută în alt dosar sau redenumește. */
+const listaId = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length < 80).slice(0, 500) : [];
+
+/** { id, dosar, nume? }: mută în alt dosar sau redenumește.
+ *  { ids, dosar }: mută mai multe deodată. { dosarVechi, dosar }: redenumește un dosar. */
 export async function PATCH(request: Request) {
   if (!(await admin(request))) return nu();
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  try {
+    if (typeof b.dosarVechi === "string") {
+      const nou = curataDosar(b.dosar);
+      if (!nou) return Response.json({ error: "Scrie un nume pentru dosar." }, { status: 400 });
+      await redenumesteDosar(b.dosarVechi, nou);
+      return Response.json({ ok: true });
+    }
+    if (Array.isArray(b.ids)) {
+      await mutaMulte(listaId(b.ids), curataDosar(b.dosar));
+      return Response.json({ ok: true });
+    }
+  } catch (e) {
+    return eroare(e);
+  }
   const id = typeof b.id === "string" ? b.id : "";
   if (!id) return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
   try {
@@ -128,13 +148,14 @@ export async function PATCH(request: Request) {
   }
 }
 
-/** ?id=…: șterge fișierul de tot (și o urcare oprită la jumătate). */
+/** ?id=…: șterge fișierul de tot (și o urcare oprită la jumătate). Cu { ids } în corp: mai multe deodată. */
 export async function DELETE(request: Request) {
   if (!(await admin(request))) return nu();
   const id = new URL(request.url).searchParams.get("id");
-  if (!id) return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
+  const ids = id ? [id] : listaId(((await request.json().catch(() => ({}))) as { ids?: unknown }).ids);
+  if (!ids.length) return Response.json({ error: "Lipsește fișierul." }, { status: 400 });
   try {
-    await stergeFisier(id);
+    await stergeMulte(ids);
     return Response.json({ ok: true });
   } catch (e) {
     return eroare(e);
