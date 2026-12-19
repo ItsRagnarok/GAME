@@ -22,7 +22,9 @@ const card = "rounded-[18px] border border-[#222220] bg-[#141413]";
 const inp = "w-full rounded-xl border border-[#2A2A28] bg-[#0E0E0D] px-3.5 py-2.5 text-[15px] text-[#F4F4F1] outline-none placeholder:text-[#6E6E68] focus:border-[#C6FF4A]/60";
 
 async function cere<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, { cache: "no-store", ...init });
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(45_000), ...init }).catch((e: Error) => {
+    throw new Error(e?.name === "TimeoutError" ? "Serverul de mail nu răspunde. Mai încearcă o dată." : "Nu s-a putut încărca.");
+  });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d?.error || "N-a mers.");
   return d as T;
