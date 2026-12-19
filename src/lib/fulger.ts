@@ -162,7 +162,7 @@ const MAX_TOOL_ROUNDS = 6;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false): AsyncGenerator<string> {
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void): AsyncGenerator<string> {
   const tools = connTools(ctx);
   const sys = systemFor(profile, tools.length > 0, memory, ctx, pro);
   // Al doilea punct de cache, la finalul instrucțiunilor: rămân în cache chiar când se schimbă conversația.
@@ -210,6 +210,8 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
       let afterSearch = false;
       for await (const event of stream) {
         if (event.type === "content_block_start" && (event.content_block.type === "web_search_tool_result" || event.content_block.type === "web_fetch_tool_result")) afterSearch = true;
+        // Ce face acum (caută în mail, pe internet...): omul vede pașii în chat, nu doar punctele.
+        if (event.type === "content_block_start" && (event.content_block.type === "tool_use" || event.content_block.type === "server_tool_use")) stare?.(event.content_block.name);
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
           // Între o unealtă (sau o căutare) și text nou punem o pauză de rând, ca să nu se lipească.
           if (sent && ((!sentNow && round > 0) || afterSearch)) yield "\n\n";

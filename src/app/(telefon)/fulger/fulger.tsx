@@ -34,7 +34,53 @@ type Msg = {
   nota?: 1 | -1;
   /** Pozele trimise de om (micșorate, ca să încapă în telefon). */
   images?: string[];
+  /** Ce a făcut Fulger ca să răspundă (a căutat în mail, pe internet...), în ordine. */
+  pasi?: string[];
 };
+
+/** Pașii lui Fulger, cum îi vede omul: în timp ce lucrează și după. */
+const PAS: Record<string, [string, string]> = {
+  web_search: ["Caut pe internet", "Am căutat pe internet"],
+  web_fetch: ["Citesc pagina", "Am citit pagina"],
+  gmail_cauta: ["Mă uit în mail", "M-am uitat în mail"],
+  gmail_citeste: ["Citesc mailul", "Am citit mailul"],
+  calendar_vezi: ["Mă uit în calendar", "M-am uitat în calendar"],
+  calendar_adauga: ["Pun în calendar", "Am pus în calendar"],
+  aminteste: ["Pun mementoul", "Am pus mementoul"],
+  notion_cauta: ["Caut în Notion", "Am căutat în Notion"],
+  notion_citeste: ["Citesc din Notion", "Am citit din Notion"],
+  notion_adauga: ["Scriu în Notion", "Am scris în Notion"],
+  notion_pagina_noua: ["Fac pagina în Notion", "Am făcut pagina în Notion"],
+  imagine: ["Caut o poză", "Am găsit poza"],
+  intreaba_chatgpt: ["Întreb ChatGPT", "Am întrebat ChatGPT"],
+};
+const pas = (u: string, gata: boolean) => (PAS[u] ?? ["Lucrez", "Gata"])[gata ? 1 : 0];
+
+/** Pașii, unul sub altul: cel de acum se mișcă, cei făcuți au bifă. */
+function Pasi({ pasi, lucreaza }: { pasi: string[]; lucreaza: boolean }) {
+  return (
+    <div className="mb-1 flex flex-col gap-1 self-start" aria-live="polite">
+      {pasi.map((u, k) => {
+        const acum = lucreaza && k === pasi.length - 1;
+        return (
+          <span key={k} className={`fg-in inline-flex items-center gap-1.5 text-[12.5px] ${acum ? "text-[#CFCFC8]" : "text-[#8A8A83]"}`}>
+            {acum ? (
+              <svg width="13" height="13" viewBox="0 0 24 24" className="fg-pas" aria-hidden>
+                <path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" style={{ fill: "var(--fg-acc)" }} />
+              </svg>
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--fg-acc)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
+            {pas(u, !acum)}
+            {acum ? "…" : ""}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 /** O poză aleasă: varianta de trimis și una mică, de ținut în chat. */
 type Poza = { full: string; thumb: string };
@@ -1030,10 +1076,31 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
+        let rest = "";
+        const pasi: string[] = [];
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
-          reply += decoder.decode(value, { stream: true });
+          // Pașii vin între două semne \u0001 (ex. „gmail_cauta”); restul e textul răspunsului.
+          rest += decoder.decode(value, { stream: true });
+          for (;;) {
+            const a = rest.indexOf("\u0001");
+            if (a < 0) {
+              reply += rest;
+              rest = "";
+              break;
+            }
+            reply += rest.slice(0, a);
+            const b = rest.indexOf("\u0001", a + 1);
+            if (b < 0) {
+              rest = rest.slice(a);
+              break;
+            }
+            const u = rest.slice(a + 1, b);
+            if (u && pasi.at(-1) !== u) pasi.push(u);
+            rest = rest.slice(b + 1);
+            update({ pasi: [...pasi] });
+          }
           if (ttft === undefined && reply.length) {
             ttft = performance.now() - t0;
             if (reply.indexOf(ERROR_MARK) < 0) void vibreaza("raspuns");
@@ -1586,12 +1653,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 const first = !prev || prev.role !== m.role || !!prev.nudge !== !!m.nudge;
                 const lastOfGroup = !next || next.role !== m.role || !!next.nudge !== !!m.nudge;
                 const newBlock = m.nudge && !prev?.nudge;
-                if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos
+                if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos (cu pașii, dacă sunt)
                 if (m.call) return <CallCard key={i} call={m.call} onAgain={() => setCalling(true)} />;
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
                   <div key={i} id={`fg-m-${i}`} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
                     {newBlock && <Divider label={`Mesaje noi · ${clock(m.at)}`} />}
+                    {!mine && !!m.pasi?.length && <Pasi pasi={m.pasi} lucreaza={false} />}
                     <div
                       style={{ borderRadius: radius }}
                       className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] transition-shadow duration-500 ${flash === i ? "shadow-[0_0_0_3px_var(--fg-acc)]" : ""} ${
@@ -1638,6 +1706,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   </div>
                 );
               })}
+              {waiting && !!last?.pasi?.length && <Pasi pasi={last.pasi} lucreaza />}
               {waiting && (
                 <div className="fg-in flex gap-1.5 self-start rounded-[20px_20px_20px_6px] bg-[#1E1E1D] px-4 py-[15px]" aria-label="Fulger scrie">
                   <span className="fg-typing" />

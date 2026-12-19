@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         const ruta = account === "eu" && !pro;
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(known), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic)) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(known), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)))) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
