@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { galerie, salveazaPeTelefon } from "@/lib/galerie";
 
 // Fila „Fișiere” din admin: un drive doar pentru tine. Urci orice (documente, poze, video), le pui în dosare,
 // le deschizi, le descarci sau le ștergi. Totul stă în baza noastră de date, tăiat în bucăți.
@@ -365,8 +366,48 @@ export function Fisiere() {
     }
   };
 
+  /** În aplicație: pozele și video-urile intră direct în galerie, restul în Descărcări
+   *  (pe iPhone se deschide foaia de partajare). Pe site, descărcare obișnuită. */
+  const peTelefon = async (f: Fisier) => {
+    setNota(`Se salvează „${f.nume}”…`);
+    try {
+      const unde = await salveazaPeTelefon(leg(f, true), f.nume, f.tip, (p) =>
+        setNota(`Se salvează „${f.nume}”… ${Math.round(p * 100)}%`),
+      );
+      setNota(
+        unde === "galerie"
+          ? `Am pus „${f.nume}” în galerie.`
+          : unde === "descarcari"
+            ? `Am pus „${f.nume}” în Descărcări, la Fulger.`
+            : unde === "partajat"
+              ? `Gata, „${f.nume}” e salvat.`
+              : "",
+      );
+      return true;
+    } catch (e) {
+      setNota((e as Error).message || "Nu am putut salva pe telefon.");
+      return false;
+    }
+  };
+  const descarca = (e: React.MouseEvent, f: Fisier) => {
+    if (!galerie()) return; // pe site merge legătura
+    e.preventDefault();
+    void peTelefon(f);
+  };
+
   /** Descarcă pe rând; browserul poate întreba o dată dacă lași mai multe descărcări. */
-  const descarcaMulte = (fs: Fisier[]) =>
+  const descarcaMulte = async (fs: Fisier[]) => {
+    if (galerie()) {
+      let ok = 0;
+      for (const f of fs) if (await peTelefon(f)) ok++;
+      if (fs.length > 1 && ok === fs.length)
+        setNota(
+          fs.every((f) => /^(image|video)\//.test(f.tip))
+            ? `Am pus toate cele ${ok} în galerie.`
+            : `Am salvat toate cele ${ok} pe telefon.`,
+        );
+      return;
+    }
     fs.forEach((f, i) =>
       setTimeout(() => {
         const a = document.createElement("a");
@@ -377,6 +418,7 @@ export function Fisiere() {
         a.remove();
       }, i * 700),
     );
+  };
 
   const pleacaDinDosar = (vechi: string, nou: string) => {
     setDosareNoi((d) =>
@@ -782,7 +824,9 @@ export function Fisiere() {
                 type="button"
                 className="min-h-10 rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
                 onClick={() =>
-                  descarcaMulte((lista ?? []).filter((f) => alese.has(f.id)))
+                  void descarcaMulte(
+                    (lista ?? []).filter((f) => alese.has(f.id)),
+                  )
                 }
               >
                 Descarcă
@@ -868,6 +912,7 @@ export function Fisiere() {
                 ) : (
                   <a
                     href={leg(f, true)}
+                    onClick={(e) => descarca(e, f)}
                     aria-label={`Descarcă ${f.nume}`}
                     className="grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-[#1E1E1D]"
                   >
@@ -904,6 +949,7 @@ export function Fisiere() {
                     </a>
                     <a
                       href={leg(f, true)}
+                      onClick={(e) => descarca(e, f)}
                       className="inline-flex min-h-10 items-center rounded-full bg-[#262624] px-4 text-[14px] font-semibold"
                     >
                       Descarcă
