@@ -11,7 +11,10 @@ Cuprins:
    - 3.3 Clipuri scurte în română (cele 18 pe teme)
    - 3.4 Clipuri scurte vechi, verzi (fulger-apel, atinge, chogni etc.)
    - 3.5 Clipuri poveste în engleză (SUA)
-   - 3.6 În lucru (engleză)
+   - 3.6 Povești noi în engleză: Inbox și Photos
+   - 3.7 Tăieturi din povești în română: 15 și 30 de secunde
+   - 3.8 Tăieturi din povești în engleză: 15 și 30 de secunde
+   - 3.9 Bumpere de 6 secunde (română și engleză)
 4. Ce e depășit sau de verificat în clipuri
 
 ---
@@ -1411,23 +1414,1231 @@ $5.99 a month. Fulger Pro: $15.99 a month. Link in bio, at fulger.app.
 
 ---
 
-### 3.6 În lucru (engleză)
+### 3.6 Povești noi în engleză: Inbox și Photos
 
-Încă două clipuri poveste în engleză sunt făcute acum de altcineva. În `poveste/en/` apar deja vocile `e.mp3` și `p.mp3`. Când sunt gata, completăm aici aceleași câmpuri: fișier, limbă, durată (cu ffprobe), descriere TikTok, descriere Instagram, copertă și cuvinte-cheie. Se aplică aceleași note pentru proprietar ca la 3.5: prețul de $5.99, nimic postat până nu e pornită plata în dolari, eticheta AI și maximum 5 hashtag-uri.
+Sunt făcute doar în engleză, fără pereche românească. Toate au 1080x1920, cu vocea „Nick”, și se termină cu „$5.99 A MONTH”, fără rând de lansare. Se aplică aceleași note ca la 3.5: **nu postați până nu există plata în dolari (USD)**, eticheta AI la fiecare, maximum 5 hashtag-uri.
 
-#### Clip englez nou 1: în lucru
-- Fișier: de completat
-- Durată: de completat
-- TikTok: de completat
-- Instagram: de completat
-- Copertă: de completat
+---
 
-#### Clip englez nou 2: în lucru
-- Fișier: de completat
-- Durată: de completat
-- TikTok: de completat
-- Instagram: de completat
-- Copertă: de completat
+#### Inbox · `en/fulger-story-inbox.mp4`
+- Limba: engleză
+- Durată: 86,4 s
+- Copertă: **One email matters. Under forty promos.**
+- Cuvinte-cheie TikTok: important emails, inbox overload, email assistant
+- Notă: nu postați până nu există plata în dolari (USD). Fulger doar citește mailul: nu spunem că răspunde sau că trimite mailuri.
+
+**TikTok**
+```
+How many emails did you get today?
+Somewhere in that pile, one email actually matters. Fulger reads your email, checks what's new every fifteen minutes, and messages you when something important comes in: who it's from, what it's about, and what you need to do.
+$5.99 a month. Link in bio.
+#fulgerapp #aiassistant #productivitytips #smallbusinessowner
+```
+
+**Instagram**
+```
+How many emails did you get today?
+
+Newsletters. Sales. Receipts. And somewhere in that pile, one email that actually matters, and you see it three days later.
+
+Fulger reads your email and keeps watch. Every fifteen minutes it checks what's new, and when something important comes in, it messages you: who it's from, what it's about, and what you need to do. The promos can wait.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #aiassistant #productivity #productivitytips #smallbusinessowner
+```
+
+---
+
+#### Photos · `en/fulger-story-photos.mp4`
+- Limba: engleză
+- Durată: 77,8 s
+- Copertă: **No idea what it means? Take a photo.**
+- Cuvinte-cheie TikTok: what does this symbol mean, laundry symbols, explain a photo
+- Notă: nu postați până nu există plata în dolari (USD). Pozele au o limită pe zi (Fulger 5, Fulger Pro 30), deci nu scriem „unlimited” sau „any photo”.
+
+**TikTok**
+```
+How often do you look at something and have no idea what it means?
+A parking sign with four rules, the tag on your sweater, a code blinking on the dishwasher. Take a photo, ask Fulger, and get a short answer in plain English.
+$5.99 a month. Link in bio.
+#fulgerapp #aiassistant #adulting #productivitytips
+```
+
+**Instagram**
+```
+How often do you look at something and have no idea what it means?
+
+A parking sign with four different rules. The tag on your favorite sweater, covered in tiny symbols. A code blinking on the dishwasher.
+
+Take a photo and ask Fulger. It tells you what it is, what it means for you, and what to watch out for. Short and clear.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+What's the last thing you had to look up?
+
+#fulgerapp #aiassistant #adulting #productivity #productivitytips
+```
+
+---
+
+### 3.7 Tăieturi din povești în română: 15 și 30 de secunde
+
+Fișierele sunt în `scurte/ro/`. Sunt bucăți din poveștile de la 3.1, cu aceeași voce (Riko), aceleași desene și cardul final „25 LEI / LUNĂ” cu rândul „preț de lansare, până pe 31 ianuarie 2027”. Toate au 1080x1920. **Pune eticheta AI la fiecare.**
+
+- Nu există tăietura de 30 s din „Drum”: varianta din plan compara prețul nostru cu al altora, așa că folosiți tăietura de 15 s.
+- Nu postați în aceeași săptămână povestea întreagă și tăietura ei.
+- **De la 1 februarie 2027** tăieturile se re-randează cu 35 de lei, fără rândul de lansare, iar descrierile se schimbă.
+
+---
+
+#### Drum, 15 s · `scurte/ro/fulger-t15-drum.mp4`
+- Limba: română
+- Durată: 15,2 s
+- Copertă: **De ce e atât de scump?**
+- Cuvinte-cheie TikTok: asistent AI, asistent personal în română, mementouri
+
+**TikTok**
+```
+Ce face un asistent AI atât de scump?
+Fulger îți citește mailul, îți spune ce e important, îți pune mementouri și, dacă vrei, te sună.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #inteligentaartificiala #romania
+```
+
+**Instagram**
+```
+Ce face un asistent AI atât de scump?
+
+Fulger e un asistent personal în română: îți citește mailul, îți spune ce e important, îți pune mementouri și, dacă vrei, te sună.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Tu cât ai da pe lună pe un asistent?
+
+#fulgerapp #asistentpersonal #inteligentaartificiala #productivitate #romania
+```
+
+---
+
+#### Hârtia, 15 s · `scurte/ro/fulger-t15-hartia.mp4`
+- Limba: română
+- Durată: 14,8 s
+- Copertă: **O scrisoare. O zi stricată.**
+- Cuvinte-cheie TikTok: scrisoare ANAF, ce scrie în hârtie, explicație acte
+
+**TikTok**
+```
+O scrisoare de la stat îți poate strica toată ziua.
+Faci o poză și Fulger îți spune pe înțeles ce scrie, ce ai de făcut și până când. Nu înlocuiește contabilul.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #anaf #contabilitate #asistentpersonal
+```
+
+**Instagram**
+```
+O scrisoare de la stat îți poate strica toată ziua.
+
+Faci o poză hârtiei, fie de la ANAF, de la primărie sau o factură, și Fulger îți spune pe românește ce scrie, ce ai de făcut și până când. Te ajută și cu mailul și cu calendarul.
+
+Nu înlocuiește contabilul. Dar îți spune când chiar ai nevoie de el.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #anaf #contabilitate #educatiefinanciara #asistentpersonal
+```
+
+---
+
+#### Uitatul, 15 s · `scurte/ro/fulger-t15-uitatul.mp4`
+- Limba: română
+- Durată: 14,3 s
+- Copertă: **Ce ai uitat săptămâna asta?**
+- Cuvinte-cheie TikTok: mementouri, cum să nu mai uiți, asistent personal
+
+**TikTok**
+```
+Câte lucruri ai uitat săptămâna asta?
+O factură, o zi de naștere. Fulger ține minte ce-i spui, îți scrie primul când e ceva de spus și te sună când chiar contează.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Câte lucruri ai uitat săptămâna asta?
+
+O factură. O zi de naștere. Fulger ține minte ce-i spui, îți pune mementouri, îți scrie primul când e ceva de spus și te sună când chiar contează.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Ce ai uitat ultima dată?
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### Seara, 15 s · `scurte/ro/fulger-t15-seara.mp4`
+- Limba: română
+- Durată: 14,5 s
+- Copertă: **Ia-ți serile înapoi**
+- Cuvinte-cheie TikTok: firmă mică, mailul firmei, asistent pentru antreprenori
+
+**TikTok**
+```
+La ce oră se termină, de fapt, ziua ta de lucru?
+Ai o firmă mică și le faci pe toate seara, pe telefon? Fulger scrie ca tine, îți citește mailul firmei și îți spune pe scurt ce e important.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #afacerimici #antreprenor #productivitate
+```
+
+**Instagram**
+```
+La ce oră se termină, de fapt, ziua ta de lucru?
+
+Când ai o firmă mică, mailurile, ofertele și facturile vin și după ora de închidere. Fulger scrie ca tine, îți citește mailul firmei, îți amintește de scadențe și te sună când chiar contează.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+La ce oră ai închis ieri, de fapt?
+
+#fulgerapp #afacerimici #antreprenor #afaceriromania #productivitate
+```
+
+---
+
+#### Mesajul, 15 s · `scurte/ro/fulger-t15-mesajul.mp4`
+- Limba: română
+- Durată: 14,0 s
+- Copertă: **Zece variante. Trei rânduri.**
+- Cuvinte-cheie TikTok: cum scriu un mesaj, mesaj către client, mesaj politicos
+
+**TikTok**
+```
+De câte ori ai rescris azi același mesaj?
+Îi spui lui Fulger ce vrei să zici și primești mesajul gata scris, pe tonul tău. Tu îl trimiți.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #afacerimici #productivitate
+```
+
+**Instagram**
+```
+De câte ori ai rescris azi același mesaj?
+
+Zece variante, pentru trei rânduri. Cu Fulger spui simplu ce vrei să zici și primești mesajul gata scris, pe tonul tău. Tu îl citești, tu îl trimiți.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Ce mesaj ai amânat azi?
+
+#fulgerapp #asistentpersonal #afacerimici #productivitate #romania
+```
+
+---
+
+#### Mâinile, 15 s · `scurte/ro/fulger-t15-mainile.mp4`
+- Limba: română
+- Durată: 14,2 s
+- Copertă: **Mâinile ocupate? Doar vorbește.**
+- Cuvinte-cheie TikTok: mesaj vocal, asistent vocal în română, organizare pentru părinți
+
+**TikTok**
+```
+Cât din ziua ta trece cu mâinile ocupate?
+Cu Fulger doar vorbești: îi trimiți un mesaj vocal, iar răspunsul îl poți și asculta. Ține minte în locul tău.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #parinti #viatademama #asistentpersonal
+```
+
+**Instagram**
+```
+Cât din ziua ta trece cu mâinile ocupate?
+
+Gătești, ții un copil în brațe, cari sacoșele. Exact atunci îți amintești ce aveai de făcut. Îi trimiți lui Fulger un mesaj vocal, el ține minte și îți amintește la timp. Răspunsul îl poți și asculta.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #parinti #viatademama #asistentpersonal #productivitate
+```
+
+---
+
+#### Dimineața, 15 s · `scurte/ro/fulger-t15-dimineata.mp4`
+- Limba: română
+- Durată: 14,4 s
+- Copertă: **Ce am azi?**
+- Cuvinte-cheie TikTok: ce am azi, calendar și mail, rutină de dimineață
+
+**TikTok**
+```
+Care e primul lucru pe care îl faci dimineața?
+Întrebi Fulger „ce am azi?” și primești un răspuns scurt, din mail și din calendar. Iar când are ceva de spus, îți scrie el primul.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Care e primul lucru pe care îl faci dimineața?
+
+Întrebi Fulger un singur lucru: „ce am azi?”. Primești un răspuns scurt, din mail și din calendar. Iar când are ceva de spus, îți scrie el primul.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### Hârtia, 30 s · `scurte/ro/fulger-t30-hartia.mp4`
+- Limba: română
+- Durată: 30,8 s
+- Copertă: **Trebuie să plătesc? Până când?**
+- Cuvinte-cheie TikTok: scrisoare ANAF, ce scrie în hârtie, explicație acte
+
+**TikTok**
+```
+Trebuie să plătesc? Până când?
+Faci o poză hârtiei și Fulger îți spune pe românește ce scrie, ce ai de făcut și până când. Nu înlocuiește contabilul, dar îți spune când chiar ai nevoie de el.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #anaf #contabilitate #asistentpersonal
+```
+
+**Instagram**
+```
+Trebuie să plătesc? Până când?
+
+O scrisoare de la stat îți poate strica toată ziua. Cu Fulger faci o poză hârtiei și afli pe loc, pe românește, ce scrie în ea. Scrisori de la ANAF, de la primărie, facturi, contracte.
+
+Nu înlocuiește contabilul. Dar îți spune când chiar ai nevoie de el.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #anaf #contabilitate #educatiefinanciara #asistentpersonal
+```
+
+---
+
+#### Uitatul, 30 s · `scurte/ro/fulger-t30-uitatul.mp4`
+- Limba: română
+- Durată: 31,1 s
+- Copertă: **Listele ajută. Dacă le deschizi.**
+- Cuvinte-cheie TikTok: mementouri, cum să nu mai uiți, organizare
+
+**TikTok**
+```
+Câte lucruri ai uitat săptămâna asta?
+Listele și alarmele ajută, doar că trebuie să le deschizi tu. Fulger ține minte ce-i spui, îți scrie primul și te sună când chiar contează.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Câte lucruri ai uitat săptămâna asta?
+
+Așa că îți faci liste. Doar că trebuie să-ți amintești tu să le deschizi, iar când ești obosit exact asta uiți.
+
+Fulger ține minte ce-i spui, îți scrie primul când e ceva de spus și, când chiar contează, te sună.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Tu unde îți ții listele?
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### Seara, 30 s · `scurte/ro/fulger-t30-seara.mp4`
+- Limba: română
+- Durată: 31,1 s
+- Copertă: **Șef, secretară și contabil. Seara.**
+- Cuvinte-cheie TikTok: firmă mică, mailul firmei, asistent pentru antreprenori
+
+**TikTok**
+```
+Ești și șef, și secretară, și contabil, seara, pe telefon?
+Fulger scrie ca tine, îți citește mailul firmei, îți amintește de scadențe și te sună când contează.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #afacerimici #antreprenor #productivitate
+```
+
+**Instagram**
+```
+La ce oră se termină, de fapt, ziua ta de lucru?
+
+Închizi la șase. Apoi vin mailurile. Când ai o firmă mică, ești și șef, și secretară, și contabil, și le faci pe toate seara, obosit, pe telefon.
+
+Fulger scrie ca tine, îți citește mailul firmei, îți amintește de scadențe și te sună când chiar contează.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #afacerimici #antreprenor #afaceriromania #productivitate
+```
+
+---
+
+#### Mesajul, 30 s · `scurte/ro/fulger-t30-mesajul.mp4`
+- Limba: română
+- Durată: 31,0 s
+- Copertă: **Proprietar. Bancă. Client.**
+- Cuvinte-cheie TikTok: cum scriu un mesaj, mesaj către client, mesaj către proprietar
+
+**TikTok**
+```
+De câte ori ai rescris azi același mesaj?
+Către proprietar, către bancă, către un client care n-a plătit. Spui ce vrei să zici și primești mesajul gata scris, pe tonul tău. Tu îl trimiți.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #afacerimici #productivitate
+```
+
+**Instagram**
+```
+De câte ori ai rescris azi același mesaj?
+
+Unul către proprietar. Unul către bancă. Unul către un client care n-a plătit. Zece variante, pentru trei rânduri.
+
+Cu Fulger spui simplu ce vrei să zici și primești mesajul gata scris, pe tonul tău. Tu îl citești, tu îl trimiți.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #asistentpersonal #afacerimici #productivitate #romania
+```
+
+---
+
+#### Mâinile, 30 s · `scurte/ro/fulger-t30-mainile.mp4`
+- Limba: română
+- Durată: 31,5 s
+- Copertă: **Gătești. Și exact atunci îți amintești.**
+- Cuvinte-cheie TikTok: mesaj vocal, asistent vocal în română, organizare pentru părinți
+
+**TikTok**
+```
+Cât din ziua ta trece cu mâinile ocupate?
+Gătești și exact atunci îți amintești ce aveai de făcut. Îi trimiți lui Fulger un mesaj vocal și te înțelege.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #parinti #viatademama #asistentpersonal
+```
+
+**Instagram**
+```
+Cât din ziua ta trece cu mâinile ocupate?
+
+Gătești. Și exact atunci îți vine un gând: trebuie să sun la service. Doar că pe telefon totul se scrie, iar mai încolo gândul a dispărut.
+
+Cu Fulger doar vorbești. Îi trimiți un mesaj vocal, te înțelege și ține minte în locul tău.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #parinti #viatademama #asistentpersonal #productivitate
+```
+
+---
+
+#### Dimineața, 30 s · `scurte/ro/fulger-t30-dimineata.mp4`
+- Limba: română
+- Durată: 31,5 s
+- Copertă: **Mailuri. Notificări. Calendarul.**
+- Cuvinte-cheie TikTok: ce am azi, calendar și mail, rutină de dimineață
+
+**TikTok**
+```
+Care e primul lucru pe care îl faci dimineața?
+Mailuri, notificări, calendarul, și tot îți scapă ceva. Întrebi Fulger „ce am azi?” și primești un răspuns scurt, din mail și calendar.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Care e primul lucru pe care îl faci dimineața?
+
+Mailuri. Notificări. Calendarul. Și tot îți scapă ceva.
+
+Cu Fulger întrebi un singur lucru: „ce am azi?”. Primești un răspuns scurt, din mail și din calendar. Iar când are ceva de spus, îți scrie el primul.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+### 3.8 Tăieturi din povești în engleză (SUA): 15 și 30 de secunde
+
+Fișierele sunt în `scurte/en/`. Sunt bucăți din poveștile de la 3.5, cu vocea „Nick”. Finalul e nou: cardul „$5.99 A MONTH”, fără rând de lansare, iar vocea spune „Five ninety-nine a month, on fulger dot app.” Toate au 1080x1920. **Pune eticheta AI la fiecare.**
+
+- **Nu postați niciun clip în engleză până nu există plata în dolari (USD).** Aplicația încasează acum în lei. Asta înseamnă și postările obișnuite, și reclamele plătite.
+- Nu există tăietura de 30 s din „Drum”: varianta din plan compara prețul nostru cu al altora, așa că folosiți tăietura de 15 s.
+- Nicio tăietură nu folosește propozițiile cu „only” din Forgetting și Morning.
+
+---
+
+#### Drum, 15 s · `scurte/en/fulger-t15-drum.mp4`
+- Limba: engleză
+- Durată: 15,6 s
+- Copertă: **Why is AI so pricey?**
+- Cuvinte-cheie TikTok: AI assistant, personal assistant app, email reminders
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What makes an AI assistant so expensive?
+Fulger reads your email, tells you what matters, sets reminders, and if you want, it calls you.
+$5.99 a month. Link in bio.
+#fulgerapp #aiassistant #productivity #madeinromania
+```
+
+**Instagram**
+```
+What makes an AI assistant so expensive?
+
+Fulger is a personal AI assistant built in Romania. It reads your email, tells you what matters, sets reminders, and if you want, it calls you.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+What would you pay for an assistant?
+
+#fulgerapp #aiassistant #productivity #productivitytips #madeinromania
+```
+
+---
+
+#### Paperwork, 15 s · `scurte/en/fulger-t15-paperwork.mp4`
+- Limba: engleză
+- Durată: 14,0 s
+- Copertă: **One letter. A ruined day.**
+- Cuvinte-cheie TikTok: IRS letter explained, medical bill help, paperwork help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+One official letter can ruin your whole day.
+Snap a photo and Fulger tells you in plain English what it says, what to do, and by when. It doesn't replace your accountant.
+$5.99 a month. Link in bio.
+#fulgerapp #adulting #taxseason #aiassistant
+```
+
+**Instagram**
+```
+One official letter can ruin your whole day.
+
+IRS notices, medical bills, leases, letters from the city. Snap a photo and Fulger tells you in plain English what it says, what to do, and by when. It helps with your email and your calendar too.
+
+It doesn't replace your accountant. But it tells you when you actually need one.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #taxseason #personalfinance #aiassistant
+```
+
+---
+
+#### Forgetting, 15 s · `scurte/en/fulger-t15-forgetting.mp4`
+- Limba: engleză
+- Durată: 15,0 s
+- Copertă: **What did you forget?**
+- Cuvinte-cheie TikTok: reminder app, how to stop forgetting things, AI assistant reminders
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many things did you forget this week?
+A bill. A birthday. Fulger remembers what you tell it, messages you first, and calls you when it really matters.
+$5.99 a month. Link in bio.
+#fulgerapp #adultingishard #productivityapp #aiassistant
+```
+
+**Instagram**
+```
+How many things did you forget this week?
+
+A bill. A birthday. Fulger remembers what you tell it, sets reminders, messages you first when there's something to say, and calls you when it really matters.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+What did you forget last?
+
+#fulgerapp #adultingishard #productivityapp #timemanagement #aiassistant
+```
+
+---
+
+#### Evenings, 15 s · `scurte/en/fulger-t15-evenings.mp4`
+- Limba: engleză
+- Durată: 14,4 s
+- Copertă: **Take your evenings back**
+- Cuvinte-cheie TikTok: small business owner tips, business email help, AI assistant for small business
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What time does your workday actually end?
+Run a small business and do it all at night, on your phone? Fulger writes like you, reads your business email, and tells you what matters.
+$5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #smallbusinesstips #aiassistant
+```
+
+**Instagram**
+```
+What time does your workday actually end?
+
+When you run a small business, the emails, quotes, and invoices keep coming after closing time. Fulger writes like you, reads your business email, reminds you of due dates, and calls you when it really matters.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #smallbusinessowner #smallbusinesstips #worklifebalance #entrepreneur
+```
+
+---
+
+#### Message, 15 s · `scurte/en/fulger-t15-message.mp4`
+- Limba: engleză
+- Durată: 15,3 s
+- Copertă: **Ten drafts. Three lines.**
+- Cuvinte-cheie TikTok: how to write a message to landlord, polite message, texting help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many times did you rewrite the same message today?
+Tell Fulger what you mean and get it back ready to send, in your tone. You send it.
+$5.99 a month. Link in bio.
+#fulgerapp #adulting #productivitytips #aiassistant
+```
+
+**Instagram**
+```
+How many times did you rewrite the same message today?
+
+Ten versions, for three lines. With Fulger you just say what you mean and get the message back, ready to send, in your tone. You read it, you send it.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+Which message are you putting off?
+
+#fulgerapp #adulting #productivitytips #smallbusinessowner #aiassistant
+```
+
+---
+
+#### Hands, 15 s · `scurte/en/fulger-t15-hands.mp4`
+- Limba: engleză
+- Durată: 14,5 s
+- Copertă: **Hands full? Just talk.**
+- Cuvinte-cheie TikTok: voice assistant for moms, voice message reminders, busy mom hacks
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How much of your day goes by with your hands full?
+With Fulger you just talk: send a voice message, and you can listen to the answer too. It remembers for you.
+$5.99 a month. Link in bio.
+#fulgerapp #momlife #busymom #aiassistant
+```
+
+**Instagram**
+```
+How much of your day goes by with your hands full?
+
+Cooking, carrying a kid, carrying the groceries. That's exactly when you remember the thing. Send Fulger a voice message, it remembers and reminds you on time. You can listen to the answer too.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #momlife #busymom #parenting #aiassistant
+```
+
+---
+
+#### Morning, 15 s · `scurte/en/fulger-t15-morning.mp4`
+- Limba: engleză
+- Durată: 13,6 s
+- Copertă: **What do I have today?**
+- Cuvinte-cheie TikTok: morning routine productivity, calendar and email assistant
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What's the first thing you do in the morning?
+Ask Fulger "what do I have today?" and get a short answer from your email and calendar. When it has something to tell you, it messages you first.
+$5.99 a month. Link in bio.
+#fulgerapp #morningroutine #productivity #aiassistant
+```
+
+**Instagram**
+```
+What's the first thing you do in the morning?
+
+Ask Fulger one thing: "what do I have today?" Get a short answer from your email and your calendar. And when it has something to tell you, it messages you first.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #morningroutine #productivity #productivitytips #aiassistant
+```
+
+---
+
+#### Paperwork, 30 s · `scurte/en/fulger-t30-paperwork.mp4`
+- Limba: engleză
+- Durată: 28,5 s
+- Copertă: **Do I have to pay? By when?**
+- Cuvinte-cheie TikTok: IRS letter explained, medical bill help, paperwork help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Do I have to pay? By when?
+Snap a photo of the letter and Fulger tells you in plain English what it says and what to do. It doesn't replace your accountant, but it tells you when you need one.
+$5.99 a month. Link in bio.
+#fulgerapp #adulting #taxseason #aiassistant
+```
+
+**Instagram**
+```
+Do I have to pay? By when?
+
+One official letter can ruin your whole day. With Fulger you snap a photo of it and find out right away, in plain English, what it says. IRS notices, medical bills, leases, letters from the city.
+
+It doesn't replace your accountant. But it tells you when you actually need one.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #taxseason #personalfinance #aiassistant
+```
+
+---
+
+#### Forgetting, 30 s · `scurte/en/fulger-t30-forgetting.mp4`
+- Limba: engleză
+- Durată: 30,5 s
+- Copertă: **Lists help. If you open them.**
+- Cuvinte-cheie TikTok: reminder app, how to stop forgetting things, AI assistant reminders
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many things did you forget this week?
+Lists and alarms help, but you have to remember to open them. Fulger remembers what you tell it, messages you first, and calls you when it really matters.
+$5.99 a month. Link in bio.
+#fulgerapp #adultingishard #productivityapp #aiassistant
+```
+
+**Instagram**
+```
+How many things did you forget this week?
+
+So you make lists. It's just that you have to remember to open them, and when you're tired, that's exactly what you forget.
+
+Fulger remembers what you tell it, messages you first when there's something to say, and when it really matters, it calls you.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+Where do you keep your lists?
+
+#fulgerapp #adultingishard #productivityapp #timemanagement #aiassistant
+```
+
+---
+
+#### Evenings, 30 s · `scurte/en/fulger-t30-evenings.mp4`
+- Limba: engleză
+- Durată: 31,0 s
+- Copertă: **Boss, assistant, bookkeeper. At night.**
+- Cuvinte-cheie TikTok: small business owner tips, business email help, AI assistant for small business
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Boss, assistant, and bookkeeper, at night, on your phone?
+Fulger writes like you, reads your business email, reminds you of due dates, and calls you when it matters.
+$5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #smallbusinesstips #aiassistant
+```
+
+**Instagram**
+```
+What time does your workday actually end?
+
+You close up at six. Then come the emails. When you run a small business, you're the boss, the assistant, and the bookkeeper, and you do it all at night, tired, on your phone.
+
+Fulger writes like you, reads your business email, reminds you of due dates, and calls you when it really matters.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #smallbusinessowner #smallbusinesstips #worklifebalance #entrepreneur
+```
+
+---
+
+#### Message, 30 s · `scurte/en/fulger-t30-message.mp4`
+- Limba: engleză
+- Durată: 29,9 s
+- Copertă: **Landlord. Bank. Client.**
+- Cuvinte-cheie TikTok: how to write a message to landlord, polite message, payment reminder message
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many times did you rewrite the same message today?
+To your landlord, to the bank, to a client who hasn't paid. Say what you mean and get the message back ready to send, in your tone. You hit send.
+$5.99 a month. Link in bio.
+#fulgerapp #adulting #productivitytips #aiassistant
+```
+
+**Instagram**
+```
+How many times did you rewrite the same message today?
+
+One to your landlord. One to the bank. One to a client who hasn't paid. Ten versions, for three lines.
+
+With Fulger you just say what you mean and get the message back, ready to send, in your tone. You read it, you send it.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #productivitytips #smallbusinessowner #aiassistant
+```
+
+---
+
+#### Hands, 30 s · `scurte/en/fulger-t30-hands.mp4`
+- Limba: engleză
+- Durată: 27,4 s
+- Copertă: **Cooking. And then you remember.**
+- Cuvinte-cheie TikTok: voice assistant for moms, voice message reminders, busy mom hacks
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How much of your day goes by with your hands full?
+You're cooking, and that's exactly when you remember. Send Fulger a voice message and it understands.
+$5.99 a month. Link in bio.
+#fulgerapp #momlife #busymom #aiassistant
+```
+
+**Instagram**
+```
+How much of your day goes by with your hands full?
+
+You're cooking. And right then, a thought hits you: I need to call the mechanic. But on your phone, everything has to be typed, and later the thought is gone.
+
+With Fulger you just talk. Send it a voice message, it understands and remembers for you.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #momlife #busymom #parenting #aiassistant
+```
+
+---
+
+#### Morning, 30 s · `scurte/en/fulger-t30-morning.mp4`
+- Limba: engleză
+- Durată: 30,3 s
+- Copertă: **Emails. Notifications. Calendar.**
+- Cuvinte-cheie TikTok: morning routine productivity, calendar and email assistant
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What's the first thing you do in the morning?
+Emails, notifications, your calendar, and something still slips by. Ask Fulger "what do I have today?" and get a short answer.
+$5.99 a month. Link in bio.
+#fulgerapp #morningroutine #productivity #aiassistant
+```
+
+**Instagram**
+```
+What's the first thing you do in the morning?
+
+Emails. Notifications. Your calendar. And something still slips by.
+
+With Fulger you ask one thing: "what do I have today?" Get a short answer from your email and your calendar. And when it has something to tell you, it messages you first.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #morningroutine #productivity #productivitytips #aiassistant
+```
+
+---
+
+### 3.9 Bumpere de 6 secunde (română și engleză)
+
+Fișierele sunt în `scurte/ro/` și `scurte/en/`. Au 6,0 s, 1080x1920: întrebarea de la începutul poveștii, cu vocea ei, apoi cardul cu trăsnetul, FULGER, o replică și fulger.app. **Clipul nu arată prețul**, așa că nu se reface pe 1 februarie; doar descrierea spune prețul. Sunt gândite mai ales ca reclame scurte înaintea altor clipuri. Dacă le postați obișnuit, folosiți textele de mai jos. **Pune eticheta AI la fiecare** (au voce).
+
+**Toate bumperele în engleză: nu postați până nu există plata în dolari (USD).**
+
+---
+
+#### Bumper Drum · `scurte/ro/fulger-b6-drum.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **De ce e atât de scump?**
+- Cuvinte-cheie TikTok: asistent AI, asistent personal în română
+
+**TikTok**
+```
+Ce face un asistent AI atât de scump?
+Fulger îți citește mailul, îți pune mementouri și te sună când contează. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #inteligentaartificiala #romania
+```
+
+**Instagram**
+```
+Ce face un asistent AI atât de scump?
+
+Mail. Mementouri. Te sună. Fulger e un asistent personal în română.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #asistentpersonal #inteligentaartificiala #productivitate #romania
+```
+
+---
+
+#### Bumper Hârtia · `scurte/ro/fulger-b6-hartia.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **Plătesc? Până când?**
+- Cuvinte-cheie TikTok: scrisoare ANAF, ce scrie în hârtie
+
+**TikTok**
+```
+O hârtie de la stat? Trebuie să plătesc? Până când?
+O poză la Fulger și afli pe înțeles ce scrie. Nu înlocuiește contabilul. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #anaf #contabilitate #asistentpersonal
+```
+
+**Instagram**
+```
+Trebuie să plătesc? Până când?
+
+O poză la Fulger și afli pe înțeles ce scrie în hârtie și ce ai de făcut. Nu înlocuiește contabilul.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #anaf #contabilitate #educatiefinanciara #asistentpersonal
+```
+
+---
+
+#### Bumper Uitatul · `scurte/ro/fulger-b6-uitatul.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **Câte lucruri ai uitat?**
+- Cuvinte-cheie TikTok: mementouri, cum să nu mai uiți
+
+**TikTok**
+```
+Câte lucruri ai uitat săptămâna asta?
+Fulger ține minte în locul tău. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Câte lucruri ai uitat săptămâna asta?
+
+Fulger ține minte ce-i spui și îți amintește la timp.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### Bumper Seara · `scurte/ro/fulger-b6-seara.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **Ia-ți serile înapoi**
+- Cuvinte-cheie TikTok: firmă mică, mailul firmei
+
+**TikTok**
+```
+La ce oră se termină ziua ta de lucru?
+Ia-ți serile înapoi cu Fulger. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #afacerimici #antreprenor #productivitate
+```
+
+**Instagram**
+```
+La ce oră se termină, de fapt, ziua ta de lucru?
+
+Fulger îți citește mailul firmei și îți spune pe scurt ce e important. Ia-ți serile înapoi.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #afacerimici #antreprenor #afaceriromania #productivitate
+```
+
+---
+
+#### Bumper Mesajul · `scurte/ro/fulger-b6-mesajul.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **De câte ori ai rescris?**
+- Cuvinte-cheie TikTok: cum scriu un mesaj, mesaj politicos
+
+**TikTok**
+```
+De câte ori ai rescris azi același mesaj?
+Fulger scrie ca tine. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #afacerimici #productivitate
+```
+
+**Instagram**
+```
+De câte ori ai rescris azi același mesaj?
+
+Spui ce vrei să zici și Fulger îți dă mesajul gata scris, pe tonul tău.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #asistentpersonal #afacerimici #productivitate #romania
+```
+
+---
+
+#### Bumper Mâinile · `scurte/ro/fulger-b6-mainile.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **Mâinile ocupate?**
+- Cuvinte-cheie TikTok: mesaj vocal, asistent vocal în română
+
+**TikTok**
+```
+Mâinile ocupate? Doar vorbești.
+Fulger ține minte în locul tău. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #parinti #viatademama #asistentpersonal
+```
+
+**Instagram**
+```
+Cât din ziua ta trece cu mâinile ocupate?
+
+Tu vorbești, Fulger ține minte. Îi trimiți un mesaj vocal și te înțelege.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #parinti #viatademama #asistentpersonal #productivitate
+```
+
+---
+
+#### Bumper Dimineața · `scurte/ro/fulger-b6-dimineata.mp4`
+- Limba: română
+- Durată: 6,0 s
+- Copertă: **Ce am azi?**
+- Cuvinte-cheie TikTok: ce am azi, rutină de dimineață
+
+**TikTok**
+```
+Primul lucru dimineața? Întrebi Fulger „ce am azi?”.
+Răspunsul vine pe scurt, din mail și calendar. 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Care e primul lucru pe care îl faci dimineața?
+
+Întrebi Fulger „ce am azi?” și primești un răspuns scurt, din mail și din calendar.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### Bumper Drum (engleză) · `scurte/en/fulger-b6-drum.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **Why is AI so pricey?**
+- Cuvinte-cheie TikTok: AI assistant, personal assistant app
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What makes an AI assistant so expensive?
+Email. Reminders. It calls you. $5.99 a month. Link in bio.
+#fulgerapp #aiassistant #productivity #madeinromania
+```
+
+**Instagram**
+```
+What makes an AI assistant so expensive?
+
+Fulger reads your email, sets reminders, and calls you when it matters.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #aiassistant #productivity #productivitytips #madeinromania
+```
+
+---
+
+#### Bumper Paperwork · `scurte/en/fulger-b6-paperwork.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **Do I pay? By when?**
+- Cuvinte-cheie TikTok: IRS letter explained, paperwork help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+A confusing letter? Do I have to pay? By when?
+One photo to Fulger, plain English. It doesn't replace your accountant. $5.99 a month. Link in bio.
+#fulgerapp #adulting #taxseason #aiassistant
+```
+
+**Instagram**
+```
+Do I have to pay? By when?
+
+One photo to Fulger and it tells you in plain English what the letter says and what to do. It doesn't replace your accountant.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #taxseason #personalfinance #aiassistant
+```
+
+---
+
+#### Bumper Forgetting · `scurte/en/fulger-b6-forgetting.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **What did you forget?**
+- Cuvinte-cheie TikTok: reminder app, how to stop forgetting things
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many things did you forget this week?
+Fulger remembers for you. $5.99 a month. Link in bio.
+#fulgerapp #adultingishard #productivityapp #aiassistant
+```
+
+**Instagram**
+```
+How many things did you forget this week?
+
+Fulger remembers what you tell it and reminds you on time.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adultingishard #productivityapp #timemanagement #aiassistant
+```
+
+---
+
+#### Bumper Evenings · `scurte/en/fulger-b6-evenings.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **Take your evenings back**
+- Cuvinte-cheie TikTok: small business owner tips, business email help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+What time does your workday actually end?
+Take your evenings back with Fulger. $5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #smallbusinesstips #aiassistant
+```
+
+**Instagram**
+```
+What time does your workday actually end?
+
+Fulger reads your business email and tells you what matters. Take your evenings back.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #smallbusinessowner #smallbusinesstips #worklifebalance #entrepreneur
+```
+
+---
+
+#### Bumper Message · `scurte/en/fulger-b6-message.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **How many times did you rewrite it?**
+- Cuvinte-cheie TikTok: polite message, texting help
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How many times did you rewrite the same message today?
+Fulger writes like you. $5.99 a month. Link in bio.
+#fulgerapp #adulting #productivitytips #aiassistant
+```
+
+**Instagram**
+```
+How many times did you rewrite the same message today?
+
+Say what you mean and Fulger gives you the message back, ready to send, in your tone.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #productivitytips #smallbusinessowner #aiassistant
+```
+
+---
+
+#### Bumper Hands · `scurte/en/fulger-b6-hands.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **Hands full?**
+- Cuvinte-cheie TikTok: voice assistant for moms, voice message reminders
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Hands full? Just talk.
+You talk, Fulger remembers. $5.99 a month. Link in bio.
+#fulgerapp #momlife #busymom #aiassistant
+```
+
+**Instagram**
+```
+How much of your day goes by with your hands full?
+
+You talk, Fulger remembers. Send it a voice message and it understands.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #momlife #busymom #parenting #aiassistant
+```
+
+---
+
+#### Bumper Morning · `scurte/en/fulger-b6-morning.mp4`
+- Limba: engleză
+- Durată: 6,0 s
+- Copertă: **What do I have today?**
+- Cuvinte-cheie TikTok: morning routine productivity, calendar assistant
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+First thing in the morning? Ask Fulger "what do I have today?"
+A short answer, from your email and calendar. $5.99 a month. Link in bio.
+#fulgerapp #morningroutine #productivity #aiassistant
+```
+
+**Instagram**
+```
+What's the first thing you do in the morning?
+
+Ask Fulger "what do I have today?" and get a short answer from your email and your calendar.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #morningroutine #productivity #productivitytips #aiassistant
+```
 
 ---
 

@@ -169,6 +169,57 @@ const CLIPURI = {
 
 // Versiunile în engleză (id-uri „<clip>-en”), construite din clipurile de mai sus.
 Object.assign(CLIPURI, require("./poveste2-en.cjs")(CLIPURI, r, l));
+// Tăieturile de 15 s, 30 s și bumperele de 6 s (și poveștile englezești cu finalul refăcut), din clipurile de mai sus.
+Object.assign(CLIPURI, require("./taieturi.cjs")(CLIPURI, r, l));
+
+// Tăietura: păstrează doar propozițiile din c.taie („P00”, „P13”, „pret”), lipite cu 0,25 s de liniște între bucăți
+// (propozițiile vecine rămân lipite cum sunt în voce). În engleză, c.voceFinal înlocuiește propoziția cu prețul.
+// Pagina primește c.cut ([a,b,d,k]: secundele a–b din vocea întreagă ajung la d, cu viteza k) și mută pe ele tot ce era legat de timp.
+const PAUZA = 0.25;
+function taieVoce(id, c, w) {
+  const S = [[0, 0]];
+  w.forEach((x, i) => { S[S.length - 1][1] = i; if (/[.?!]["”]?$/.test(x.w) && i + 1 < w.length) S.push([i + 1, i + 1]); });
+  let pretK = -1; S.forEach(([f], k) => { if (/^(Douăzeci|Twenty-five|Five)$/i.test(w[f].w)) pretK = k; });
+  const ks = [...new Set(c.taie.map((x) => (x === "pret" ? pretK : +x.slice(1))))].sort((a, b) => a - b);
+  if (ks.some((k) => !(k >= 0 && k < S.length))) throw new Error(`${id}: propoziție inexistentă în ${c.taie}`);
+  const marg = (f, l) => {
+    const ga = f > 0 ? w[f].s - w[f - 1].e : 0.16, gb = l + 1 < w.length ? w[l + 1].s - w[l].e : 0.5;
+    return [Math.max(0, w[f].s - Math.min(0.08, ga / 2)), w[l].e + Math.min(0.14, gb / 2)];
+  };
+  const runs = [];
+  for (const k of ks) { const z = runs[runs.length - 1]; if (z && z[1] === k - 1 && !(c.voceFinal && (k === pretK || z[1] === pretK))) z[1] = k; else runs.push([k, k]); }
+  const P = []; let d = 0;
+  for (const [k0, k1] of runs) {
+    const [ma, mb] = marg(S[k0][0], S[k1][1]);
+    if (c.voceFinal && k0 === pretK) {
+      const fw = JSON.parse(fs.readFileSync(`${DIR}/${c.voceFinal.cuvinte}`, "utf8"));
+      const len = fw[fw.length - 1].e + 0.15;
+      P.push({ src: c.voceFinal.voce, a: 0, b: len, ma, mb, d, q: len / (mb - ma), gain: c.voceFinal.gain || 0, sfarsit: d + fw[fw.length - 1].e });
+      d += len + PAUZA;
+    } else {
+      P.push({ src: c.voce, a: ma, b: mb, ma, mb, d, q: 1, gain: 0, sfarsit: d + w[S[k1][1]].e - ma });
+      d += mb - ma + PAUZA;
+    }
+  }
+  const taiat = w.map(() => 1);
+  for (const k of ks) for (let i = S[k][0]; i <= S[k][1]; i++) taiat[i] = 0;
+  return { cut: P.map((p) => [p.ma, p.mb, p.d, p.q]), taiat, P, sfarsit: P[P.length - 1].sfarsit };
+}
+// Vocea tăiată, ca wav: bucățile din mp3, cu o atenuare scurtă la capete, și liniște între ele.
+async function voceTaiata(id, P) {
+  const surse = [...new Set(P.map((p) => p.src))];
+  const f = [], et = [];
+  P.forEach((p, k) => {
+    const len = p.b - p.a;
+    f.push(`[${surse.indexOf(p.src)}:a]atrim=start=${p.a.toFixed(3)}:end=${p.b.toFixed(3)},asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=mono,afade=t=in:d=0.012,afade=t=out:st=${(len - 0.03).toFixed(3)}:d=0.03,volume=${p.gain}dB[p${k}]`);
+    et.push(`[p${k}]`);
+    if (k + 1 < P.length) { f.push(`aevalsrc=0:d=${(P[k + 1].d - p.d - len).toFixed(3)}:s=44100,aformat=channel_layouts=mono[g${k}]`); et.push(`[g${k}]`); }
+  });
+  f.push(`${et.join("")}concat=n=${et.length}:v=0:a=1[o]`);
+  const out = `/tmp/poveste2-${id}-voce.wav`;
+  await run(["-y", "-v", "error", ...surse.flatMap((x) => ["-i", `${DIR}/${x}`]), "-filter_complex", f.join(";"), "-map", "[o]", out]);
+  return out;
+}
 
 // Leagă vocea engleză de scenele românești: ancore la începutul fiecărei propoziții (+ cele din „anc”),
 // titlurile cu cuvinte în loc de indici se caută în vocea engleză.
@@ -207,11 +258,18 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
   for (const id of ids.length ? ids : Object.keys(CLIPURI)) {
     const c = CLIPURI[id];
     const w = JSON.parse(fs.readFileSync(`${DIR}/${c.cuvinte}`, "utf8"));
-    const final = +(OFF + w[w.length - 1].e + 3).toFixed(2);
+    let final = +(OFF + w[w.length - 1].e + 3).toFixed(2);
     const TEME = { verde: "#C6FF4A", albastru: "#00D2FF", mov: "#A35CF0", alb: "#F4F4F1", portocaliu: "#FF6B00", roz: "#FF2E93" };
     const tema = c.tema || "verde";
     const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj, tr: c.tr };
     if (c.ro) { const e = engleza(id, c, JSON.parse(fs.readFileSync(`${DIR}/${c.ro}`, "utf8")), w); Object.assign(TL, { sc: e.sc, fara: e.fara, h: e.H, tr: c.tr }); }
+    let voce = `${DIR}/${c.voce}`;
+    if (c.taie) {
+      const z = taieVoce(id, c, w);
+      final = c.dur || +(OFF + z.sfarsit + (c.hold ?? 2.4)).toFixed(2);
+      Object.assign(TL, { cut: z.cut, taiat: z.taiat, final });
+      if (!proba) voce = await voceTaiata(id, z.P);
+    }
     const html = fs.readFileSync(`${DIR}/poveste2.html`, "utf8").replace("/*TEMA*/", `localStorage.setItem("fulger-tema",${JSON.stringify(tema)})`).replace("/*TL*/", `window.TL=${JSON.stringify(TL)};`);
     const pagina = `${DIR}/.p2-${id}.html`;
     fs.writeFileSync(pagina, html);
@@ -243,7 +301,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     fs.writeFileSync(wav, Buffer.from(await p.evaluate(() => window.pista()), "base64"));
     const ms = Math.round(OFF * 1000);
     const mix = `[2:a]adelay=${ms}|${ms},volume=1.5[v];[1:a]volume=0.5[f];[f][v]amix=inputs=2:normalize=0[m];[m]loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:${dur.toFixed(2)}[a]`;
-    await run(["-y", "-v", "error", "-i", mut, "-i", wav, "-i", `${DIR}/${c.voce}`, "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", iesire]);
+    await run(["-y", "-v", "error", "-i", mut, "-i", wav, "-i", voce, "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", iesire]);
     fs.unlinkSync(pagina);
     console.log(id, dur.toFixed(1) + "s", n, "cadre");
     await p.close();

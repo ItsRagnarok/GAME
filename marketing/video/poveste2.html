@@ -50,16 +50,26 @@ const inUp=(e,t,d=.45)=>an(e,[{opacity:0,transform:"translateY(22px)"},{opacity:
 const inSc=(e,t,d=.5)=>an(e,[{opacity:0,transform:"scale(.5)"},{opacity:1,transform:"scale(1.08)",offset:.6},{opacity:1,transform:"none"}],t,d);
 const vizibil=(e,t,d=.25)=>an(e,[{opacity:0},{opacity:1}],t,d,"linear");
 const out=(e,t,d=.3)=>an(e,[{opacity:1},{opacity:0}],t,d,"linear");
-function snd(t,x){SUN.push({t,x})}
+// În tăieturi, mai multe sunete pot cădea în același loc (la începutul unei bucăți): păstrăm unul singur la 0,15 s.
+function snd(t,x){if(window.TL&&window.TL.cut&&SUN.some(z=>Math.abs(z.t-t)<.15))return;SUN.push({t,x})}
 function fulgerReal(anchor,t,size){const g=document.createElement("div");g.className="gz";st.appendChild(g);FG.push({anchor,t,size,g,pornit:false});return g}
 let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
 
 /* ─── timpul: cuvântul i din voce ─── */
-const D=window.TL,OFF=D.off;const tw=(i)=>OFF+D.w[Math.max(0,Math.min(D.w.length-1,i))].s;const te=(i)=>OFF+D.w[i].e;
+const D=window.TL,OFF=D.off;
+// Tăieturi (D.cut): bucăți [a,b,d,k] din vocea întreagă (secunde) puse la d în vocea tăiată, cu viteza k. Un moment dintr-o parte
+// tăiată ajunge la începutul bucății următoare (după ultima bucată: la sfârșitul vocii). Fără D.cut, M e identitatea.
+const M0=(x)=>{const C=D.cut;for(let k=0;k<C.length;k++){const[a,b,d,q]=C[k];if(x<a)return d;if(x<=b)return d+(x-a)*q}const z=C[C.length-1];return z[2]+(z[1]-z[0])*z[3]};
+// s.aduna (tăieturi): ce se întâmpla în partea tăiată a scenei (până la scena următoare din poveste, s.pana) apare la 0,25 s după începutul ei.
+const ADUNA=[],taiatT=(x)=>!D.cut.some(([a,b])=>x>=a&&x<=b);
+const M=D.cut?(x)=>{for(const[a,b,y]of ADUNA)if(x>=a&&x<b&&taiatT(x))return y;return M0(x)}:(x)=>x;
+const tw=(i)=>OFF+M(D.w[Math.max(0,Math.min(D.w.length-1,i))].s);const te=(i)=>OFF+M(D.w[i].e);
 // Versiunile în engleză: scenele rămân scrise pe indicii cuvintelor din vocea românească, iar D.h (perechi [ro,en] la începutul
 // fiecărei propoziții) îi mută pe vocea engleză. Între două ancore, timpul se împarte liniar. Fără D.h, t e exact tw.
-const tH=(j)=>j<D.w.length?OFF+D.w[j].s:OFF+D.w[D.w.length-1].e;
-const t=D.h?(i)=>{const H=D.h;let k=0;while(k+1<H.length&&H[k+1][0]<=i)k++;if(k+1>=H.length)return tH(H[k][1]);const[a0,b0]=H[k],[a1,b1]=H[k+1];return tH(b0)+(tH(b1)-tH(b0))*(i-a0)/(a1-a0)}:tw;
+const tH=(j)=>j<D.w.length?D.w[j].s:D.w[D.w.length-1].e;
+const t0=D.h?(i)=>{const H=D.h;let k=0;while(k+1<H.length&&H[k+1][0]<=i)k++;if(k+1>=H.length)return tH(H[k][1]);const[a0,b0]=H[k],[a1,b1]=H[k+1];return tH(b0)+(tH(b1)-tH(b0))*(i-a0)/(a1-a0)}:(i)=>D.w[Math.max(0,Math.min(D.w.length-1,i))].s;
+const t=D.h?(i)=>OFF+M(t0(i)):tw;
+if(D.cut)for(const s of D.sc)if(s.aduna){const a=t0(s.at),b=t0(s.pana);ADUNA.push([a,b,M0(a)+.25])}
 
 /* ─── desene, plate, ca în clipul de referință ─── */
 /** om alb, simplu: cap, corp, mâini, picioare. h = înălțimea */
@@ -311,9 +321,12 @@ const SCENE={
  final(p,a){const I0=a.at??207,AP=a.ap??212,BAR=a.bar??213,URL=a.url??216;
   // a.pret (opțional, clipurile noi în engleză): banda arată prețul fix dat aici, fără rândul de lansare.
   // a.lansare (opțional): banda arată doar prețul, iar condiția stă dedesubt pe un rând mic; totul urcă 28px ca să nu intre în treimea de jos.
-  const dy=a.lansare?-28:0;const c=el("",`<div style="text-align:center"><div style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:40px;font-weight:300;letter-spacing:.32em;margin-left:.32em"><span class="bz"></span>FULGER</div></div>`,`left:0;right:0;top:${186+dy}px`,p);vizibil(c,t(I0),.4);
+  // a.sus: totul urcă 28px (ca la a.lansare), ca fulger.app să stea deasupra treimii de jos.
+  // a.card (bumper, fără preț): în locul benzii apare o replică (a.card), iar dedesubt fulger.app; fără „Apasă mai jos”.
+  const dy=a.lansare||a.sus||a.card?-28:0;const c=el("",`<div style="text-align:center"><div style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:40px;font-weight:300;letter-spacing:.32em;margin-left:.32em"><span class="bz"></span>FULGER</div></div>`,`left:0;right:0;top:${186+dy}px`,p);vizibil(c,t(I0),.4);
   const bz=c.querySelector(".bz");bz.innerHTML=bolt(40);
   [[150,-6,false],[215,0,true],[280,6,false]].forEach(([x,r,on],k)=>{const e=el("",tel(on?116:96,on),`left:${on?x-8:x}px;top:${(on?268:290)+dy}px;transform:rotate(${r}deg)`,p);inUp(e,t(I0)+.1+k*.1)});
+  if(a.card){const z=el("cap1",a.card,`top:${520+dy}px`,p);vizibil(z,t(I0)+.35,.3);const u=el("",`<div style="font-size:24px;font-weight:700">fulger.app</div>`,`left:0;right:0;top:${600+dy}px;display:flex;justify-content:center`,p);inUp(u,t(I0)+.6);snd(t(I0)+.6,"gata");return}
   const ap=el("",`<div style="padding:10px 20px;border-radius:30px;background:${W};color:#161614;font-size:17px;font-weight:800">Apasă mai jos ↓</div>`,`left:0;right:0;top:${516+dy}px;display:flex;justify-content:center`,p);inSc(ap,t(AP));
   const bar=el("",a.pret||a.lansare?`<div style="background:${L};color:#161614;text-align:center;font-weight:800;font-size:17px;padding:7px 0;letter-spacing:.03em">${a.pret||"25 LEI / LUNĂ"}</div>`:`<div style="background:${L};color:#161614;text-align:center;font-weight:800;font-size:14px;padding:8px 0;letter-spacing:.02em">PREȚ DE LANSARE · 25 LEI / LUNĂ PÂNĂ LA 31 IANUARIE 2027</div>`,`left:0;right:0;top:${578+dy-(a.lansare?6:0)}px`,p);an(bar,[{opacity:0,transform:"scaleX(0)"},{opacity:1,transform:"none"}],t(BAR),.45);snd(t(BAR),"gata");
   if(a.lansare){const n=el("",`<div style="font-size:15px;font-weight:600;color:#cfcfc8;text-align:center;letter-spacing:.01em">${a.lansare}</div>`,`left:0;right:0;top:${578+dy+32}px`,p);vizibil(n,t(BAR)+.35,.3)}
@@ -902,7 +915,7 @@ D.sc.forEach((s,k)=>{const t0=t(s.at)-.14;if(sc)out(sc,t0-.02,.22);const p=el("s
 // subtitrarea: bucăți de 2–4 cuvinte, ce s-a spus e alb, ce urmează e gri
 (()=>{let cur=[];const flush=()=>{if(!cur.length)return;const b=cur;cur=[];const s=el("sub",b.map(i=>`<span data-i="${i}">${D.w[i].w}</span>`).join(" "));const t0=tw(b[0])-.03,t1=b[b.length-1]+1<D.w.length?Math.min(tw(b[b.length-1]+1)-.08,te(b[b.length-1])+.9):te(b[b.length-1])+.6;
  vizibil(s,t0,.05);out(s,t1,.04);s.querySelectorAll("span").forEach(x=>an(x,[{color:"#5d5d58"},{color:"#EDEDE6"}],tw(+x.dataset.i),.08,"linear"))};
- D.w.forEach((x,i)=>{if(D.fara&&i>=D.fara)return;cur.push(i);const ch=cur.map(j=>D.w[j].w).join(" ").length;if(/[.?!]$/.test(x.w)||/[,:]$/.test(x.w)&&cur.length>=2||cur.length>=4||ch>18)flush()});flush()})();
+ D.w.forEach((x,i)=>{if(D.fara&&i>=D.fara)return;if(D.taiat&&D.taiat[i]){flush();return}cur.push(i);const ch=cur.map(j=>D.w[j].w).join(" ").length;if(/[.?!]$/.test(x.w)||/[,:]$/.test(x.w)&&cur.length>=2||cur.length>=4||ch>18)flush()});flush()})();
 // Etichetele desenate în scene sunt scrise în română; cu D.tr (versiunile în engleză) se înlocuiesc exact, text cu text.
 const TR=(x)=>D.tr&&Object.prototype.hasOwnProperty.call(D.tr,x)?D.tr[x]:x;
 if(D.tr){const tw2=document.createTreeWalker(st,NodeFilter.SHOW_TEXT,{acceptNode:(n)=>n.parentElement.closest(".cap1,.sub")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});const L2=[];let n;while((n=tw2.nextNode()))L2.push(n);
