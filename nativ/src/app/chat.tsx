@@ -993,6 +993,7 @@ export default function Chat() {
   };
   const gol = !input.trim() && !attach.length;
   const sus = input.trim() || attach.length;
+  const chatGol = items.length === 0 && !waiting;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
@@ -1002,15 +1003,22 @@ export default function Chat() {
           <Icon d={ICONS.menu} />
           {unread && <View style={{ position: "absolute", top: 9, right: 7, width: 9, height: 9, borderRadius: 5, backgroundColor: C.lime, borderWidth: 2, borderColor: C.bg }} />}
         </Pressable>
-        <View ref={tFulger} collapsable={false} style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.edge, backgroundColor: "#141413", alignItems: "center", justifyContent: "center" }}>
-          <Bolt size={23} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <T weight="semibold" style={{ fontSize: 17 }}>
-            Fulger
-          </T>
-          <T style={{ fontSize: 13, color: C.muted }}>{waiting || streaming ? "scrie…" : "activ acum"}</T>
-        </View>
+        {/* Ca în A.O.: cu chatul gol, sus rămân doar meniul și apelul; fulgerul mare e în mijloc. */}
+        {chatGol ? (
+          <View style={{ flex: 1 }} />
+        ) : (
+          <>
+            <View ref={tFulger} collapsable={false} style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.edge, backgroundColor: "#141413", alignItems: "center", justifyContent: "center" }}>
+              <Bolt size={23} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T weight="semibold" style={{ fontSize: 17 }}>
+                Fulger
+              </T>
+              <T style={{ fontSize: 13, color: C.muted }}>{waiting || streaming ? "scrie…" : "activ acum"}</T>
+            </View>
+          </>
+        )}
         <PastilaCadou s={cadou} />
         {messages.length > 0 && (
           <Pressable accessibilityRole="button" accessibilityLabel={tr("Caută în conversație")} onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -1109,8 +1117,8 @@ export default function Chat() {
             )
           }
         />
-        {items.length === 0 && !waiting && (
-          <ChatGol still={reduce}>
+        {chatGol && (
+          <ChatGol still={reduce} tinta={tFulger}>
             <T weight="bold" style={{ fontSize: 30, letterSpacing: -0.6 }}>
               Fulger
             </T>

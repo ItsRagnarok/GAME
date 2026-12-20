@@ -5,7 +5,7 @@
 // imagine pe cadru, ca să nu încarce restul ecranului.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { AppState, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import {
   BlendMode,
@@ -56,7 +56,7 @@ const rgbDin = (hex: string) => {
 const spreAlb = ([r, g, b]: number[], t: number) => [r + (255 - r) * t, g + (255 - g) * t, b + (255 - b) * t].map(Math.round).join(",");
 
 /** Zona chatului gol: fulgerul sus, dedesubt ce scrie în `children`. */
-export function ChatGol({ still, children }: { still: boolean; children?: ReactNode }) {
+export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: RefObject<ComponentRef<typeof View> | null>; children?: ReactNode }) {
   const acc = useAccent();
   const [dim, setDim] = useState({ W: 0, H: 0 });
   const [pic, setPic] = useState<SkPicture | null>(null);
@@ -501,6 +501,8 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
           <Picture picture={pic} />
         </Canvas>
       )}
+      {/* locul fulgerului, pentru turul ghidat (ca pe site) */}
+      {W > 0 && <View ref={tinta} collapsable={false} pointerEvents="none" style={{ position: "absolute", left: cx - 56, top: cy - 56, width: 112, height: 112 }} />}
       <View pointerEvents="none" style={{ position: "absolute", left: 24, right: 24, top: cy + 78, alignItems: "center" }}>
         {children}
       </View>
