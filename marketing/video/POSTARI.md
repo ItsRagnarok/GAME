@@ -17,6 +17,8 @@ Cuprins:
    - 3.9 Bumpere de 6 secunde (română și engleză)
    - 3.10 Seria „Pe înțeles” (română): 7 lecții
    - 3.11 Seria „In Plain English” (engleză): 7 lecții
+   - 3.12 Demo-uri în română: o funcție în 14–26 de secunde
+   - 3.13 Demo-uri în engleză: o funcție în 14–26 de secunde
 4. Ce e depășit sau de verificat în clipuri
 
 ---
@@ -3117,6 +3119,423 @@ Save this and send it to someone you love. Fulger is $5.99 a month. Link in bio,
 
 ---
 
+### 3.12 Demo-uri în română: o funcție în 14–26 de secunde
+
+Fișierele sunt în `demo/ro/`. Au 1080x1920 și aceeași structură: în primele 1,5 s un deget apasă pe ecranul aplicației, fără voce; apoi vocea Riko și bulele de chat; la final cardul „25 LEI / LUNĂ” cu rândul „preț de lansare, până pe 31 ianuarie 2027”. **Pune eticheta AI la fiecare.**
+
+- Vocea spune prețul („Douăzeci și cinci de lei pe lună”). **De la 1 februarie 2027** se generează din nou doar ultima frază, cu 35 de lei, și se re-randează (`node poveste2.cjs dm01-ro` … `dm07-ro`); descrierile se schimbă.
+- Ecranele sunt desenate după aplicație: butonul de poză și microfonul lângă câmpul de scris, apelul sus, Conexiuni, Personalizează › Învață cum vorbești, „Fulger te sună”.
+
+---
+
+#### DM-01 · Poza unei hârtii · `demo/ro/fulger-demo-01-poza.mp4`
+- Limba: română
+- Durată: 16,3 s
+- Copertă: **O poză. Pe înțeles.**
+- Cuvinte-cheie TikTok: poză la o hârtie, scrisoare ANAF pe înțeles, asistent personal în română
+
+**TikTok**
+```
+Faci o poză unei hârtii. Fulger îți spune pe înțeles ce e, ce ai de făcut și până când.
+Apoi te întreabă dacă să-ți pună un memento.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #anaf #asistentpersonal #inteligentaartificiala
+```
+
+**Instagram**
+```
+O poză la o hârtie și afli pe înțeles ce e, ce ai de făcut și până când.
+
+Fulger e un asistent personal în română. După ce îți explică hârtia, te întreabă dacă să-ți pună un memento.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Ce hârtie ai pus deoparte „pentru mai încolo”?
+
+#fulgerapp #anaf #asistentpersonal #inteligentaartificiala #romania
+```
+
+---
+
+#### DM-02 · Mesajul vocal · `demo/ro/fulger-demo-02-vocal.mp4`
+- Limba: română
+- Durată: 16,6 s
+- Copertă: **Ai mâinile ocupate?**
+- Cuvinte-cheie TikTok: mesaj vocal, asistent cu voce în română, mâinile ocupate
+
+**TikTok**
+```
+Ai mâinile ocupate? Apeși pe microfon și vorbești.
+Fulger te înțelege și îți răspunde, iar răspunsul îl poți și asculta, cu vocea lui.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #parinti #asistentpersonal #productivitate
+```
+
+**Instagram**
+```
+Ai mâinile ocupate? Apeși pe microfon și vorbești.
+
+Fulger te înțelege și îți răspunde în română. Răspunsul îl poți și asculta, cu vocea lui, cât gătești sau cari sacoșele.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #parinti #asistentpersonal #productivitate #romania
+```
+
+---
+
+#### DM-03 · Memento-ul · `demo/ro/fulger-demo-03-memento.mp4`
+- Limba: română
+- Durată: 15,9 s
+- Copertă: **Spui o dată.**
+- Cuvinte-cheie TikTok: mementouri pe telefon, aplicație de mementouri, nu mai uit
+
+**TikTok**
+```
+Îi spui o dată: amintește-mi joi, la 8, să sun la service.
+Joi, la 8, Fulger îți scrie, cu notificare pe telefon.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Îi spui o dată: „amintește-mi joi, la 8, să sun la service”.
+
+Joi, la 8, Fulger îți scrie, cu notificare pe telefon. Fără alarme setate de mână.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Tu ce ai uitat săptămâna asta?
+
+#fulgerapp #productivitate #planificare #asistentpersonal #romania
+```
+
+---
+
+#### DM-04 · Mailul (doar citește) · `demo/ro/fulger-demo-04-mail.mp4`
+- Limba: română
+- Durată: 17,6 s
+- Copertă: **Am ceva important?**
+- Cuvinte-cheie TikTok: mail important, rezumat mail, asistent pentru mail
+
+**TikTok**
+```
+Legi mailul o dată, din Conexiuni. Apoi întrebi: am ceva important?
+Fulger îți spune pe scurt. Doar citește: nu trimite și nu șterge nimic.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #afacerimici #asistentpersonal
+```
+
+**Instagram**
+```
+Legi mailul o dată, din Conexiuni, și întrebi: am ceva important?
+
+Fulger îți spune pe scurt ce contează. Doar citește: nu trimite și nu șterge nimic.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Câte mailuri necitite ai acum?
+
+#fulgerapp #productivitate #afacerimici #asistentpersonal #romania
+```
+
+---
+
+#### DM-05 · Scrie ca tine · `demo/ro/fulger-demo-05-ca-tine.mp4`
+- Limba: română
+- Durată: 14,6 s
+- Copertă: **Gata scris.**
+- Cuvinte-cheie TikTok: mesaj gata scris, cum îi scriu proprietarului, asistent care scrie
+
+**TikTok**
+```
+Spui ce vrei să zici. Primești mesajul gata scris.
+Cu „Învață cum vorbești” pornit, cu cât vorbiți mai mult, cu atât sună mai mult a tine.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #afacerimici #asistentpersonal #productivitate
+```
+
+**Instagram**
+```
+Spui ce vrei să zici și primești mesajul gata scris.
+
+Cu „Învață cum vorbești” pornit în Personalizează, Fulger preia tonul și cuvintele tale. Cu cât vorbiți mai mult, cu atât sună mai mult a tine.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #afacerimici #asistentpersonal #productivitate #romania
+```
+
+---
+
+#### DM-06 · Apelul și Chogni · `demo/ro/fulger-demo-06-apel.mp4`
+- Limba: română
+- Durată: 14,9 s
+- Copertă: **Vorbești, ca la telefon.**
+- Cuvinte-cheie TikTok: asistent care te sună, vorbești cu un asistent, apel cu AI în română
+
+**TikTok**
+```
+Apeși pe telefonul de sus și vorbești cu Fulger, ca la telefon.
+Iar dacă îi dai voie, te sună și el, când chiar merită: cu Chogni pornit, cel mult o dată pe zi, între 9 și 21.
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #inteligentaartificiala #romania
+```
+
+**Instagram**
+```
+Apeși pe telefonul de sus și vorbești cu Fulger, ca la telefon.
+
+Iar dacă îi dai voie, te sună și el, când chiar merită. Cu Chogni pornit, cel mult o dată pe zi, între 9 și 21.
+
+25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #asistentpersonal #inteligentaartificiala #productivitate #romania
+```
+
+---
+
+#### DM-07 · Fulger sau Fulger Pro · `demo/ro/fulger-demo-07-pro.mp4`
+- Limba: română
+- Durată: 24,8 s
+- Copertă: **Fulger sau Fulger Pro?**
+- Cuvinte-cheie TikTok: Fulger Pro, abonament asistent AI, asistent personal preț
+- Notă: cardul final arată ambele prețuri: „FULGER 25 LEI · FULGER PRO 75 LEI / LUNĂ” și rândul „prețuri de lansare, până pe 31 ianuarie 2027”. De la 1 februarie 2027 devin 35 și 125 de lei; se refac vocea pe ultimele două fraze și cardul.
+
+**TikTok**
+```
+Fulger sau Fulger Pro? Fulger e pentru zi cu zi. Fulger Pro se gândește mai mult înainte să răspundă și are mai mult loc: 30 de poze pe zi în loc de 5, 5 conversații în loc de 2.
+Fulger 25 de lei, Fulger Pro 75 de lei pe lună, prețuri de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #asistentpersonal #inteligentaartificiala #productivitate
+```
+
+**Instagram**
+```
+Fulger sau Fulger Pro?
+
+Fulger e pentru zi cu zi. Fulger Pro se gândește mai mult înainte să răspundă, pentru decizii, bani și muncă, și are mai mult loc: 30 de poze pe zi în loc de 5 și 5 conversații în loc de 2.
+
+Fulger 25 de lei, Fulger Pro 75 de lei pe lună, prețuri de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Tu pe care l-ai alege?
+
+#fulgerapp #asistentpersonal #inteligentaartificiala #productivitate #romania
+```
+
+---
+
+### 3.13 Demo-uri în engleză (SUA): o funcție în 14–26 de secunde
+
+Fișierele sunt în `demo/en/`. Aceeași structură ca la 3.12, cu vocea Nick și cardul „$5.99 A MONTH”, fără rând de lansare. Etichetele din aplicație sunt cele englezești din `src/app/(telefon)/fulger/dictionar-en.ts` (Connections, Your style › Learns how you talk, Fulger calls you). **Pune eticheta AI la fiecare.**
+
+- **Nu postați niciun clip în engleză până nu există plata în dolari (USD).** Aplicația încasează acum în lei.
+
+---
+
+#### DM-01 · Photo of a letter · `demo/en/fulger-demo-01-photo.mp4`
+- Limba: engleză
+- Durată: 16,7 s
+- Copertă: **One photo. Plain English.**
+- Cuvinte-cheie TikTok: explain a letter, paperwork help app, AI assistant for paperwork
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Snap a photo of a letter. Fulger tells you in plain English what it is, what to do, and by when.
+Then it offers to set a reminder.
+$5.99 a month. Link in bio.
+#fulgerapp #aiassistant #adulting #productivityapp
+```
+
+**Instagram**
+```
+Snap a photo of a letter and find out, in plain English, what it is, what you need to do, and by when.
+
+Then Fulger asks if you want a reminder.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+What letter are you putting off opening?
+
+#fulgerapp #aiassistant #adulting #productivityapp #productivitytips
+```
+
+---
+
+#### DM-02 · Voice message · `demo/en/fulger-demo-02-voice.mp4`
+- Limba: engleză
+- Durată: 15,9 s
+- Copertă: **Hands full?**
+- Cuvinte-cheie TikTok: voice assistant app, talk to an assistant, voice notes
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Hands full? Tap the mic and just talk.
+Fulger understands you and answers, and you can listen to the answer in its own voice.
+$5.99 a month. Link in bio.
+#fulgerapp #busymom #aiassistant #productivity
+```
+
+**Instagram**
+```
+Hands full? Tap the mic and just talk.
+
+Fulger understands you and answers. You can listen to the reply in its own voice while you cook or carry the groceries.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #busymom #momlife #aiassistant #productivity
+```
+
+---
+
+#### DM-03 · Reminder · `demo/en/fulger-demo-03-reminder.mp4`
+- Limba: engleză
+- Durată: 15,5 s
+- Copertă: **Say it once.**
+- Cuvinte-cheie TikTok: reminder app, voice reminders, stop forgetting things
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Say it once: remind me Thursday at 8 to call the mechanic.
+Thursday at 8, Fulger messages you, with a notification on your phone.
+$5.99 a month. Link in bio.
+#fulgerapp #productivityapp #timemanagement #aiassistant
+```
+
+**Instagram**
+```
+Say it once: "remind me Thursday at 8 to call the mechanic."
+
+Thursday at 8, Fulger messages you, with a notification on your phone. No alarms to set by hand.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+What did you forget this week?
+
+#fulgerapp #productivityapp #timemanagement #aiassistant #productivitytips
+```
+
+---
+
+#### DM-04 · Email (read-only) · `demo/en/fulger-demo-04-email.mp4`
+- Limba: engleză
+- Durată: 17,5 s
+- Copertă: **Anything important?**
+- Cuvinte-cheie TikTok: email summary app, inbox assistant, important emails
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Connect your email once, in Connections. Then ask: anything important?
+Fulger gives you the short version. It just reads: it never sends or deletes anything.
+$5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #productivity #aiassistant
+```
+
+**Instagram**
+```
+Connect your email once, in Connections, and ask: anything important?
+
+Fulger gives you the short version. It just reads: it never sends or deletes anything.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+How many unread emails do you have right now?
+
+#fulgerapp #smallbusinessowner #productivity #aiassistant #productivitytips
+```
+
+---
+
+#### DM-05 · Writes like you · `demo/en/fulger-demo-05-like-you.mp4`
+- Limba: engleză
+- Durată: 13,9 s
+- Copertă: **Ready to send.**
+- Cuvinte-cheie TikTok: write a message for me, text my landlord, AI writing assistant
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Say what you mean. Get the message back, ready to send.
+With "Learns how you talk" on, the more you talk, the more it sounds like you.
+$5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #aiassistant #productivity
+```
+
+**Instagram**
+```
+Say what you mean and get the message back, ready to send.
+
+With "Learns how you talk" on in Your style, Fulger picks up your tone and your words. The more you talk, the more it sounds like you.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #smallbusinessowner #entrepreneur #aiassistant #productivity
+```
+
+---
+
+#### DM-06 · Calls and Chogni · `demo/en/fulger-demo-06-calls.mp4`
+- Limba: engleză
+- Durată: 14,9 s
+- Copertă: **Talk, like a call.**
+- Cuvinte-cheie TikTok: AI assistant that calls you, talk to an assistant, voice call assistant
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Tap the phone at the top and talk to Fulger, like a phone call.
+And if you let it, it calls you too, when it's worth it: with Chogni on, at most once a day, 9 AM to 9 PM.
+$5.99 a month. Link in bio.
+#fulgerapp #aiassistant #productivityapp #productivity
+```
+
+**Instagram**
+```
+Tap the phone at the top and talk to Fulger, like a phone call.
+
+And if you let it, it calls you too, when it's really worth it. With Chogni on, at most once a day, between 9 AM and 9 PM.
+
+$5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #aiassistant #productivityapp #productivity #productivitytips
+```
+
+---
+
+#### DM-07 · Fulger or Fulger Pro · `demo/en/fulger-demo-07-pro.mp4`
+- Limba: engleză
+- Durată: 25,8 s
+- Copertă: **Fulger or Fulger Pro?**
+- Cuvinte-cheie TikTok: Fulger Pro, AI assistant subscription, AI assistant price
+- Notă: nu postați până nu există plata în dolari (USD). Cardul final arată „FULGER $5.99 · FULGER PRO $15.99 / A MONTH”.
+
+**TikTok**
+```
+Fulger or Fulger Pro? Fulger is for every day. Fulger Pro thinks longer before it answers and has more room: 30 photos a day instead of 5, 5 conversations instead of 2.
+Fulger $5.99, Fulger Pro $15.99 a month. Link in bio.
+#fulgerapp #aiassistant #productivity #smallbusinessowner
+```
+
+**Instagram**
+```
+Fulger or Fulger Pro?
+
+Fulger is for every day. Fulger Pro thinks longer before it answers, for decisions, money, and work, and it has more room: 30 photos a day instead of 5, and 5 conversations instead of 2.
+
+Fulger $5.99, Fulger Pro $15.99 a month. Link in bio, at fulger.app.
+
+Which one would you pick?
+
+#fulgerapp #aiassistant #productivity #smallbusinessowner #productivitytips
+```
+
+---
+
 ## 4. Ce e depășit sau de verificat în clipuri
 
 | Clip | Problema | Ce facem |
@@ -3128,6 +3547,8 @@ Save this and send it to someone you love. Fulger is $5.99 a month. Link in bio,
 | Toate clipurile poveste românești | Prețul de lansare se termină pe 31 ianuarie 2027. | De la 1 februarie: finalul refăcut cu 35 de lei și descrierile schimbate (`node poveste2.cjs <id>`). |
 | `fulger-poveste-drum.mp4` și `en/fulger-story-drum.mp4` | Spun „versiunea 1.3”. Acum e 1.3.8, deci e adevărat. | De verificat la fiecare postare, pentru că versiunea crește. |
 | Cele 7 clipuri englezești | Finalul e refăcut pe 20 decembrie 2026: „$5.99 A MONTH” pe ecran și „Five ninety-nine a month, on fulger dot app.” în voce. Aplicația încasează încă doar în lei. | Nu postăm nimic în engleză până nu e pornită plata în dolari. |
+| `demo/ro/*` (DM-01..DM-07) | Vocea spune „Douăzeci și cinci de lei pe lună” (DM-07: 25 și 75 de lei), iar cardul arată prețul de lansare. | De la 1 februarie 2027: se generează din nou doar ultima frază (35 de lei; Pro 125 de lei), se schimbă cardul și se re-randează (`node poveste2.cjs dm01-ro` …). |
+| `lectii/ro/*` și `lectii/en/*` (EP-01..EP-07) | Nu au preț în clip. Lecția 7 dă numerele de raportare a fraudelor (1911 în română; 7726 și ReportFraud.ftc.gov în engleză). | De verificat numerele înainte de postare. De la 1 februarie 2027 se schimbă doar prețul din descrieri. |
 | `teme/alb-notion.mp4` | Notion pornește cu o singură cheie pe server (`NOTION_TOKEN`), nu cu o conexiune a fiecărui abonat. | De verificat că orice abonat își poate lega Notion-ul. Altfel nu postăm. |
 | `teme/portocaliu-web.mp4` | În răspunsul din clip apare un superlativ („… bine notată”) despre o pizzerie din exemplu. | E în regulă, nu e o laudă despre Fulger. În descriere n-o repetăm. |
 | `DESCRIERI.md` și `en/CAPTIONS.md` | Au câte 6 hashtag-uri. TikTok și Instagram acceptă maximum 5. Folosesc și #fulger, plus etichete amestecate cu altceva (#acte, #techtok, #irs). | Folosim textele din acest fișier. |
