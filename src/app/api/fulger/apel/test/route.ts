@@ -2,6 +2,7 @@ import { accountOf, isOwnerEmail, sessionEmail } from "@/lib/auth";
 import { loadChogni, motivDinChat } from "@/lib/chogni";
 import { cleanConv } from "@/lib/memorie";
 import { originOf, publishLater, sendPush, verifyQstash } from "@/lib/push";
+import { nrConv } from "@/lib/conversatii";
 
 export const maxDuration = 120;
 
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
         console.error("Apel de test, motiv:", err);
         return Response.json({ error: "Fulger nu a putut citi conversația acum. Mai încearcă." }, { status: 502 });
       }
-      if (!motiv) return Response.json({ error: `Conversația ${conv === "a2" ? 2 : 1} e goală. Scrie-i ceva întâi.` }, { status: 400 });
+      if (!motiv) return Response.json({ error: `Conversația ${nrConv(conv)} e goală. Scrie-i ceva întâi.` }, { status: 400 });
     } else if (b.fel === "text") {
       motiv = String(b.text ?? "").trim().slice(0, 160);
       if (!motiv) return Response.json({ error: "Scrie ce să-ți spună." }, { status: 400 });

@@ -8,6 +8,7 @@ import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
 import { cleanProfile, type Profile } from "./fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn, type Conv } from "./memorie";
 import { isPushSub, qstashBase, sendPush, type PushSub } from "./push";
+import { convDin, esteConv, nrConv } from "./conversatii";
 
 // Chogni: la ora aleasă de om (sau din câte în câte ore), QStash îl trezește; recitește conversația din baza de date
 // și, dacă are ceva bun, îți scrie în chat și primești notificare.
@@ -66,7 +67,7 @@ export function cleanSetari(raw: unknown): ChogniSetari {
     ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : CHOGNI_DEFAULT.ore,
     tacere: (TACERE as readonly number[]).includes(Number(r.tacere)) ? Number(r.tacere) : CHOGNI_DEFAULT.tacere,
     subiect: typeof r.subiect === "string" ? r.subiect.trim().slice(0, 120) : "",
-    conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
+    conv: esteConv(r.conv) ? r.conv : "",
     scrieIn: cleanConv(r.scrieIn),
     fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
     suna: r.suna === true,
@@ -171,7 +172,7 @@ async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]
   for (const r of rows) {
     const when = new Date(r.created_at).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const text = r.content.length > 800 ? `${r.content.slice(0, 800)}…` : r.content;
-    const content = r.role === "user" ? `[${when}${two ? (r.conv === "a2" ? " · conversația 2" : " · conversația 1") : ""}] ${text}` : text;
+    const content = r.role === "user" ? `[${when}${two ? ` · conversația ${nrConv(convDin(r.conv))}` : ""}] ${text}` : text;
     const last = out.at(-1);
     if (last && last.role === r.role) last.content += `\n\n${content}`;
     else out.push({ role: r.role, content });

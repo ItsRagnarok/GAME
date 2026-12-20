@@ -18,6 +18,7 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { CONV_IDS, nrConv, type ConvId } from "./conversatii";
 
 // Fulger: un chat care răspunde repede și care, dacă nu mai scrii,
 // decide singur dacă merită să-ți scrie înapoi.
@@ -495,7 +496,7 @@ const NucleuOut = z.object({
   amintiri: z
     .array(
       z.object({
-        conv: z.enum(["main", "a2"]).describe("Din ce conversație vine."),
+        conv: z.enum(CONV_IDS).describe("Din ce conversație vine."),
         titlu: z.string().describe("Ce ține minte, o propoziție scurtă (sub 60 de caractere), la persoana a treia („Caută o cască de oraș.”)."),
         mesaj: z.number().describe("Numărul mesajului [#n] din care a aflat asta."),
       }),
@@ -509,13 +510,13 @@ const NucleuOut = z.object({
     .describe("Doar dacă ți se cere engleza: fiecare rând din felul lui (p0, p1…) tradus în engleză, în aceeași ordine, la fel de scurt. Altfel listă goală."),
 });
 
-export type NucleuMsg = { n: number; conv: "main" | "a2"; role: "user" | "assistant"; content: string };
+export type NucleuMsg = { n: number; conv: ConvId; role: "user" | "assistant"; content: string };
 
 export async function mapMemory(msgs: NucleuMsg[], felul: string[], en = false) {
   const text = msgs
-    .map((m) => `[#${m.n}] (${m.conv === "main" ? "conversația 1" : "conversația 2"}) ${m.role === "user" ? "Omul" : "Fulger"}: ${m.content.replace(/\s+/g, " ").slice(0, 500)}`)
+    .map((m) => `[#${m.n}] (conversația ${nrConv(m.conv)}) ${m.role === "user" ? "Omul" : "Fulger"}: ${m.content.replace(/\s+/g, " ").slice(0, 500)}`)
     .join("\n");
-  const note = `Mai jos sunt cele două conversații ale omului cu Fulger și ce a prins Fulger despre felul lui de a fi. Fă harta memoriei: scoate lucrurile concrete pe care Fulger le știe din conversații și leagă tot ce ține logic de ce (o amintire din conversație cu una din felul lui, sau două amintiri între ele). Fără parole, coduri, date de card sau detalii despre sănătate.
+  const note = `Mai jos sunt conversațiile omului cu Fulger și ce a prins Fulger despre felul lui de a fi. Fă harta memoriei: scoate lucrurile concrete pe care Fulger le știe din conversații și leagă tot ce ține logic de ce (o amintire din conversație cu una din felul lui, sau două amintiri între ele). Fără parole, coduri, date de card sau detalii despre sănătate.
 
 Felul lui:
 ${felul.length ? felul.map((f, i) => `p${i}: ${f}`).join("\n") : "(nimic încă)"}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CONV_IDS, nrConv, type ConvId } from "@/lib/conversatii";
 
 type Fel = "chat" | "text" | "simplu";
 const SIMPLU = "Test din admin: așa arată când te sun eu.";
@@ -8,7 +9,7 @@ const SIMPLU = "Test din admin: așa arată când te sun eu.";
 /** În admin: îți trimite un apel de probă, ca să vezi cum sună Fulger: din conversație, cu textul tău sau unul simplu. */
 export function TestApel() {
   const [fel, setFel] = useState<Fel>("chat");
-  const [conv, setConv] = useState<"main" | "a2">("main");
+  const [conv, setConv] = useState<ConvId>("main");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -53,9 +54,12 @@ export function TestApel() {
       {fel === "chat" && (
         <>
           <p className="mt-2 text-[13px] leading-snug text-[#A3A39C]">Ca un apel Chogni adevărat: recitește conversația și te sună cu ce ar vrea să-ți spună.</p>
-          <div className="mt-2 flex gap-2">
-            <button onClick={() => setConv("main")} aria-pressed={conv === "main"} className={pill(conv === "main")}>Conversația 1</button>
-            <button onClick={() => setConv("a2")} aria-pressed={conv === "a2"} className={pill(conv === "a2")}>Conversația 2</button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {CONV_IDS.map((c) => (
+              <button key={c} onClick={() => setConv(c)} aria-pressed={conv === c} className={pill(conv === c)}>
+                Conversația {nrConv(c)}
+              </button>
+            ))}
           </div>
         </>
       )}
