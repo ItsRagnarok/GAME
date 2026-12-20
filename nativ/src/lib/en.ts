@@ -165,6 +165,17 @@ export const EXACT: Record<string, string> = {
   "Abonamentul nu e activ pe acest cont.": "The subscription isn't active on this account.",
   "Nu am putut încărca acum. Mai încearcă.": "Couldn't load right now. Try again.",
 
+  // SMS-urile scrise de Fulger
+  "SMS către": "Text to",
+  "SMS": "Text message",
+  "Scriu mesajul…": "Writing the message…",
+  "Trimite SMS": "Send text",
+  "Trimite din nou": "Send again",
+  "Trimis": "Sent",
+  "Copiază": "Copy",
+  "Copiat": "Copied",
+  "Cui îi trimit?": "Who should I send it to?",
+
   // lacătul
   "Anulează": "Cancel",
   "Folosește codul": "Use passcode",

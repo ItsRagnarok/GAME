@@ -52,7 +52,8 @@ import { sunetOcupat, sunetPocnet } from "@/lib/sunete";
 import { ChatGol } from "@/ui/Trasnet";
 import { AnunturiCadou, PastilaCadou, useCadou } from "@/ui/Cadou";
 import { vibreaza } from "@/lib/vibratii";
-import { tr } from "@/lib/limba";
+import { limbaUi, tr } from "@/lib/limba";
+import { smsCaText } from "@/lib/sms";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -825,7 +826,7 @@ export default function Chat() {
   }, []);
 
   const onCopy = useCallback((t: string) => {
-    void Clipboard.setStringAsync(t)
+    void Clipboard.setStringAsync(smsCaText(t, limbaUi() === "en"))
       .then(() => {
         void vibreaza("copiat");
         setCopiat(true);

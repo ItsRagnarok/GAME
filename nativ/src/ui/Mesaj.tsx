@@ -6,6 +6,8 @@ import { viaServer } from "@/lib/api";
 import { C, useAccent } from "@/lib/theme";
 import { T } from "@/ui/kit";
 import { tr } from "@/lib/limba";
+import { bucatiSms } from "@/lib/sms";
+import { CardSms } from "@/ui/CardSms";
 
 const URL_RE = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
 const LINK_RE = /(https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
@@ -89,6 +91,16 @@ const linkStyle = (color: string): TextStyle => ({ fontSize: 16, lineHeight: 23,
 
 /** Răspunsul lui Fulger, cu paragrafe, liste, linkuri și poze. */
 export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
+  const parti = bucatiSms(text);
+  if (parti.length === 1 && parti[0].tip === "text") return <Paragrafe text={text} color={color} maxW={maxW} onLongPress={onLongPress} />;
+  return (
+    <View style={{ gap: 8 }}>
+      {parti.map((b, i) => (b.tip === "sms" ? <CardSms key={i} {...b} /> : <Paragrafe key={i} text={b.text} color={color} maxW={maxW} onLongPress={onLongPress} />))}
+    </View>
+  );
+});
+
+function Paragrafe({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
   const acc = useAccent();
   const o: Opt = { color, linkColor: acc, maxW, onLongPress };
   const blocks: ReactNode[] = [];
@@ -122,7 +134,7 @@ export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPr
   }
   flush();
   return <View style={{ gap: 8 }}>{blocks}</View>;
-});
+}
 
 /** Mesajul tău: adresele devin linkuri. */
 export const TextTau = memo(function TextTau({ text, onLongPress }: { text: string; onLongPress?: () => void }) {
