@@ -3,13 +3,13 @@
 // albastru = ce știe din conversații (pleacă odată cu ele). Amintirile legate au fire cu un puls de lumină.
 // Aici doar te uiți: nu se șterge nimic.
 //
-// Pe telefon desenul e făcut din câteva căi SVG (particulele grupate după culoare și luminozitate),
-// nu din mii de cercuri, ca să meargă lin; are mai puține particule decât pe site și ~30 de cadre pe secundă.
+// Pe telefon desenul e făcut din câteva căi (particulele grupate după culoare și luminozitate), nu din mii de
+// cercuri, și îl desenează placa grafică într-o singură imagine pe cadru, ca să meargă lin.
 import { router, useFocusEffect } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, PanResponder, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Canvas, PaintStyle, Picture, Skia, StrokeCap, TileMode } from "@shopify/react-native-skia";
 import { citesteNucleu, type Amintire } from "@/lib/legatura";
 import { set, useStore, type ConvId, CONV_IDS } from "@/lib/store";
 import { C, useAccent } from "@/lib/theme";
@@ -201,35 +201,55 @@ type Live = {
 };
 
 const Desen = memo(function Desen({ f, W, H, acc }: { f: Cadru | null; W: number; H: number; acc: string }) {
-  if (!W || !H) return null;
-  const S = Math.min(W * 0.43, H * 0.52);
+  const pic = useMemo(() => {
+    if (!W || !H) return null;
+    const S = Math.min(W * 0.43, H * 0.52);
+    const rec = Skia.PictureRecorder();
+    const cv = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const fond = Skia.Paint();
+    const cu = (hex: string, a: number) => {
+      const c = Skia.Color(hex);
+      c[3] = a;
+      return c;
+    };
+    fond.setShader(Skia.Shader.MakeRadialGradient({ x: W / 2, y: H / 2 }, S * 1.15, [cu(acc, 0.07), cu(BLUE, 0.04), cu("#000000", 0)], [0, 0.6, 1], TileMode.Clamp));
+    cv.drawRect(Skia.XYWHRect(0, 0, W, H), fond);
+    if (f) {
+      const p = Skia.Paint();
+      p.setAntiAlias(true);
+      p.setStyle(PaintStyle.Stroke);
+      p.setStrokeCap(StrokeCap.Round);
+      const linie = (d: string, col: string, a: number, w: number) => {
+        if (!d) return;
+        const path = Skia.Path.MakeFromSVGString(d);
+        if (!path) return;
+        p.setColor(Skia.Color(col));
+        p.setAlphaf(Math.max(0, Math.min(1, a)));
+        p.setStrokeWidth(w);
+        cv.drawPath(path, p);
+      };
+      f.ghost.forEach((d, i) => linie(d, "#F4F4F1", GHOST_A[i], 1.5));
+      linie(f.mesh.p, acc, 0.22, 0.6);
+      linie(f.mesh.c, BLUE, 0.22, 0.6);
+      f.lit.p.forEach((d, i) => linie(d, acc, LIT_A[i], 2.3));
+      f.lit.c.forEach((d, i) => linie(d, BLUE, LIT_A[i], 2.3));
+      linie(f.sel, f.selCol, f.selA, 3.4);
+      for (const r of f.rel) linie(r.d, r.col, Math.min(0.8, 0.5 * r.a), 1.1);
+      const bila = Skia.Paint();
+      bila.setAntiAlias(true);
+      bila.setColor(Skia.Color("#F4F4F1"));
+      for (const r of f.rel) {
+        bila.setAlphaf(Math.min(1, 0.85 * r.a));
+        cv.drawCircle(r.bx, r.by, 1.8, bila);
+      }
+    }
+    return rec.finishRecordingAsPicture();
+  }, [f, W, H, acc]);
+  if (!pic) return null;
   return (
-    <Svg width={W} height={H}>
-      <Defs>
-        <RadialGradient id="glow" cx={W / 2} cy={H / 2} r={S * 1.15} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={acc} stopOpacity={0.07} />
-          <Stop offset="0.6" stopColor={BLUE} stopOpacity={0.04} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Rect x={0} y={0} width={W} height={H} fill="url(#glow)" />
-      {f && (
-        <>
-          {f.ghost.map((d, i) => (d ? <Path key={`g${i}`} d={d} stroke="#F4F4F1" strokeOpacity={GHOST_A[i]} strokeWidth={1.5} strokeLinecap="round" fill="none" /> : null))}
-          {f.mesh.p ? <Path d={f.mesh.p} stroke={acc} strokeOpacity={0.22} strokeWidth={0.6} fill="none" /> : null}
-          {f.mesh.c ? <Path d={f.mesh.c} stroke={BLUE} strokeOpacity={0.22} strokeWidth={0.6} fill="none" /> : null}
-          {f.lit.p.map((d, i) => (d ? <Path key={`p${i}`} d={d} stroke={acc} strokeOpacity={LIT_A[i]} strokeWidth={2.3} strokeLinecap="round" fill="none" /> : null))}
-          {f.lit.c.map((d, i) => (d ? <Path key={`c${i}`} d={d} stroke={BLUE} strokeOpacity={LIT_A[i]} strokeWidth={2.3} strokeLinecap="round" fill="none" /> : null))}
-          {f.sel ? <Path d={f.sel} stroke={f.selCol} strokeOpacity={f.selA} strokeWidth={3.4} strokeLinecap="round" fill="none" /> : null}
-          {f.rel.map((r, i) => (
-            <Path key={`r${i}`} d={r.d} stroke={r.col} strokeOpacity={Math.min(0.8, 0.5 * r.a)} strokeWidth={1.1} fill="none" />
-          ))}
-          {f.rel.map((r, i) => (
-            <Circle key={`b${i}`} cx={r.bx} cy={r.by} r={1.8} fill="#F4F4F1" fillOpacity={Math.min(1, 0.85 * r.a)} />
-          ))}
-        </>
-      )}
-    </Svg>
+    <Canvas style={{ width: W, height: H }}>
+      <Picture picture={pic} />
+    </Canvas>
   );
 });
 
