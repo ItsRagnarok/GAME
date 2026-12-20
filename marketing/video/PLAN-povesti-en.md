@@ -5,6 +5,7 @@
 ## Aceleași reguli ca la clipurile românești
 - Prima jumătate e numai poveste. Fulger intră pe la jumătate („That's where Fulger started.”).
 - Prețul doar la final: pe ecran „25 LEI A MONTH (ABOUT $6)”, sub el „launch price until February 1, 2027”, apoi fulger.app. În voce: „Twenty-five lei a month, about six dollars, on fulger dot app.” Ultima frază înainte de preț: „If you want to be part of the story, try it.”
+- **Refăcut pe 20 decembrie 2026** (vezi `taieturi.cjs`): toate cele 7 clipuri se termină acum cu „$5.99 A MONTH”, fără rândul de lansare, iar vocea de preț e înlocuită cu „Five ninety-nine a month, on fulger dot app.” (`poveste/en/pret.mp3`). Textele de mai jos sunt vocea originală: în Forgetting au căzut „We could have made it message you all day. We chose to message you only when it's worth it.”, iar în Morning „We could have made it show you everything. We chose to have it tell you only what matters. The rest can wait.”, cu scenele lor.
 - Fără „free”, „only”, „best”, „cheapest”. Fără nume de alte firme sau de alte asistente. Fără oameni, cifre sau păreri inventate. Fără emoji.
 - Nu sună niciodată a înlocuitor pentru medic, avocat sau contabil („It doesn't replace your accountant. But it tells you when you actually need one.”).
 - Textul stă în afara treimii de jos a ecranului.

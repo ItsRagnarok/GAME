@@ -110,5 +110,19 @@ module.exports = (CLIPURI, r, l) => {
       };
     }
   }
+  // ── poveștile englezești întregi, cu finalul refăcut: toată vocea, doar prețul vechi („Twenty-five lei a month, about six dollars…”)
+  // se înlocuiește cu voceFinal și cardul „$5.99 A MONTH”, fără rândul de lansare. Ies în aceleași fișiere (en/fulger-story-*.mp4).
+  // Forgetting și Morning lasă afară propozițiile cu „only” (și scenele lor): Forgetting P20–P21, Morning P25–P27.
+  const fs = require("fs");
+  const FARA = { uitatul: { p: ["P20", "P21"], sc: ["u_ales"] }, dimineata: { p: ["P25", "P26", "P27"], sc: ["alege", "i_restul"] } };
+  for (const din of Object.keys(NUME_EN)) {
+    const id = `${din}-en`, baza = CLIPURI[id], f = FARA[din] || { p: [], sc: [] };
+    const w = JSON.parse(fs.readFileSync(`${__dirname}/${baza.cuvinte}`, "utf8"));
+    const n = 1 + w.filter((x, i) => /[.?!]["”]?$/.test(x.w) && i + 1 < w.length).length;
+    const taie = Array.from({ length: n }, (_, k) => `P${String(k).padStart(2, "0")}`).filter((x) => !f.p.includes(x));
+    taie[taie.length - 1] = "pret";
+    const sc = baza.sc.filter((s) => !f.sc.includes(s.s)).map((s) => (s.s === "final" ? { ...s, a: fa(true, s.a) } : s));
+    out[id] = { ...baza, sc, taie, voceFinal: VOCE_FINAL, hold: 3 };
+  }
   return out;
 };

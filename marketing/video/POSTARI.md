@@ -1198,7 +1198,8 @@ Un refuz politicos, o amânare, un răspuns pentru un prieten. Fulger învață 
 Fișierele sunt în `en/`. Toate au 1080x1920, cu vocea „Nick”. **Pune eticheta AI la fiecare.**
 
 **Notele pentru proprietar se aplică tuturor celor 7 clipuri:**
-- **De postat după ce refacem finalul clipului cu $5.99 și după ce plata în dolari e pornită.** Acum clipul arată „25 LEI A MONTH (ABOUT $6)” și „launch price until February 1, 2027”, iar vocea spune „twenty-five lei a month, about six dollars”. Descrierea scrie deja „$5.99 a month”, ca să fie gata pentru clipul refăcut.
+- **Finalul e refăcut (20 decembrie 2026):** cardul arată „$5.99 A MONTH”, fără rândul cu prețul de lansare, iar vocea spune „Five ninety-nine a month, on fulger dot app.” Restul vocii e cel de dinainte, fără voce nouă.
+- În Forgetting și Morning am scos propozițiile cu „only” și scena lor: în Forgetting „We could have made it message you all day.” și „We chose to message you only when it's worth it.”; în Morning „We could have made it show you everything.”, „We chose to have it tell you only what matters.” și „The rest can wait.”. De aceea clipurile sunt mai scurte.
 - **Aplicația încasează acum în lei, așa că reclamele în engleză nu pornesc până nu există plata în dolari.** Asta înseamnă și postările obișnuite, și reclamele plătite.
 - Prețul în SUA e fix, $5.99 pe lună, deci în engleză nu scriem „launch price”. Fulger Pro costă $15.99 pe lună și apare doar în descrierea de Instagram.
 
@@ -1206,7 +1207,7 @@ Fișierele sunt în `en/`. Toate au 1080x1920, cu vocea „Nick”. **Pune etich
 
 #### Drum · `en/fulger-story-drum.mp4`
 - Limba: engleză
-- Durată: 83,4 s
+- Durată: 82,8 s
 - Copertă: **Why is AI so pricey?**
 - Cuvinte-cheie TikTok: AI assistant, personal assistant app, affordable AI assistant
 - Notă: vocea spune „Fulger is on version one point three”. Pachetul e acum la 1.3.8, deci e adevărat. De verificat dacă versiunea se schimbă până la postare.
@@ -1236,7 +1237,7 @@ $5.99 a month. Fulger Pro: $15.99 a month. Link in bio, at fulger.app.
 
 #### Paperwork · `en/fulger-story-paperwork.mp4`
 - Limba: engleză
-- Durată: 82,0 s
+- Durată: 81,5 s
 - Copertă: **One letter. A ruined day.**
 - Cuvinte-cheie TikTok: IRS letter explained, medical bill help, paperwork help
 
@@ -1267,7 +1268,7 @@ $5.99 a month. Fulger Pro: $15.99 a month. Link in bio, at fulger.app.
 
 #### Forgetting · `en/fulger-story-forgetting.mp4`
 - Limba: engleză
-- Durată: 71,1 s
+- Durată: 65,5 s
 - Copertă: **What did you forget?**
 - Cuvinte-cheie TikTok: reminder app, how to stop forgetting things, AI assistant reminders
 
@@ -1298,7 +1299,7 @@ What did you forget last?
 
 #### Evenings · `en/fulger-story-evenings.mp4`
 - Limba: engleză
-- Durată: 72,1 s
+- Durată: 69,8 s
 - Copertă: **Take your evenings back**
 - Cuvinte-cheie TikTok: small business owner tips, business email help, AI assistant for small business
 
@@ -1327,7 +1328,7 @@ $5.99 a month. Fulger Pro: $15.99 a month. Link in bio, at fulger.app. And take 
 
 #### Message · `en/fulger-story-message.mp4`
 - Limba: engleză
-- Durată: 76,8 s
+- Durată: 76,3 s
 - Copertă: **Ten drafts. Three lines.**
 - Cuvinte-cheie TikTok: how to write a message to landlord, polite message, texting help
 
@@ -1358,7 +1359,7 @@ Who's the hardest to text: your landlord, the bank, or a client?
 
 #### Hands · `en/fulger-story-hands.mp4`
 - Limba: engleză
-- Durată: 75,6 s
+- Durată: 75,0 s
 - Copertă: **Hands full? Just talk.**
 - Cuvinte-cheie TikTok: voice assistant for moms, voice message reminders, busy mom hacks
 
@@ -1387,7 +1388,7 @@ $5.99 a month. Fulger Pro: $15.99 a month. Link in bio, at fulger.app.
 
 #### Morning · `en/fulger-story-morning.mp4`
 - Limba: engleză
-- Durată: 76,4 s
+- Durată: 70,1 s
 - Copertă: **What do I have today?**
 - Cuvinte-cheie TikTok: morning routine productivity, calendar and email assistant
 
@@ -2652,7 +2653,7 @@ $5.99 a month. Link in bio, at fulger.app.
 | `fulger-poveste-minte` / `firma` / `hartie` | Banda arată 25 de lei până pe 31 ianuarie 2027. | De la 1 februarie 2027, toate clipurile românești trebuie refăcute cu 35 de lei, sau scoase. |
 | Toate clipurile poveste românești | Prețul de lansare se termină pe 31 ianuarie 2027. | De la 1 februarie: finalul refăcut cu 35 de lei și descrierile schimbate (`node poveste2.cjs <id>`). |
 | `fulger-poveste-drum.mp4` și `en/fulger-story-drum.mp4` | Spun „versiunea 1.3”. Acum e 1.3.8, deci e adevărat. | De verificat la fiecare postare, pentru că versiunea crește. |
-| Cele 7 clipuri englezești | Arată și spun „25 lei a month (about $6)” și „launch price until February 1, 2027”. Prețul pentru SUA e $5.99 fix, iar aplicația încasează doar în lei. | Refacem finalul cu $5.99. Nu postăm nimic în engleză până nu e pornită plata în dolari. |
+| Cele 7 clipuri englezești | Finalul e refăcut pe 20 decembrie 2026: „$5.99 A MONTH” pe ecran și „Five ninety-nine a month, on fulger dot app.” în voce. Aplicația încasează încă doar în lei. | Nu postăm nimic în engleză până nu e pornită plata în dolari. |
 | `teme/alb-notion.mp4` | Notion pornește cu o singură cheie pe server (`NOTION_TOKEN`), nu cu o conexiune a fiecărui abonat. | De verificat că orice abonat își poate lega Notion-ul. Altfel nu postăm. |
 | `teme/portocaliu-web.mp4` | În răspunsul din clip apare un superlativ („… bine notată”) despre o pizzerie din exemplu. | E în regulă, nu e o laudă despre Fulger. În descriere n-o repetăm. |
 | `DESCRIERI.md` și `en/CAPTIONS.md` | Au câte 6 hashtag-uri. TikTok și Instagram acceptă maximum 5. Folosesc și #fulger, plus etichete amestecate cu altceva (#acte, #techtok, #irs). | Folosim textele din acest fișier. |
