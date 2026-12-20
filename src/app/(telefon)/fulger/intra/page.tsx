@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { fulgerMode } from "@/lib/auth";
 import { accountsOn } from "@/lib/conturi";
 import { googleOn } from "@/lib/google";
+import { appleOn } from "@/lib/apple";
 import { Intra } from "./intra";
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover",
 // Modul de intrare (Google sau cod) se citește la fiecare cerere, ca să urmeze setările serverului.
 async function Mode() {
   await connection();
-  return <Intra mode={fulgerMode()} accounts={accountsOn()} google={accountsOn() && googleOn()} />;
+  return <Intra mode={fulgerMode()} accounts={accountsOn()} google={accountsOn() && googleOn()} apple={accountsOn() && appleOn()} />;
 }
 
 export default function IntraPage() {

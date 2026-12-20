@@ -44,6 +44,12 @@ html[data-tema="roz"] { --fg-acc: #FF2E93; }
 @keyframes fg-fade { 0% { opacity: 0; } to { opacity: 1; } }
 @keyframes fg-up { 0% { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .fg-in { animation: fg-pop .3s cubic-bezier(.2, .85, .2, 1) both; }
+/* Fără internet: bannerul coboară, undele semnalului pulsează pe rând, ceasul mesajului se învârte. */
+.fg-offline { animation: fg-offline-in .35s cubic-bezier(.2, .85, .2, 1) both; }
+.fg-offline-arc { animation: fg-offline-arc 1.6s ease-in-out infinite; }
+.fg-ceas { transform-origin: 12px 12px; animation: fg-c-spin 4s linear infinite; }
+@keyframes fg-offline-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes fg-offline-arc { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 /* Demo-ul gratuit: semnul care strălucește, punctele care plutesc, rândurile citite de Chogni. */
 @keyframes fg-demo-glow { 50% { box-shadow: 0 0 40px -6px color-mix(in srgb, var(--fg-acc) 50%, transparent); } }
 @keyframes fg-demo-float { 50% { transform: translate(4px, -6px); opacity: .4; } }
@@ -80,7 +86,7 @@ html[data-tema="roz"] { --fg-acc: #FF2E93; }
 @keyframes fg-sheet { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .fg-dust, .fg-sweep, .fg-spark, .fg-dot { display: none; }
-  .fg-mark, .fg-up, .fg-compose, .fg-intro, .fg-in, .fg-sheet, .fg-drawer, .fg-page { animation: none; opacity: 1; }
+  .fg-mark, .fg-up, .fg-compose, .fg-intro, .fg-in, .fg-sheet, .fg-drawer, .fg-page, .fg-offline, .fg-offline-arc, .fg-ceas { animation: none; opacity: 1; }
 }
 
 /* Fulger se poartă ca o aplicație: pagina nu se trage, nu se reîncarcă trăgând și nu face zoom. */

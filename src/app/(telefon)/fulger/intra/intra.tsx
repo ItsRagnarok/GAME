@@ -8,13 +8,17 @@ const ERRORS: Record<string, string> = {
   anulat: "Intrarea a fost anulată. Mai încearcă.",
   google: "Google n-a confirmat contul. Mai încearcă.",
   config: "Intrarea cu Google nu e configurată încă.",
+  apple: "Apple n-a confirmat contul. Mai încearcă.",
+  "config-apple": "Intrarea cu Apple nu e pornită încă.",
 };
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const input =
   "min-h-12 w-full rounded-3xl border border-[#2A2A28] bg-[#171716] px-5 text-base text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[#C6FF4A] focus:outline-none";
 
-export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: boolean; google: boolean }) {
+export function Intra({ mode, accounts, google, apple = false }: { mode: FulgerMode; accounts: boolean; google: boolean; apple?: boolean }) {
+  /** Intrare dintr-o apăsare: cu Apple și/sau Google. */
+  const rapid = google || apple;
   const [error, setError] = useState<string | null>(null);
   /** Cu Google pornit: doar butonul Google; parola rămâne doar pentru conturile vechi, după un clic. */
   const [parola, setParola] = useState(false);
@@ -43,12 +47,12 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
           </svg>
         </a>
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">{code ? "Cod de acces" : google && !parola ? "Intră în Fulger" : tab === "nou" ? "Fă-ți cont" : "Intră în Fulger"}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{code ? "Cod de acces" : rapid && !parola ? "Intră în Fulger" : tab === "nou" ? "Fă-ți cont" : "Intră în Fulger"}</h1>
           <p className="mt-1.5 text-[15px] text-[#A3A39C]">
             {code
               ? "Scrie codul de acces."
-              : google && !parola
-                ? "Cu contul tău Google. Dacă e prima dată, contul se face singur."
+              : rapid && !parola
+                ? `${apple && google ? "Cu Apple sau Google." : apple ? "Cu contul tău Apple." : "Cu contul tău Google."} Dacă e prima dată, contul se face singur.`
                 : tab === "nou"
                   ? "Email și parolă. Apoi plătești și intri."
                   : "Cu emailul și parola contului tău."}
@@ -62,18 +66,18 @@ export function Intra({ mode, accounts, google }: { mode: FulgerMode; accounts: 
         )}
         {code ? (
           <CodeForm />
-        ) : google && !parola ? (
+        ) : rapid && !parola ? (
           <>
-            <GoogleButton error={error} />
+            <IntrareRapida error={error} google={google} apple={apple} />
             <button onClick={() => setParola(true)} className="min-h-11 px-3 text-[14px] font-medium text-[#8A8A83] hover:text-[#F4F4F1]">
               Am cont vechi, cu parolă
             </button>
           </>
-        ) : google ? (
+        ) : rapid ? (
           <>
             <AccountForm tab="intra" />
             <button onClick={() => setParola(false)} className="min-h-11 px-3 text-[14px] font-medium text-[#8A8A83] hover:text-[#F4F4F1]">
-              Înapoi la Google
+              {apple ? "Înapoi" : "Înapoi la Google"}
             </button>
           </>
         ) : (
@@ -224,8 +228,13 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
   );
 }
 
-/** Pe telefon (aplicația): Google se deschide în browser; aplicația întreabă din 2 în 2 secunde dacă s-a terminat. */
-function GoogleButton({ error }: { error: string | null }) {
+const APPLE = "M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8-1.29-1.82-2.32-4.63-2.32-7.28 0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z";
+
+/**
+ * Intrarea dintr-o apăsare, cu Apple și/sau Google.
+ * Pe telefon (aplicația): pagina lor se deschide în browser; aplicația întreabă din 2 în 2 secunde dacă s-a terminat.
+ */
+function IntrareRapida({ error, google, apple }: { error: string | null; google: boolean; apple: boolean }) {
   const [astept, setAstept] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -257,17 +266,17 @@ function GoogleButton({ error }: { error: string | null }) {
     };
   }, [astept]);
 
-  async function porneste(e: React.MouseEvent) {
+  async function porneste(e: React.MouseEvent, cu: "google" | "apple") {
     const inApp = /FulgerApp\//.test(navigator.userAgent);
     if (!inApp) return; // în browser: linkul normal
     e.preventDefault();
     const n = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
     sessionStorage.setItem("fulger-intra-app", n);
-    const r = await fetch(`/api/auth/google?app=${n}&json=1`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-    if (!r?.url) return setMsg("Intrarea cu Google nu e pornită încă.");
+    const r = await fetch(`/api/auth/${cu}?app=${n}&json=1`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+    if (!r?.url) return setMsg(cu === "apple" ? "Intrarea cu Apple nu e pornită încă." : "Intrarea cu Google nu e pornită încă.");
     setMsg(null);
     setAstept(true);
-    location.href = r.url; // adresă Google: aplicația o deschide în browserul telefonului
+    location.href = r.url; // adresă Google/Apple: aplicația o deschide în browserul telefonului
   }
 
   const err = msg ?? error;
@@ -278,7 +287,26 @@ function GoogleButton({ error }: { error: string | null }) {
           {err}
         </p>
       )}
-      <a href="/api/auth/google" onClick={porneste} className="flex min-h-14 items-center justify-center gap-3 rounded-3xl bg-white text-[17px] font-semibold text-[#1F1F1F]">
+      {apple && (
+        <a
+          href="/api/auth/apple"
+          onClick={(e) => porneste(e, "apple")}
+          style={{ animationDelay: "60ms" }}
+          className="fg-in flex min-h-14 items-center justify-center gap-2.5 rounded-3xl bg-white text-[17px] font-semibold text-black transition-transform active:scale-[.97]"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="-mt-0.5">
+            <path d={APPLE} />
+          </svg>
+          Continuă cu Apple
+        </a>
+      )}
+      {google && (
+      <a
+        href="/api/auth/google"
+        onClick={(e) => porneste(e, "google")}
+        style={{ animationDelay: apple ? "140ms" : "60ms" }}
+        className={`fg-in flex min-h-14 items-center justify-center gap-3 rounded-3xl text-[17px] font-semibold transition-transform active:scale-[.97] ${apple ? "border border-[#3A3A37] text-[#F4F4F1]" : "bg-white text-[#1F1F1F]"}`}
+      >
         <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -287,7 +315,9 @@ function GoogleButton({ error }: { error: string | null }) {
         </svg>
         Continuă cu Google
       </a>
-      {astept && <p className="text-center text-[14px] leading-snug text-[#A3A39C]">Alege contul în browser, apoi întoarce-te aici. Intri singur.</p>}
+      )}
+      {astept && <p className="fg-in text-center text-[14px] leading-snug text-[#A3A39C]">Alege contul în browser, apoi întoarce-te aici. Intri singur.</p>}
+      {apple && <p className="text-center text-[12.5px] leading-snug text-[#77776F]">Cu Apple poți ascunde emailul tău real.</p>}
       <p className="text-center text-[12.5px] leading-snug text-[#6E6E68]">
         Continuând, ești de acord cu{" "}
         <a href="/termeni" className="underline underline-offset-2 hover:text-[#C6FF4A]">Termenii</a> și{" "}
