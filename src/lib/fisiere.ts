@@ -59,6 +59,13 @@ export async function curataNeterminate() {
 /** Pas 1 al urcării: face loc în listă și spune câte bucăți așteaptă. */
 export async function incepeFisier(nume: string, dosar: string, tip: string, marime: number) {
   if (!Number.isFinite(marime) || marime < 0) throw new Error("Fișier greșit.");
+  // Același fișier (nume, mărime, dosar) e deja urcat: nu-l mai urcăm o dată, ca să nu fie dubluri.
+  const [deja] = await q<Fisier>(`SELECT ${COL} FROM fisiere WHERE nume = ? AND dosar = ? AND marime = ? AND gata = 1 LIMIT 1`, [
+    nume.slice(0, 200) || "fișier",
+    dosar,
+    Math.floor(marime),
+  ]);
+  if (deja) return { exista: deja };
   const liber = LIMITA - (await folosit());
   if (marime > liber)
     throw new Error(
