@@ -68,11 +68,8 @@ export function deCitit(text: string): string {
 
 /** Răspunsul lui Fulger, cu vocea lui (mp3). */
 export async function spune(text: string): Promise<Response> {
-  const voce = process.env.ELEVENLABS_VOICE_ID?.trim();
-  if (!voce) {
-    console.error("TTS: lipsește vocea");
-    throw new VoceError("Vocea lui Fulger nu e pornită încă.", 503);
-  }
+  // Riko, vocea lui Fulger (aceeași ca la apel), dacă nu e setată alta
+  const voce = process.env.ELEVENLABS_VOICE_ID?.trim() || "sSwv2upGfSkOv4UZzNq0";
   const cere = (model: string) =>
     fetch(`${API}/text-to-speech/${encodeURIComponent(voce)}/stream?output_format=mp3_44100_128`, {
       method: "POST",
