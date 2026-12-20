@@ -11,6 +11,7 @@ import { Bolt } from "@/ui/Bolt";
 import { Dust } from "@/ui/Dust";
 import { Button, T } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
+import { tr } from "@/lib/limba";
 
 // Semnul Apple pe butonul „Continuă cu Apple” (îl cere Apple pe acest buton).
 const APPLE = "M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8-1.29-1.82-2.32-4.63-2.32-7.28 0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z";
@@ -242,7 +243,7 @@ export default function Login() {
                   value={email}
                   onChangeText={setEmail}
                   onSubmitEditing={() => parolaRef.current?.focus()}
-                  placeholder="Emailul tău"
+                  placeholder={tr("Emailul tău")}
                   placeholderTextColor={C.dim}
                   keyboardType="email-address"
                   textContentType="username"
@@ -250,7 +251,7 @@ export default function Login() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="next"
-                  accessibilityLabel="Email"
+                  accessibilityLabel={tr("Email")}
                   style={camp(!!error && !email.trim())}
                 />
               </Apare>
@@ -260,7 +261,7 @@ export default function Login() {
                   value={parola}
                   onChangeText={setParola}
                   onSubmitEditing={() => void cuEmail()}
-                  placeholder="Parola"
+                  placeholder={tr("Parola")}
                   placeholderTextColor={C.dim}
                   secureTextEntry
                   textContentType="password"
@@ -268,7 +269,7 @@ export default function Login() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="go"
-                  accessibilityLabel="Parola"
+                  accessibilityLabel={tr("Parola")}
                   style={camp(!!error && !parola)}
                 />
               </Apare>

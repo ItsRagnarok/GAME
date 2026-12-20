@@ -5,6 +5,7 @@ import { Image, Pressable, View, type TextStyle } from "react-native";
 import { viaServer } from "@/lib/api";
 import { C, useAccent } from "@/lib/theme";
 import { T } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 const URL_RE = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
 const LINK_RE = /(https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
@@ -21,7 +22,7 @@ function PozaRaspuns({ url, alt, maxW, onLongPress }: { url: string; alt: string
   const r = ar ?? 4 / 3;
   const h = Math.min(320, maxW / r);
   return (
-    <Pressable accessibilityRole="imagebutton" accessibilityLabel={alt || "Poză"} onPress={() => deschideLink(url)} onLongPress={onLongPress} style={{ marginVertical: 6 }}>
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={tr(alt || "Poză")} onPress={() => deschideLink(url)} onLongPress={onLongPress} style={{ marginVertical: 6 }}>
       <Image
         source={viaServer(url)}
         accessibilityIgnoresInvertColors
@@ -46,7 +47,7 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
   const flush = () => {
     if (!run.length) return;
     out.push(
-      <T key={`${key}t${out.length}`} onLongPress={o.onLongPress} style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
+      <T brut key={`${key}t${out.length}`} onLongPress={o.onLongPress} style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
         {run}
       </T>,
     );
@@ -62,7 +63,7 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
     }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       run.push(
-        <T key={i} weight="semibold" style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
+        <T brut key={i} weight="semibold" style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
           {part.slice(2, -2)}
         </T>,
       );
@@ -72,7 +73,7 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
     const url = link ? link[2] : /^https?:\/\//.test(part) ? part : null;
     if (url) {
       run.push(
-        <T key={i} accessibilityRole="link" onPress={() => deschideLink(url)} onLongPress={o.onLongPress} suppressHighlighting={false} style={linkStyle(o.linkColor)}>
+        <T brut key={i} accessibilityRole="link" onPress={() => deschideLink(url)} onLongPress={o.onLongPress} suppressHighlighting={false} style={linkStyle(o.linkColor)}>
           {link ? link[1] : part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
         </T>,
       );
@@ -100,7 +101,7 @@ export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPr
       <View key={`l${blocks.length}`} style={{ gap: 3 }}>
         {items.map((li, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 8, paddingLeft: 2 }}>
-            <T style={{ fontSize: 16, lineHeight: 23, color: C.muted, minWidth: 14 }}>{li.mark}</T>
+            <T brut style={{ fontSize: 16, lineHeight: 23, color: C.muted, minWidth: 14 }}>{li.mark}</T>
             <View style={{ flex: 1 }}>{inline(li.text, o, `l${blocks.length}-${i}`)}</View>
           </View>
         ))}
@@ -127,10 +128,10 @@ export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPr
 export const TextTau = memo(function TextTau({ text, onLongPress }: { text: string; onLongPress?: () => void }) {
   useAccent();
   return (
-    <T weight="medium" onLongPress={onLongPress} style={{ fontSize: 16, lineHeight: 23, color: C.onLime }}>
+    <T brut weight="medium" onLongPress={onLongPress} style={{ fontSize: 16, lineHeight: 23, color: C.onLime }}>
       {text.split(LINK_RE).map((p, i) =>
         /^https?:\/\//.test(p) ? (
-          <T key={i} weight="medium" accessibilityRole="link" onPress={() => deschideLink(p)} onLongPress={onLongPress} style={linkStyle(C.onLime)}>
+          <T brut key={i} weight="medium" accessibilityRole="link" onPress={() => deschideLink(p)} onLongPress={onLongPress} style={linkStyle(C.onLime)}>
             {p}
           </T>
         ) : (

@@ -18,6 +18,7 @@ import { ICONS, Icon } from "@/ui/Bolt";
 import { useReduceMotion } from "@/ui/Grup";
 import { CatTeStie } from "@/ui/Legatura";
 import { T } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 type Filter = "toate" | "p" | "c";
 const BLUE = "#8FA8FF";
@@ -572,7 +573,7 @@ export default function NucleuEcran() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 8, paddingRight: 12 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Înapoi" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Înapoi")} onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={ICONS.back} size={22} />
         </Pressable>
         <T weight="semibold" accessibilityRole="header" style={{ flex: 1, fontSize: 20 }}>
@@ -609,7 +610,7 @@ export default function NucleuEcran() {
         onLayout={onLayout}
         {...pan.panHandlers}
         accessible
-        accessibilityLabel="Creierul lui Fulger, din particule. Fiecare grup aprins e o amintire."
+        accessibilityLabel={tr("Creierul lui Fulger, din particule. Fiecare grup aprins e o amintire.")}
         style={{ flex: 1, minHeight: 220, width: "100%" }}
       >
         <Creier L={L} acc={acc} still={still} W={dim.W} H={dim.H} />

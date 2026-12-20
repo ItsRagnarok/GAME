@@ -5,13 +5,14 @@ import { C, useAccent } from "@/lib/theme";
 import { ICONS, Icon } from "./Bolt";
 import { useReduceMotion } from "./Grup";
 import { Button, T } from "./kit";
+import { tr } from "@/lib/limba";
 
 export function NotaBtn({ sus, on, onPress }: { sus?: boolean; on: boolean; onPress: () => void }) {
   const acc = useAccent();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={sus ? "Răspuns bun" : "Răspuns slab"}
+      accessibilityLabel={tr(sus ? "Răspuns bun" : "Răspuns slab")}
       accessibilityState={{ selected: on }}
       onPress={onPress}
       hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
@@ -29,7 +30,7 @@ export function AcordAntrenare({ visible, onAlege, onClose }: { visible: boolean
   return (
     <Modal visible={visible} transparent animationType={still ? "fade" : "slide"} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Închide" onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.55)" }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide")} onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.55)" }} />
         <View accessibilityViewIsModal style={{ borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: C.edge, backgroundColor: "#141413", paddingHorizontal: 20, paddingTop: 24, paddingBottom: insets.bottom + 20 }}>
           <T weight="semibold" accessibilityRole="header" style={{ fontSize: 20 }}>
             Ne ajuți să-l facem mai bun?

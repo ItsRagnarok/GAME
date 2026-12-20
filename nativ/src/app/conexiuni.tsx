@@ -8,6 +8,7 @@ import { C, F, useAccent } from "@/lib/theme";
 import { Grup, Nota, Rand, Sectiune, lin } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { Button, T, Toggle } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 const ICON_MAIL = "M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5zM3.5 6.5 12 13l8.5-6.5";
 const ICON_FIRMA = "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4";
@@ -71,10 +72,10 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
   };
   return (
     <View style={{ gap: 10 }}>
-      <TextInput value={email} onChangeText={setEmail} placeholder="nume@firma.ro" placeholderTextColor={C.dim} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" accessibilityLabel="Adresa de mail" style={field} />
-      <TextInput value={parola} onChangeText={setParola} placeholder="Parola mailului" placeholderTextColor={C.dim} secureTextEntry autoCapitalize="none" autoComplete="password" textContentType="password" accessibilityLabel="Parola mailului" style={field} />
+      <TextInput value={email} onChangeText={setEmail} placeholder={tr("nume@firma.ro")} placeholderTextColor={C.dim} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" accessibilityLabel={tr("Adresa de mail")} style={field} />
+      <TextInput value={parola} onChangeText={setParola} placeholder={tr("Parola mailului")} placeholderTextColor={C.dim} secureTextEntry autoCapitalize="none" autoComplete="password" textContentType="password" accessibilityLabel={tr("Parola mailului")} style={field} />
       {avansat ? (
-        <TextInput value={server} onChangeText={setServer} placeholder="Server (ex. mail.firma.ro)" placeholderTextColor={C.dim} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel="Serverul de mail" style={field} />
+        <TextInput value={server} onChangeText={setServer} placeholder={tr("Server (ex. mail.firma.ro)")} placeholderTextColor={C.dim} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel={tr("Serverul de mail")} style={field} />
       ) : (
         <T
           accessibilityRole="button"
@@ -196,7 +197,7 @@ export default function Conexiuni() {
                   on
                   title="Gmail și Google Calendar"
                   sub={`${g?.email ?? "Contul Google"}${g?.gmail === false ? " · doar Calendar" : ""}`}
-                  right={<View accessibilityLabel="Conectat" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: acc }} />}
+                  right={<View accessibilityLabel={tr("Conectat")} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: acc }} />}
                   chevron={deschis === "google" ? "down" : true}
                   expanded={deschis === "google"}
                   onPress={() => comuta("google")}
@@ -216,7 +217,7 @@ export default function Conexiuni() {
                   on
                   title="Mail de firmă"
                   sub={m?.email ?? ""}
-                  right={<View accessibilityLabel="Conectat" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: acc }} />}
+                  right={<View accessibilityLabel={tr("Conectat")} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: acc }} />}
                   chevron={deschis === "mail" ? "down" : true}
                   expanded={deschis === "mail"}
                   onPress={() => comuta("mail")}

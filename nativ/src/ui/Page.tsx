@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "@/lib/theme";
 import { Icon, ICONS } from "./Bolt";
 import { T } from "./kit";
+import { tr } from "@/lib/limba";
 
 /** Pagină din meniu: titlu cu „înapoi” și conținut care derulează. */
 export function Page({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
@@ -12,7 +13,7 @@ export function Page({ title, children, footer }: { title: string; children: Rea
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: insets.top + 8, paddingBottom: 8, paddingHorizontal: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Înapoi" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Înapoi")} onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={ICONS.back} size={24} />
         </Pressable>
         <T weight="semibold" style={{ fontSize: 20 }}>

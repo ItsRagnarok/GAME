@@ -11,6 +11,7 @@ import { CHEV, Chip, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { Button, T, Toggle } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
+import { tr } from "@/lib/limba";
 
 type Citeste = "tot" | "subiect" | "conv";
 type Rand = "" | "cand" | "cit" | "fel" | "tac";
@@ -25,7 +26,7 @@ function OraFixa({ ora, onChange }: { ora: string; onChange: (o: string) => void
   const pas = (label: string, plus: boolean, fn: () => void) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={tr(label)}
       onPress={() => {
         void vibreaza("gest");
         fn();
@@ -39,7 +40,7 @@ function OraFixa({ ora, onChange }: { ora: string; onChange: (o: string) => void
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={eticheta}
+      accessibilityLabel={tr(eticheta)}
       accessibilityValue={{ text: val }}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === "increment" ? alege(cat + 1) : alege(cat - 1))}
@@ -247,7 +248,7 @@ export default function Chogni() {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open === k }}
-        accessibilityLabel={`${title}: ${value}`}
+        accessibilityLabel={tr(`${title}: ${value}`)}
         onPress={() => comuta(k)}
         style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 16, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
       >
@@ -263,7 +264,7 @@ export default function Chogni() {
     </View>
   );
   const chips = (label: string, children: ReactNode) => (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={tr(label)} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {children}
     </View>
   );
@@ -330,9 +331,9 @@ export default function Chogni() {
                   <TextInput
                     value={f.subiect}
                     onChangeText={(t) => set({ subiect: t.slice(0, 120) })}
-                    placeholder="ex: sala, banii, mutarea"
+                    placeholder={tr("ex: sala, banii, mutarea")}
                     placeholderTextColor="#6E6E68"
-                    accessibilityLabel="Subiectul"
+                    accessibilityLabel={tr("Subiectul")}
                     returnKeyType="done"
                     style={{ minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: "#1C1C1B", paddingHorizontal: 16, color: C.text, fontFamily: F.regular, fontSize: 16 }}
                   />

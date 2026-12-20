@@ -9,6 +9,7 @@ import { Icon } from "@/ui/Bolt";
 import { CHEV, lin } from "@/ui/Grup";
 import { Label, Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 const field = { minHeight: 96, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", padding: 14, color: C.text, fontFamily: F.regular, fontSize: 15, textAlignVertical: "top" as const };
 
@@ -148,9 +149,9 @@ export default function Personalizare() {
         onChangeText={(about) => upd({ about })}
         multiline
         maxLength={1500}
-        placeholder="Ex: Mă numesc Andrei, am o firmă de instalații electrice și lucrez mult pe teren."
+        placeholder={tr("Ex: Mă numesc Andrei, am o firmă de instalații electrice și lucrez mult pe teren.")}
         placeholderTextColor={C.dim}
-        accessibilityLabel="Despre tine"
+        accessibilityLabel={tr("Despre tine")}
         style={field}
       />
 
@@ -174,9 +175,9 @@ export default function Personalizare() {
               onChangeText={(v) => upd({ style: { ...p.style, [st.id]: v } })}
               multiline
               maxLength={600}
-              placeholder={st.ex}
+              placeholder={tr(st.ex)}
               placeholderTextColor={C.dim}
-              accessibilityLabel={st.label}
+              accessibilityLabel={tr(st.label)}
               style={{ ...field, minHeight: 72 }}
             />
           </View>
@@ -190,9 +191,9 @@ export default function Personalizare() {
         onChangeText={(extra) => upd({ extra })}
         multiline
         maxLength={1500}
-        placeholder="Ex: Spune-mi pe nume. Când îți cer o ofertă, dă-mi direct prețul."
+        placeholder={tr("Ex: Spune-mi pe nume. Când îți cer o ofertă, dă-mi direct prețul.")}
         placeholderTextColor={C.dim}
-        accessibilityLabel="Altceva"
+        accessibilityLabel={tr("Altceva")}
         style={field}
       />
     </Page>

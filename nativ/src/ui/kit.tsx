@@ -1,16 +1,23 @@
 // Bucăți refolosite: text cu fontul Geist, butoane, comutatoare, segmente.
 import type { ReactNode } from "react";
 import { Pressable, Text as RNText, View, type TextProps, type ViewStyle } from "react-native";
+import { trCopii, tr, useLimbaUi } from "@/lib/limba";
 import { C, F, useAccent } from "@/lib/theme";
 
-export function T({ style, weight = "regular", ...p }: TextProps & { weight?: keyof typeof F }) {
-  return <RNText {...p} style={[{ fontFamily: F[weight], color: C.text, fontSize: 15 }, style]} />;
+/** Text cu fontul Geist. Pe engleză se traduce singur; „brut” = text scris de om sau de Fulger (mesajele), care nu se atinge. */
+export function T({ style, weight = "regular", brut, children, accessibilityLabel, ...p }: TextProps & { weight?: keyof typeof F; brut?: boolean }) {
+  const en = useLimbaUi() === "en" && !brut;
+  return (
+    <RNText {...p} accessibilityLabel={en ? tr(accessibilityLabel) : accessibilityLabel} style={[{ fontFamily: F[weight], color: C.text, fontSize: 15 }, style]}>
+      {en ? trCopii(children) : children}
+    </RNText>
+  );
 }
 
 export function Segments<V extends string | number>({ options, value, onChange, label }: { options: { v: V; label: string }[]; value: V; onChange: (v: V) => void; label: string }) {
   useAccent();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: C.bg }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={tr(label)} style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: C.bg }}>
       {options.map((o) => {
         const on = o.v === value;
         return (
@@ -36,7 +43,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: () => v
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={label}
+      accessibilityLabel={tr(label)}
       accessibilityState={{ checked: on }}
       onPress={onChange}
       hitSlop={8}

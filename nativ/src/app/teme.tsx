@@ -7,6 +7,7 @@ import { useReduceMotion } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { T } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
+import { tr } from "@/lib/limba";
 
 function Dala({ id, nume, hex, on, reduce }: { id: TemaId; nume: string; hex: string; on: boolean; reduce: boolean }) {
   // Pe dala aleasă, fulgerul „lovește”: crește scurt și se așază (doar transform și opacitate, pe firul nativ).
@@ -26,7 +27,7 @@ function Dala({ id, nume, hex, on, reduce }: { id: TemaId; nume: string; hex: st
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
-      accessibilityLabel={`Tema ${nume}`}
+      accessibilityLabel={tr(`Tema ${nume}`)}
       onPress={() => {
         if (on) return;
         void vibreaza("gest");
@@ -67,7 +68,7 @@ export default function Teme() {
   return (
     <Page title="Temă">
       <T style={{ marginTop: 8, fontSize: 14, lineHeight: 20, color: "#A3A39C" }}>Alege culoarea lui Fulger. Se schimbă toată aplicația: bulele, butoanele, fulgerul și apelul.</T>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Temă" style={{ marginTop: 20, gap: 12 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr("Temă")} style={{ marginTop: 20, gap: 12 }}>
         {randuri.map((r, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 12 }}>
             {r.map((t) => (

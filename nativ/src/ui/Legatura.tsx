@@ -12,6 +12,7 @@ import { Bolt, CHAT_ICONS, ICONS, Icon } from "./Bolt";
 import { CHEV, lin, useReduceMotion } from "./Grup";
 import { Button, T } from "./kit";
 import { sunetPocnet } from "@/lib/sunete";
+import { tr } from "@/lib/limba";
 
 /** Intră ușor de sus (cardurile din chat). */
 function useIntrare(still: boolean) {
@@ -41,7 +42,7 @@ export function ProvocareCard({ p, serie, puncte, onRaspunde, onAscunde }: { p: 
             </T>
           </View>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Ascunde azi" onPress={onAscunde} style={{ marginLeft: "auto", marginRight: -10, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Ascunde azi")} onPress={onAscunde} style={{ marginLeft: "auto", marginRight: -10, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={ICONS.close} size={18} color={C.dim} width={2} />
         </Pressable>
       </View>
@@ -105,7 +106,7 @@ export function NivelNou({ leg, onGata }: { leg: Leg | null; onGata: () => void 
   const titlu = leg.nivel >= 4 ? "Gata, vorbești cu tine." : leg.nivel === 1 ? "Gata, ne cunoaștem." : `Gata, suntem ${deveniti(nume)}.`;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onGata} statusBarTranslucent>
-      <View accessibilityViewIsModal accessibilityLabel="Nivel nou" style={{ flex: 1, backgroundColor: "rgba(8,8,7,.94)", paddingTop: insets.top + 56, paddingBottom: insets.bottom + 20, paddingHorizontal: 20 }}>
+      <View accessibilityViewIsModal accessibilityLabel={tr("Nivel nou")} style={{ flex: 1, backgroundColor: "rgba(8,8,7,.94)", paddingTop: insets.top + 56, paddingBottom: insets.bottom + 20, paddingHorizontal: 20 }}>
         <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 12 }}>
           <View style={{ width: 150, height: 150, alignItems: "center", justifyContent: "center" }}>
             <Animated.View style={{ position: "absolute", width: 150, height: 150, opacity: glow }}>
@@ -267,7 +268,7 @@ export function RezumatDuminica({ r, onClose }: { r: Rezumat | null; onClose: ()
     <Modal visible animationType={still ? "fade" : "slide"} presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Închide" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide")} onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <Icon d={ICONS.back} size={22} />
           </Pressable>
           <T weight="semibold" accessibilityRole="header" style={{ flex: 1, fontSize: 17 }}>
@@ -313,7 +314,7 @@ export function CatTeStie({ onSpune }: { onSpune: (p: Provocare) => void }) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: deschis }}
-        accessibilityLabel={`Fulger te știe ${leg.pct}%, ${leg.niveluri[leg.nivel] ?? ""}`}
+        accessibilityLabel={tr(`Fulger te știe ${leg.pct}%, ${leg.niveluri[leg.nivel] ?? ""}`)}
         onPress={() => {
           lin();
           setDeschis(!deschis);
@@ -362,7 +363,7 @@ export function CatTeStie({ onSpune }: { onSpune: (p: Provocare) => void }) {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Spune-i: ${p.q}`}
+                  accessibilityLabel={tr(`Spune-i: ${p.q}`)}
                   onPress={() => onSpune(p)}
                   hitSlop={{ top: 4, bottom: 4 }}
                   style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", backgroundColor: i === 0 ? acc : "transparent", borderWidth: i === 0 ? 0 : 1, borderColor: C.edge }}
