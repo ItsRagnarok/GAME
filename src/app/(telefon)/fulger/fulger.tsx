@@ -21,6 +21,7 @@ import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart,
 import { CONV_IDS, convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 import { lacat, lacatPornit, numeLacat, setLacat } from "@/lib/lacat";
 import { EcranLacat, useLacat } from "./lacat-ecran";
+import { EcranAcordAI, FaraAcordAI, useAcordAI } from "./acord-ai";
 
 type Msg = {
   role: "user" | "assistant";
@@ -459,6 +460,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   }, []);
   const [burst, setBurst] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
+  /** În aplicația de telefon: acordul pentru furnizorii externi de AI, înainte de primul mesaj. */
+  const acordAI = useAcordAI(account);
+  const poateAI = useRef(true);
+  poateAI.current = acordAI.poate;
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
   /** Are doar acces de probă (sau a expirat): poate alege abonamentul din Setări. */
@@ -1139,7 +1144,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const send = useCallback(
     async (text: string, base?: Msg[], imgs?: Poza[], voce?: number) => {
       const content = text.trim();
-      if ((!content && !imgs?.length) || busy.current) return;
+      if ((!content && !imgs?.length) || busy.current || !poateAI.current) return;
       // Fără internet: îl arătăm în chat și îl ținem minte; pleacă singur când revine.
       if (navigator.onLine === false) {
         const prev = coada.current;
@@ -1344,6 +1349,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   };
   const incepeVocal = async () => {
     if (recRef.current || ascult || busy.current) return;
+    if (!poateAI.current) return acordAI.acord === false ? acordAI.dinNou() : undefined;
     setPozeNote("");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
       return setPozeNote("Pe telefonul ăsta nu pot înregistra aici. Încearcă din aplicația Fulger.");
@@ -1405,6 +1411,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
 
   const submit = () => {
     if (busy.current || thinking || (!input.trim() && !attach.length)) return;
+    if (!acordAI.poate) return acordAI.acord === false ? acordAI.dinNou() : undefined;
     if (provActiva && input.trim()) {
       const p = provActiva;
       setProvActiva(null);
@@ -1424,7 +1431,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
 
   const check = useCallback(async () => {
     const s = stateRef.current;
-    if (busy.current || !s.nextCheckAt) return;
+    if (busy.current || !s.nextCheckAt || !poateAI.current) return;
     // Dacă tocmai scrii ceva, nu te întrerupe.
     if (inputRef.current.trim()) {
       setState((x) => ({ ...x, nextCheckAt: Date.now() + 30_000 }));
@@ -1774,13 +1781,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, demo]);
   useEffect(() => {
-    if (tur || !loaded || !account || demo || menu || page || calling || incoming) return;
+    if (tur || !loaded || !account || demo || menu || page || calling || incoming || !acordAI.poate) return;
     const force = new URLSearchParams(location.search).has("tur");
     // doar la prima logare: contul n-a văzut turul și chatul e gol (pe admin, o dată, chiar cu conversații)
     if (!force && (turVazut !== false || !(empty || admin))) return;
     const t = setTimeout(() => setTur("intreaba"), force ? 1500 : 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty, turVazut]);
+  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty, turVazut, acordAI.poate]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
@@ -1854,7 +1861,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             </button>
           )}
           <button
-            onClick={() => (demo ? demoSuna() : setCalling(true))}
+            onClick={() => (demo ? demoSuna() : acordAI.poate ? setCalling(true) : acordAI.dinNou())}
             disabled={streaming || (!!demo && (demo.pas >= 3 || demo.mesaje < demo.max.mesaje || demo.apeluri >= demo.max.apeluri))}
             aria-label="Sună-l pe Fulger"
             className={`${gift > 0 || !empty ? "" : "ml-auto "}grid size-11 shrink-0 place-items-center rounded-full text-[#CFCFC8] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--fg-acc)] disabled:opacity-40`}
@@ -1957,7 +1964,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 const lastOfGroup = !next || next.role !== m.role || !!next.nudge !== !!m.nudge;
                 const newBlock = m.nudge && !prev?.nudge;
                 if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos (cu pașii, dacă sunt)
-                if (m.call) return <CallCard key={i} call={m.call} onAgain={() => setCalling(true)} />;
+                if (m.call) return <CallCard key={i} call={m.call} onAgain={() => (acordAI.poate ? setCalling(true) : acordAI.dinNou())} />;
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
                   <div key={i} id={`fg-m-${i}`} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
@@ -2051,8 +2058,9 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             </button>
           </div>
         )}
+        {acordAI.inApp && acordAI.acord === false && !demo && <FaraAcordAI onDinNou={acordAI.dinNou} />}
         <form
-          hidden={!!demo && demo.mesaje >= demo.max.mesaje}
+          hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.inApp && acordAI.acord === false && !demo)}
           className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D] px-3 pt-2.5 lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
@@ -2089,6 +2097,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 <button
                   type="button"
                   onClick={() => {
+                    if (!acordAI.poate) return;
                     const a = attach;
                     setAttach([]);
                     setPozeNote("");
@@ -2335,6 +2344,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
         {menu && <Menu {...menuProps} onClose={() => setMenu(false)} />}
+        {acordAI.deschis && !demo && <EcranAcordAI onDa={acordAI.da} onNuAcum={acordAI.nuAcum} />}
       {anuntLimba && <LimbaAnunt onClose={() => setAnuntLimba(false)} />}
         {page === "personalizare" && (
           <Personalize
