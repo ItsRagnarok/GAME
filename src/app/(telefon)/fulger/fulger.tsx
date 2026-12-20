@@ -61,7 +61,7 @@ const PAS: Record<string, [string, string]> = {
   notion_adauga: ["Scriu în Notion", "Am scris în Notion"],
   notion_pagina_noua: ["Fac pagina în Notion", "Am făcut pagina în Notion"],
   imagine: ["Caut o poză", "Am găsit poza"],
-  intreaba_chatgpt: ["Întreb ChatGPT", "Am întrebat ChatGPT"],
+  intreaba_chatgpt: ["Cer o a doua părere", "Am cerut o a doua părere"],
 };
 const pas = (u: string, gata: boolean) => (PAS[u] ?? ["Lucrez", "Gata"])[gata ? 1 : 0];
 
