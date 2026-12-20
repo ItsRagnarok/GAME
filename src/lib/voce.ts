@@ -69,18 +69,25 @@ export function deCitit(text: string): string {
 /** Răspunsul lui Fulger, cu vocea lui (mp3). */
 export async function spune(text: string): Promise<Response> {
   const voce = process.env.ELEVENLABS_VOICE_ID?.trim();
-  if (!voce) throw new VoceError("Vocea lui Fulger nu e pornită încă.", 503);
+  if (!voce) {
+    console.error("TTS: lipsește vocea");
+    throw new VoceError("Vocea lui Fulger nu e pornită încă.", 503);
+  }
   const cere = (model: string) =>
     fetch(`${API}/text-to-speech/${encodeURIComponent(voce)}/stream?output_format=mp3_44100_128`, {
       method: "POST",
       headers: { "xi-api-key": key(), "content-type": "application/json", accept: "audio/mpeg" },
-      body: JSON.stringify({ text, model_id: model, language_code: "ro" }),
+      // modelul vechi nu primește codul de limbă
+      body: JSON.stringify(model === "eleven_multilingual_v2" ? { text, model_id: model } : { text, model_id: model, language_code: "ro" }),
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
     });
   let res = await cere("eleven_v4_turbo");
   // Dacă modelul cel nou nu merge pe contul ăsta, încercăm cel vechi, care știe sigur română.
-  if (res.status === 400 || res.status === 422) res = await cere("eleven_multilingual_v2");
+  if (!res.ok && res.status !== 429) {
+    console.error("TTS v4", res.status, (await res.text().catch(() => "")).slice(0, 300));
+    res = await cere("eleven_multilingual_v2");
+  }
   if (!res.ok || !res.body) {
     const t = await res.text().catch(() => "");
     console.error("TTS", res.status, t.slice(0, 400));

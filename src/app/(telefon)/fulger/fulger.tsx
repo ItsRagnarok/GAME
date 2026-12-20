@@ -3220,6 +3220,14 @@ function Asculta({ text }: { text: string }) {
     stop.current = opresteSimplu;
     seCiteste = opresteSimplu;
     setSt("incarc");
+    let pas = "cerere";
+    const raport = (e: unknown) =>
+      void fetch("/api/fulger/voce", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pas: `${pas} · ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}` }),
+        keepalive: true,
+      }).catch(() => {});
     void (async () => {
       try {
         const res = await fetch("/api/fulger/voce", {
@@ -3228,17 +3236,25 @@ function Asculta({ text }: { text: string }) {
           body: JSON.stringify({ text: text.slice(0, 1500) }),
           signal: ctrl.signal,
         });
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        pas = "descărcare";
         const blob = await res.blob();
         if (gata) return;
+        pas = `redare ${blob.type} ${blob.size}`;
         url = URL.createObjectURL(blob);
         audio.onplaying = () => !gata && setSt("canta");
         audio.onended = () => opreste();
-        audio.onerror = () => opreste(true);
+        audio.onerror = () => {
+          if (gata) return;
+          raport(new Error(`player ${audio.error?.code ?? "?"} ${audio.error?.message ?? ""}`));
+          opreste(true);
+        };
         audio.src = url;
         await audio.play();
-      } catch {
-        if (!gata) opreste(true);
+      } catch (e) {
+        if (gata) return;
+        raport(e);
+        opreste(true);
       }
     })();
   };
