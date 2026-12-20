@@ -167,6 +167,38 @@ const CLIPURI = {
   },
 };
 
+// Versiunile în engleză (id-uri „<clip>-en”), construite din clipurile de mai sus.
+Object.assign(CLIPURI, require("./poveste2-en.cjs")(CLIPURI, r, l));
+
+// Leagă vocea engleză de scenele românești: ancore la începutul fiecărei propoziții (+ cele din „anc”),
+// titlurile cu cuvinte în loc de indici se caută în vocea engleză.
+function engleza(id, c, wr, w) {
+  const norm = (x) => x.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9']/g, "");
+  const sb = (a) => { const s = [0]; a.forEach((x, i) => { if (/[.?!]["”]?$/.test(x.w) && i + 1 < a.length) s.push(i + 1); }); return s; };
+  const A = sb(wr), B = sb(w);
+  if (A.length !== B.length) throw new Error(`${id}: ${A.length} propoziții în română, ${B.length} în engleză`);
+  const prop = (i) => { let k = 0; while (k + 1 < A.length && A[k + 1] <= i) k++; return k; };
+  const cauta = (x, de, pana = w.length) => { for (let j = de; j < pana; j++) if (norm(w[j].w) === norm(x)) return j; return -1; };
+  const extra = [...c.anc];
+  for (const s of c.sc) if (s.s === "pornit" && s.a && s.a.i != null) extra.push([s.a.i, "fulger"]);
+  const H = A.map((x, k) => [x, B[k]]);
+  for (const [ri, x] of extra) {
+    const k = prop(ri), j = cauta(x, B[k], k + 1 < B.length ? B[k + 1] : w.length);
+    if (j < 0) throw new Error(`${id}: „${x}” nu e în propoziția ${k}`);
+    const v = H.findIndex((h) => h[0] === ri); if (v >= 0) H[v] = [ri, j]; else H.push([ri, j]);
+  }
+  H.sort((a, b) => a[0] - b[0]); H.push([wr.length, w.length]);
+  for (let k = 1; k < H.length; k++) if (H[k][1] < H[k - 1][1]) throw new Error(`${id}: ancore în ordine greșită la ${H[k][0]}`);
+  const sc = c.sc.map((s) => {
+    if (!s.h) return s;
+    let dupa = B[prop(s.at)] - 1;
+    const h = s.h.map(([x, i]) => { if (typeof i === "number") return [x, i]; const j = cauta(i, dupa + 1); if (j < 0) throw new Error(`${id}/${s.s}: nu găsesc „${i}”`); dupa = j; return [x, j]; });
+    return { ...s, h };
+  });
+  const fin = c.sc[c.sc.length - 1].at + 1, fara = (H.find((h) => h[0] === fin) || [0, B[prop(fin)]])[1];
+  return { H, sc, fara };
+}
+
 const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args, { stdio: ["ignore", "inherit", "inherit"] }); p.on("close", (c) => (c ? rej(new Error("ffmpeg " + c)) : res())); });
 (async () => {
   const b = await chromium.launch();
@@ -179,6 +211,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     const TEME = { verde: "#C6FF4A", albastru: "#00D2FF", mov: "#A35CF0", alb: "#F4F4F1", portocaliu: "#FF6B00", roz: "#FF2E93" };
     const tema = c.tema || "verde";
     const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj };
+    if (c.ro) { const e = engleza(id, c, JSON.parse(fs.readFileSync(`${DIR}/${c.ro}`, "utf8")), w); Object.assign(TL, { sc: e.sc, fara: e.fara, h: e.H, tr: c.tr }); }
     const html = fs.readFileSync(`${DIR}/poveste2.html`, "utf8").replace("/*TEMA*/", `localStorage.setItem("fulger-tema",${JSON.stringify(tema)})`).replace("/*TL*/", `window.TL=${JSON.stringify(TL)};`);
     const pagina = `${DIR}/.p2-${id}.html`;
     fs.writeFileSync(pagina, html);
@@ -188,11 +221,15 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     await p.evaluate(() => document.fonts.ready);
     const dur = await p.evaluate(() => window.DUR);
     if (proba) {
-      const ts = process.env.T ? process.env.T.split(",").map(Number) : c.sc.map((s, k) => { const nx = c.sc[k + 1] ? OFF + w[c.sc[k + 1].at].s : final; return (OFF + w[s.at].s + nx) / 2 + 0.4; });
+      const tS = (i) => { if (!TL.h) return OFF + w[i].s; const H = TL.h, tH = (j) => (j < w.length ? OFF + w[j].s : OFF + w[w.length - 1].e); let k = 0; while (k + 1 < H.length && H[k + 1][0] <= i) k++; if (k + 1 >= H.length) return tH(H[k][1]); return tH(H[k][1]) + (tH(H[k + 1][1]) - tH(H[k][1])) * (i - H[k][0]) / (H[k + 1][0] - H[k][0]); };
+      // TARZIU=1: cadrul de la sfârșitul fiecărei scene, în loc de mijloc
+      const ts = process.env.T ? process.env.T.split(",").map(Number) : c.sc.map((s, k) => { const nx = c.sc[k + 1] ? tS(c.sc[k + 1].at) : final; return process.env.TARZIU ? nx - 0.35 : (tS(s.at) + nx) / 2 + 0.4; });
       for (const [k, tt] of ts.entries()) { await p.evaluate((x) => window.seek(x), tt); await p.screenshot({ path: `/tmp/claude-0/s/066295068872/scratchpad/q-${id}-${String(k).padStart(2, "0")}.png` }); }
       console.log(id, "probă", ts.length, "cadre", dur.toFixed(1) + "s");
       await p.close(); fs.unlinkSync(pagina); continue;
     }
+    const iesire = `${DIR}/${c.out || `fulger-poveste-${id}.mp4`}`;
+    fs.mkdirSync(require("path").dirname(iesire), { recursive: true });
     const mut = `/tmp/poveste2-${id}-mut.mp4`, wav = `/tmp/poveste2-${id}.wav`;
     const ff = spawn("ffmpeg", ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", mut]);
     const n = Math.round(dur * FPS);
@@ -206,7 +243,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     fs.writeFileSync(wav, Buffer.from(await p.evaluate(() => window.pista()), "base64"));
     const ms = Math.round(OFF * 1000);
     const mix = `[2:a]adelay=${ms}|${ms},volume=1.5[v];[1:a]volume=0.5[f];[f][v]amix=inputs=2:normalize=0[m];[m]loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:${dur.toFixed(2)}[a]`;
-    await run(["-y", "-v", "error", "-i", mut, "-i", wav, "-i", `${DIR}/${c.voce}`, "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", `${DIR}/fulger-poveste-${id}.mp4`]);
+    await run(["-y", "-v", "error", "-i", mut, "-i", wav, "-i", `${DIR}/${c.voce}`, "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", iesire]);
     fs.unlinkSync(pagina);
     console.log(id, dur.toFixed(1) + "s", n, "cadre");
     await p.close();

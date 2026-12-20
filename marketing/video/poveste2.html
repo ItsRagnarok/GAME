@@ -55,7 +55,11 @@ function fulgerReal(anchor,t,size){const g=document.createElement("div");g.class
 let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
 
 /* ─── timpul: cuvântul i din voce ─── */
-const D=window.TL,OFF=D.off;const t=(i)=>OFF+D.w[Math.max(0,Math.min(D.w.length-1,i))].s;const te=(i)=>OFF+D.w[i].e;
+const D=window.TL,OFF=D.off;const tw=(i)=>OFF+D.w[Math.max(0,Math.min(D.w.length-1,i))].s;const te=(i)=>OFF+D.w[i].e;
+// Versiunile în engleză: scenele rămân scrise pe indicii cuvintelor din vocea românească, iar D.h (perechi [ro,en] la începutul
+// fiecărei propoziții) îi mută pe vocea engleză. Între două ancore, timpul se împarte liniar. Fără D.h, t e exact tw.
+const tH=(j)=>j<D.w.length?OFF+D.w[j].s:OFF+D.w[D.w.length-1].e;
+const t=D.h?(i)=>{const H=D.h;let k=0;while(k+1<H.length&&H[k+1][0]<=i)k++;if(k+1>=H.length)return tH(H[k][1]);const[a0,b0]=H[k],[a1,b1]=H[k+1];return tH(b0)+(tH(b1)-tH(b0))*(i-a0)/(a1-a0)}:tw;
 
 /* ─── desene, plate, ca în clipul de referință ─── */
 /** om alb, simplu: cap, corp, mâini, picioare. h = înălțimea */
@@ -738,12 +742,18 @@ let sc=null;
 D.sc.forEach((s,k)=>{const t0=t(s.at)-.14;if(sc)out(sc,t0-.02,.22);const p=el("scena","","");an(p,[{opacity:0},{opacity:1}],t0,.22,"linear");
  const end=k+1<D.sc.length?t(D.sc[k+1].at)-.16:D.final;
  SCENE[s.s](p,Object.assign({at:s.at,end},s.a||{}));sc=p;
- if(s.h){const h=el("cap1",s.h.map(([x,i])=>`<span class="p" data-i="${i}">${x}</span>`).join(""),"");vizibil(h,t(s.at)-.1,.15);h.querySelectorAll(".p").forEach(e=>an(e,[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],t(+e.dataset.i),.25));out(h,end,.2)}
+ if(s.h){const h=el("cap1",s.h.map(([x,i])=>`<span class="p" data-i="${i}">${x}</span>`).join(""),"");vizibil(h,t(s.at)-.1,.15);h.querySelectorAll(".p").forEach(e=>an(e,[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],tw(+e.dataset.i),.25));out(h,end,.2)}
  if(s.nota){const n=el("nota",s.nota);vizibil(n,t(s.at)+.3);out(n,end,.2)}});
 // subtitrarea: bucăți de 2–4 cuvinte, ce s-a spus e alb, ce urmează e gri
-(()=>{let cur=[];const flush=()=>{if(!cur.length)return;const b=cur;cur=[];const s=el("sub",b.map(i=>`<span data-i="${i}">${D.w[i].w}</span>`).join(" "));const t0=t(b[0])-.03,t1=b[b.length-1]+1<D.w.length?Math.min(t(b[b.length-1]+1)-.08,te(b[b.length-1])+.9):te(b[b.length-1])+.6;
- vizibil(s,t0,.05);out(s,t1,.04);s.querySelectorAll("span").forEach(x=>an(x,[{color:"#5d5d58"},{color:"#EDEDE6"}],t(+x.dataset.i),.08,"linear"))};
+(()=>{let cur=[];const flush=()=>{if(!cur.length)return;const b=cur;cur=[];const s=el("sub",b.map(i=>`<span data-i="${i}">${D.w[i].w}</span>`).join(" "));const t0=tw(b[0])-.03,t1=b[b.length-1]+1<D.w.length?Math.min(tw(b[b.length-1]+1)-.08,te(b[b.length-1])+.9):te(b[b.length-1])+.6;
+ vizibil(s,t0,.05);out(s,t1,.04);s.querySelectorAll("span").forEach(x=>an(x,[{color:"#5d5d58"},{color:"#EDEDE6"}],tw(+x.dataset.i),.08,"linear"))};
  D.w.forEach((x,i)=>{if(D.fara&&i>=D.fara)return;cur.push(i);const ch=cur.map(j=>D.w[j].w).join(" ").length;if(/[.?!]$/.test(x.w)||/[,:]$/.test(x.w)&&cur.length>=2||cur.length>=4||ch>18)flush()});flush()})();
+// Etichetele desenate în scene sunt scrise în română; cu D.tr (versiunile în engleză) se înlocuiesc exact, text cu text.
+const TR=(x)=>D.tr&&Object.prototype.hasOwnProperty.call(D.tr,x)?D.tr[x]:x;
+if(D.tr){const tw2=document.createTreeWalker(st,NodeFilter.SHOW_TEXT,{acceptNode:(n)=>n.parentElement.closest(".cap1,.sub")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});const L2=[];let n;while((n=tw2.nextNode()))L2.push(n);
+ for(const n of L2){const x=n.textContent,k=x.trim();if(!k||!Object.prototype.hasOwnProperty.call(D.tr,k))continue;n.textContent=x.replace(k,D.tr[k]);
+  // un cuvânt englez mai lung („TOMORROW”) nu încape unde încăpea cel românesc: se micșorează până încape
+  const e=n.parentElement;if(e&&!(e instanceof SVGElement)){let f=parseFloat(getComputedStyle(e).fontSize),g=0;while(e.scrollWidth>e.clientWidth+1&&f>9&&g++<40){f-=1;e.style.fontSize=f+"px"}}}}
 window.DUR=D.final;
 // fundalul muzical: puls moale
 (()=>{const c=OAC,b=60/92;const o0=c.createGain();o0.gain.value=.22;o0.connect(c.destination);for(let tt=0,i=0;tt<D.final;tt+=b,i++){const fin=Math.min(1,(D.final-tt)/2);const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(110,tt);o.frequency.exponentialRampToValueAtTime(40,tt+.12);g.gain.setValueAtTime(.35*fin,tt);g.gain.exponentialRampToValueAtTime(.0001,tt+.26);o.connect(g).connect(o0);o.start(tt);o.stop(tt+.3);
@@ -754,6 +764,6 @@ window.seek=(x)=>{for(const a of T){a.pause();a.currentTime=x*1000}
   for(const z of SUN)if(!z.gata&&VT>=z.t){z.gata=true;if(z.x==="pocnet")sunete.sunetPocnet();else sunete.sunet(z.x)}
   const q=RAFQ.splice(0);q.forEach(f=>f(VT*1000))}
  for(const a of T)a.currentTime=x*1000;
- let last=null;for(const p of PRET)if(x>=p.t)last=p;const e0=PRET[0]&&PRET[0].e;if(e0)e0.textContent=last?last.x:"9,99 lei"};
+ let last=null;for(const p of PRET)if(x>=p.t)last=p;const e0=PRET[0]&&PRET[0].e;if(e0)e0.textContent=TR(last?last.x:"9,99 lei")};
 window.seek(0);
 </script></body></html>
