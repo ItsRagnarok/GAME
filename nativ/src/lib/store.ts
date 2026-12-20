@@ -1,7 +1,7 @@
 // Starea lui Fulger, ținută în telefon (AsyncStorage) și împărțită între ecrane.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
-import type { Decision } from "./api";
+import type { Decision, Metode } from "./api";
 import { DEFAULT_PROFILE, type Profile } from "./profil";
 
 export type Msg = {
@@ -32,8 +32,12 @@ export type Settings = { patience: number; notif: boolean };
 
 type All = {
   loaded: boolean;
-  /** Are cod de acces salvat. */
+  /** Are sesiune salvată. */
   authed: boolean;
+  /** Emailul contului (din ultima reînnoire). */
+  email: string | null;
+  /** Cum se poate intra (le spune serverul). */
+  metode: Metode | null;
   chat: Chat;
   settings: Settings;
   profile: Profile;
@@ -48,6 +52,8 @@ const KEYS = { chat: "fulger-chat-v1", settings: "fulger-setari-v1", profile: "f
 let all: All = {
   loaded: false,
   authed: false,
+  email: null,
+  metode: null,
   chat: EMPTY,
   settings: { patience: 30, notif: false },
   profile: DEFAULT_PROFILE,

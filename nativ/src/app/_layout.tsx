@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { loadCode } from "@/lib/api";
+import { loadSession } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { load, set, useStore } from "@/lib/store";
 import { C } from "@/lib/theme";
@@ -19,8 +19,8 @@ export default function Layout() {
 
   useEffect(() => {
     void (async () => {
-      const [, code] = await Promise.all([load(), loadCode(), setupNotifications().catch(() => {})]);
-      set({ authed: !!code });
+      const [, s] = await Promise.all([load(), loadSession(), setupNotifications().catch(() => {})]);
+      set({ authed: s.intrat, email: s.email, metode: s.metode });
       setReady(true);
     })();
   }, []);

@@ -1,4 +1,4 @@
-import { emailAllowed, sessionCookie } from "@/lib/auth";
+import { emailAllowed, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { accountsOn, cleanEmail, findUser, passwordMatches } from "@/lib/conturi";
 
@@ -15,8 +15,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Emailul sau parola nu sunt bune." }, { status: 401 });
     }
     const paidUntil = await paidUntilFor(email);
-    const cookie = await sessionCookie({ email, paidUntil, remember: body?.tine !== false }, isSecure(request));
     const ok = paidUntil > Date.now() || emailAllowed(email);
+    // Aplicația nativă primește sesiunea în răspuns (o ține în spațiul securizat al telefonului).
+    if (vreaNativ(request.headers)) return Response.json({ ok: true, next: ok ? "/chat" : "/plata", sesiune: await sessionValue({ email, paidUntil, remember: true, nativ: true }) });
+    const cookie = await sessionCookie({ email, paidUntil, remember: body?.tine !== false }, isSecure(request));
     return Response.json({ ok: true, next: ok ? "/chat" : "/plata" }, { headers: { "set-cookie": cookie } });
   } catch (err) {
     console.error("Intrare:", err);

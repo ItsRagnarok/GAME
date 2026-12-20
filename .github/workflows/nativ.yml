@@ -6,8 +6,12 @@ name: Aplicația nativă
 
 on:
   workflow_dispatch:
-  # Oprită pe moment: aplicația nativă intră doar cu codul vechi, care nu mai merge.
-  # Pornește din nou (push) după ce primește logarea cu email și parolă.
+  # Doar de pe ramura principală și doar când se schimbă aplicația nativă.
+  push:
+    branches: [claude/frostpunk-style-game-ahzt5r]
+    paths:
+      - "nativ/**"
+      - ".github/workflows/nativ.yml"
 
 permissions:
   contents: write
