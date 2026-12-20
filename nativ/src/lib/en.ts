@@ -64,6 +64,7 @@ export const EXACT: Record<string, string> = {
   "Nu pot porni înregistrarea. Mai încearcă.": "I can't start recording. Try again.",
   "Meniu, ai un mesaj nou": "Menu, you have a new message",
   "Salut. Zi orice.": "Hi. Say anything.",
+  "Scrie-i ceva.": "Write him something.",
   "Răspunde repede. Și dacă taci, poate îți scrie el.": "He answers fast. And if you go quiet, he might text you first.",
   "Du-te la ultimul mesaj": "Go to the latest message",
   "Ce scrie în hârtiile astea și ce am de făcut?": "What do these papers say and what do I need to do?",
