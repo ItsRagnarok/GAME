@@ -96,6 +96,75 @@ const CLIPURI = {
       { at: 179, s: "final", a: { ap: 184, bar: 185, url: 188, linie: ["Și ia-ți serile înapoi.", 192] } },
     ],
   },
+  // Clipul 5: „Mesajul” (Alb Pur). Fulger intră la cuvântul 93. Cu alb, cuvintele „bune” din titlu se marchează (marcaj).
+  // „lansare” (opțional, pe final): banda arată doar prețul, iar sub ea scrie până când e preț de lansare.
+  mesajul: {
+    voce: "poveste/m.mp3", tema: "alb", marcaj: true, cuvinte: "poveste/m-cuvinte.json",
+    sc: [
+      { at: 0, s: "m_scrie", h: [["De câte ori ai ", 0], [r("rescris"), 4], ["<br>același mesaj?", 6]] },
+      { at: 8, s: "m_cui", h: [["Proprietar.", 10], [" Bancă.", 13], [`<br>${r("Un client.")}`, 17]] },
+      { at: 21, s: "m_rescrie", h: [["Prea dur.", 25], [" Șters.", 27], [`<br>${r("Prea moale.")}`, 34]] },
+      { at: 44, s: "m_variante", h: [[r("Zece variante."), 44], ["<br>Trei rânduri.", 47]] },
+      { at: 49, s: "m_prieten", h: [["Un prieten bun.", 56], [`<br>${r("Dar scrie ca el.")}`, 65]] },
+      { at: 71, s: "m_ciorne", h: [["Netrimis.", 84], [` ${r("În ciorne.")}`, 86], ["<br>Până mâine.", 88]] },
+      { at: 93, s: "pornit", a: { i: 97 }, h: [["De aici a pornit", 93], [` ${l("Fulger.")}`, 97]] },
+      { at: 98, s: "m_dorit", h: [["Spui ce vrei.", 104], [`<br>${l("Gata scris.")}`, 112]] },
+      { at: 117, s: "m_invata", h: [["Scrie clar.", 123], [`<br>${l("Cu cuvintele tale.")}`, 132]] },
+      { at: 134, s: "versiuni", a: { v: [["v0.3", 134], ["v0.8", 135], ["v1.3", 136]] }, h: [[l("Versiune după versiune."), 134]] },
+      { at: 137, s: "masa", a: { l: [["Sună a tine", 143], ["Politicos, nu slab", 150], ["Scurt", 154]] }, h: [["A tine.", 143], [" Politicos.", 146], [` ${l("Scurt.")}`, 154]] },
+      { at: 155, s: "alege", a: { st: "CA LA CARTE", iSt: 163, iAles: 165, dr: "CA TINE", iDr: 169, stH: "CARTE", drH: "TU" }, h: [["Am ales:", 165], ["<br>să scrie ", 167], [l("ca tine."), 169]] },
+      { at: 170, s: "hub", a: { it: [["creion", "Scrie", 172], ["mail", "Mailul", 175], ["chip", "Ține minte", 178]], cr: 183 }, h: [["Scrie.", 172], [" Mailul.", 175], [" Ține minte.", 178], [`<br>${l("Și tot crește.")}`, 183]] },
+      { at: 185, s: "parte", a: { tu: 191, pov: 194 }, h: [["Parte din", 192], [` ${l("poveste.")}`, 194]] },
+      { at: 195, s: "final", a: { ap: 200, bar: 201, url: 204, lansare: "preț de lansare, până pe 31 ianuarie 2027" } },
+    ],
+  },
+  // Clipul 6: „Mâinile” (Roz Electrizant). Fulger intră la cuvântul 95. Roșul „rău” trage spre portocaliu, ca să nu se confunde cu rozul.
+  mainile: {
+    voce: "poveste/n.mp3", tema: "roz", rosu: "#FF7A3D", cuvinte: "poveste/n-cuvinte.json",
+    sc: [
+      { at: 0, s: "n_maini", h: [["Cât din ziua ta", 0], ["<br>cu mâinile ", 5], [r("ocupate?"), 7]] },
+      { at: 8, s: "n_ocupat", h: [["Gătești.", 8], [" Sacoșe.", 10], ["<br>Copilul.", 12], [` ${r("Vase.")}`, 15]] },
+      { at: 17, s: "n_gand", h: [["Un gând:", 23], ["<br>Service.", 28], [" Plată.", 31], [` ${r("Răspuns.")}`, 35]] },
+      { at: 37, s: "n_tasta", h: [["Totul se ", 41], [r("scrie."), 43], ["<br>Cu un deget.", 46]] },
+      { at: 51, s: "n_incolo", h: [["Mai încolo.", 58], [`<br>${r("Gândul a dispărut.")}`, 64]] },
+      { at: 65, s: "n_notite", h: [["Notițe vocale.", 66], [" Ajută.", 68], [`<br>${r("Le asculți tu.")}`, 75]] },
+      { at: 88, s: "n_lista", h: [[r("Lista din cap"), 90], ["<br>tot crește.", 93]] },
+      { at: 95, s: "pornit", a: { i: 99 }, h: [["De aici a pornit", 95], [` ${l("Fulger.")}`, 99]] },
+      { at: 100, s: "n_dorit", h: [["Doar să ", 108], [l("vorbești."), 110]] },
+      { at: 111, s: "n_asculta", h: [["Ascultă.", 117], [`<br>${l("Te înțelege.")}`, 125]] },
+      { at: 126, s: "n_voce", h: [["Răspunde", 128], [` ${l("cu voce.")}`, 133]] },
+      { at: 135, s: "n_suna", h: [["Te sună,", 138], [` ${l("când contează.")}`, 141], ["<br>Ține minte.", 144]] },
+      { at: 149, s: "versiuni", a: { v: [["v0.3", 149], ["v0.8", 150], ["v1.3", 151]] }, h: [[l("Versiune după versiune."), 149]] },
+      { at: 152, s: "alege", a: { st: "DOAR SCRIE", iSt: 157, iAles: 159, dr: "ȘI VORBEȘTE", iDr: 164, stH: "TASTE", drH: "VOCE" }, h: [["Am ales:", 159], ["<br>să și ", 162], [l("vorbească."), 164]] },
+      { at: 165, s: "n_tu", h: [["Tu vorbești.", 165], [`<br>${l("El ține minte.")}`, 167]] },
+      { at: 170, s: "hub", a: { it: [["mic", "Ascultă", 171], ["voce", "Vorbește", 172], ["chip", "Ține minte", 173], ["telefon", "Te sună", 177]], cr: 180 }, h: [["Ascultă.", 171], [" Vorbește.", 172], [" Ține minte.", 173], ["<br>Te sună.", 177], [` ${l("Și tot crește.")}`, 180]] },
+      { at: 181, s: "parte", a: { tu: 187, pov: 190 }, h: [["Parte din", 188], [` ${l("poveste.")}`, 190]] },
+      { at: 191, s: "final", a: { ap: 196, bar: 197, url: 200, lansare: "preț de lansare, până pe 31 ianuarie 2027" } },
+    ],
+  },
+  // Clipul 7: „Dimineața” (Verde Neon). Fulger intră la cuvântul 95.
+  dimineata: {
+    voce: "poveste/i.mp3", tema: "verde", cuvinte: "poveste/i-cuvinte.json",
+    sc: [
+      { at: 0, s: "i_trezit", h: [["Primul lucru", 2], [`<br>${r("dimineața?")}`, 8]] },
+      { at: 20, s: "i_notif", h: [["Mailuri.", 20], [" Notificări.", 21], ["<br>Calendar.", 22], [` ${r("Grupul.")}`, 24]] },
+      { at: 30, s: "i_cauta", h: [["Ce contează azi?", 32], [`<br>${r("Printre o sută.")}`, 36]] },
+      { at: 42, s: "i_scapa", h: [[r("Îți scapă ceva."), 45]] },
+      { at: 59, s: "i_aplicatii", h: [["Bune.", 61], [" Fiecare cu partea ei.", 65], [`<br>${r("Le pui tu cap la cap.")}`, 73]] },
+      { at: 77, s: "i_fuga", h: [["7 dimineața.", 78], [" Pe fugă.", 90], [`<br>${r("Cafeaua se răcește.")}`, 92]] },
+      { at: 95, s: "pornit", a: { i: 99 }, h: [["De aici a pornit", 95], [` ${l("Fulger.")}`, 99]] },
+      { at: 100, s: "i_dorit", h: [["Un singur lucru:", 107], [`<br>${l("Ce am azi?")}`, 109]] },
+      { at: 118, s: "i_legat", h: [["Mail.", 124], [` ${l("Calendar.")}`, 127]] },
+      { at: 128, s: "i_memento", h: [["Îți amintește", 130], [`<br>${l("la ora cerută.")}`, 136]] },
+      { at: 138, s: "i_primul", h: [["Are ceva de spus?", 141], [`<br>${l("Îți scrie primul.")}`, 145]] },
+      { at: 148, s: "versiuni", a: { v: [["v0.3", 148], ["v0.8", 149], ["v1.3", 150]] }, h: [[l("Versiune după versiune."), 148]] },
+      { at: 151, s: "alege", a: { st: "TOT", iSt: 156, iAles: 158, dr: "CE CONTEAZĂ", iDr: 163, stH: "TOT", drH: "UNUL" }, h: [["Am ales:", 158], ["<br>doar ", 161], [l("ce contează."), 163]] },
+      { at: 164, s: "i_restul", h: [["Restul poate ", 164], [l("aștepta."), 166]] },
+      { at: 167, s: "hub", a: { it: [["mail", "Mailul", 170], ["cal", "Calendarul", 173], ["clopotel", "Scrie primul", 177]], cr: 180 }, h: [["Mail.", 170], [" Calendar.", 173], [" Scrie primul.", 177], [`<br>${l("Și tot crește.")}`, 180]] },
+      { at: 181, s: "parte", a: { tu: 187, pov: 190 }, h: [["Parte din", 188], [` ${l("poveste.")}`, 190]] },
+      { at: 191, s: "final", a: { ap: 196, bar: 197, url: 200, lansare: "preț de lansare, până pe 31 ianuarie 2027" } },
+    ],
+  },
 };
 
 const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args, { stdio: ["ignore", "inherit", "inherit"] }); p.on("close", (c) => (c ? rej(new Error("ffmpeg " + c)) : res())); });
@@ -109,7 +178,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     const final = +(OFF + w[w.length - 1].e + 3).toFixed(2);
     const TEME = { verde: "#C6FF4A", albastru: "#00D2FF", mov: "#A35CF0", alb: "#F4F4F1", portocaliu: "#FF6B00", roz: "#FF2E93" };
     const tema = c.tema || "verde";
-    const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu };
+    const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj };
     const html = fs.readFileSync(`${DIR}/poveste2.html`, "utf8").replace("/*TEMA*/", `localStorage.setItem("fulger-tema",${JSON.stringify(tema)})`).replace("/*TL*/", `window.TL=${JSON.stringify(TL)};`);
     const pagina = `${DIR}/.p2-${id}.html`;
     fs.writeFileSync(pagina, html);

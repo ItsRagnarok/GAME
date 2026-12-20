@@ -234,3 +234,15 @@ O factură, o zi de naștere, un telefon pe care trebuia să-l dai. Listele și 
 **fulger-poveste-seara.mp4** — La ce oră se termină, de fapt, ziua ta de lucru?
 Ai o firmă mică și le faci pe toate seara, obosit, pe telefon. Fulger scrie ca tine, îți citește mailul firmei, îți spune pe scurt ce e important și îți amintește de scadențe. Și ia-ți serile înapoi. 25 de lei pe lună. fulger.app
 #fulger #firmamica #antreprenor #afacerimici #romania #productivitate
+
+**fulger-poveste-mesajul.mp4** — De câte ori ai rescris azi același mesaj?
+Către proprietar, către bancă, către un client care n-a plătit. Zece variante pentru trei rânduri. Fulger învață cum vorbești tu: îi spui ce vrei să zici și primești mesajul gata scris, pe tonul tău. Preț de lansare: 25 de lei pe lună, până pe 31 ianuarie 2027. fulger.app
+#fulger #mesaje #comunicare #asistentpersonal #romania #productivitate
+
+**fulger-poveste-mainile.mp4** — Cât din ziua ta trece cu mâinile ocupate?
+Gătești, duci sacoșele, ții copilul în brațe, și exact atunci îți amintești ce aveai de făcut. Cu Fulger doar vorbești: îi trimiți un mesaj vocal, îți răspunde cu voce, te sună când chiar contează și ține minte ce i-ai spus. Preț de lansare: 25 de lei pe lună, până pe 31 ianuarie 2027. fulger.app
+#fulger #mesajvocal #parinti #organizare #romania #asistentpersonal
+
+**fulger-poveste-dimineata.mp4** — Care e primul lucru pe care îl faci dimineața?
+Mailuri, notificări, calendarul, un grup care a scris toată noaptea. Întrebi Fulger „ce am azi?” și primești un răspuns scurt, din mail și din calendar. Îți amintește la ora cerută și îți scrie primul când are ceva de spus. Preț de lansare: 25 de lei pe lună, până pe 31 ianuarie 2027. fulger.app
+#fulger #dimineata #calendar #mail #organizare #romania
