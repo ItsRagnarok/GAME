@@ -87,3 +87,29 @@ Emails, notifications, your calendar, a group chat that was busy all night. Ask 
 25 lei a month (about $6), launch price until February 1, 2027. fulger.app
 
 #fulger #morningroutine #calendar #productivity #organization #adulting
+
+---
+
+Two more English-only stories. These use the fixed English price, with no launch-price line: $5.99 a month.
+
+## 8. Inbox (blue) · `fulger-story-inbox.mp4`
+
+How many emails did you get today?
+
+Newsletters, sales, receipts, and somewhere in that pile, the one email that actually matters. Connect your Gmail or your work email and Fulger keeps watch: every 15 minutes it checks what's new, skips the promos, and messages you when something important comes in. Who it's from, what it's about, and what you need to do.
+
+$5.99 a month. fulger.app
+
+#fulger #inbox #emailtips #productivity #worklifebalance #personalassistant
+
+---
+
+## 9. Photos (pink) · `fulger-story-photos.mp4`
+
+How often do you look at something and have no idea what it means?
+
+A parking sign with four rules, the tiny symbols on a sweater tag, a code blinking on the dishwasher, a menu you can't pronounce. Take a photo and ask Fulger. It tells you what's in it, in plain English, in a few words, and what to watch out for.
+
+$5.99 a month. fulger.app
+
+#fulger #lifehacks #adulting #laundrytips #techtok #personalassistant

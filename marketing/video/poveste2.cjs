@@ -210,7 +210,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     const final = +(OFF + w[w.length - 1].e + 3).toFixed(2);
     const TEME = { verde: "#C6FF4A", albastru: "#00D2FF", mov: "#A35CF0", alb: "#F4F4F1", portocaliu: "#FF6B00", roz: "#FF2E93" };
     const tema = c.tema || "verde";
-    const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj };
+    const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj, tr: c.tr };
     if (c.ro) { const e = engleza(id, c, JSON.parse(fs.readFileSync(`${DIR}/${c.ro}`, "utf8")), w); Object.assign(TL, { sc: e.sc, fara: e.fara, h: e.H, tr: c.tr }); }
     const html = fs.readFileSync(`${DIR}/poveste2.html`, "utf8").replace("/*TEMA*/", `localStorage.setItem("fulger-tema",${JSON.stringify(tema)})`).replace("/*TL*/", `window.TL=${JSON.stringify(TL)};`);
     const pagina = `${DIR}/.p2-${id}.html`;

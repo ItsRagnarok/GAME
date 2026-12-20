@@ -243,7 +243,64 @@ module.exports = (CLIPURI, r, l) => {
     },
   };
 
+  // Povești noi, doar în engleză (nu au clip românesc): scenele sunt scrise direct pe indicii cuvintelor din vocea engleză
+  // (poveste/en/<voce>-cuvinte.json), ca la clipurile românești. Prețul de pe final e fix, în dolari („pret”), fără rândul de lansare.
+  const PRET = "$5.99 A MONTH";
+  const NOU = {
+    // „Inbox” (Albastru Electric): paza pe mail, Gmail și mailul de serviciu, la 15 minute. Fulger se aude la cuvântul 102.
+    "inbox-en": {
+      voce: "poveste/en/e.mp3", cuvinte: "poveste/en/e-cuvinte.json", out: "en/fulger-story-inbox.mp4", tema: "albastru",
+      sc: [
+        { at: 0, s: "ib_count", h: [["How many emails", 0], [`<br>${r("today?")}`, 6]] },
+        { at: 7, s: "ib_pile", h: [["Newsletters.", 7], [" Sales.", 8], ["<br>Receipts.", 9], [` ${r("Updates.")}`, 10]] },
+        { at: 18, s: "ib_one", h: [["Somewhere in the pile,", 19], [`<br>${r("one email matters.")}`, 23]] },
+        { at: 27, s: "ib_cine", h: [["Landlord.", 28], [" Client.", 34], [`<br>${r("A payment.")}`, 40]] },
+        { at: 45, s: "ib_tarziu", h: [["Three days later.", 49], [`<br>${r("Under forty promos.")}`, 52]] },
+        { at: 55, s: "ib_iar", h: [["Again.", 60], [" And again.", 61], [`<br>${r("Just in case.")}`, 69]] },
+        { at: 72, s: "ib_filtre", h: [["Filters. Folders.", 72], [" They help.", 77], [`<br>${r("Email keeps changing.")}`, 88]] },
+        { at: 91, s: "ib_uita", h: [[r("You still have to look."), 93], ["<br>Every single time.", 97]] },
+        { at: 100, s: "pornit", a: { i: 102 }, h: [["That's where", 100], [` ${l("Fulger")} started.`, 102]] },
+        { at: 104, s: "ib_dorit", h: [["Your inbox", 106], [` ${l("tells you.")}`, 109], ["<br>Stop checking.", 117]] },
+        { at: 122, s: "ib_citeste", h: [["Reads your email.", 128], [`<br>${l("What's important.")}`, 134]] },
+        { at: 136, s: "ib_conect", h: [["Gmail.", 140], [` ${l("Work email.")}`, 143]] },
+        { at: 145, s: "ib_paza", h: [["Every 15 minutes.", 153], [`<br>${l("Important? It tells you.")}`, 162]] },
+        { at: 168, s: "versiuni", a: { v: [["v0.3", 168], ["v0.8", 169], ["v1.3", 170]] }, h: [[l("Version after version."), 168]] },
+        { at: 171, s: "masa", a: { l: [["Who it's from", 177], ["What it's about", 180], ["What to do", 186]] }, h: [["Who.", 175], [" What.", 178], [` ${l("What to do.")}`, 182]] },
+        { at: 187, s: "alege", a: { st: "EVERY EMAIL", iSt: 193, iAles: 196, dr: "WHAT MATTERS", iDr: 201, stH: "TOT", drH: "UNUL" }, h: [["We chose:", 196], ["<br>what ", 200], [l("matters."), 201]] },
+        { at: 202, s: "x_restul", a: { t1: 203, ok: 205 }, h: [["The promos can ", 202], [l("wait."), 205]] },
+        { at: 206, s: "hub", a: { it: [["mail", "Reads", 208], ["ochi", "Keeps watch", 211], ["clopotel", "Messages first", 214]], cr: 219 }, h: [["Reads.", 208], [" Watches.", 211], [" Messages.", 214], [`<br>${l("It keeps growing.")}`, 219]] },
+        { at: 221, s: "parte", a: { tu: 226, pov: 229 }, h: [["Part of the", 226], [` ${l("story.")}`, 229]] },
+        { at: 232, s: "final", a: { ap: 233, bar: 235, url: 237, pret: PRET } },
+      ],
+    },
+    // „Photos” (Roz Electrizant): îi trimiți o poză și îți spune ce e, pe înțeles. Fulger se aude la cuvântul 108.
+    "photos-en": {
+      voce: "poveste/en/p.mp3", cuvinte: "poveste/en/p-cuvinte.json", out: "en/fulger-story-photos.mp4", tema: "roz", rosu: "#FF7A3D",
+      sc: [
+        { at: 0, s: "ph_ce", h: [["You look at something.", 4], [`<br>${r("No idea what it means.")}`, 9]] },
+        { at: 14, s: "ph_semn", h: [["A parking sign.", 15], [`<br>${r("Four rules.")}`, 18]] },
+        { at: 23, s: "ph_eticheta", h: [["A sweater tag.", 24], [`<br>${r("Tiny symbols.")}`, 31]] },
+        { at: 33, s: "ph_cod", h: [["A blinking code.", 34], ["<br>A menu.", 40], [` ${r("Can't say it.")}`, 44]] },
+        { at: 48, s: "ph_ghicesti", h: [[r("So you guess."), 50], ["<br>And hope.", 54]] },
+        { at: 72, s: "ph_cauta", h: [["Searching helps.", 76], [`<br>${r("But what do you type?")}`, 85]] },
+        { at: 95, s: "ph_pagini", h: [["Ten pages.", 99], [`<br>${r("Still not sure.")}`, 103]] },
+        { at: 106, s: "pornit", a: { i: 108 }, h: [["That's where", 106], [` ${l("Fulger")} started.`, 108]] },
+        { at: 110, s: "ph_dorit", h: [["Take a photo.", 117], [` ${l("Ask.")}`, 119]] },
+        { at: 120, s: "ph_vede", h: [["It sees.", 126], [`<br>${l("Tells you what's in it.")}`, 134]] },
+        { at: 139, s: "ph_explica", h: [["Plain English.", 144], [`<br>${l("A few words.")}`, 147]] },
+        { at: 150, s: "versiuni", a: { v: [["v0.3", 150], ["v0.8", 151], ["v1.3", 152]] }, h: [[l("Version after version."), 150]] },
+        { at: 153, s: "masa", a: { l: [["What it is", 160], ["What it means", 163], ["Watch out for", 169]] }, h: [["What it is.", 158], [" What it means.", 161], [`<br>${l("What to watch out for.")}`, 167]] },
+        { at: 172, s: "alege", a: { st: "EVERY DETAIL", iSt: 178, iAles: 183, dr: "WHAT YOU NEED", iDr: 191, stH: "TOT", drH: "UNUL" }, h: [["We chose:", 183], ["<br>what you ", 189], [l("need to know."), 191]] },
+        { at: 194, s: "x_restul", a: { t1: 195, ok: 196 }, h: [["Short", 194], [` ${l("and clear.")}`, 196]] },
+        { at: 197, s: "hub", a: { it: [["foto", "Looks", 199], ["chip", "Explains", 203], ["bula", "Answers", 206]], cr: 211 }, h: [["Looks.", 199], [" Explains.", 203], [" Answers.", 206], [`<br>${l("It keeps growing.")}`, 211]] },
+        { at: 213, s: "parte", a: { tu: 218, pov: 221 }, h: [["Part of the", 218], [` ${l("story.")}`, 221]] },
+        { at: 224, s: "final", a: { ap: 225, bar: 227, url: 229, pret: PRET } },
+      ],
+    },
+  };
+
   const out = {};
+  for (const [id, c] of Object.entries(NOU)) out[id] = { ...c, tr: TR };
   for (const [din, e] of Object.entries(EN)) {
     const ro = CLIPURI[din];
     out[`${din}-en`] = {

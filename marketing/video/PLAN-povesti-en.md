@@ -102,3 +102,47 @@ Ce s-a schimbat față de română:
 ## Cum se refac
 `node poveste2.cjs drum-en hartia-en uitatul-en seara-en mesajul-en mainile-en dimineata-en`. Clipurile ies în `en/fulger-story-<nume>.mp4`. Pentru probă: `node poveste2.cjs <id> --proba`.
 Dacă schimbi un text în engleză, trebuie refăcută vocea. Textul nou trebuie să aibă tot atâtea propoziții, în aceeași ordine. Prețul de 25 de lei e de lansare: de la 1 februarie 2027 se reface finalul, împreună cu suma în dolari.
+
+# Două povești noi, doar în engleză (preț fix în dolari)
+
+Spre deosebire de cele șapte de mai sus, acestea nu au un clip românesc pe care să-l urmeze: sunt scrise direct în engleză, cu scenele lor. Aceeași voce (Nick, aceleași setări, o singură generare pe clip), aceiași 15 pași, același aspect.
+
+Prețul e cel fix pentru engleză: în voce „Five ninety-nine a month, on fulger dot app.”, pe ecran banda „$5.99 A MONTH” și fulger.app. Fără rândul cu prețul de lansare și fără lei. E o opțiune pe clip (`pret` în `final`), așa că cele șapte clipuri vechi rămân neschimbate.
+
+| clip | fișier | temă | durată | „Fulger” se aude la |
+|---|---|---|---|---|
+| Inbox | fulger-story-inbox.mp4 | albastru | 86,4 s | 45% |
+| Photos | fulger-story-photos.mp4 | roz | 77,8 s | 47% |
+
+Temele: printre clipurile englezești, verde apare de două ori, iar celelalte câte o dată. Am luat albastru (se potrivește cu mailul) și roz.
+
+## Clipul 8 — „Inbox” (albastru) · `en/fulger-story-inbox.mp4`
+How many emails did you get today? Newsletters. Sales. Receipts. Updates from apps you forgot you even had. And somewhere in that pile, one email actually matters. Your landlord, asking about the lease. A client, waiting for an answer. A payment that didn't go through. And you see it three days later. Under forty promos. So you check your inbox again. And again. Between meetings. At dinner. In bed. Just in case. Filters and folders really do help. It's just that you set them up once, and your email keeps changing. And you still have to look, every single time.
+**That's where Fulger started.** We wanted your inbox to tell you when something matters, so you can stop checking it all day. So first we taught it to read your email, and tell you what's important. Then we connected your Gmail and your work email. Then we taught it to keep watch: every fifteen minutes, it checks what's new. And when something important comes in, it messages you. Version after version. Three things, every time: who it's from, what it's about, and what you need to do. We could have made it report every email. We chose to tell you what matters. The promos can wait. Today it reads your email, keeps watch, and messages you first. And it keeps growing. If you want to be part of the story, try it. Five ninety-nine a month, on fulger dot app.
+
+Titluri sus: „How many emails *today?*” · „Newsletters. Sales. Receipts. *Updates.*” · „Somewhere in the pile, *one email matters.*” · „Landlord. Client. *A payment.*” · „Three days later. *Under forty promos.*” · „Again. And again. *Just in case.*” · „Filters. Folders. They help. *Email keeps changing.*” · „*You still have to look.* Every single time.” · „That's where Fulger started.” · „Your inbox tells you. Stop checking.” · „Reads your email. What's important.” · „Gmail. Work email.” · „Every 15 minutes. Important? It tells you.” · „Version after version.” · „Who. What. What to do.” · „We chose: what matters.” · „The promos can wait.” · „Reads. Watches. Messages. It keeps growing.”
+
+Ce e verificat în aplicație:
+- În Conexiuni, la Gmail și la mailul de serviciu (IMAP), există opțiunea „Tell me when an important email comes in”, cu „Checks every 15 minutes, skips promos” (src/app/(telefon)/fulger/panouri.tsx, dictionar-en.ts).
+- Paza se uită la 15 minute (src/lib/gmail-paza.ts). Dacă e ceva important, Fulger scrie în chat și trimite notificare.
+- Ce socotește important (src/lib/fulger.ts, `mailImportant`): cineva care îți scrie personal și așteaptă răspuns, bani (facturi, plăți, probleme la cont), termene, întâlniri, livrări de azi, documente oficiale, alerte de cont. Newsletterele și reclamele nu. Mesajul spune de la cine e, despre ce e și ce ai de făcut.
+- Nu spunem că răspunde la mailuri sau că le trimite: Gmail e legat doar pentru citit.
+
+## Clipul 9 — „Photos” (roz) · `en/fulger-story-photos.mp4`
+How often do you look at something, and have no idea what it means? A parking sign with four different rules on it. The tag on your favorite sweater, covered in tiny symbols. A code blinking on the dishwasher. A menu where you can't pronounce half the dishes. So you guess. You park, and hope. You wash the sweater anyway, and it shrinks. You point at the menu, and order the burger. Searching online really does help. It's just that first, you have to know what to type. And how do you type a symbol? So you scroll through ten pages, and you're still not sure.
+**That's where Fulger started.** We wanted you to just take a photo, and ask. So first we taught it to see. You send it a photo, and it tells you what's in it. Then to explain it in plain English, in a few words. Version after version. We were after three things: what it is, what it means for you, and what to watch out for. We could have made it describe every detail it sees. We chose to make it tell you what you need to know. Short and clear. Today it looks at your photos, explains them, and answers your questions. And it keeps growing. If you want to be part of the story, try it. Five ninety-nine a month, on fulger dot app.
+
+Titluri sus: „You look at something. *No idea what it means.*” · „A parking sign. *Four rules.*” · „A sweater tag. *Tiny symbols.*” · „A blinking code. A menu. *Can't say it.*” · „*So you guess.* And hope.” · „Searching helps. *But what do you type?*” · „Ten pages. *Still not sure.*” · „That's where Fulger started.” · „Take a photo. Ask.” · „It sees. Tells you what's in it.” · „Plain English. A few words.” · „Version after version.” · „What it is. What it means. What to watch out for.” · „We chose: what you need to know.” · „Short and clear.” · „Looks. Explains. Answers. It keeps growing.”
+
+Ce e verificat în aplicație:
+- Poți trimite poze în chat (până la 4 într-un mesaj). Dacă trimiți doar poza, fără text, Fulger îți spune pe scurt ce vede și ce i se pare important (src/lib/fulger.ts, src/lib/poze.ts).
+- Pentru hârtii îți spune ce e, ce ai de făcut și ce te poate costa. Nu spunem nimic despre medic sau analize.
+- Pozele au o limită pe zi (Fulger 5, Fulger Pro 30), așa că nu promitem „oricâte”.
+- Parcarea apare doar ca indicator: omul e pe jos, nu conduce și nu ține telefonul la volan.
+
+## Cum merg clipurile doar în engleză
+- Sunt în `poveste2-en.cjs`, în `NOU` (`inbox-en`, `photos-en`). Nu au `ro`, deci motorul nu aliniază nimic: indicii din scene sunt chiar indicii cuvintelor din vocea engleză (`poveste/en/e-cuvinte.json`, `poveste/en/p-cuvinte.json`), ca la clipurile românești.
+- Scenele noi sunt în `poveste2.html` (`ib_*`, `ph_*`, `x_restul`). Restul (`pornit`, `versiuni`, `masa`, `alege`, `hub`, `parte`, `final`) sunt cele comune.
+- Etichetele comune („Tap below ↓”, „YOU”) se traduc prin `TR`, ca la celelalte clipuri englezești.
+- Se refac cu `node poveste2.cjs inbox-en photos-en`.
+- Clipurile vechi nu se schimbă. Am comparat cadru cu cadru (la fiecare 0,3 secunde) motorul nou cu cel de dinainte: Message (engleză) iese identic, iar Seara (română) identic, în afară de câțiva pixeli care diferă și între două randări cu același motor. Fișierele mp4 vechi au rămas neatinse.
