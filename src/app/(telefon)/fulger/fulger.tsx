@@ -3238,6 +3238,7 @@ function Settings(props: {
         >
           {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
         </button>
+        {!props.admin && <StergeCont />}
 
         <div className="mt-auto">
           <Version />
@@ -3246,6 +3247,47 @@ function Settings(props: {
     </section>
     {teme && <Teme onBack={() => setTeme(false)} />}
     </>
+  );
+}
+
+/** Ștergerea contului (o cere și Apple): definitiv, după o confirmare. */
+function StergeCont() {
+  const [pas, setPas] = useState<"" | "intreb" | "sterg">("");
+  const [err, setErr] = useState("");
+  const sterge = async () => {
+    setPas("sterg");
+    setErr("");
+    const r = await fetch("/api/cont/sterge", { method: "POST", headers: { "content-type": "application/json" }, body: '{"eu":true}' }).catch(() => null);
+    if (!r?.ok) {
+      const d = await r?.json().catch(() => null);
+      setErr(d?.error || "Nu am putut șterge contul acum. Mai încearcă.");
+      return setPas("intreb");
+    }
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k) || k === CONT_KEY) localStorage.removeItem(k);
+    } catch {}
+    await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
+    location.replace("/login");
+  };
+  if (!pas)
+    return (
+      <button onClick={() => setPas("intreb")} className="-mt-2 min-h-11 text-[14px] text-[#8A8A83]">
+        Șterge contul
+      </button>
+    );
+  return (
+    <div role="alert" className="rounded-2xl border border-[#FF6B5A]/40 bg-[#FF6B5A]/[.08] p-4 text-[14px] leading-5">
+      <p>Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc. Nu se mai poate recupera.</p>
+      {err && <p className="mt-2 text-[13px] text-[#FFB39A]">{err}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button onClick={() => void sterge()} disabled={pas === "sterg"} className="min-h-11 rounded-full bg-[#FF6B5A] px-5 font-semibold text-[#0E0E0D] disabled:opacity-60">
+          {pas === "sterg" ? "Se șterge…" : "Da, șterge definitiv"}
+        </button>
+        <button onClick={() => setPas("")} disabled={pas === "sterg"} className="min-h-11 rounded-full border border-[#2A2A28] px-5 font-medium">
+          Renunță
+        </button>
+      </div>
+    </div>
   );
 }
 
