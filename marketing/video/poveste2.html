@@ -8,7 +8,7 @@ html,body{width:540px;height:960px;overflow:hidden;background:#121211;font-famil
 .a{position:absolute;opacity:0}
 .cap1{left:30px;right:30px;top:150px;text-align:center;font-size:29px;font-weight:700;letter-spacing:-.02em;line-height:1.18;z-index:20}
 .cap1 .p{opacity:0}
-.cap1 l{color:var(--acc)}.cap1 r{color:#FF5A4A}
+.cap1 l{color:var(--acc)}.cap1 r{color:var(--neg,#FF5A4A)}
 .scena{left:0;right:0;top:0;height:960px}
 .sub{left:20px;right:20px;top:566px;text-align:center;font-size:21px;font-weight:700;letter-spacing:-.01em;z-index:20}
 .sub span{color:#5d5d58}
@@ -37,7 +37,7 @@ try{localStorage.setItem("fulger-deblocat","1");/*TEMA*/}catch(e){}
 </script><script src="trasnet.js"></script>
 <script>
 /*TL*/
-const L=(window.TL&&window.TL.c)||"#C6FF4A";document.documentElement.style.setProperty("--acc",L);const rgb=[1,3,5].map(i=>parseInt(L.slice(i,i+2),16)).join(",");const R="#FF5A4A",W="#EDEDE6",G1="#2a2926",G2="#3a3935",BOLT="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
+const L=(window.TL&&window.TL.c)||"#C6FF4A";document.documentElement.style.setProperty("--acc",L);const rgb=[1,3,5].map(i=>parseInt(L.slice(i,i+2),16)).join(",");const R=(window.TL&&window.TL.r)||"#FF5A4A";document.documentElement.style.setProperty("--neg",R);const W="#EDEDE6",G1="#2a2926",G2="#3a3935",BOLT="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const bolt=(s,c=L)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${c}" d="${BOLT}"/></svg>`;
 const chk=(s=16,c="#161614")=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 const st=document.getElementById("st");
@@ -78,6 +78,61 @@ const icon={
 const hartie=(cap,w=74)=>`<svg width="${w}" height="${w*1.3}" viewBox="0 0 74 96"><rect x="2" y="2" width="70" height="92" rx="6" fill="${W}"/><text x="37" y="24" text-anchor="middle" font-family="G" font-weight="800" font-size="${cap.length>6?10:12}" fill="#161614">${cap}</text>${[38,50,62,74].map((y,i)=>`<rect x="12" y="${y}" width="${[50,40,46,30][i]}" height="5" rx="2.5" fill="#b8b8b0"/>`).join("")}</svg>`;
 const plic=(c=W)=>`<svg width="44" height="30" viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="${c}"/><path d="M3 4l19 13L41 4" fill="none" stroke="#161614" stroke-width="2.4"/></svg>`;
 const bloc=(x,w,h,base)=>{let f="";for(let y=base-h+14;y<base-14;y+=22)for(let xx=x+10;xx<x+w-14;xx+=20)f+=`<rect x="${xx}" y="${y}" width="10" height="12" fill="${rnd()<.3?"#3b3a35":"#24231f"}"/>`;return `<rect x="${x}" y="${base-h}" width="${w}" height="${h}" fill="#1c1b19"/>${f}`};
+
+/* ─── desene noi pentru Hârtia, Uitatul, Seara: tot plate, din forme ─── */
+const E=(p,h,x,y,extra="")=>el("",h,`left:${x}px;top:${y}px;${extra}`,p);
+/** etichetă albă (sau colorată) */
+const tag=(s,bg=W,fg="#161614",fs=15,rot=0)=>`<div class="et" style="font-size:${fs}px;background:${bg};color:${fg};transform:rotate(${rot}deg)">${s}</div>`;
+/** bulină rotundă cu ceva în ea (bifă, inimă) */
+const badge=(bg,h,s=34)=>`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${bg};display:grid;place-items:center">${h}</div>`;
+const inima=()=>badge(W,`<svg width="18" height="18" viewBox="0 0 24 24"><path fill="${R}" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>`);
+const intrebare=(s=56)=>`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${W};color:#161614;font-size:${s*.57}px;font-weight:800;display:grid;place-items:center">?</div>`;
+const tile=(h,s=96)=>`<div style="width:${s}px;height:${s}px;border-radius:${s*.27}px;background:${G1};border:1px solid ${G2};display:grid;place-items:center">${h}</div>`;
+const hubF=(s=110)=>`<div style="width:${s}px;height:${s}px;border-radius:${s*.27}px;background:#1d1c1a;border:2px solid ${L};display:grid;place-items:center;box-shadow:0 0 40px rgba(${rgb},.25)">${bolt(s*.58)}</div>`;
+icon.cauta=`<svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="${W}" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" fill="${G1}"/><path d="m15.5 15.5 5 5"/></svg>`;
+icon.creion=`<svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="${W}" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z" fill="${G1}"/><path d="M13.5 7l3 3"/><path d="M12 20h8" stroke="${L}" stroke-linecap="round"/></svg>`;
+icon.clopotel=`<svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="${W}" stroke-width="1.8" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" fill="${G1}"/><path d="M10 20.5a2 2 0 0 0 4 0" stroke-linecap="round"/></svg>`;
+/** norul gri, cu ploaie */
+const nor=(w=160)=>`<svg width="${w}" height="${w*.7}" viewBox="0 0 150 105"><circle cx="48" cy="50" r="24" fill="#6a6a63"/><circle cx="80" cy="38" r="30" fill="#6a6a63"/><circle cx="108" cy="52" r="22" fill="#6a6a63"/><rect x="36" y="48" width="86" height="26" rx="13" fill="#6a6a63"/>${[56,80,104].map(x=>`<path d="M${x} 84l-6 14" stroke="#8a8a83" stroke-width="4" stroke-linecap="round"/>`).join("")}</svg>`;
+/** plicul mare, închis, cu ștampilă */
+const plicMare=(w=150)=>`<svg width="${w}" height="${w*.66}" viewBox="0 0 170 112"><rect x="2" y="2" width="166" height="108" rx="8" fill="${W}"/><path d="M6 8l79 56 79-56" fill="none" stroke="#161614" stroke-width="4"/><rect x="126" y="16" width="28" height="32" rx="3" fill="none" stroke="${R}" stroke-width="3"/><circle cx="140" cy="32" r="7" fill="${R}"/></svg>`;
+/** plicul deschis: spatele și buzunarul din față (hârtia iese între ele) */
+const plicSpate=(w=200)=>`<svg width="${w}" height="${w*.9}" viewBox="0 0 200 180"><path d="M4 64 100 4l96 60z" fill="#a9a9a1"/><rect x="4" y="64" width="192" height="112" rx="8" fill="#bdbdb5"/></svg>`;
+const plicFata=(w=200)=>`<svg width="${w}" height="${w*.9}" viewBox="0 0 200 180"><path d="M4 70v98a8 8 0 0 0 8 8h176a8 8 0 0 0 8-8V70l-96 62z" fill="${W}"/><path d="M4 70l96 62 96-62" fill="none" stroke="#b8b8b0" stroke-width="2"/></svg>`;
+/** ceas de perete; acele (.ho, .mi) se rotesc din animații, în grade (0 = ora 12) */
+const ceas=(d=160,h=0,m=0)=>{const c=d-10;let tk="";for(let k=0;k<12;k++)tk+=`<div style="position:absolute;left:${c/2-2}px;top:6px;width:4px;height:${k%3?7:14}px;border-radius:2px;background:${k%3?"#77776f":W};transform-origin:2px ${c/2-6}px;transform:rotate(${k*30}deg)"></div>`;
+ return `<div style="position:relative;width:${d}px;height:${d}px;border-radius:50%;background:${G1};border:5px solid ${W}">${tk}<div class="ho" style="position:absolute;left:${c/2-4}px;top:${c/2-c*.27}px;width:8px;height:${c*.27+4}px;border-radius:4px;background:${W};transform-origin:4px ${c*.27}px;transform:rotate(${h}deg)"></div><div class="mi" style="position:absolute;left:${c/2-2.5}px;top:${c/2-c*.39}px;width:5px;height:${c*.39+3}px;border-radius:3px;background:#cfcfc8;transform-origin:2.5px ${c*.39}px;transform:rotate(${m}deg)"></div><div style="position:absolute;left:${c/2-7}px;top:${c/2-7}px;width:14px;height:14px;border-radius:50%;background:${W}"></div></div>`};
+/** ceas deșteptător */
+const alarma=(s=70)=>`<svg width="${s}" height="${s}" viewBox="0 0 70 70"><path d="M7 21a13 13 0 0 1 17-14M63 21a13 13 0 0 0-17-14" stroke="${W}" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M19 61l-5 6M51 61l5 6" stroke="${W}" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="39" r="24" fill="${G1}" stroke="${W}" stroke-width="4"/><path d="M35 26v14l9 6" stroke="${W}" stroke-width="4" stroke-linecap="round" fill="none"/></svg>`;
+/** listă cu căsuțe */
+const lista=(w=84)=>`<svg width="${w}" height="${w*1.25}" viewBox="0 0 80 100"><rect x="2" y="2" width="76" height="96" rx="6" fill="${W}"/><rect x="2" y="2" width="76" height="14" rx="6" fill="#b8b8b0"/>${[32,50,68,86].map((y,i)=>`<rect x="11" y="${y-7}" width="12" height="12" rx="3" fill="none" stroke="#161614" stroke-width="2.4"/><rect x="30" y="${y-3}" width="${[36,28,34,22][i]}" height="5" rx="2.5" fill="#8a8a83"/>`).join("")}</svg>`;
+/** notiță lipită */
+const notita=(w=84)=>`<svg width="${w}" height="${w}" viewBox="0 0 80 80"><path d="M2 2h76v56L58 78H2z" fill="#d6c58e"/><path d="M58 78V58h20z" fill="#a8955a"/>${[18,30,42].map((y,i)=>`<rect x="12" y="${y}" width="${[52,40,46][i]}" height="5" rx="2.5" fill="#7a6a3a"/>`).join("")}</svg>`;
+/** tort cu lumânări */
+const tort=(w=84)=>`<svg width="${w}" height="${w}" viewBox="0 0 80 80"><rect x="10" y="40" width="60" height="32" rx="5" fill="${W}"/><path d="M10 50q7.5 8 15 0t15 0 15 0 15 0" stroke="#d6c58e" stroke-width="4" fill="none"/><rect x="6" y="70" width="68" height="5" rx="2.5" fill="#9a9a92"/>${[26,40,54].map(x=>`<rect x="${x-2}" y="24" width="4" height="16" rx="2" fill="#d6c58e"/><path d="M${x} 13q5 6 0 10q-5-4 0-10z" fill="#ffd27a"/>`).join("")}</svg>`;
+/** luna și fereastra de noapte */
+const luna=(s=44)=>`<svg width="${s}" height="${s}" viewBox="0 0 44 44"><path d="M26 3a19 19 0 1 0 15 29A16 16 0 0 1 26 3z" fill="#e8e4cc"/></svg>`;
+const fereastra=(w=110)=>`<svg width="${w}" height="${w}" viewBox="0 0 110 110"><rect x="3" y="3" width="104" height="104" rx="4" fill="#18202c" stroke="#d9d9d1" stroke-width="5"/><path d="M72 18a20 20 0 1 0 16 31 17 17 0 0 1-16-31z" fill="#e8e4cc"/><path d="M55 3v104M3 55h104" stroke="#d9d9d1" stroke-width="4"/></svg>`;
+/** magazin mic, cu copertină */
+const magazin=(w=170)=>`<svg width="${w}" height="${w*.9}" viewBox="0 0 170 153"><rect x="12" y="38" width="146" height="113" fill="#1f1e1c" stroke="${W}" stroke-width="3"/>${[0,1,2,3,4,5,6].map(k=>`<path d="M${6+k*22.6} 14h22.6v24a11.3 11.3 0 0 1-22.6 0z" fill="${k%2?W:"#8a8a83"}"/>`).join("")}<rect x="2" y="6" width="166" height="10" rx="3" fill="${W}"/><rect x="26" y="68" width="58" height="44" fill="#2b3340" stroke="#9a9a92" stroke-width="2"/><rect x="102" y="70" width="40" height="81" fill="${G1}" stroke="#9a9a92" stroke-width="2"/><circle cx="134" cy="112" r="3" fill="${W}"/></svg>`;
+/** clădire de birouri */
+const turn=(w=110,h=200)=>{let f="";for(let y=18;y<h-24;y+=24)for(let x=14;x<w-20;x+=22)f+=`<rect x="${x}" y="${y}" width="12" height="14" fill="${(x*7+y*3)%5?"#3b3a35":"#6a6a63"}"/>`;return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="2" y="2" width="${w-4}" height="${h-2}" fill="#1c1b19" stroke="${W}" stroke-width="3"/>${f}</svg>`};
+/** masa (blat + picioare) */
+const masaH=(w=330,pi=80)=>`<div style="width:${w}px;height:8px;background:#d9d9d1;border-radius:3px"></div><div style="display:flex;justify-content:space-between;width:${w-30}px;margin:0 auto"><div style="width:6px;height:${pi}px;background:#8a8a83"></div><div style="width:6px;height:${pi}px;background:#8a8a83"></div></div>`;
+/** plăcuța de pe ușă */
+const semn=(s)=>`<div style="text-align:center"><svg width="90" height="30" viewBox="0 0 90 30"><path d="M45 4 12 28M45 4l33 24" stroke="#8a8a83" stroke-width="2.5" fill="none"/><circle cx="45" cy="4" r="3.5" fill="#d9d9d1"/></svg><div class="et" style="font-size:22px;padding:10px 18px;margin-top:-4px;border:3px solid #8a8a83">${s}</div></div>`;
+/** fișă de calendar, ca la versiuni */
+const fila=(s,c,fs=44)=>`<div style="width:170px;height:170px;border-radius:18px;background:${W};overflow:hidden;box-shadow:0 10px 30px #0008"><div style="height:44px;background:${c}"></div><div style="font-size:${fs}px;font-weight:800;color:#161614;text-align:center;margin-top:30px;letter-spacing:-.03em">${s}</div></div>`;
+/** notificare pe ecran */
+const notif=(on=false)=>`<div style="display:flex;align-items:center;gap:9px;width:180px;padding:9px 11px;border-radius:13px;background:${on?L:G1};border:1px solid ${on?L:G2};box-shadow:0 6px 16px #0007"><div style="width:26px;height:26px;border-radius:8px;background:${on?"#161614":"#3a3935"};display:grid;place-items:center">${on?bolt(16):plic("#cfcfc8").replace('width="44" height="30"','width="18" height="13"')}</div><div style="flex:1"><div style="height:6px;border-radius:3px;background:${on?"#161614":"#77776f"};width:90%"></div><div style="height:6px;border-radius:3px;background:${on?"#161614":"#55534c"};width:60%;margin-top:6px;opacity:.7"></div></div></div>`;
+/** bip scurt, pentru alarme și apeluri */
+function bip(tt,f=1320,v=.03,d=.16){const o=OAC.createOscillator(),g=OAC.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(v,tt+.01);g.gain.exponentialRampToValueAtTime(.0001,tt+d);o.connect(g).connect(OAC.destination);o.start(tt);o.stop(tt+d+.02)}
+/** cele trei ajutoare din „Hârtia”: un văr, contabilul, internetul */
+function ajutoare(p,ii,intra){return [[icon.telefon,"UN VĂR"],[om(66),"CONTABILUL"],[icon.cauta,"INTERNET"]].map(([h,s],k)=>{const e=E(p,`<div style="width:120px;text-align:center"><div style="margin:0 auto;width:96px">${tile(h)}</div><div class="et" style="font-size:12px;margin-top:10px">${s}</div></div>`,40+k*170,290);if(intra){inSc(e,t(ii[k]));snd(t(ii[k]),"pas")}else vizibil(e,t(ii)-.1);return e})}
+/** pașii 1-2-3, sus (în „Seara”, cum a crescut Fulger) */
+function pasi3(p,k,t0){const e=E(p,`<div style="display:flex;gap:10px">${[0,1,2].map(j=>`<div style="width:${j===k?30:10}px;height:10px;border-radius:5px;background:${j<=k?L:"#3a3935"}"></div>`).join("")}</div>`,235,234);vizibil(e,t0)}
+/** obiecte mici care roiesc deasupra capului */
+const roi=()=>[plic(),hartie("",32),alarma(36),tort(40),plic(),hartie("",30),alarma(32),tort(36),plic(),alarma(30),hartie("",30),plic()];
 
 /* ─── scenele ─── */
 const SCENE={
@@ -133,16 +188,16 @@ const SCENE={
  esenta(p,a){const anc=el("",`<div style="width:150px;height:150px"></div>`,"left:195px;top:280px;opacity:1",p);const g=fulgerReal(anc,t(80),5);g.style.zIndex=30;an(g,[{opacity:1},{opacity:0}],t(84)-.3,.25,"linear");snd(t(80),"pocnet");
   const h=el("",`<div style="width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(${rgb},.25),rgba(${rgb},0) 65%)"></div>`,"left:120px;top:205px",p);vizibil(h,t(80)+.1,.5)},
  // 9. Românește: hârtiile intră în telefon
- romana(p,a){p.innerHTML+=con(270,300,200,330,.1);const ph=el("",tel(110,true),"left:215px;top:290px",p);vizibil(ph,t(84)-.1);
-  [["ANAF",88,40,250],["FACTURĂ",89,410,260],["PRIMĂRIA",94,60,400]].forEach(([c,i,x,y])=>{const h=el("",hartie(c,80),`left:${x}px;top:${y}px`,p);an(h,[{opacity:0,transform:"scale(.6) rotate(-10deg)"},{opacity:1,transform:"scale(1) rotate(4deg)",offset:.25},{opacity:1,transform:"scale(1) rotate(4deg)",offset:.65},{opacity:0,transform:`translate(${270-x-40}px,${380-y-50}px) scale(.2)`}],t(i),1.5);snd(t(i),"pas")})},
+ romana(p,a){p.innerHTML+=con(270,300,200,330,.1);const ph=el("",tel(110,true),"left:215px;top:290px",p);vizibil(ph,t(a.at??84)-.1);
+  (a.h||[["ANAF",88,40,250],["FACTURĂ",89,410,260],["PRIMĂRIA",94,60,400]]).forEach(([c,i,x,y])=>{const h=el("",hartie(c,80),`left:${x}px;top:${y}px`,p);an(h,[{opacity:0,transform:"scale(.6) rotate(-10deg)"},{opacity:1,transform:"scale(1) rotate(4deg)",offset:.25},{opacity:1,transform:"scale(1) rotate(4deg)",offset:.65},{opacity:0,transform:`translate(${270-x-40}px,${380-y-50}px) scale(.2)`}],t(i),1.5);snd(t(i),"pas")})},
  // 10. Versiune după versiune: calendarul de versiuni
- versiuni(p,a){[["v0.3",95],["v0.8",96],["v1.3",97]].forEach(([v,i],k,all)=>{const c=el("",`<div style="width:170px;height:170px;border-radius:18px;background:${W};overflow:hidden;box-shadow:0 10px 30px #0008"><div style="height:44px;background:${k===2?L:R}"></div><div style="font-size:62px;font-weight:800;color:#161614;text-align:center;margin-top:14px;letter-spacing:-.04em">${v}</div></div>`,"left:185px;top:280px",p);an(c,[{opacity:0,transform:"translateY(-30px) rotate(-6deg)"},{opacity:1,transform:"none"}],t(i)-.05,.35);snd(t(i),"pas");
+ versiuni(p,a){(a.v||[["v0.3",95],["v0.8",96],["v1.3",97]]).forEach(([v,i],k,all)=>{const c=el("",`<div style="width:170px;height:170px;border-radius:18px;background:${W};overflow:hidden;box-shadow:0 10px 30px #0008"><div style="height:44px;background:${k===2?L:R}"></div><div style="font-size:62px;font-weight:800;color:#161614;text-align:center;margin-top:14px;letter-spacing:-.04em">${v}</div></div>`,"left:185px;top:280px",p);an(c,[{opacity:0,transform:"translateY(-30px) rotate(-6deg)"},{opacity:1,transform:"none"}],t(i)-.05,.35);snd(t(i),"pas");
    if(k<2)an(c,[{opacity:1,transform:"none"},{opacity:0,transform:"translate(-80px,140px) rotate(-30deg)"}],t(all[k+1][1])-.05,.45,"ease-in")})},
  // 11. Trei lucruri: omul la masă, lista se bifează
- masa(p,a){const m=el("",`<div style="width:330px;height:8px;background:#d9d9d1;border-radius:3px"></div><div style="display:flex;justify-content:space-between;width:300px;margin:0 auto"><div style="width:6px;height:80px;background:#8a8a83"></div><div style="width:6px;height:80px;background:#8a8a83"></div></div>`,"left:105px;top:440px",p);vizibil(m,t(98)-.1);
-  const o=el("",omF(130),"left:150px;top:316px",p);vizibil(o,t(98)-.1);
-  const lap=el("",`<svg width="90" height="56" viewBox="0 0 90 56"><rect x="10" y="2" width="70" height="44" rx="4" fill="${G1}" stroke="${W}" stroke-width="3"/><path transform="translate(36 11) scale(1.1)" fill="${L}" d="${BOLT}"/><rect x="0" y="46" width="90" height="8" rx="3" fill="${W}"/></svg>`,"left:270px;top:384px",p);vizibil(lap,t(98)-.1);
-  [["Vorbește firesc",103],["Ține minte",108],["Te ajută singur",117]].forEach(([s,i],k)=>{const r=el("",`<div class="pill"><i>${k+1}</i><span>…</span></div>`,`left:280px;top:${236+k*46}px`,p);inUp(r,t(99)+k*.15,.3);
+ masa(p,a){const m=el("",`<div style="width:330px;height:8px;background:#d9d9d1;border-radius:3px"></div><div style="display:flex;justify-content:space-between;width:300px;margin:0 auto"><div style="width:6px;height:80px;background:#8a8a83"></div><div style="width:6px;height:80px;background:#8a8a83"></div></div>`,"left:105px;top:440px",p);vizibil(m,t(a.at??98)-.1);
+  const o=el("",omF(130),"left:150px;top:316px",p);vizibil(o,t(a.at??98)-.1);
+  const lap=el("",`<svg width="90" height="56" viewBox="0 0 90 56"><rect x="10" y="2" width="70" height="44" rx="4" fill="${G1}" stroke="${W}" stroke-width="3"/><path transform="translate(36 11) scale(1.1)" fill="${L}" d="${BOLT}"/><rect x="0" y="46" width="90" height="8" rx="3" fill="${W}"/></svg>`,"left:270px;top:384px",p);vizibil(lap,t(a.at??98)-.1);
+  (a.l||[["Vorbește firesc",103],["Ține minte",108],["Te ajută singur",117]]).forEach(([s,i],k)=>{const r=el("",`<div class="pill"><i>${k+1}</i><span>…</span></div>`,`left:280px;top:${236+k*46}px`,p);inUp(r,t((a.at??98)+1)+k*.15,.3);
    const f=el("",`<div class="pill" style="background:${W};color:#161614;border-color:${W}"><i style="background:${L}">${chk()}</i>${s}</div>`,`left:280px;top:${236+k*46}px`,p);inSc(f,t(i)-.2,.35);snd(t(i)-.2,"bifat")})},
  // 12. Legat de mail, calendar, telefon
  legat(p,a){const c=el("",`<div style="width:110px;height:110px;border-radius:30px;background:#1d1c1a;border:2px solid ${L};display:grid;place-items:center;box-shadow:0 0 40px rgba(${rgb},.25)">${bolt(64)}</div>`,"left:215px;top:330px",p);inSc(c,t(118));snd(t(118),"intra");
@@ -182,19 +237,249 @@ const SCENE={
   const b1=el("bula","Cine ți-a amintit de factură?","left:20px;top:300px",p);inSc(b1,t(201));snd(t(201),"intra");
   const b2=el("bula",`<span style="display:inline-flex;align-items:center;gap:5px">${bolt(14,"#161614")}Fulger.</span>`,"left:400px;top:300px",p);inSc(b2,t(205));snd(t(205),"intra")},
  // 19. Finalul: marca, ca la Valkof, cu „Apasă mai jos”
- final(p,a){const c=el("",`<div style="text-align:center"><div style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:40px;font-weight:300;letter-spacing:.32em;margin-left:.32em"><span class="bz"></span>FULGER</div></div>`,"left:0;right:0;top:186px",p);vizibil(c,t(207),.4);
+ final(p,a){const I0=a.at??207,AP=a.ap??212,BAR=a.bar??213,URL=a.url??216;const c=el("",`<div style="text-align:center"><div style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:40px;font-weight:300;letter-spacing:.32em;margin-left:.32em"><span class="bz"></span>FULGER</div></div>`,"left:0;right:0;top:186px",p);vizibil(c,t(I0),.4);
   const bz=c.querySelector(".bz");bz.innerHTML=bolt(40);
-  [[150,-6,false],[215,0,true],[280,6,false]].forEach(([x,r,on],k)=>{const e=el("",tel(on?116:96,on),`left:${on?x-8:x}px;top:${on?268:290}px;transform:rotate(${r}deg)`,p);inUp(e,t(207)+.1+k*.1)});
-  const ap=el("",`<div style="padding:10px 20px;border-radius:30px;background:${W};color:#161614;font-size:17px;font-weight:800">Apasă mai jos ↓</div>`,"left:0;right:0;top:516px;display:flex;justify-content:center",p);inSc(ap,t(212));
-  const bar=el("",`<div style="background:${L};color:#161614;text-align:center;font-weight:800;font-size:14px;padding:8px 0;letter-spacing:.02em">PREȚ DE LANSARE · 25 LEI / LUNĂ PÂNĂ LA 31 IANUARIE 2027</div>`,"left:0;right:0;top:578px",p);an(bar,[{opacity:0,transform:"scaleX(0)"},{opacity:1,transform:"none"}],t(213),.45);snd(t(213),"gata");
-  const u=el("",`<div style="font-size:22px;font-weight:700">fulger.app</div>`,"left:0;right:0;top:630px;display:flex;justify-content:center",p);inUp(u,t(216))},
+  [[150,-6,false],[215,0,true],[280,6,false]].forEach(([x,r,on],k)=>{const e=el("",tel(on?116:96,on),`left:${on?x-8:x}px;top:${on?268:290}px;transform:rotate(${r}deg)`,p);inUp(e,t(I0)+.1+k*.1)});
+  const ap=el("",`<div style="padding:10px 20px;border-radius:30px;background:${W};color:#161614;font-size:17px;font-weight:800">Apasă mai jos ↓</div>`,"left:0;right:0;top:516px;display:flex;justify-content:center",p);inSc(ap,t(AP));
+  const bar=el("",`<div style="background:${L};color:#161614;text-align:center;font-weight:800;font-size:14px;padding:8px 0;letter-spacing:.02em">PREȚ DE LANSARE · 25 LEI / LUNĂ PÂNĂ LA 31 IANUARIE 2027</div>`,"left:0;right:0;top:578px",p);an(bar,[{opacity:0,transform:"scaleX(0)"},{opacity:1,transform:"none"}],t(BAR),.45);snd(t(BAR),"gata");
+  const u=el("",`<div style="font-size:22px;font-weight:700">fulger.app</div>`,"left:0;right:0;top:630px;display:flex;justify-content:center",p);inUp(u,t(URL));
+  if(a.linie){const z=el("",`<div style="font-size:23px;font-weight:700;color:${L};text-align:center">${a.linie[0]}</div>`,"left:0;right:0;top:122px",p);inUp(z,t(a.linie[1]))}},
+ /* ═══ scene comune pentru clipurile noi ═══ */
+ // De aici a pornit Fulger: orașul noaptea, trăsnetul adevărat, ferestrele se aprind
+ pornit(p,a){seed=21;let s=`<svg width="540" height="960" viewBox="0 0 540 960" style="position:absolute;inset:0"><defs><linearGradient id="cer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18202c" stop-opacity="0"/><stop offset=".45" stop-color="#18202c"/></linearGradient></defs><rect x="0" y="220" width="540" height="290" fill="url(#cer)"/>`;
+  const B=[[0,90,150],[96,70,110],[172,110,170],[290,80,125],[376,90,160],[470,70,115]];B.forEach(([x,w,h])=>s+=bloc(x,w,h,510));s+=`<rect x="0" y="508" width="540" height="6" fill="#55534c"/></svg>`;
+  const c=el("",s,"inset:0",p);vizibil(c,t(a.at)-.1,.4);
+  B.forEach(([x,w,h],k)=>{let f="";for(let y=510-h+14,r=0;y<496;y+=22,r++)for(let xx=x+10,q=0;xx<x+w-14;xx+=20,q++)if((r*3+q+k)%4===0)f+=`<rect x="${xx}" y="${y}" width="10" height="12" fill="${L}"/>`;
+   const g=el("",`<svg width="540" height="960" style="position:absolute;inset:0">${f}</svg>`,"inset:0",p);vizibil(g,t(a.i)+.35+k*.12,.2)});
+  const anc=el("",`<div style="width:150px;height:150px"></div>`,"left:195px;top:215px;opacity:1",p);const g=fulgerReal(anc,t(a.i),5);g.style.zIndex=30;an(g,[{opacity:1},{opacity:0}],a.end-.12,.25,"linear");snd(t(a.i),"pocnet");
+  const h=el("",`<div style="width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(${rgb},.25),rgba(${rgb},0) 65%)"></div>`,"left:120px;top:140px",p);vizibil(h,t(a.i)+.1,.5)},
+ // Am ales: două cartonașe, unul se stinge, celălalt se aprinde
+ alege(p,a){p.innerHTML+=con(270,420,200,330,.08);
+  const ART={TURN:turn(96,172),TURNURI:turn(76,172)+turn(62,124),OAMENI:om(96)+om(104)+om(96),MAGAZIN:magazin(112)+om(92)};a.stH=ART[a.stH]||a.stH;a.drH=ART[a.drH]||a.drH;
+  const card=(inner,lab)=>`<div class="cd" style="width:200px;height:250px;border-radius:22px;background:#1d1c1a;border:2px solid ${G2};position:relative"><div style="position:absolute;left:0;right:0;top:18px;height:172px;display:flex;align-items:flex-end;justify-content:center;gap:8px">${inner}</div><div style="position:absolute;left:0;right:0;bottom:20px;text-align:center"><span class="et" style="font-size:12px">${lab}</span></div></div>`;
+  const s1=E(p,card(a.stH,a.st),40,262);inUp(s1,t(a.at)+.05);snd(t(a.at)+.05,"pas");
+  const lb=s1.querySelector(".et");an(lb,[{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(1)"}],t(a.iSt),.4);
+  an(s1,[{opacity:1,filter:"brightness(1) grayscale(0)",transform:"none"},{opacity:.6,filter:"brightness(.5) grayscale(1)",transform:"scale(.92)"}],t(a.iAles),.5,"linear");
+  const d1=E(p,card(a.drH,a.dr),300,262);inUp(d1,t(a.iAles)+.15);snd(t(a.iAles)+.15,"pas");
+  an(d1.querySelector(".cd"),[{borderColor:G2,boxShadow:`0 0 0 rgba(${rgb},0)`},{borderColor:L,boxShadow:`0 0 40px rgba(${rgb},.3)`}],t(a.iDr),.4,"linear");
+  const b=E(p,badge(L,chk(20),40),476,244);inSc(b,t(a.iDr));snd(t(a.iDr),"gata")},
+ // Azi: Fulger la mijloc, ce știe să facă în jur; la „crește” apar locuri noi
+ hub(p,a){const P=[[50,250],[404,250],[50,430],[404,430]];a.it=a.it.map(([k,s,i])=>[k==="HARTIE"?hartie("",44):icon[k],s,i]);
+  a.it.forEach(([h,s,i],k)=>{const [x,y]=P[k];const ln=el("",`<svg width="540" height="960" style="position:absolute;inset:0"><path d="M${x+43} ${y+43}L270 385" stroke="${L}" stroke-width="3" stroke-dasharray="7 7" fill="none"/></svg>`,"inset:0",p);vizibil(ln,t(i)+.15,.3)});
+  const c=E(p,hubF(110),215,330);inSc(c,t(a.at));snd(t(a.at),"intra");
+  a.it.forEach(([h,s,i],k)=>{const [x,y]=P[k];const e=E(p,`<div style="width:86px;text-align:center">${tile(h,86)}<div style="font-size:13px;font-weight:700;color:#cfcfc8;margin-top:5px">${s}</div></div>`,x,y);inSc(e,t(i));snd(t(i),"pas")});
+  P.slice(a.it.length).concat([[227,456]]).forEach(([x,y],k)=>{const g=E(p,`<div style="width:86px;height:86px;border-radius:24px;border:2px dashed rgba(${rgb},.75);display:grid;place-items:center;color:${L};font-size:42px;font-weight:300">+</div>`,x,y);inSc(g,t(a.cr)+k*.15,.4)});snd(t(a.cr),"gata")},
+ // Parte din poveste: un rând de oameni, apari și tu
+ parte(p,a){p.innerHTML+=con(270,320,200,330,.1);
+  [40,130,360,450].forEach((x,k)=>{const o=E(p,om(110,"#6a6a63"),x,380);inUp(o,t(a.at)+k*.18,.4)});
+  const tu=E(p,om(120,W),245,370);an(tu,[{opacity:0,transform:"translateY(-40px)"},{opacity:1,transform:"none"}],t(a.tu)-.05,.4,"cubic-bezier(.3,1.3,.5,1)");snd(t(a.tu),"bifat");
+  const et=E(p,`<div style="width:100px;text-align:center">${tag("TU",L,"#161614",16)}</div>`,220,326);inSc(et,t(a.tu)+.15);
+  const ln=E(p,`<div style="width:480px;height:4px;border-radius:2px;background:${L}"></div>`,30,500,"transform-origin:0 50%");an(ln,[{opacity:0,transform:"scaleX(0)"},{opacity:1,transform:"none"}],t(a.pov),.5);snd(t(a.pov),"intra")},
+
+ /* ═══ Clipul 2: Hârtia ═══ */
+ // O scrisoare de la stat: plicul cade, vine norul
+ h_scrisoare(p,a){p.innerHTML+=con(270,340,190,330,.13);
+  const o=E(p,om(150),200,370);vizibil(o,t(0),.3);
+  const pl=E(p,plicMare(150),300,350,"transform:rotate(-6deg)");an(pl,[{opacity:0,transform:"translateY(-240px) rotate(-30deg)"},{opacity:1,transform:"rotate(-6deg)"}],t(4)-.1,.6,"cubic-bezier(.3,1.2,.5,1)");snd(t(4),"intra");
+  const n=E(p,nor(160),150,232);an(n,[{opacity:0,transform:"translateY(-30px)"},{opacity:1,transform:"none"}],t(10),.5);snd(t(10),"pas");
+  an(o,[{filter:"brightness(1)"},{filter:"brightness(.45)"}],t(11),.6,"linear")},
+ // Plicul se deschide: termene, articole, limbă de lemn
+ h_plic(p,a){p.innerHTML+=con(270,340,190,330,.11);
+  const bk=E(p,plicSpate(200),170,300);vizibil(bk,t(13)-.1);
+  const hp=E(p,hartie("DECIZIE",110),215,250);an(hp,[{opacity:0,transform:"translateY(80px)"},{opacity:1,transform:"translateY(70px)",offset:.25},{opacity:1,transform:"none"}],t(14),.8);snd(t(14),"intra");
+  const fr=E(p,plicFata(200),170,300);vizibil(fr,t(13)-.1);
+  [["TERMEN",18,46,292,-8],["ARTICOLE",19,384,318,6]].forEach(([s,i,x,y,r2])=>{const e=E(p,tag(s,R,W,15,r2),x,y);inSc(e,t(i));snd(t(i),"pas")});
+  [["în temeiul",23,36,420,-4],["contribuabil",25,384,420,5],["debit",28,70,474,3]].forEach(([s,i,x,y,r2])=>{const e=E(p,tag(s,"#3a3935","#cfcfc8",13,r2),x,y);inSc(e,t(i),.35)})},
+ // Întrebările: omul cu hârtia, semnele de întrebare
+ h_intrebari(p,a){p.innerHTML+=con(270,340,190,330,.12);
+  const o=E(p,om(150),239,370);vizibil(o,t(30)-.1);
+  const hp=E(p,hartie("DECIZIE",50),294,420,"transform:rotate(8deg)");vizibil(hp,t(30)-.1);
+  [[35,120,300],[38,370,286],[40,242,236]].forEach(([i,x,y])=>{const q=E(p,intrebare(56),x,y);inSc(q,t(i));snd(t(i),"bifat");an(q,[{transform:"translateY(0)"},{transform:"translateY(-8px)"},{transform:"translateY(0)"}],t(i)+.5,1.2,"ease-in-out")});
+  const cl=E(p,icon.clepsidra,400,410);inSc(cl,t(40));an(cl,[{transform:"rotate(0)"},{transform:"rotate(180deg)"}],t(40)+.5,.6)},
+ // Ce faci: un văr, contabilul, internetul
+ h_ajutor(p,a){p.innerHTML+=con(270,360,200,320,.1);
+  const q=E(p,intrebare(70),235,310);inSc(q,t(41));out(q,t(44)-.1);
+  ajutoare(p,[46,48,51],true)},
+ // Buni. Dar nu la zece seara: masa, teancul, ceasul
+ h_seara(p,a){const tl=ajutoare(p,52,false);
+  tl.forEach((e,k)=>{const b=E(p,badge(W,chk(18)),40+k*170+92,276);inSc(b,t(55)+k*.12,.35);out(b,t(58));out(e,t(58),.35)});snd(t(55),"bifat");
+  const m=E(p,masaH(330),105,450);vizibil(m,t(58)+.1,.4);
+  const o=E(p,om(130),150,326);vizibil(o,t(58)+.1,.4);
+  const c=E(p,ceas(100,270,0),370,240);vizibil(c,t(58)+.1,.4);
+  an(c.querySelector(".ho"),[{transform:"rotate(270deg)"},{transform:"rotate(300deg)"}],t(69)-.2,.8);an(c.querySelector(".mi"),[{transform:"rotate(0deg)"},{transform:"rotate(360deg)"}],t(69)-.2,.8);snd(t(69),"pas");
+  const lu=E(p,luna(44),478,232);inSc(lu,t(70));
+  for(let k=0;k<5;k++){const r2=k%2?4:-5;const h=E(p,hartie("",50),290+k*3,380-k*8,`transform:rotate(${r2}deg)`);an(h,[{opacity:0,transform:`translateY(-60px) rotate(${r2}deg)`},{opacity:1,transform:`rotate(${r2}deg)`}],t(64)+k*.25,.35);snd(t(64)+k*.25,"pas")}},
+ // Pe mâine: hârtia rămâne, fila se schimbă, termenul trece
+ h_maine(p,a){p.innerHTML+=con(270,380,190,330,.1);
+  const hp=E(p,hartie("DECIZIE",110),62,290);vizibil(hp,t(71)-.1);an(hp,[{transform:"none"},{transform:"translateY(10px) rotate(-7deg)"}],t(75),.6);snd(t(75),"pas");
+  const c1=E(p,fila("AZI","#8a8a83"),310,280);vizibil(c1,t(71)-.1);
+  const c2=E(p,fila("MÂINE",R,38),310,280);an(c2,[{opacity:0,transform:"translateY(-30px) rotate(-6deg)"},{opacity:1,transform:"none"}],t(77)-.05,.35);snd(t(77),"pas");
+  an(c1,[{opacity:1,transform:"none"},{opacity:0,transform:"translate(-80px,140px) rotate(-30deg)"}],t(77)-.05,.45,"ease-in");
+  const st2=E(p,`<div style="padding:8px 12px;border:4px solid ${R};border-radius:8px;color:${R};font-size:20px;font-weight:800;letter-spacing:.04em;background:rgba(22,22,20,.88);text-align:center;line-height:1.1">TERMEN<br>DEPĂȘIT</div>`,48,346);an(st2,[{opacity:0,transform:"scale(1.8) rotate(-14deg)"},{opacity:1,transform:"scale(1) rotate(-14deg)"}],t(82)-.05,.3,"cubic-bezier(.5,0,.8,.6)");snd(t(82),"pas")},
+ // Ne-am dorit: o poză unei hârtii, aflată pe loc, pe românește
+ h_dorit(p,a){p.innerHTML+=con(270,380,200,330,.1);
+  const hp=E(p,hartie("DECIZIE",100),70,300);vizibil(hp,t(a.at)-.1);
+  const ph=E(p,tel(110,true),350,280);vizibil(ph,t(a.at)-.1);
+  const vf=E(p,`<svg width="150" height="180" viewBox="0 0 150 180" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"><path d="M4 30V4h26M120 4h26v26M146 150v26h-26M30 176H4v-26"/></svg>`,45,275);inSc(vf,t(94));snd(t(94),"pas");
+  const fl=E(p,`<div style="width:150px;height:180px;border-radius:8px;background:#fff"></div>`,45,275);an(fl,[{opacity:0},{opacity:.9},{opacity:0}],t(96),.45,"linear");snd(t(96),"bifat");
+  const ln=E(p,`<svg width="150" height="40"><path d="M4 20H132" stroke="${L}" stroke-width="3" stroke-dasharray="7 7"/><path d="M128 9l13 11-13 11" fill="none" stroke="${L}" stroke-width="3"/></svg>`,200,370);vizibil(ln,t(101),.3);
+  const b=E(p,tag("PE ROMÂNEȘTE",L,"#161614",15,-4),330,238);inSc(b,t(105));snd(t(105),"intra")},
+ // Ce te-a ajutat: Fulger e cel care îți spune când chiar ai nevoie de contabil
+ h_contabil(p,a){p.innerHTML+=con(400,260,220,320,.12);
+  const ph=E(p,tel(100,true),90,300);vizibil(ph,t(143)-.1);
+  const o=E(p,om(150),370,370);vizibil(o,t(143)-.1);
+  const et=E(p,`<div style="width:160px;text-align:center">${tag("CONTABIL")}</div>`,321,328);inSc(et,t(145));snd(t(145),"pas");
+  const ln=el("",`<svg width="540" height="960" style="position:absolute;inset:0"><path d="M200 400C260 330 310 330 360 400" stroke="${L}" stroke-width="3" stroke-dasharray="7 7" fill="none"/></svg>`,"inset:0",p);vizibil(ln,t(148),.3);
+  const b=el("bula","Aici ai nevoie de contabil.","left:60px;top:246px",p);inSc(b,t(152));snd(t(152),"intra")},
+
+ /* ═══ Clipul 3: Uitatul ═══ */
+ // Câte ai uitat: factura, ziua de naștere, telefonul; se șterg
+ u_uitat(p,a){p.innerHTML+=con(270,340,190,330,.13);
+  const o=E(p,om(150),239,370);vizibil(o,t(0),.3);
+  [[hartie("FACTURĂ",76),7,62,272],[tort(92),11,384,262],[tile(icon.telefon,90),13,60,420]].forEach(([h,i,x,y])=>{const e=E(p,h,x,y);inSc(e,t(i));snd(t(i),"pas");an(e,[{opacity:1,transform:"none"},{opacity:.2,transform:"translateY(-10px)"}],t(i)+1.1,.7,"linear")})},
+ // Îți pasă, dar ai prea multe în cap
+ u_cap(p,a){p.innerHTML+=con(270,340,190,330,.12);
+  const o=E(p,om(150),239,370);vizibil(o,t(19)-.1);
+  const ini=E(p,inima(),253,318);inSc(ini,t(23));snd(t(23),"bifat");out(ini,t(25));
+  roi().forEach((h,k,all)=>{const ang=-Math.PI*.95+k/(all.length-1)*Math.PI*.9;const x=270+Math.cos(ang)*(150-(k%3)*28)-20,y=318+Math.sin(ang)*(84-(k%2)*16)-16;const e=E(p,h,x,y);const t0=t(28)+k*.11;inSc(e,t0,.3);an(e,[{transform:"translate(0,0)"},{transform:`translate(${k%2?5:-5}px,-7px)`},{transform:"translate(0,0)"}],t0+.3,1.4,"ease-in-out");if(k%3===0)snd(t0,"pas")})},
+ // Liste, notițe, alarme; apoi zeci de alarme
+ u_liste(p,a){p.innerHTML+=con(270,360,200,330,.1);
+  [[lista(84),36,72,280],[notita(90),38,226,288],[alarma(90),39,384,284]].forEach(([h,i,x,y])=>{const e=E(p,h,x,y);inSc(e,t(i));snd(t(i),"pas")});
+  seed=33;for(let k=0;k<16;k++){const x=24+(k%8)*62+rnd()*18,y=414+(k>>3)*58+rnd()*14;const e=E(p,alarma(38),x,y);const t0=t(40)+k*.07;inSc(e,t0,.3);an(e,[{transform:"rotate(0)"},{transform:"rotate(-14deg)"},{transform:"rotate(14deg)"},{transform:"rotate(-10deg)"},{transform:"rotate(0)"}],t0+.3,.5,"linear")}
+  for(let tt=t(40);tt<t(43)-.4;tt+=.16)bip(tt,1320+((tt*10|0)%3)*90,.022)},
+ // Bune, chiar ajută. Dar trebuie să le deschizi tu
+ u_bune(p,a){p.innerHTML+=con(270,360,200,330,.1);
+  const Q=[[lista(84),72,280],[notita(90),226,288],[alarma(90),384,284]];
+  Q.forEach(([h,x,y])=>{const e=E(p,h,x,y);vizibil(e,t(43)-.1)});
+  Q.forEach(([h,x,y],k)=>{const b=E(p,badge(W,chk(18)),x+66,y-16);inSc(b,t(45)+k*.15,.35)});snd(t(45),"bifat");
+  const o=E(p,om(130),243,402);inUp(o,t(48));
+  Q.forEach(([h,x,y],k)=>{const r2=E(p,`<div style="width:70px;height:70px;border-radius:50%;border:3px solid ${W}"></div>`,x+10,y+12);an(r2,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:"scale(.8)",offset:.3},{opacity:0,transform:"scale(1.5)"}],t(53)+k*.35,.6,"ease-out");snd(t(53)+k*.35,"pas")})},
+ // Obosit: exact asta uiți
+ u_obosit(p,a){const f=E(p,fereastra(110),384,236);vizibil(f,t(57)-.1,.3);
+  const o=E(p,om(150),239,370);vizibil(o,t(57)-.1);an(o,[{filter:"brightness(1)",transform:"none"},{filter:"brightness(.45)",transform:"translateY(8px) rotate(3deg)"}],t(60),.7,"linear");
+  [[lista(52),60,296],[notita(54),62,384],[alarma(56),132,338]].forEach(([h,x,y],k)=>{const e=E(p,h,x,y);vizibil(e,t(57)-.1);an(e,[{opacity:1},{opacity:.15}],t(63)+k*.15,.5,"linear")})},
+ // Afli prea târziu: penalizare, prieten supărat, client pierdut
+ u_tarziu(p,a){p.innerHTML+=con(270,380,200,330,.1);
+  const cl=E(p,icon.clepsidra,241,320);vizibil(cl,t(64)-.1);an(cl,[{transform:"rotate(0)"},{transform:"rotate(180deg)"}],t(66),.6);out(cl,t(71)-.35);
+  const card=(inner,lab)=>`<div style="width:146px;height:196px;border-radius:20px;background:#1d1c1a;border:2px solid ${G2};display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px;gap:14px">${inner}<span class="et" style="font-size:11px">${lab}</span></div>`;
+  const ex=`<div style="position:absolute;right:-12px;top:-10px;width:30px;height:30px;border-radius:50%;background:${R};color:#fff;font-weight:800;display:grid;place-items:center">!</div>`;
+  [[`<div style="position:relative">${hartie("",72)}${ex}</div>`,"PENALIZARE",71],
+   [`<div style="position:relative">${om(104,"#9a9a92")}<svg style="position:absolute;left:4px;top:-22px" width="40" height="22"><path d="M2 19 9 4l7 15 7-15 7 15 7-15" stroke="${R}" stroke-width="3" fill="none" stroke-linejoin="round"/></svg></div>`,"PRIETEN SUPĂRAT",76],
+   [`<div style="position:relative">${tile(icon.telefon,90)}<svg style="position:absolute;left:0;top:0" width="90" height="90"><path d="M16 16l58 58" stroke="${R}" stroke-width="6" stroke-linecap="round"/></svg></div>`,"CLIENT PIERDUT",81]].forEach(([h,s,i],k)=>{const e=E(p,card(h,s),24+k*172,282);inUp(e,t(i));snd(t(i),"pas")})},
+ // Ne-am întrebat: și dacă și-ar aminti el?
+ u_intrebat(p,a){const o=E(p,omF(300),50,250);inUp(o,t(a.at)-.1,.5);
+  const b=E(p,`<svg width="290" height="200" viewBox="0 0 290 200"><ellipse cx="160" cy="90" rx="125" ry="80" fill="#d9d9d1"/><circle cx="40" cy="170" r="12" fill="#d9d9d1"/><circle cx="18" cy="192" r="7" fill="#d9d9d1"/></svg>`,210,206);inSc(b,t(95));snd(t(95),"intra");
+  const ph=E(p,tel(56,true),342,240);inSc(ph,t(96));
+  [[plic(),0],[tort(34),1],[alarma(32),2]].forEach(([h,k])=>{const e=E(p,h,96,262);const dx=258-k*4,dy=30;an(e,[{opacity:0,transform:"translate(0,0) scale(.6)"},{opacity:1,transform:`translate(${dx*.35}px,${-60}px) scale(1)`,offset:.35},{opacity:0,transform:`translate(${dx}px,${dy}px) scale(.3)`}],t(98)+k*.22,1,"ease-in-out")});snd(t(98),"pas");
+  const ok=E(p,badge(L,chk(18)),396,232);inSc(ok,t(99)+.5);snd(t(99)+.5,"bifat")},
+ // Cum a crescut: scara cu trei trepte, omul echipei urcă
+ u_pasi(p,a){p.innerHTML+=con(270,460,200,330,.08);
+  [[50,60,103,106,"RĂSPUNDE"],[200,120,109,113,"ȚINE MINTE"],[350,180,117,121,"SCRIE PRIMUL"]].forEach(([x,h,i,j,s])=>{const b=E(p,`<div style="width:140px;height:${h}px;background:#1f1e1c;border-top:8px solid #d9d9d1"></div>`,x,520-h);inUp(b,t(i));snd(t(i),"pas");
+   const e=E(p,`<div style="width:140px;text-align:center">${tag(s,W,"#161614",12)}</div>`,x,520-h+18);inSc(e,t(j));snd(t(j),"bifat")});
+  const o=E(p,omF(90),101,370);inUp(o,t(103)+.1);
+  an(o,[{transform:"none"},{transform:"translate(75px,-90px)",offset:.5},{transform:"translate(150px,-60px)"}],t(109)+.1,.6,"ease-in-out");
+  an(o,[{transform:"translate(150px,-60px)"},{transform:"translate(225px,-150px)",offset:.5},{transform:"translate(300px,-120px)"}],t(117)+.1,.6,"ease-in-out")},
+ // Când contează, te sună
+ u_suna(p,a){p.innerHTML+=con(270,340,200,330,.12);
+  const ph=E(p,tel(110,true),215,290);vizibil(ph,t(127)-.1);
+  [0,1,2].forEach(k=>{const s=150+k*60;const w2=E(p,`<div style="width:${s}px;height:${s}px;border-radius:50%;border:3px solid ${L}"></div>`,270-s/2,400-s/2);an(w2,[{opacity:0,transform:"scale(.7)"},{opacity:.8,transform:"scale(.9)",offset:.3},{opacity:0,transform:"scale(1.2)"}],t(131)+k*.15,.9,"ease-out")});
+  const pl=E(p,`<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:18px;background:${L};color:#161614;font-weight:800;font-size:17px">${icon.telefon.replace(/stroke="#EDEDE6"/,'stroke="#161614"').replace('width="62" height="62"','width="26" height="26"')} Fulger te sună</div>`,170,226);inSc(pl,t(131));
+  an(pl,[{transform:"rotate(0)"},{transform:"rotate(-3deg)"},{transform:"rotate(3deg)"},{transform:"rotate(0)"}],t(131)+.5,.4,"linear");
+  for(let tt=t(131);tt<a.end-.1;tt+=.7)[[660,0],[880,.12]].forEach(([f,d])=>bip(tt+d,f,.04,.2))},
+ // Puteam toată ziua; am ales doar când merită
+ u_ales(p,a){p.innerHTML+=con(270,340,200,330,.1);
+  const ph=E(p,tel(110,true),215,300);vizibil(ph,t(133)-.1);
+  seed=5;for(let k=0;k<9;k++){const x=20+(k%3)*120+rnd()*40,y=236+(k/3|0)*80+rnd()*40,r2=rnd()*16-8;const e=E(p,notif(),x,y,`transform:rotate(${r2}deg)`);an(e,[{opacity:0,transform:`scale(.6) rotate(${r2}deg)`},{opacity:1,transform:`rotate(${r2}deg)`}],t(136)+k*.13,.3);an(e,[{opacity:1,transform:`rotate(${r2}deg)`},{opacity:0,transform:`translate(${k%2?420:-420}px,40px) rotate(${k%2?r2+20:r2-20}deg)`}],t(140)+k*.05,.5,"ease-in");if(k%3===0)snd(t(136)+k*.13,"pas")}
+  const one=E(p,notif(true),180,330);inSc(one,t(144));snd(t(144),"gata")},
+ // Tu ai destule pe cap: lasă-l pe el să țină minte
+ u_lasa(p,a){p.innerHTML+=con(160,300,200,330,.1);
+  const o=E(p,om(150),110,370);vizibil(o,t(a.at)-.1);an(o,[{filter:"brightness(.55)"},{filter:"brightness(1)"}],t(156),.6,"linear");
+  const ph=E(p,tel(100,true),370,300);vizibil(ph,t(a.at)-.1);
+  roi().slice(0,9).forEach((h,k,all)=>{const ang=-Math.PI*.95+k/(all.length-1)*Math.PI*.9;const x=141+Math.cos(ang)*(112-(k%3)*20)-20,y=318+Math.sin(ang)*(70-(k%2)*14)-16;const e=E(p,h,x,y);vizibil(e,t(a.at)-.1);
+   an(e,[{opacity:1,transform:"translate(0,0) scale(1)"},{opacity:1,transform:`translate(${(420-x)*.5}px,${(330-y)*.5-50}px) scale(.8)`,offset:.5},{opacity:0,transform:`translate(${420-x}px,${400-y}px) scale(.3)`}],t(152)+k*.12,.7,"ease-in")});snd(t(152),"intra");
+  const ok=E(p,badge(L,chk(18)),452,286);inSc(ok,t(157));snd(t(157),"bifat")},
+
+ /* ═══ Clipul 4: Seara ═══ */
+ // La ce oră se termină ziua: ceasul fuge până la 6, plăcuța ÎNCHIS
+ s_ora(p,a){p.innerHTML+=con(270,340,190,330,.13);
+  const c=E(p,ceas(170,270,0),185,246);vizibil(c,t(0),.3);const D2=t(13)-t(0)-.2;
+  an(c.querySelector(".ho"),[{transform:"rotate(270deg)"},{transform:"rotate(540deg)"}],t(0)+.2,D2,"cubic-bezier(.4,0,.2,1)");
+  an(c.querySelector(".mi"),[{transform:"rotate(0deg)"},{transform:"rotate(3240deg)"}],t(0)+.2,D2,"cubic-bezier(.4,0,.2,1)");snd(t(13),"bifat");
+  const s=E(p,semn("ÎNCHIS"),198,424,"transform-origin:50% 4px");an(s,[{opacity:0,transform:"rotate(-25deg)"},{opacity:1,transform:"rotate(12deg)",offset:.4},{opacity:1,transform:"rotate(-6deg)",offset:.7},{opacity:1,transform:"none"}],t(11),.9);snd(t(11),"pas")},
+ // Apoi vin mailurile, ofertele, facturile, mesajele
+ s_mesaje(p,a){p.innerHTML+=con(270,340,200,330,.11);
+  const ph=E(p,tel(110),215,290);vizibil(ph,t(14)-.1);
+  for(let k=0;k<6;k++){const e=E(p,plic(),560,330+k*14);an(e,[{opacity:1,transform:"translate(0,0)"},{opacity:0,transform:`translate(-300px,${40-k*10}px)`}],t(16)+k*.15,.6,"ease-in")}snd(t(16),"intra");
+  const dot=E(p,`<div style="width:24px;height:24px;border-radius:50%;background:${R};border:3px solid #161614"></div>`,312,280);inSc(dot,t(16)+.4);
+  [["OFERTĂ",17,62,262,-7],["FACTURĂ",18,400,268,6]].forEach(([s,i,x,y,r2])=>{const e=E(p,hartie(s,78),x,y,`transform:rotate(${r2}deg)`);an(e,[{opacity:0,transform:`scale(.5) rotate(${r2}deg)`},{opacity:1,transform:`scale(1.08) rotate(${r2}deg)`,offset:.6},{opacity:1,transform:`rotate(${r2}deg)`}],t(i),.5);snd(t(i),"pas")});
+  const b1=el("bula","Bună seara!","left:330px;top:430px",p);inSc(b1,t(20));snd(t(20),"intra");
+  const b2=el("bula","Mai aveți pe stoc?","left:36px;top:472px",p);inSc(b2,t(23));snd(t(23),"intra")},
+ // Firmă mică: ești și șef, și secretară, și contabil
+ s_firma(p,a){p.innerHTML+=con(372,300,200,330,.12);
+  const m=E(p,magazin(170),30,340);inUp(m,t(31));snd(t(31),"pas");
+  const o=E(p,om(150),340,370);vizibil(o,t(28)-.1);
+  [["ȘEF",35],["SECRETARĂ",37],["CONTABIL",39]].forEach(([s,i],k)=>{const e=E(p,`<div style="width:200px;text-align:center">${tag(s,W,"#161614",15,[-5,4,-3][k])}</div>`,271,326-k*38);an(e,[{opacity:0,transform:"translateY(-40px)"},{opacity:1,transform:"none"}],t(i)-.05,.35,"cubic-bezier(.3,1.3,.5,1)");snd(t(i),"pas")})},
+ // Seara, obosit, pe telefon
+ s_seara(p,a){const f=E(p,fereastra(110),390,234);inSc(f,t(45));snd(t(45),"intra");
+  const m=E(p,masaH(330),105,450);vizibil(m,t(40)-.1);
+  for(let k=0;k<3;k++){const h=E(p,hartie("",46),126+k*4,390-k*8,`transform:rotate(${k%2?4:-4}deg)`);vizibil(h,t(40)-.1)}
+  const o=E(p,om(130),214,326);vizibil(o,t(40)-.1);an(o,[{filter:"brightness(1)"},{filter:"brightness(.5)"}],t(46),.6,"linear");
+  const ph=E(p,`<div style="width:16px;height:26px;border-radius:4px;background:${W}"></div>`,256,374);vizibil(ph,t(40)-.1);an(ph,[{boxShadow:"0 0 0 rgba(237,237,230,0)"},{boxShadow:"0 0 26px rgba(237,237,230,.95)"}],t(48),.4,"linear")},
+ // Ai putea angaja pe cineva. Un om bun te scapă. Dar costă un salariu
+ s_angaja(p,a){p.innerHTML+=con(270,420,200,330,.1);
+  const eu=E(p,om(150),110,370);vizibil(eu,t(49)-.1);
+  const aj=E(p,om(150),340,370);an(aj,[{opacity:0,transform:"translateX(200px)"},{opacity:1,transform:"translateX(120px)",offset:.15},{opacity:1,transform:"none"}],t(51),1.2,"linear");
+  const ini=E(p,inima(),354,318);inSc(ini,t(57));snd(t(57),"bifat");out(ini,t(61));
+  const et=E(p,tag("UN SALARIU",W,"#161614",17,-6),384,300);inSc(et,t(68));snd(t(68),"pas");
+  seed=9;for(let k=0;k<10;k++){const r2=rnd()*60-30;const b=E(p,bancnota(),410+rnd()*64,424+rnd()*80,`transform:rotate(${r2}deg)`);an(b,[{opacity:0,transform:`translateY(-90px) rotate(${r2}deg)`},{opacity:1,transform:`rotate(${r2}deg)`}],t(68)+rnd()*.8,.5,"cubic-bezier(.4,0,.7,1)");out(b,t(72)+.2)}
+  an(aj,[{opacity:1,transform:"none"},{opacity:0,transform:"translateX(220px)"}],t(72),.9,"ease-in");out(et,t(72)+.2);
+  an(eu,[{filter:"brightness(1)"},{filter:"brightness(.45)"}],t(73),.6,"linear")},
+ // Mai stai o oră. Și încă una
+ s_ora2(p,a){const c=E(p,ceas(150,270,0),60,262);vizibil(c,t(74)-.1);const ho=c.querySelector(".ho"),mi=c.querySelector(".mi");
+  an(ho,[{transform:"rotate(270deg)"},{transform:"rotate(300deg)"}],t(79)-.3,.7);an(mi,[{transform:"rotate(0deg)"},{transform:"rotate(360deg)"}],t(79)-.3,.7);snd(t(79),"pas");
+  an(ho,[{transform:"rotate(300deg)"},{transform:"rotate(330deg)"}],t(82)-.3,.6);an(mi,[{transform:"rotate(360deg)"},{transform:"rotate(720deg)"}],t(82)-.3,.6);snd(t(82),"pas");
+  const f=E(p,luna(44),236,250);vizibil(f,t(74)-.1);
+  const m=E(p,masaH(220,60),290,460);vizibil(m,t(74)-.1);
+  const o=E(p,om(120),366,348,"filter:brightness(.5)");vizibil(o,t(74)-.1);
+  const ph=E(p,`<div style="width:14px;height:22px;border-radius:4px;background:${W};box-shadow:0 0 20px rgba(237,237,230,.8)"></div>`,402,402);vizibil(ph,t(74)-.1)},
+ // Ne-am dorit: un ajutor pentru firma mică, fără un salariu
+ s_dorit(p,a){p.innerHTML+=con(270,420,200,330,.1);
+  const m=E(p,magazin(150),36,360);vizibil(m,t(a.at)-.1);
+  const o=E(p,om(130),214,390);vizibil(o,t(a.at)-.1);
+  const h=el("",`<div style="width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(${rgb},.25),rgba(${rgb},0) 65%)"></div>`,"left:260px;top:270px",p);vizibil(h,t(101),.4);
+  const ph=E(p,tel(80,true),330,300);inSc(ph,t(101));snd(t(101),"intra");
+  const et=E(p,tag("UN SALARIU",W,"#161614",16,-4),318,476);inSc(et,t(104));
+  const x=E(p,`<svg width="150" height="44"><path d="M6 36 144 8" stroke="${R}" stroke-width="5" stroke-linecap="round"/></svg>`,312,470,"transform-origin:0 50%");an(x,[{opacity:0,transform:"scaleX(0)"},{opacity:1,transform:"none"}],t(106),.3);snd(t(106),"pas")},
+ // Întâi: să scrie ca tine
+ s_scrie(p,a){pasi3(p,0,t(a.at)-.1);
+  const card=E(p,`<div style="width:320px;height:196px;border-radius:18px;background:${W};padding:18px 22px"><div style="display:flex;gap:10px;align-items:center"><div style="width:30px;height:30px;border-radius:50%;background:#b8b8b0"></div><div style="width:120px;height:8px;border-radius:4px;background:#b8b8b0"></div></div>${[0,1,2,3].map(k=>`<div class="ln" style="height:9px;border-radius:5px;background:#55534c;margin-top:${k?13:24}px;width:${[250,212,236,140][k]}px;transform-origin:0 50%"></div>`).join("")}</div>`,110,276);vizibil(card,t(a.at)-.1);
+  card.querySelectorAll(".ln").forEach((e,k)=>an(e,[{transform:"scaleX(0)"},{transform:"none"}],t(110)+k*.33,.33,"linear"));
+  const pen=E(p,tile(icon.creion,76),60,236);inSc(pen,t(109));snd(t(109),"pas");
+  const et=E(p,tag("PE TONUL TĂU",L,"#161614",15,-4),290,450);inSc(et,t(115));snd(t(115),"bifat")},
+ // Apoi: să citească mailul firmei și să spună pe scurt ce e important
+ s_citeste(p,a){pasi3(p,1,t(a.at)-.1);
+  const b=E(p,`<div style="width:540px;height:10px;background:#3a3935"></div><div style="display:flex;gap:16px;margin-top:4px">${Array.from({length:30},()=>`<div style="width:8px;height:8px;border-radius:50%;background:#55534c"></div>`).join("")}</div>`,0,470);vizibil(b,t(a.at)-.1);
+  for(let k=0;k<7;k++){const e=E(p,plic(k%3===1?"#cfcfc8":W),-50,436);an(e,[{opacity:1,transform:"translateX(0)"},{opacity:1,transform:"translateX(290px)",offset:.92},{opacity:0,transform:"translateX(310px)"}],t(118)+k*.42,1.7,"linear")}
+  const hb=E(p,hubF(100),222,350);vizibil(hb,t(a.at)-.1);
+  const ar=E(p,`<svg width="60" height="30"><path d="M4 15H44" stroke="${L}" stroke-width="3" stroke-dasharray="6 6"/><path d="M40 5l12 10-12 10" fill="none" stroke="${L}" stroke-width="3"/></svg>`,326,385);vizibil(ar,t(125),.3);
+  const rez=E(p,`<div style="width:130px;padding:14px;border-radius:14px;background:${W}">${[90,70,96].map((w,k)=>`<div style="height:8px;border-radius:4px;background:#55534c;width:${w}px;margin-top:${k?9:0}px"></div>`).join("")}</div>`,390,360);inSc(rez,t(126));snd(t(126),"pas");
+  const im=E(p,tag("IMPORTANT",L,"#161614",13,-5),396,326);inSc(im,t(129));snd(t(129),"bifat")},
+ // Apoi: întâlnirile și scadențele
+ s_agenda(p,a){pasi3(p,2,t(a.at)-.1);
+  const cells=Array.from({length:21},(_,k)=>`<div class="z${k}" style="width:28px;height:28px;border-radius:7px;background:#d9d9d1"></div>`).join("");
+  const cal=E(p,`<div style="width:290px;border-radius:18px;background:${W};overflow:hidden;box-shadow:0 10px 30px #0008"><div style="height:40px;background:${L}"></div><div style="display:grid;grid-template-columns:repeat(7,28px);gap:9px;padding:18px 22px 22px">${cells}</div></div>`,50,280);vizibil(cal,t(a.at)-.1);
+  [3,9,16].forEach((z,k)=>{an(cal.querySelector(".z"+z),[{background:"#d9d9d1"},{background:L}],t(133)+k*.18,.2,"linear");snd(t(133)+k*.18,"pas")});
+  an(cal.querySelector(".z12"),[{background:"#d9d9d1"},{background:R}],t(138),.2,"linear");
+  const bl=E(p,tile(icon.clopotel,86),390,290);inSc(bl,t(135));an(bl,[{transform:"rotate(0)"},{transform:"rotate(-10deg)"},{transform:"rotate(10deg)"},{transform:"rotate(-6deg)"},{transform:"rotate(0)"}],t(136)+.3,.5,"linear");snd(t(136),"bifat");
+  const et=E(p,`<div style="width:130px;text-align:center">${tag("SCADENȚĂ",L,"#161614",13,-4)}</div>`,368,394);inSc(et,t(138));snd(t(138),"gata")}
 };
 const PRET=[];
 
 /* ─── montajul ─── */
 let sc=null;
-D.sc.forEach((s,k)=>{const t0=t(s.at)-.14;if(sc)out(sc,t0-.02,.22);const p=el("scena","","");an(p,[{opacity:0},{opacity:1}],t0,.22,"linear");SCENE[s.s](p,s.a||{});sc=p;
+D.sc.forEach((s,k)=>{const t0=t(s.at)-.14;if(sc)out(sc,t0-.02,.22);const p=el("scena","","");an(p,[{opacity:0},{opacity:1}],t0,.22,"linear");
  const end=k+1<D.sc.length?t(D.sc[k+1].at)-.16:D.final;
+ SCENE[s.s](p,Object.assign({at:s.at,end},s.a||{}));sc=p;
  if(s.h){const h=el("cap1",s.h.map(([x,i])=>`<span class="p" data-i="${i}">${x}</span>`).join(""),"");vizibil(h,t(s.at)-.1,.15);h.querySelectorAll(".p").forEach(e=>an(e,[{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],t(+e.dataset.i),.25));out(h,end,.2)}
  if(s.nota){const n=el("nota",s.nota);vizibil(n,t(s.at)+.3);out(n,end,.2)}});
 // subtitrarea: bucăți de 2–4 cuvinte, ce s-a spus e alb, ce urmează e gri

@@ -222,3 +222,15 @@ Ești și șef, și secretară, și contabil? Fulger îți citește mailul firme
 **fulger-poveste-hartie.mp4** — Ai primit o hârtie și nu înțelegi nimic?
 Scrisori de la ANAF, contracte, facturi, analize: faci o poză și Fulger îți explică pe românește ce scrie și până când ai de făcut ceva. Nu înlocuiește contabilul sau medicul. 25 de lei pe lună. fulger.app
 #fulger #anaf #acte #contabilitate #romania #sfaturi
+
+**fulger-poveste-hartia.mp4** — O scrisoare de la stat îți poate strica toată ziua.
+Termene, articole de lege, cuvinte pe care nu le folosește nimeni. De aici a pornit Fulger: faci o poză hârtiei și afli pe loc, pe românește, ce scrie în ea, ce ai de făcut și până când. Nu înlocuiește contabilul, dar îți spune când chiar ai nevoie de el. 25 de lei pe lună. fulger.app
+#fulger #anaf #acte #hartii #romania #asistentpersonal
+
+**fulger-poveste-uitatul.mp4** — Câte lucruri ai uitat săptămâna asta?
+O factură, o zi de naștere, un telefon pe care trebuia să-l dai. Listele și alarmele ajută, doar că trebuie să-ți amintești tu să le deschizi. Fulger ține minte ce-i spui, îți scrie primul când e ceva de spus și te sună când chiar contează. 25 de lei pe lună. fulger.app
+#fulger #organizare #memorie #mementouri #romania #productivitate
+
+**fulger-poveste-seara.mp4** — La ce oră se termină, de fapt, ziua ta de lucru?
+Ai o firmă mică și le faci pe toate seara, obosit, pe telefon. Fulger scrie ca tine, îți citește mailul firmei, îți spune pe scurt ce e important și îți amintește de scadențe. Și ia-ți serile înapoi. 25 de lei pe lună. fulger.app
+#fulger #firmamica #antreprenor #afacerimici #romania #productivitate
