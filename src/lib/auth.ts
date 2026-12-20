@@ -15,6 +15,10 @@ export const STATE_COOKIE = "fulger_stare";
 /** „Ține-mă minte”: rămâi conectat două zile. Altfel, până închizi browserul (cel mult 12 ore). */
 export const REMEMBER_DAYS = 2;
 const SHORT_HOURS = 12;
+/** Aplicația nativă ține sesiunea în spațiul securizat al telefonului și o reînnoiește la fiecare pornire. */
+export const NATIV_DAYS = 30;
+/** Antetul cu care aplicația nativă trimite sesiunea (în loc de cookie). */
+export const SESSION_HEADER = "x-fulger-sesiune";
 
 export type FulgerMode = "google" | "code" | "open";
 
@@ -83,29 +87,39 @@ export type Session = {
   remember: boolean;
   /** E în demo-ul gratuit (vede aplicația, cu mesaje și apeluri numărate pe server). */
   demo?: boolean;
+  /** Sesiune a aplicației native (ține 30 de zile). */
+  nativ?: boolean;
 };
 
 /** Cookie-ul de sesiune: emailul, până când e plătit și expirarea, semnate. */
 export async function sessionCookie(s: Session, secure: boolean): Promise<string> {
-  const ms = s.remember ? REMEMBER_DAYS * 86_400_000 : SHORT_HOURS * 3_600_000;
-  const payload = b64(JSON.stringify({ e: s.email, x: Date.now() + ms, p: s.paidUntil, r: s.remember ? 1 : 0, ...(s.demo ? { d: 1 } : {}) }));
-  const value = `${payload}.${await hmac(payload)}`;
+  const value = await sessionValue(s);
   const age = s.remember ? `; Max-Age=${REMEMBER_DAYS * 86_400}` : "";
   return `${SESSION_COOKIE}=${value}; Path=/${age}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
+
+/** Valoarea semnată a sesiunii (în cookie pe web, în antet în aplicația nativă). */
+export async function sessionValue(s: Session): Promise<string> {
+  const ms = s.nativ ? NATIV_DAYS * 86_400_000 : s.remember ? REMEMBER_DAYS * 86_400_000 : SHORT_HOURS * 3_600_000;
+  const payload = b64(JSON.stringify({ e: s.email, x: Date.now() + ms, p: s.paidUntil, r: s.remember ? 1 : 0, ...(s.demo ? { d: 1 } : {}), ...(s.nativ ? { n: 1 } : {}) }));
+  return `${payload}.${await hmac(payload)}`;
+}
+
+/** Cererea vine din aplicația nativă și vrea sesiunea în răspuns. */
+export const vreaNativ = (headers: Headers) => headers.get("x-fulger-nativ") === "1";
 
 export const clearSessionCookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 /** Sesiunea din cookie, dacă e semnată de noi și n-a expirat. */
 export async function session(headers: Headers): Promise<Session | null> {
-  const raw = readCookie(headers, SESSION_COOKIE);
+  const raw = headers.get(SESSION_HEADER) || readCookie(headers, SESSION_COOKIE);
   if (!raw || !signingSecret()) return null;
   const [payload, sig] = raw.split(".");
   if (!payload || !sig || sig !== (await hmac(payload))) return null;
   try {
-    const { e, x, p, r, d } = JSON.parse(unb64(payload));
+    const { e, x, p, r, d, n } = JSON.parse(unb64(payload));
     if (typeof e !== "string" || typeof x !== "number" || x < Date.now()) return null;
-    return { email: e, paidUntil: typeof p === "number" ? p : 0, remember: r === 1, ...(d === 1 ? { demo: true } : {}) };
+    return { email: e, paidUntil: typeof p === "number" ? p : 0, remember: r === 1, ...(d === 1 ? { demo: true } : {}), ...(n === 1 ? { nativ: true } : {}) };
   } catch {
     return null;
   }

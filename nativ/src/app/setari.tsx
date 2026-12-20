@@ -20,6 +20,7 @@ const PATIENCE = [
 export default function Setari() {
   const settings = useStore((a) => a.settings);
   const chat = useStore((a) => a.chat);
+  const email = useStore((a) => a.email);
   const [denied, setDenied] = useState(false);
   const [exact, setExact] = useState(true);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -81,8 +82,8 @@ export default function Setari() {
       <Label>CONT</Label>
       <View style={{ borderTopWidth: 1, borderTopColor: C.line }}>
         <Row
-          title="Codul de acces"
-          sub="Salvat în siguranță pe telefon."
+          title="Contul tău"
+          sub={email ?? "Intrat pe acest telefon."}
           right={
             <Button
               kind="ghost"
