@@ -15,6 +15,8 @@ Cuprins:
    - 3.7 Tăieturi din povești în română: 15 și 30 de secunde
    - 3.8 Tăieturi din povești în engleză: 15 și 30 de secunde
    - 3.9 Bumpere de 6 secunde (română și engleză)
+   - 3.10 Seria „Pe înțeles” (română): 7 lecții
+   - 3.11 Seria „In Plain English” (engleză): 7 lecții
 4. Ce e depășit sau de verificat în clipuri
 
 ---
@@ -2639,6 +2641,478 @@ Ask Fulger "what do I have today?" and get a short answer from your email and yo
 $5.99 a month. Link in bio, at fulger.app.
 
 #fulgerapp #morningroutine #productivity #productivitytips #aiassistant
+```
+
+---
+
+### 3.10 Seria „Pe înțeles” (română): 7 lecții
+
+Fișierele sunt în `lectii/ro/`. Au 1080x1920, vocea Riko, eticheta „PE ÎNȚELES · EP. N” sus pe tot clipul și cardul final „Salvează-l pentru când ai nevoie.” cu fulger.app. **Clipul nu arată și nu spune prețul**, așa că nu se reface pe 1 februarie 2027; se schimbă doar descrierea. **Pune eticheta AI la fiecare** (au voce).
+
+- Sunt clipuri de folos, nu reclame. Postați-le ca serie, câte una la 2–3 zile, și puneți-le într-o listă de redare „Pe înțeles” pe TikTok și într-un ghid pe Instagram.
+- Varianta pentru reclamă plătită (același clip, cu prețul pe cardul final) nu e făcută încă.
+- Fulger nu ține locul contabilului, avocatului sau doctorului. Lecțiile 1 și 3 o spun în voce; păstrați asta și în descrieri.
+
+---
+
+#### EP-01 · Scrisoarea de la ANAF · `lectii/ro/fulger-pe-intelese-01-anaf.mp4`
+- Limba: română
+- Durată: 38,4 s
+- Copertă: **Scrisoare de la ANAF?**
+- Cuvinte-cheie TikTok: scrisoare de la ANAF, decizie ANAF, cum citesc o decizie
+- Notă: vocea spune „Pentru decizii, vorbești cu contabilul.” Fraza rămâne și în descriere.
+
+**TikTok**
+```
+Ai primit o scrisoare de la ANAF? Caută trei lucruri.
+Cine îți scrie și ce îți cere, suma și termenul, ce faci dacă nu ești de acord. Dacă tot nu e clar, o poză la Fulger și ți-o spune pe înțeles. Pentru decizii, vorbește cu contabilul.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #anaf #contabilitate #educatiefinanciara
+```
+
+**Instagram**
+```
+Ai primit o scrisoare de la ANAF sau de la primărie? Nu te speria. Caută trei lucruri.
+
+1. Cine îți scrie și ce îți cere.
+2. Suma și termenul. Notează data.
+3. Ce faci dacă nu ești de acord: de obicei scrie unde și până când.
+
+Dacă tot nu e clar, faci o poză și Fulger ți-o spune pe înțeles. Pentru decizii, vorbește cu contabilul.
+
+Salvează-l pentru când ai nevoie. Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #anaf #contabilitate #educatiefinanciara #asistentpersonal
+```
+
+---
+
+#### EP-02 · Factura la curent · `lectii/ro/fulger-pe-intelese-02-factura.mp4`
+- Limba: română
+- Durată: 37,7 s
+- Copertă: **Factura a ieșit mai mare?**
+- Cuvinte-cheie TikTok: factura la curent, index estimat, cum citesc factura
+
+**TikTok**
+```
+Factura la curent a ieșit mai mare decât te așteptai? Uită-te la trei rânduri.
+Perioada, indexul (citit sau estimat) și scadența. Iar dacă nu ai chef de cifre, o poză la Fulger.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #educatiefinanciara #productivitate #asistentpersonal
+```
+
+**Instagram**
+```
+Factura la curent a ieșit mai mare decât te așteptai? Uită-te la trei rânduri.
+
+1. Perioada: câte zile ți s-au facturat.
+2. Indexul: lângă el scrie dacă e citit sau estimat. Dacă e estimat, de obicei poți transmite tu indexul real.
+3. Scadența: pune-ți un memento cu câteva zile înainte.
+
+Iar dacă nu ai chef de cifre, faci o poză și Fulger îți spune pe scurt cât ai de plătit și până când.
+
+Salvează-l pentru când ai nevoie. Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #educatiefinanciara #productivitate #asistentpersonal #romania
+```
+
+---
+
+#### EP-03 · Contractul de închiriere · `lectii/ro/fulger-pe-intelese-03-chirie.mp4`
+- Limba: română
+- Durată: 43,4 s
+- Copertă: **Semnezi un contract de închiriere?**
+- Cuvinte-cheie TikTok: contract de închiriere, garanție chirie, ce verific înainte să semnez
+- Notă: vocea spune „Nu e avocat.” Fraza rămâne și în descriere.
+
+**TikTok**
+```
+Semnezi un contract de închiriere? Citește întâi patru lucruri.
+Cât stai și cum pleci, garanția, cine plătește ce și dacă poate crește chiria. Fulger nu e avocat, dar îți spune ce să întrebi înainte să semnezi.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #educatiefinanciara #asistentpersonal #romania
+```
+
+**Instagram**
+```
+Semnezi un contract de închiriere? Citește întâi patru lucruri.
+
+1. Cât stai și cum pleci: cu câte zile înainte anunți.
+2. Garanția: cât e și când o primești înapoi.
+3. Cine plătește ce: întreținerea, reparațiile, internetul.
+4. Dacă și când poate crește chiria.
+
+Iar în prima zi, fă poze fiecărei camere. Fulger nu e avocat, dar îți spune ce să întrebi înainte să semnezi.
+
+Salvează-l pentru când ai nevoie. Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #educatiefinanciara #asistentpersonal #inteligentaartificiala #romania
+```
+
+---
+
+#### EP-04 · Mesajul către clientul care n-a plătit · `lectii/ro/fulger-pe-intelese-04-client.mp4`
+- Limba: română
+- Durată: 35,3 s
+- Copertă: **Clientul n-a plătit?**
+- Cuvinte-cheie TikTok: client care nu plătește, mesaj factură neplătită, cum ceri banii politicos
+
+**TikTok**
+```
+Clientul n-a plătit și nu știi cum să-i scrii? Patru bucăți, în ordinea asta.
+Un salut normal, faptul fără reproș, ce ceri cu o dată clară și o ușă deschisă. Dacă nu-ți vin cuvintele, Fulger îți dă mesajul gata scris. Tu îl trimiți.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #afacerimici #antreprenor #afaceriromania
+```
+
+**Instagram**
+```
+Clientul n-a plătit și nu știi cum să-i scrii? Patru bucăți, în ordinea asta.
+
+1. Un salut normal.
+2. Faptul, fără reproș: factura, suma, data scadentă.
+3. Ce ceri, cu o dată clară. De exemplu, până vineri.
+4. O ușă deschisă: dacă e o problemă, să-ți spună.
+
+Dacă nu-ți vin cuvintele, îi spui lui Fulger ce vrei să zici și primești mesajul gata scris, pe tonul tău. Tu îl citești, tu îl trimiți.
+
+Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #afacerimici #antreprenor #afaceriromania #antreprenoriat
+```
+
+---
+
+#### EP-05 · Cum nu mai uiți un termen · `lectii/ro/fulger-pe-intelese-05-termen.mp4`
+- Limba: română
+- Durată: 36,5 s
+- Copertă: **Cum nu mai uiți un termen**
+- Cuvinte-cheie TikTok: cum nu mai uit, memento RCA, mementouri pe telefon
+
+**TikTok**
+```
+Cum nu mai uiți un termen? Trei reguli.
+Îl notezi pe loc, pui memento-ul cu câteva zile înainte și ții totul într-un singur loc. Cu Fulger spui o dată: „amintește-mi pe 20, la 9, de RCA”.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #organizare
+```
+
+**Instagram**
+```
+Cum nu mai uiți un termen? Trei reguli.
+
+1. Îl notezi în clipa în care afli de el, nu diseară.
+2. Pui memento-ul cu câteva zile înainte, nu în ziua termenului.
+3. Ții totul într-un singur loc, nu pe cinci bilețele.
+
+Cu Fulger spui o dată „amintește-mi pe 20, la 9, de RCA”, iar pe 20, la 9, îți scrie. Mementourile se pot pune cu până la 60 de zile înainte.
+
+Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+Tu unde îți notezi termenele?
+
+#fulgerapp #productivitate #planificare #organizare #romania
+```
+
+---
+
+#### EP-06 · Dimineața se pregătește de seara · `lectii/ro/fulger-pe-intelese-06-dimineata.mp4`
+- Limba: română
+- Durată: 34,9 s
+- Copertă: **O dimineață mai liniștită**
+- Cuvinte-cheie TikTok: rutina de seară, organizare dimineața, ce am mâine
+- Notă: „Ce am mâine?” merge după ce ai legat calendarul din Conexiuni (Gmail și Google Calendar). Descrierea spune asta.
+
+**TikTok**
+```
+Vrei o dimineață mai liniștită? Pregătește-o de cu seară, în câteva minute.
+Calendarul de mâine, un lucru care chiar contează și ce-ți trebuie pentru el, pus la îndemână. Dacă ai legat calendarul, îl întrebi pe Fulger: „ce am mâine?”
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #productivitate #planificare #asistentpersonal
+```
+
+**Instagram**
+```
+Vrei o dimineață mai liniștită? Pregătește-o de cu seară, în câteva minute.
+
+1. Uită-te în calendar ce ai mâine.
+2. Alege un lucru care chiar trebuie făcut. Doar unul.
+3. Pune la îndemână ce-ți trebuie pentru el: actele, încărcătorul, cheile.
+
+Dacă ai legat calendarul la Fulger, îl întrebi „ce am mâine?” și îți spune pe scurt.
+
+Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #productivitate #planificare #asistentpersonal #organizare
+```
+
+---
+
+#### EP-07 · SMS-ul cu coletul · `lectii/ro/fulger-pe-intelese-07-colet.mp4`
+- Limba: română
+- Durată: 40,9 s
+- Copertă: **SMS cu colet blocat?**
+- Cuvinte-cheie TikTok: SMS colet blocat, țeapă colet, cum recunosc o fraudă
+- Notă: numărul 1911 e cel din voce. De verificat înainte de postare că e tot cel bun pentru raportarea tentativelor de fraudă.
+
+**TikTok**
+```
+Ți-a venit un SMS că ai un colet blocat și trebuie să plătești o taxă mică? Trei semne de țeapă.
+Un link pe care nu-l știi, grabă și o plată mică cu datele cardului. Nu apăsa. Verifici în aplicația curierului și raportezi la 1911.
+Fulger: 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio.
+#fulgerapp #educatiefinanciara #asistentpersonal #romania
+```
+
+**Instagram**
+```
+Ți-a venit un SMS că ai un colet blocat și trebuie să plătești o taxă mică? Trei semne de țeapă:
+
+1. Un link pe care nu-l știi.
+2. Grabă: azi, sau pierzi coletul.
+3. O plată mică, cu datele cardului.
+
+Nu apăsa pe link. Verifici coletul în aplicația curierului sau pe site-ul scris de mâna ta, și nu dai nimănui codul primit prin SMS. Dacă ai dat deja datele cardului, sună întâi la bancă. Tentativele de fraudă le poți raporta la 1911.
+
+Salvează-l și trimite-l cuiva drag. Fulger costă 25 de lei pe lună, preț de lansare până pe 31 ianuarie 2027. Link în bio, pe fulger.app.
+
+#fulgerapp #educatiefinanciara #asistentpersonal #inteligentaartificiala #romania
+```
+
+---
+
+### 3.11 Seria „In Plain English” (engleză, SUA): 7 lecții
+
+Fișierele sunt în `lectii/en/`. Au 1080x1920, vocea Nick, eticheta „IN PLAIN ENGLISH · EP. N” sus și cardul final „Save this for when you need it.” cu fulger.app. Clipul nu arată prețul. **Pune eticheta AI la fiecare.**
+
+- **Nu postați niciun clip în engleză până nu există plata în dolari (USD).** Aplicația încasează acum în lei.
+- Fulger nu ține locul contabilului (tax pro), avocatului sau doctorului. Lecțiile 1 și 3 o spun în voce; păstrați asta și în descrieri.
+
+---
+
+#### EP-01 · The IRS letter · `lectii/en/fulger-plain-english-01-irs.mp4`
+- Limba: engleză
+- Durată: 37,3 s
+- Copertă: **Got a letter from the IRS?**
+- Cuvinte-cheie TikTok: IRS letter, IRS notice, what does my IRS notice mean
+- Notă: nu postați până nu există plata în dolari (USD). Vocea spune „For big decisions, talk to your tax pro.” Fraza rămâne și în descriere.
+
+**TikTok**
+```
+Got a letter from the IRS? Look for three things.
+The notice number, what they're asking for and by when, and what to do if you disagree. Still not sure? Snap a photo and Fulger explains it in plain English. For big decisions, talk to your tax pro.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #taxseason #personalfinance #adulting
+```
+
+**Instagram**
+```
+Got a letter from the IRS? Don't panic. Look for three things.
+
+1. The notice number, in the top or bottom right corner.
+2. What they're asking for, and by when. Write the date down.
+3. What to do if you disagree. Most notices tell you how to respond.
+
+Still not sure? Snap a photo and Fulger explains it in plain English. For big decisions, talk to your tax pro.
+
+Save this for when you need it. Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #taxseason #personalfinance #adulting #aiassistant
+```
+
+---
+
+#### EP-02 · The electric bill · `lectii/en/fulger-plain-english-02-bill.mp4`
+- Limba: engleză
+- Durată: 33,1 s
+- Copertă: **Bill higher than expected?**
+- Cuvinte-cheie TikTok: electric bill too high, estimated meter reading, how to read a utility bill
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+Your electric bill came in higher than you expected? Check three lines.
+The billing period, the meter reading (actual or estimated), and the due date. Don't feel like doing the math? Snap a photo for Fulger.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #personalfinance #adulting #productivitytips
+```
+
+**Instagram**
+```
+Your electric bill came in higher than you expected? Check three lines.
+
+1. The billing period. Count the days.
+2. The meter reading. It should say actual or estimated. If it's estimated, you can usually send in your real reading.
+3. The due date. Set a reminder a few days before.
+
+Don't feel like doing the math? Snap a photo and Fulger tells you what it says, how much you owe, and by when.
+
+Save this for when you need it. Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #personalfinance #adulting #productivitytips #aiassistant
+```
+
+---
+
+#### EP-03 · The lease · `lectii/en/fulger-plain-english-03-lease.mp4`
+- Limba: engleză
+- Durată: 39,9 s
+- Copertă: **About to sign a lease?**
+- Cuvinte-cheie TikTok: lease agreement tips, security deposit, what to check before signing a lease
+- Notă: nu postați până nu există plata în dolari (USD). Vocea spune „It's not a lawyer.” Fraza rămâne și în descriere.
+
+**TikTok**
+```
+About to sign a lease? Read four things first.
+How long and how you get out early, the deposit, who pays for what, and whether the rent can go up. Fulger isn't a lawyer, but it tells you what to ask before you sign.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #adulting #personalfinance #aiassistant
+```
+
+**Instagram**
+```
+About to sign a lease? Read four things first.
+
+1. How long, and how you get out early.
+2. The security deposit: how much, and when you get it back.
+3. Who pays for what: utilities, repairs, internet.
+4. If and when the rent can go up.
+
+And on move-in day, take photos of every room. Fulger isn't a lawyer, but it tells you what to ask before you sign.
+
+Save this for when you need it. Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #adulting #personalfinance #aiassistant #productivitytips
+```
+
+---
+
+#### EP-04 · The client who hasn't paid · `lectii/en/fulger-plain-english-04-client.mp4`
+- Limba: engleză
+- Durată: 37,0 s
+- Copertă: **Client hasn't paid?**
+- Cuvinte-cheie TikTok: unpaid invoice email, how to ask a client to pay, payment reminder message
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+A client hasn't paid, and you don't know how to say it? Four parts, in this order.
+A normal hello, the facts with no blame, what you need with a clear date, and an open door. If the words won't come, Fulger drafts it in your tone. You send it.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #smallbusinessowner #smallbusinesstips #entrepreneur
+```
+
+**Instagram**
+```
+A client hasn't paid, and you don't know how to say it? Four parts, in this order.
+
+1. A normal hello.
+2. The facts, no blame: the invoice, the amount, the due date.
+3. What you need, with a clear date. Say, by Friday.
+4. An open door: if something's wrong, they can tell you.
+
+If the words won't come, tell Fulger what you mean and get the message back, ready to send, in your tone. You read it, and you send it.
+
+Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #smallbusinessowner #smallbusinesstips #entrepreneur #aiassistant
+```
+
+---
+
+#### EP-05 · Stop missing deadlines · `lectii/en/fulger-plain-english-05-deadlines.mp4`
+- Limba: engleză
+- Durată: 35,6 s
+- Copertă: **Stop missing deadlines**
+- Cuvinte-cheie TikTok: how to stop forgetting deadlines, reminder app, car registration reminder
+- Notă: nu postați până nu există plata în dolari (USD).
+
+**TikTok**
+```
+How do you stop missing deadlines? Three rules.
+Write it down the moment you hear it, set the reminder a few days early, and keep it all in one place. With Fulger, you say it once.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #productivityapp #timemanagement #adultingishard
+```
+
+**Instagram**
+```
+How do you stop missing deadlines? Three rules.
+
+1. Write it down the moment you hear about it, not tonight.
+2. Set the reminder a few days before, not on the day.
+3. Keep it all in one place, not on five sticky notes.
+
+With Fulger, you just say "remind me on the 20th at 9 about my registration", and on the 20th at 9 it messages you. Reminders can be set up to 60 days ahead.
+
+Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+Where do you keep your deadlines?
+
+#fulgerapp #productivityapp #timemanagement #adultingishard #aiassistant
+```
+
+---
+
+#### EP-06 · A calmer morning · `lectii/en/fulger-plain-english-06-morning.mp4`
+- Limba: engleză
+- Durată: 33,1 s
+- Copertă: **A calmer morning starts tonight**
+- Cuvinte-cheie TikTok: night routine, morning routine tips, what do I have tomorrow
+- Notă: nu postați până nu există plata în dolari (USD). „What do I have tomorrow?” merge după ce ai legat calendarul din Connections. Descrierea spune asta.
+
+**TikTok**
+```
+Want a calmer morning? Set it up the night before, in a few minutes.
+Check tomorrow's calendar, pick one thing that really matters, and set out what you need for it. If your calendar is connected, just ask Fulger "what do I have tomorrow?"
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #morningroutine #productivity #productivitytips
+```
+
+**Instagram**
+```
+Want a calmer morning? Set it up the night before, in a few minutes.
+
+1. Check your calendar for tomorrow.
+2. Pick one thing that really has to get done. Just one.
+3. Put what you need for it where you can grab it: papers, charger, keys.
+
+If your calendar is connected to Fulger, just ask "what do I have tomorrow?" and get the short version.
+
+Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #morningroutine #productivity #productivitytips #aiassistant
+```
+
+---
+
+#### EP-07 · The package text · `lectii/en/fulger-plain-english-07-package.mp4`
+- Limba: engleză
+- Durată: 44,2 s
+- Copertă: **Package stuck? Read this first**
+- Cuvinte-cheie TikTok: package scam text, USPS scam text, how to spot a scam text
+- Notă: nu postați până nu există plata în dolari (USD). 7726 și ReportFraud.ftc.gov sunt cele din voce; de verificat înainte de postare.
+
+**TikTok**
+```
+Got a text that your package is stuck and you need to pay a small fee? Three signs it's a scam.
+A link you don't recognize, a rush, and a small payment with your card. Don't tap. Forward it to 7726 and report it at ReportFraud.ftc.gov.
+Fulger is $5.99 a month. Link in bio.
+#fulgerapp #personalfinance #adulting #aiassistant
+```
+
+**Instagram**
+```
+Got a text that your package is stuck and you need to pay a small fee? Three signs it's a scam:
+
+1. A link you don't recognize.
+2. A rush: today, or you lose the package.
+3. A small payment, with your card details.
+
+Don't tap the link. Check your package in the carrier's app or on a site you type in yourself, and never share a code you got by text. If you already entered your card, call your bank first. Forward scam texts to 7726 and report them at ReportFraud.ftc.gov.
+
+Save this and send it to someone you love. Fulger is $5.99 a month. Link in bio, at fulger.app.
+
+#fulgerapp #personalfinance #adulting #aiassistant #productivitytips
 ```
 
 ---

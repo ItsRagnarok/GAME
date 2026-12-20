@@ -171,6 +171,10 @@ const CLIPURI = {
 Object.assign(CLIPURI, require("./poveste2-en.cjs")(CLIPURI, r, l));
 // Tăieturile de 15 s, 30 s și bumperele de 6 s (și poveștile englezești cu finalul refăcut), din clipurile de mai sus.
 Object.assign(CLIPURI, require("./taieturi.cjs")(CLIPURI, r, l));
+// Seria educativă „Pe înțeles” / „In Plain English” (lecții EP-01..EP-07), cu voce proprie; vezi lectii.cjs.
+Object.assign(CLIPURI, require("./lectii.cjs")(r, l));
+// Demo-urile DM-01..DM-07 (RO și EN): o funcție în 15–20 s, cu degetul care apasă la început (vocea intră după c.off secunde).
+Object.assign(CLIPURI, require("./demo.cjs")(r, l));
 
 // Tăietura: păstrează doar propozițiile din c.taie („P00”, „P13”, „pret”), lipite cu 0,25 s de liniște între bucăți
 // (propozițiile vecine rămân lipite cum sunt în voce). În engleză, c.voceFinal înlocuiește propoziția cu prețul.
@@ -258,11 +262,14 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
   for (const id of ids.length ? ids : Object.keys(CLIPURI)) {
     const c = CLIPURI[id];
     const w = JSON.parse(fs.readFileSync(`${DIR}/${c.cuvinte}`, "utf8"));
-    let final = +(OFF + w[w.length - 1].e + 3).toFixed(2);
+    const off = c.off ?? OFF; // c.off: când intră vocea (demo-urile au 1,5 s fără voce la început)
+    let final = +(off + w[w.length - 1].e + 3).toFixed(2);
     const TEME = { verde: "#C6FF4A", albastru: "#00D2FF", mov: "#A35CF0", alb: "#F4F4F1", portocaliu: "#FF6B00", roz: "#FF2E93" };
     const tema = c.tema || "verde";
-    const TL = { off: OFF, w, sc: c.sc, final, fara: c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj, tr: c.tr };
+    const TL = { off, w, sc: c.sc, final, fara: c.fara ?? c.sc[c.sc.length - 1].at + 1, c: TEME[tema], r: c.rosu, mk: c.marcaj, tr: c.tr };
     if (c.ro) { const e = engleza(id, c, JSON.parse(fs.readFileSync(`${DIR}/${c.ro}`, "utf8")), w); Object.assign(TL, { sc: e.sc, fara: e.fara, h: e.H, tr: c.tr }); }
+    // Lecțiile: cardul final vine după voce (un cuvânt gol, la 0,7 s după ultimul), subtitrarea merge până la capăt, eticheta seriei sus.
+    if (c.lectie) { const e = w[w.length - 1].e; TL.w = [...w, { w: "", s: e + 0.7, e: e + 0.75 }]; TL.fara = w.length; final = TL.final = +(OFF + e + 0.7 + (c.hold ?? 3.2)).toFixed(2); TL.serie = c.serie; }
     let voce = `${DIR}/${c.voce}`;
     if (c.taie) {
       const z = taieVoce(id, c, w);
@@ -279,7 +286,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     await p.evaluate(() => document.fonts.ready);
     const dur = await p.evaluate(() => window.DUR);
     if (proba) {
-      const tS = (i) => { if (!TL.h) return OFF + w[i].s; const H = TL.h, tH = (j) => (j < w.length ? OFF + w[j].s : OFF + w[w.length - 1].e); let k = 0; while (k + 1 < H.length && H[k + 1][0] <= i) k++; if (k + 1 >= H.length) return tH(H[k][1]); return tH(H[k][1]) + (tH(H[k + 1][1]) - tH(H[k][1])) * (i - H[k][0]) / (H[k + 1][0] - H[k][0]); };
+      const tS = (i) => { if (!TL.h) return off + TL.w[i].s; const H = TL.h, tH = (j) => (j < w.length ? OFF + w[j].s : OFF + w[w.length - 1].e); let k = 0; while (k + 1 < H.length && H[k + 1][0] <= i) k++; if (k + 1 >= H.length) return tH(H[k][1]); return tH(H[k][1]) + (tH(H[k + 1][1]) - tH(H[k][1])) * (i - H[k][0]) / (H[k + 1][0] - H[k][0]); };
       // TARZIU=1: cadrul de la sfârșitul fiecărei scene, în loc de mijloc
       const ts = process.env.T ? process.env.T.split(",").map(Number) : c.sc.map((s, k) => { const nx = c.sc[k + 1] ? tS(c.sc[k + 1].at) : final; return process.env.TARZIU ? nx - 0.35 : (tS(s.at) + nx) / 2 + 0.4; });
       for (const [k, tt] of ts.entries()) { await p.evaluate((x) => window.seek(x), tt); await p.screenshot({ path: `/tmp/claude-0/s/066295068872/scratchpad/q-${id}-${String(k).padStart(2, "0")}.png` }); }
@@ -299,7 +306,7 @@ const run = (args) => new Promise((res, rej) => { const p = spawn("ffmpeg", args
     ff.stdin.end();
     await new Promise((r2) => ff.on("close", r2));
     fs.writeFileSync(wav, Buffer.from(await p.evaluate(() => window.pista()), "base64"));
-    const ms = Math.round(OFF * 1000);
+    const ms = Math.round(off * 1000);
     const mix = `[2:a]adelay=${ms}|${ms},volume=1.5[v];[1:a]volume=0.5[f];[f][v]amix=inputs=2:normalize=0[m];[m]loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:${dur.toFixed(2)}[a]`;
     await run(["-y", "-v", "error", "-i", mut, "-i", wav, "-i", voce, "-filter_complex", mix, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", iesire]);
     fs.unlinkSync(pagina);
