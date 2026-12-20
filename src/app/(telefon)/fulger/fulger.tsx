@@ -3191,6 +3191,11 @@ function Asculta({ text }: { text: string }) {
   const apasa = () => {
     if (st === "incarc" || st === "canta") return stop.current?.();
     seCiteste?.();
+    // pe iPhone, fără asta vocea tace când telefonul e pe silențios; așa cântă ca un video
+    const sesiune = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    try {
+      if (sesiune) sesiune.type = "playback";
+    } catch {}
     const audio = new Audio(linisteWav());
     audio.setAttribute("playsinline", "");
     void audio.play().catch(() => {});
@@ -3202,6 +3207,9 @@ function Asculta({ text }: { text: string }) {
       gata = true;
       ctrl.abort();
       audio.pause();
+      try {
+        if (sesiune) sesiune.type = "auto";
+      } catch {}
       if (url) URL.revokeObjectURL(url);
       setSt(eroare ? "eroare" : "");
       if (eroare) setTimeout(() => setSt((x) => (x === "eroare" ? "" : x)), 2500);
