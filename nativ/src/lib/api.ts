@@ -33,7 +33,7 @@ export const EXPIRAT = "Sesiunea a expirat. Ieși și intră din nou.";
 export async function loadSession(): Promise<{ intrat: boolean; email: string | null; metode: Metode | null }> {
   sesiune = await SecureStore.getItemAsync(SESIUNE_KEY).catch(() => null);
   try {
-    const r = await fetch(`${API}/api/cont/nativ`, { headers: { ...auth() } });
+    const r = await fetch(`${API}/api/cont/aplicatie`, { headers: { ...auth() } });
     const d = (await r.json()) as { intrat: boolean; email?: string; sesiune?: string; metode?: Metode };
     if (d.intrat && d.sesiune) await tine(d.sesiune);
     else if (sesiune) await logout();
