@@ -207,3 +207,18 @@ Verde, albastru, mov, alb, portocaliu sau roz. Fulgerul tău, în culoarea ta.
 Tu pe care o alegi?
 
 #fulger #fulgerapp #design #culori #aplicatie #romania
+
+
+## Clipuri poveste (cu voce)
+
+**fulger-poveste-minte.mp4** — Cât costă un asistent AI bun?
+Peste 100 de lei pe lună pentru un asistent AI? Fulger e făcut în România: vorbește ca tine, ține minte ce-i spui, îți citește mailul și te sună când contează. 25 de lei pe lună. fulger.app
+#fulger #asistentai #inteligentaartificiala #romania #aplicatii #tehnologie
+
+**fulger-poveste-firma.mp4** — Ai o firmă mică? Asta e pentru tine.
+Ești și șef, și secretară, și contabil? Fulger îți citește mailul firmei, învață cum scrii și îți amintește de scadențe. Tu îți iei serile înapoi. 25 de lei pe lună. fulger.app
+#fulger #firmamica #antreprenor #afaceri #romania #productivitate
+
+**fulger-poveste-hartie.mp4** — Ai primit o hârtie și nu înțelegi nimic?
+Scrisori de la ANAF, contracte, facturi, analize: faci o poză și Fulger îți explică pe românește ce scrie și până când ai de făcut ceva. Nu înlocuiește contabilul sau medicul. 25 de lei pe lună. fulger.app
+#fulger #anaf #acte #contabilitate #romania #sfaturi
