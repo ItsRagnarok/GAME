@@ -5,6 +5,8 @@ import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } 
 import type { ChatReply } from "@/app/actions";
 import type { ChatTurn, Created } from "@/lib/agent-runtime";
 import { button } from "./ui";
+import { CardSms } from "./sms";
+import { bucatiSms } from "@/lib/sms";
 
 type Msg = ChatTurn & { note?: string; error?: boolean };
 
@@ -12,6 +14,16 @@ type Msg = ChatTurn & { note?: string; error?: boolean };
 /** Text de chat: **bold**, liste, [linkuri](https://…), adrese simple și poze ![descriere](https://…).
  *  `imageSrc` poate trece poza prin server (unele site-uri nu lasă afișarea directă). */
 export function renderText(text: string, opts: { imageSrc?: (url: string) => string } = {}): ReactNode {
+  const parti = bucatiSms(text);
+  if (parti.length === 1 && parti[0].tip === "text") return renderMd(text, opts);
+  return (
+    <div className="space-y-2">
+      {parti.map((b, i) => (b.tip === "sms" ? <CardSms key={i} {...b} /> : <Fragment key={i}>{renderMd(b.text, opts)}</Fragment>))}
+    </div>
+  );
+}
+
+function renderMd(text: string, opts: { imageSrc?: (url: string) => string }): ReactNode {
   const URL_RE = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
   const inline = (s: string) =>
     s.split(URL_RE).map((part, i) => {

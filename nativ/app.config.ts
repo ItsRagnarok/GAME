@@ -11,6 +11,7 @@ const MICROFON = "Ca să vorbești cu Fulger în apel.";
 const POZE = "Ca să-i trimiți poze lui Fulger.";
 const CAMERA = "Ca să-i trimiți o poză făcută acum.";
 const FACE_ID = "Ca să deschizi Fulger doar tu, cu fața ta.";
+const AGENDA = "Ca Fulger să găsească numărul cuiva când îi ceri să-i trimită un SMS.";
 
 const config: ExpoConfig = {
   name: "Fulger",
@@ -73,6 +74,8 @@ const config: ExpoConfig = {
     ["expo-audio", { microphonePermission: MICROFON, recordAudioAndroid: true, enableBackgroundPlayback: false }],
     // Blocarea cu Face ID (Setări › Siguranță).
     ["expo-local-authentication", { faceIDPermission: FACE_ID }],
+    // SMS-urile scrise de Fulger: numărul se caută în agendă doar când apeși „Trimite SMS”.
+    ["expo-contacts", { contactsPermission: AGENDA }],
   ],
   experiments: { typedRoutes: false },
   extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app" },
