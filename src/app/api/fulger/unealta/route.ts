@@ -6,7 +6,7 @@ import { originOf } from "@/lib/push";
 export const maxDuration = 60;
 
 // În apel, vocea cere o unealtă (memento, mailuri, calendar); telefonul o trimite aici și îi dă înapoi răspunsul.
-const VOCE = new Set(["aminteste", "gmail_cauta", "gmail_citeste", "calendar_vezi", "calendar_adauga"]);
+const VOCE = new Set(["aminteste", "mementouri", "gmail_cauta", "gmail_citeste", "calendar_vezi", "calendar_adauga"]);
 
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
