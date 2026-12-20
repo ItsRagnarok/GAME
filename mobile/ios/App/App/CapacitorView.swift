@@ -4,6 +4,7 @@ import Capacitor
 import Photos
 import PhotosUI
 import UniformTypeIdentifiers
+import LocalAuthentication
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -23,6 +24,8 @@ class FulgerViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         // descărcările din Fișiere intră direct în Poze
         bridge?.registerPluginInstance(GaleriePlugin())
+        // blocarea cu Face ID și ascunderea conversației în lista de aplicații
+        bridge?.registerPluginInstance(LacatPlugin())
         guard let web = webView else { return }
         filtru.inner = web.navigationDelegate
         web.navigationDelegate = filtru
@@ -242,5 +245,96 @@ public class GaleriePlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerD
             }
             vc.present(foaie, animated: true)
         }
+    }
+}
+
+
+/// Blocarea cu Face ID (sau codul telefonului) și ascunderea conversației când schimbi aplicația.
+/// Pagina decide când e blocat; aici doar întrebăm telefonul dacă ești tu.
+@objc(LacatPlugin)
+public class LacatPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LacatPlugin"
+    public let jsName = "Lacat"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "disponibil", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deblocheaza", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ascunde", returnType: CAPPluginReturnPromise),
+    ]
+
+    private static let cheieAscunde = "fulger-ascunde"
+    private var acoperire: UIView?
+
+    public override func load() {
+        NotificationCenter.default.addObserver(self, selector: #selector(pleaca), name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(revine), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// Ce poate telefonul: Face ID, Touch ID, doar codul sau nimic.
+    @objc func disponibil(_ call: CAPPluginCall) {
+        let ctx = LAContext()
+        var tip = "nimic"
+        if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+            switch ctx.biometryType {
+            case .faceID: tip = "faceid"
+            case .touchID: tip = "touchid"
+            default: tip = "cod"
+            }
+        } else if LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+            tip = "cod"
+        }
+        call.resolve(["are": tip != "nimic", "tip": tip, "ascunde": UserDefaults.standard.bool(forKey: Self.cheieAscunde)])
+    }
+
+    /// Cere fața (sau codul telefonului, dacă Face ID nu merge).
+    @objc func deblocheaza(_ call: CAPPluginCall) {
+        let ctx = LAContext()
+        ctx.localizedCancelTitle = "Anulează"
+        ctx.localizedFallbackTitle = "Folosește codul"
+        let motiv = call.getString("motiv") ?? "Deschide Fulger"
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: motiv) { ok, err in
+            DispatchQueue.main.async {
+                call.resolve(["ok": ok, "cod": (err as NSError?)?.code ?? 0])
+            }
+        }
+    }
+
+    /// Pornește/oprește ascunderea conversației în lista de aplicații (rămâne ținută minte în telefon).
+    @objc func ascunde(_ call: CAPPluginCall) {
+        UserDefaults.standard.set(call.getBool("on") ?? false, forKey: Self.cheieAscunde)
+        call.resolve()
+    }
+
+    @objc private func pleaca() {
+        guard UserDefaults.standard.bool(forKey: Self.cheieAscunde), acoperire == nil,
+              let fereastra = bridge?.viewController?.view.window else { return }
+        let v = UIView(frame: fereastra.bounds)
+        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        v.backgroundColor = UIColor(red: 14 / 255, green: 14 / 255, blue: 13 / 255, alpha: 1)
+        // fulgerul lui Fulger, în mijloc
+        let m: CGFloat = 4
+        let cale = UIBezierPath()
+        cale.move(to: CGPoint(x: 15.6 * m, y: 1 * m))
+        cale.addLine(to: CGPoint(x: 4.4 * m, y: 13.6 * m))
+        cale.addLine(to: CGPoint(x: 11.3 * m, y: 13.6 * m))
+        cale.addLine(to: CGPoint(x: 8.6 * m, y: 23 * m))
+        cale.addLine(to: CGPoint(x: 19.7 * m, y: 10.3 * m))
+        cale.addLine(to: CGPoint(x: 12.8 * m, y: 10.3 * m))
+        cale.close()
+        let strat = CAShapeLayer()
+        strat.path = cale.cgPath
+        strat.fillColor = UIColor(red: 198 / 255, green: 1, blue: 74 / 255, alpha: 1).cgColor
+        let semn = UIView(frame: CGRect(x: 0, y: 0, width: 24 * m, height: 24 * m))
+        semn.layer.addSublayer(strat)
+        semn.center = CGPoint(x: fereastra.bounds.midX, y: fereastra.bounds.midY)
+        semn.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+        v.addSubview(semn)
+        fereastra.addSubview(v)
+        acoperire = v
+    }
+
+    @objc private func revine() {
+        guard let v = acoperire else { return }
+        acoperire = nil
+        UIView.animate(withDuration: 0.25, animations: { v.alpha = 0 }, completion: { _ in v.removeFromSuperview() })
     }
 }

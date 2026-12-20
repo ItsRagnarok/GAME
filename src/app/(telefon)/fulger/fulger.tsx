@@ -19,6 +19,8 @@ import { TUR_KEY, Tur } from "./tur";
 import { LegToast, NivelNou, ProvocareCard, RezumatDuminica, incarcaLeg, trimiteLeg, type Leg, type Provocare } from "./legatura";
 import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
 import { CONV_IDS, convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
+import { lacat, lacatPornit, numeLacat, setLacat } from "@/lib/lacat";
+import { EcranLacat, useLacat } from "./lacat-ecran";
 
 type Msg = {
   role: "user" | "assistant";
@@ -40,6 +42,8 @@ type Msg = {
   pasi?: string[];
   /** Mesaj vocal: câte secunde a vorbit omul („content” e ce a zis, scris). */
   voce?: number;
+  /** Scris fără internet: pleacă singur când revine. */
+  asteapta?: boolean;
 };
 
 /** Pașii lui Fulger, cum îi vede omul: în timp ce lucrează și după. */
@@ -260,6 +264,22 @@ const aheadKey = (s: State) => `${s.messages.length}:${s.unanswered}:${s.message
 
 
 
+/** E telefonul pe internet? (după ce spune browserul; se schimbă singur când pică sau revine) */
+function useOnline() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine !== false);
+    f();
+    window.addEventListener("online", f);
+    window.addEventListener("offline", f);
+    return () => {
+      window.removeEventListener("online", f);
+      window.removeEventListener("offline", f);
+    };
+  }, []);
+  return on;
+}
+
 const LIME = "var(--fg-acc)";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] =>
@@ -284,6 +304,8 @@ function rng(seed: number) {
 type Vars = CSSProperties & Record<`--${string}`, string>;
 
 export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string; limba?: Limba; limbaNoua?: boolean }) {
+  // Blocarea cu Face ID (doar în aplicația de iPhone, dacă omul a pornit-o).
+  const { blocat, deblocat } = useLacat();
   // Limba contului vine de pe server; cookie-ul (pentru texte) trebuie să fie la fel. Dacă nu e, îl punem și reîncărcăm o dată.
   const [anuntLimba, setAnuntLimba] = useState(limbaNoua);
   useEffect(() => {
@@ -473,6 +495,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const stateRef = useRef(state);
   stateRef.current = state;
   const busy = useRef(false);
+  /** Mesajul scris fără internet, care pleacă singur când revine (cu ce era înainte în conversație). */
+  const coada = useRef<{ text: string; base: Msg[]; imgs?: Poza[]; voce?: number } | null>(null);
+  const [inCoada, setInCoada] = useState(false);
+  const online = useOnline();
   const inputRef = useRef(input);
   inputRef.current = input;
   const abort = useRef<AbortController | null>(null);
@@ -1109,6 +1135,19 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     async (text: string, base?: Msg[], imgs?: Poza[], voce?: number) => {
       const content = text.trim();
       if ((!content && !imgs?.length) || busy.current) return;
+      // Fără internet: îl arătăm în chat și îl ținem minte; pleacă singur când revine.
+      if (navigator.onLine === false) {
+        const prev = coada.current;
+        const baza = prev ? prev.base : (base ?? stateRef.current.messages);
+        const tot = prev ? `${prev.text}\n${content}`.trim() : content;
+        coada.current = { text: tot, base: baza, imgs: [...(prev?.imgs ?? []), ...(imgs ?? [])], voce: prev ? undefined : voce };
+        setInCoada(true);
+        setInput("");
+        void vibreaza("trimite");
+        const um: Msg = { role: "user", content, at: Date.now(), asteapta: true, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}), ...(voce != null ? { voce } : {}) };
+        setState((st) => ({ ...st, messages: [...(prev ? st.messages : baza), um] }));
+        return;
+      }
       busy.current = true;
       setStreaming(true);
       setInput("");
@@ -1193,7 +1232,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         if (reply && imgs?.length) setPozeInfo((x) => (x ? { ...x, folosite: x.folosite + imgs.length } : x));
       } catch (e) {
         if (controller.signal.aborted) update({ content: reply || "(oprit)", total: performance.now() - t0 });
-        else {
+        else if (e instanceof TypeError && !reply) {
+          // A picat internetul: mesajul rămâne și pleacă singur când revine.
+          const baza = base ?? messages.slice(0, -1);
+          coada.current = { text: content, base: baza, imgs, voce };
+          setInCoada(true);
+          setState((st) => ({ ...st, messages: [...baza, { ...userMsg, asteapta: true }] }));
+        } else {
           void vibreaza("eroare");
           update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
         }
@@ -1207,6 +1252,23 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     },
     [patience],
   );
+
+  // Revine internetul: trimitem ce a scris omul între timp. Reîncercăm și din 8 în 8 secunde.
+  useEffect(() => {
+    const trimiteCoada = () => {
+      const c = coada.current;
+      if (!c || busy.current || navigator.onLine === false) return;
+      coada.current = null;
+      setInCoada(false);
+      void send(c.text, c.base, c.imgs?.length ? c.imgs : undefined, c.voce);
+    };
+    window.addEventListener("online", trimiteCoada);
+    const t = setInterval(trimiteCoada, 8000);
+    return () => {
+      window.removeEventListener("online", trimiteCoada);
+      clearInterval(t);
+    };
+  }, [send]);
 
   // Pozele: câte a trimis azi (Fulger 5, Fulger Pro 30), ca să-i spunem dinainte.
   const loadPozeInfo = useCallback(async () => {
@@ -1737,6 +1799,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
 
   return (
     <div ref={appRef} className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
+      {blocat && <EcranLacat onGata={deblocat} />}
       <div key={demoAscuns ? "demo" : "app"} className={`relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1] lg:max-w-none lg:flex-row ${demoAscuns ? "invisible" : ""}`}>
         {loaded && <Menu {...menuProps} docked current={page} onClose={noop} />}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -1794,6 +1857,17 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             <CallIcon name="phone" size={21} />
           </button>
         </header>
+        {(!online || inCoada) && loaded && (
+          <div role="status" className="fg-offline relative z-10 mx-3 mt-2 flex items-center gap-2.5 rounded-[14px] border border-[#4A3A1C] bg-[#241C10] px-3 py-2.5 text-[13.5px] leading-snug text-[#F2D9A8]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0">
+              <path className="fg-offline-arc" d="M2 8.5a15 15 0 0 1 20 0" />
+              <path className="fg-offline-arc" style={{ animationDelay: ".25s" }} d="M5.5 12a10 10 0 0 1 13 0" />
+              <path className="fg-offline-arc" style={{ animationDelay: ".5s" }} d="M9 15.5a5 5 0 0 1 6 0" />
+              <path d="M3 3l18 18" />
+            </svg>
+            {online ? "Revine internetul. Trimit ce ai scris." : "Fără internet. Ce scrii pleacă singur când revine."}
+          </div>
+        )}
 
         {demo && loaded && <DemoBar demo={demo} onPlata={() => location.assign("/plata?alege=1")} />}
         <Install />
@@ -1920,6 +1994,15 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                         </>
                       ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
+                    {mine && m.asteapta && inCoada && (
+                      <span className="fg-in mx-1.5 mt-1 mb-1.5 flex items-center gap-1 text-[11px] text-[#8A8A83]">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                          <circle cx="12" cy="12" r="9" />
+                          <path className="fg-ceas" d="M12 7v5l3 2" />
+                        </svg>
+                        Așteaptă internetul
+                      </span>
+                    )}
                     {m.error && (
                       <button onClick={() => retry(i)} disabled={streaming} className="mt-1 min-h-11 px-2 text-[13px] font-medium text-[color:var(--fg-acc)] disabled:opacity-40">
                         Reîncearcă
@@ -2810,6 +2893,71 @@ function LimbaSectiune() {
   );
 }
 
+/** Setări › Siguranță (doar în aplicația de iPhone): blocare cu Face ID și ascunderea conversației în lista de aplicații. */
+function SigurantaSectiune() {
+  const [tip, setTip] = useState<string | null>(null);
+  const [on, setOn] = useState(false);
+  const [ascuns, setAscuns] = useState(false);
+  const [nota, setNota] = useState("");
+  useEffect(() => {
+    const l = lacat();
+    if (!l) return;
+    setOn(lacatPornit());
+    void l
+      .disponibil()
+      .then((d) => {
+        setTip(d.are ? d.tip : null);
+        setAscuns(d.ascunde);
+      })
+      .catch(() => {});
+  }, []);
+  if (!tip) return null;
+  const nume = numeLacat(tip);
+  const comuta = async () => {
+    setNota("");
+    if (on) {
+      setLacat(false);
+      setOn(false);
+      return;
+    }
+    // Înainte să pornim, verificăm o dată că merge (și telefonul cere acordul pentru Face ID).
+    const r = await lacat()!.deblocheaza({ motiv: "Pornește blocarea lui Fulger" }).catch(() => ({ ok: false, cod: 0 }));
+    if (!r.ok) return setNota(`Nu s-a pornit. Dacă ai refuzat ${nume}, îl permiți din Setările telefonului › Fulger.`);
+    setLacat(true);
+    setOn(true);
+    void vibreaza("atingere");
+  };
+  return (
+    <div>
+      <p className={SEC}>Siguranță</p>
+      <div className={GRP}>
+        <div className="flex items-center justify-between gap-3 p-4">
+          <span>
+            <span className="block text-[15.5px] font-medium">Blocare cu {nume}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-[#8A8A83]">Cere {tip === "faceid" ? "fața ta" : nume} când deschizi Fulger sau te întorci după 5 minute.</span>
+          </span>
+          <Switch on={on} label={`Blocare cu ${nume}`} onChange={() => void comuta()} />
+        </div>
+        <div className="flex items-center justify-between gap-3 p-4">
+          <span>
+            <span className="block text-[15.5px] font-medium">Ascunde în lista de aplicații</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-[#8A8A83]">Când schimbi aplicația, conversația nu se vede în previzualizare.</span>
+          </span>
+          <Switch
+            on={ascuns}
+            label="Ascunde în lista de aplicații"
+            onChange={() => {
+              void lacat()?.ascunde({ on: !ascuns });
+              setAscuns(!ascuns);
+            }}
+          />
+        </div>
+      </div>
+      {nota && <p role="alert" className="fg-in mt-2 px-1.5 text-[13px] leading-snug text-[#FF9C8F]">{nota}</p>}
+    </div>
+  );
+}
+
 /** Setări › Vibrații: pornite sau oprite și cât de tare. Apare doar unde telefonul chiar poate vibra. */
 function VibratiiSectiune() {
   const [unde, setUnde] = useState<"aplicatie" | "site" | "nu">("nu");
@@ -3007,6 +3155,7 @@ function Settings(props: {
 
         <InvitaSectiune />
         <LimbaSectiune />
+        <SigurantaSectiune />
         <VibratiiSectiune />
 
         <div>

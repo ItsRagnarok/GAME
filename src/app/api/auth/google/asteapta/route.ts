@@ -1,11 +1,12 @@
 import { emailAllowed, sessionCookie } from "@/lib/auth";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { appIa, googleOn } from "@/lib/google";
+import { appleOn } from "@/lib/apple";
 
 /** Aplicația de telefon întreabă dacă intrarea cu Google din browser s-a terminat. Dacă da, primește sesiunea. */
 export async function GET(request: Request) {
   const n = new URL(request.url).searchParams.get("n") ?? "";
-  if (!googleOn() || !/^[\w-]{20,64}$/.test(n)) return Response.json({ gata: false });
+  if (!(googleOn() || appleOn()) || !/^[\w-]{20,64}$/.test(n)) return Response.json({ gata: false });
   const email = await appIa(n).catch(() => null);
   if (!email) return Response.json({ gata: false });
   const paidUntil = await paidUntilFor(email).catch(() => 0);

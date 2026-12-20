@@ -50,6 +50,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Ca să deschizi Fulger doar tu, cu fața ta.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ca să vorbești cu Fulger în apel și să-i trimiți mesaje vocale.</string>
 	<key>NSCameraUsageDescription</key>
