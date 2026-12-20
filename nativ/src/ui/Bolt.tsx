@@ -1,25 +1,26 @@
+import { memo } from "react";
 import Svg, { Path } from "react-native-svg";
 import { C, useAccent } from "@/lib/theme";
 
 export const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
-export function Bolt({ size = 24, color }: { size?: number; color?: string }) {
+export const Bolt = memo(function Bolt({ size = 24, color }: { size?: number; color?: string }) {
   const acc = useAccent();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
       <Path d={BOLT} fill={color ?? acc} />
     </Svg>
   );
-}
+});
 
 /** Iconițe din linii (meniu, înapoi, trimite…), aceleași ca pe site. */
-export function Icon({ d, size = 22, color = C.soft, width = 2.2, fill }: { d: string; size?: number; color?: string; width?: number; fill?: string }) {
+export const Icon = memo(function Icon({ d, size = 22, color = C.soft, width = 2.2, fill }: { d: string; size?: number; color?: string; width?: number; fill?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
       <Path d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill={fill ?? "none"} />
     </Svg>
   );
-}
+});
 
 export const ICONS = {
   menu: "M4 7h16M4 12h16M4 17h10",
@@ -27,8 +28,9 @@ export const ICONS = {
   up: "M12 19V5M5 12l7-7 7 7",
   close: "M6 6l12 12M18 6L6 18",
   chat: "M4 5h16v11H9l-5 4z",
-  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
-  sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
+  // Roata dințată și glisoarele, ca în meniul de pe site.
+  gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M18 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM12 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0z",
   plus: "M12 5v14M5 12h14",
   out: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10",
   chogni: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z",

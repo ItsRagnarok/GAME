@@ -2,6 +2,7 @@
 // Ce ar scrie se gândește dinainte și se programează ca notificare în telefon,
 // ca să vină la timp chiar dacă aplicația e închisă.
 import * as Notifications from "expo-notifications";
+import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordDat } from "./acord";
 import { decide, NetError, streamReply, type Decision, type Turn } from "./api";
@@ -56,6 +57,30 @@ const pozeInAsteptare = new Map<number, string[]>();
 
 export const isBusy = () => busy;
 
+// ---- Răspunsul care vine acum ----
+// Bucățile răspunsului (din 60 în 60 ms) nu trec prin conversație: stau aici, într-un loc mic,
+// pe care îl ascultă doar bula care se scrie. Lista de mesaje și restul ecranului nu se redesenează
+// la fiecare bucată; răspunsul întreg intră în conversație o singură dată, la final.
+export type Live = { conv: string; at: number; content: string; pasi?: string[] };
+let live: Live | null = null;
+const liveL = new Set<() => void>();
+const setLive = (v: Live | null) => {
+  live = v;
+  liveL.forEach((l) => l());
+};
+export const getLive = () => live;
+export function useLive<T>(pick: (l: Live | null) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      liveL.add(l);
+      return () => liveL.delete(l);
+    },
+    () => pick(live),
+  );
+}
+/** Răspunsurile care s-au văzut deja scriindu-se: când intră în listă nu mai apar animat a doua oară. */
+export const vazuteLive = new Set<number>();
+
 const vibra = (k: "raspuns" | "eroare") => void vibreaza(k);
 
 /** Fără internet: mesajul rămâne în chat cu „Așteaptă internetul” și pleacă singur când revine. */
@@ -103,20 +128,18 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
   const history = toHistory(messages);
   if (imgs) history[history.length - 1] = { role: "user", content, images: imgs.map((p) => p.full) };
   set({ streaming: true, ahead: null, chat: { messages: [...messages, { role: "assistant", content: "", at: start }], nextCheckAt: null, unanswered: 0, note: null } });
+  setLive({ conv, at: start, content: "" });
   void cancelScheduled();
-  // Dacă între timp s-a schimbat conversația, nu mai scriem în ea.
-  const update = (patch: Partial<Msg>) =>
-    set((a) => {
-      if (a.conv !== conv) return {};
-      const all = [...a.chat.messages];
-      const k = all.length - 1;
-      if (k < 0 || all[k].role !== "assistant") return {};
-      all[k] = { ...all[k], ...patch };
-      return { chat: { ...a.chat, messages: all } };
-    });
+  // Cât vine răspunsul, doar bula care se scrie se schimbă (vezi „live”).
+  const update = (patch: Partial<Live>) => {
+    if (!live || live.at !== start) return;
+    setLive({ ...live, ...patch });
+  };
   let reply = "";
   let shown = 0;
   let later: ReturnType<typeof setTimeout> | null = null;
+  /** Ce intră în conversație la final, în locul bulei goale (null = nimic, mesajul tău așteaptă internetul). */
+  let fin: Partial<Msg> | null = null;
   const ctrl = new AbortController();
   abort = ctrl;
   try {
@@ -148,26 +171,42 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
       ctrl.signal,
     );
     if (later) clearTimeout(later);
-    update({ content: reply || "…", at: Date.now() });
+    fin = { content: reply || "…", at: Date.now() };
     if (reply && imgs) set((a) => ({ pozeInfo: a.pozeInfo ? { ...a.pozeInfo, folosite: a.pozeInfo.folosite + imgs.length } : a.pozeInfo }));
   } catch (e) {
     if (later) clearTimeout(later);
-    if (ctrl.signal.aborted) update({ content: reply || "(oprit)" });
+    if (ctrl.signal.aborted) fin = { content: reply || "(oprit)" };
     else if (e instanceof NetError && !reply) {
       // A picat internetul: mesajul rămâne și pleacă singur când revine.
       if (get().conv === conv) pune(userMsg, base, imgs);
     } else {
       vibra("eroare");
-      update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true, pasi: undefined });
+      fin = { content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true };
     }
   } finally {
     abort = null;
     busy = false;
     const p = get().settings.patience;
-    set((a) => ({
-      streaming: false,
-      ...(a.conv === conv && !a.chat.messages.at(-1)?.asteapta ? { chat: { ...a.chat, nextCheckAt: p > 0 ? Date.now() + p * 1000 : null } } : {}),
-    }));
+    const l = live && live.at === start ? live : null;
+    const pasi = fin && !fin.error ? l?.pasi : undefined;
+    // Bula s-a văzut scriindu-se: în listă intră pe loc, fără să mai apară animat.
+    if (fin && l?.content) vazuteLive.add(fin.at ?? start);
+    // O singură schimbare: răspunsul întreg intră în conversație și se oprește „scrie…” (și se salvează o dată).
+    set((a) => {
+      if (a.conv !== conv) return { streaming: false };
+      let messages = a.chat.messages;
+      if (fin) {
+        let k = messages.length - 1;
+        while (k >= 0 && !(messages[k].role === "assistant" && messages[k].at === start && !messages[k].call)) k--;
+        if (k >= 0) {
+          messages = [...messages];
+          messages[k] = { ...messages[k], ...(pasi?.length ? { pasi } : {}), ...fin };
+        }
+      }
+      const asteapta = !!messages.at(-1)?.asteapta;
+      return { streaming: false, chat: { ...a.chat, messages, ...(asteapta ? {} : { nextCheckAt: p > 0 ? Date.now() + p * 1000 : null }) } };
+    });
+    if (live?.at === start) setLive(null);
   }
 }
 

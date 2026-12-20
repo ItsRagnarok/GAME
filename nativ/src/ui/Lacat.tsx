@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { BlurMask, Canvas, RoundedRect } from "@shopify/react-native-skia";
 import { BLOCHEAZA_DUPA_MS, deblocheaza, disponibil, lacatPornit, numeLacat, setBlocatAcum, useSiguranta, type TipLacat } from "@/lib/lacat";
 import { vibreaza } from "@/lib/vibratii";
 import { C, useAccent } from "@/lib/theme";
@@ -46,7 +47,7 @@ function IconitaLacat({ tip, scan, still }: { tip: TipLacat; scan: boolean; stil
     <View style={{ width: 22, height: 22, overflow: "hidden" }}>
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
         <Path d={RAMA} stroke={C.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-        <Path d={tip === "faceid" || tip === "cod" ? FATA : DEGET} stroke={C.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={tip === "faceid" ? FATA : DEGET} stroke={C.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
       {scan && (
         <Animated.View
@@ -77,14 +78,18 @@ function EcranLacat({ onGata }: { onGata: () => void }) {
   const respira = useRef(new Animated.Value(0)).current;
   const scutura = useRef(new Animated.Value(0)).current;
   const deschide = useRef(new Animated.Value(0)).current;
-  const intra = useRef(new Animated.Value(still ? 1 : 0)).current;
+  // Ca „fg-in” de pe site: titlul, textul și butonul apar pe rând (300 ms, de jos, 0/80/160 ms).
+  const intra = useRef([0, 1, 2].map(() => new Animated.Value(still ? 1 : 0))).current;
   const pornit = useRef(false);
 
   useEffect(() => {
     if (still) return;
     const l = Animated.loop(Animated.timing(respira, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
     l.start();
-    Animated.timing(intra, { toValue: 1, duration: 420, delay: 80, useNativeDriver: true }).start();
+    Animated.stagger(
+      80,
+      intra.map((v) => Animated.timing(v, { toValue: 1, duration: 300, easing: Easing.bezier(0.2, 0.85, 0.2, 1), useNativeDriver: true })),
+    ).start();
     return () => l.stop();
   }, [still, respira, intra]);
 
@@ -123,21 +128,28 @@ function EcranLacat({ onGata }: { onGata: () => void }) {
   const mare = deschide.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const semn = deschide.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] });
   const roteste = deschide.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-8deg"] });
-  const sus = intra.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
+  const pop = (i: number) => ({ opacity: intra[i], transform: [{ translateY: intra[i].interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] });
 
   return (
     <Animated.View
       accessibilityViewIsModal
       accessibilityLabel={tr("Fulger e blocat")}
-      style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32, paddingTop: insets.top + 56, paddingBottom: insets.bottom + 40, opacity: fade, transform: [{ scale: mare }] }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32, paddingTop: Math.max(56, insets.top), paddingBottom: Math.max(40, insets.bottom), opacity: fade, transform: [{ scale: mare }] }]}
     >
       <View />
       <View style={{ alignItems: "center", gap: 18 }}>
         <Animated.View style={{ transform: [{ translateX: scutura }] }}>
+          {/* Haloul: pătratul accentului, încețoșat (blur 40, ca pe site), care pulsează. */}
           <Animated.View
             pointerEvents="none"
-            style={{ position: "absolute", top: -18, left: -18, right: -18, bottom: -18, borderRadius: 40, backgroundColor: acc, opacity: still ? 0.2 : halo, transform: [{ scale: still ? 1 : haloScale }] }}
-          />
+            style={{ position: "absolute", top: -138, left: -138, width: 372, height: 372, opacity: still ? 0.2 : halo, transform: [{ scale: still ? 1 : haloScale }] }}
+          >
+            <Canvas style={{ width: 372, height: 372 }}>
+              <RoundedRect x={120} y={120} width={132} height={132} r={40} color={acc}>
+                <BlurMask blur={40} style="normal" />
+              </RoundedRect>
+            </Canvas>
+          </Animated.View>
           <Animated.View
             style={{
               width: 96,
@@ -152,16 +164,18 @@ function EcranLacat({ onGata }: { onGata: () => void }) {
             <Bolt size={48} color={C.onLime} />
           </Animated.View>
         </Animated.View>
-        <Animated.View style={{ alignItems: "center", gap: 10, opacity: intra, transform: [{ translateY: sus }] }}>
-          <T weight="bold" accessibilityRole="header" style={{ fontSize: 24, marginTop: 4 }}>
+        <Animated.View style={[{ marginTop: 4 }, pop(0)]}>
+          <T weight="bold" accessibilityRole="header" style={{ fontSize: 24, letterSpacing: -0.6, textAlign: "center" }}>
             Fulger e blocat
           </T>
-          <T accessibilityLiveRegion="polite" style={{ fontSize: 15, lineHeight: 22, color: C.muted, textAlign: "center" }}>
+        </Animated.View>
+        <Animated.View style={pop(1)}>
+          <T accessibilityLiveRegion="polite" style={{ fontSize: 15, lineHeight: 24, color: C.muted, textAlign: "center" }}>
             {stare === "gresit" ? "Nu te-am recunoscut. Mai încearcă." : "Conversațiile se deschid doar pentru tine."}
           </T>
         </Animated.View>
       </View>
-      <Animated.View style={{ width: "100%", maxWidth: 360, opacity: intra }}>
+      <Animated.View style={[{ width: "100%", maxWidth: 360 }, pop(2)]}>
         <Pressable
           accessibilityRole="button"
           disabled={stare === "verific" || stare === "deschis"}

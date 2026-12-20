@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { amanaAcord, cereDinNouAcord, daAcord } from "@/lib/acord";
 import { PAGINA_CONFIDENTIALITATE } from "@/lib/cont";
 import { vibreaza } from "@/lib/vibratii";
-import { C, amesteca, useAccent } from "@/lib/theme";
+import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { Bolt, CHAT_ICONS, Icon } from "./Bolt";
 import { useReduceMotion } from "./Grup";
 import { Button, T } from "./kit";
@@ -43,7 +43,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
   return (
     <Modal visible={visible} animationType={still ? "none" : "fade"} transparent={false} presentationStyle="fullScreen" statusBarTranslucent onRequestClose={() => amanaAcord()}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 40, paddingBottom: 16 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: Math.max(40, insets.top + 28), paddingBottom: 16 }}>
           <Pe i={0} still={still}>
             <View style={{ width: 64, height: 64, alignItems: "center", justifyContent: "center" }}>
               <Animated.View
@@ -58,7 +58,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
                   transform: [{ scale: still ? 1.1 : glow.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.18, 1] }) }],
                 }}
               />
-              <View style={{ width: 64, height: 64, borderRadius: 20, borderWidth: 1, borderColor: amesteca(acc, 0.3), backgroundColor: amesteca(acc, 0.06), alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 64, height: 64, borderRadius: 20, borderWidth: 1, borderColor: alfa(acc, 0.3), backgroundColor: alfa(acc, 0.06), alignItems: "center", justifyContent: "center" }}>
                 <Bolt size={32} />
               </View>
             </View>
@@ -77,7 +77,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
             {PUNCTE.map((p, k) => (
               <Pe key={p.titlu} i={3 + k} still={still}>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", padding: 14, borderRadius: 18, borderWidth: 1, borderColor: "#1F1F1E", backgroundColor: "#141413" }}>
-                  <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: amesteca(acc, 0.12) }}>
+                  <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: alfa(acc, 0.12) }}>
                     <Icon d={p.icon} size={18} color={acc} width={2} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -108,19 +108,28 @@ export function EcranAcord({ visible }: { visible: boolean }) {
           </Pe>
         </ScrollView>
         <Pe i={8} still={still}>
-          <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: insets.bottom + 18, gap: 10, borderTopWidth: 1, borderTopColor: C.line }}>
-            <Button
+          <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: Math.max(18, insets.bottom), gap: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 void vibreaza("succes");
                 daAcord();
               }}
-              style={{ minHeight: 52 }}
+              style={{ minHeight: 52, borderRadius: 999, backgroundColor: acc, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}
             >
-              Sunt de acord
-            </Button>
-            <Button kind="ghost" onPress={() => amanaAcord()} style={{ minHeight: 50 }}>
-              Nu acum
-            </Button>
+              <T weight="semibold" style={{ fontSize: 15, color: C.onLime }}>
+                Sunt de acord
+              </T>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => amanaAcord()}
+              style={{ minHeight: 50, borderRadius: 999, borderWidth: 1, borderColor: C.edge, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}
+            >
+              <T weight="semibold" style={{ fontSize: 15 }}>
+                Nu acum
+              </T>
+            </Pressable>
           </View>
         </Pe>
       </View>

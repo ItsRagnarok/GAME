@@ -2,6 +2,7 @@
 // Nu opresc muzica pornită pe telefon și tac când telefonul e pe silențios.
 // Cât vorbește Fulger („Ascultă”) sau cât înregistrezi un vocal, nu se aud: nu încurcă sunetul care contează.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { Platform, Vibration } from "react-native";
 import { vibreaza } from "./vibratii";
 
 const FISIERE = {
@@ -104,4 +105,38 @@ export function sunetBubuit() {
 export function sunetSupra() {
   void vibreaza("supra");
   canta("supra");
+}
+
+/** „Fulger te sună”: tonul de apel (440 + 480 Hz, 1,4 s, o dată la 3,2 s, ca în A.O.) și vibrația, până se oprește.
+ *  Respectă butonul de silențios (atunci rămâne doar vibrația). Întoarce funcția care le oprește. */
+export function sunaApel(): () => void {
+  sunetOcupat("teSuna", true);
+  let player: AudioPlayer | null = null;
+  let gata = false;
+  void (async () => {
+    try {
+      await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "duckOthers", allowsRecording: false, shouldPlayInBackground: false });
+      if (gata) return;
+      player = createAudioPlayer(require("../../assets/sunete/apel.wav"));
+      player.loop = true;
+      player.play();
+    } catch {
+      // fără ton rămâne vibrația
+    }
+  })();
+  // ca `navigator.vibrate([800, 600, 800])` la fiecare 3,2 s; pe iPhone vibrația are lungimea ei, deci doar pauza contează
+  const vibra = () => Vibration.vibrate(Platform.OS === "android" ? [0, 800, 600, 800] : [0, 1000]);
+  vibra();
+  const iv = setInterval(vibra, 3200);
+  return () => {
+    gata = true;
+    clearInterval(iv);
+    Vibration.cancel();
+    try {
+      player?.pause();
+      player?.remove();
+    } catch {}
+    player = null;
+    sunetOcupat("teSuna", false);
+  };
 }

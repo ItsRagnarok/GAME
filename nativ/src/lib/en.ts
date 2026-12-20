@@ -265,9 +265,20 @@ export const EXACT: Record<string, string> = {
   "Sari peste": "Skip",
   "Apasă pe Chogni": "Tap Chogni",
   "Încep": "Let's go",
+  "Nu am putut încărca abonamentul.": "Couldn't load your subscription.",
+  "Pe English, toată aplicația, Fulger și apelurile sunt doar în engleză.": "In English, the whole app, Fulger and calls are only in English.",
+  "Cu Apple sau Google. Dacă e prima dată, contul se face singur.": "With Apple or Google. If it's your first time, your account is created automatically.",
+  "Cu contul tău Apple. Dacă e prima dată, contul se face singur.": "With your Apple account. If it's your first time, your account is created automatically.",
+  "Email și parolă.": "Email and password.",
+  "Ține-mă minte": "Remember me",
+  "Cu Apple poți ascunde emailul tău real.": "With Apple you can hide your real email.",
+  "Când îl pornești, alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.": "When you turn him on, you choose <b>when he wakes up:</b> at a set time or every few hours. At night he sleeps.",
+  "Tot de aici îi dai voie să <b>te sune.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi.": "This is also where you let him <b>call you.</b> Only when it matters, between 9 and 21, at most once a day.",
 };
 
 export const TIPARE: [string, string][] = [
+  ["^Fulger s-a actualizat la v(.+)$", "Fulger just updated to v$1"],
+  ["^AN v(\\S*) · Model Fulger v(\\S*)$", "AN v$1 · Fulger model v$2"],
   // chat
   ["^Mesaj vocal · (\\d+:\\d{2})$", "Voice message · $1"],
   ["^(\\d{1,2}:\\d{2}) · (\\d+) min (\\d+) s$", "$1 · $2 min $3 s"],
