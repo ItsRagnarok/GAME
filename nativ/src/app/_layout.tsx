@@ -11,6 +11,7 @@ import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
 import { C, incarcaTema } from "@/lib/theme";
+import { pregatesteSunete } from "@/lib/sunete";
 import { incarcaVibratii } from "@/lib/vibratii";
 import { Siguranta } from "@/ui/Lacat";
 
@@ -25,6 +26,7 @@ export default function Layout() {
       const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), incarcaVibratii(), incarcaLacat(), setupNotifications().catch(() => {})]);
       set({ authed: s.intrat, email: s.email, metode: s.metode });
       setReady(true);
+      pregatesteSunete();
     })();
   }, []);
 

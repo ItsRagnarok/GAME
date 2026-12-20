@@ -2769,7 +2769,7 @@ function AppUpdate({ minApp, missing, latest }: { minApp: number; missing: boole
 function Version() {
   return (
     <p className="pt-3.5 text-center text-[12px] text-[#6E6E68] tabular-nums">
-      Aplicația v{process.env.NEXT_PUBLIC_FULGER_VER} · Model Fulger v{process.env.NEXT_PUBLIC_FULGER_MODEL}
+      A.O. v{process.env.NEXT_PUBLIC_FULGER_VER} · Model Fulger v{process.env.NEXT_PUBLIC_FULGER_MODEL}
     </p>
   );
 }

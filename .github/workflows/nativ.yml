@@ -62,12 +62,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Fulger v$FULGER_VER (#$FULGER_BUILD), aplicația nativă pentru Android · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+          NOTES="Fulger AN v$FULGER_VER (#$FULGER_BUILD), aplicația nativă (AN) pentru Android · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
 
           Descarcă Fulger.apk pe telefon și deschide-l (permite instalarea din surse necunoscute)."
           gh release view nativ-android-latest >/dev/null 2>&1 \
-            || gh release create nativ-android-latest --title "Fulger nativ Android" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
-          gh release edit nativ-android-latest --title "Fulger nativ Android v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
+            || gh release create nativ-android-latest --title "Fulger AN Android" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          gh release edit nativ-android-latest --title "Fulger AN Android v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload nativ-android-latest Fulger.apk --clobber
           # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
           printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
@@ -110,12 +110,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Fulger v$FULGER_VER (#$FULGER_BUILD), aplicația nativă pentru iPhone · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
+          NOTES="Fulger AN v$FULGER_VER (#$FULGER_BUILD), aplicația nativă (AN) pentru iPhone · $(date -u '+%d.%m.%Y %H:%M') UTC · commit ${GITHUB_SHA::7}
 
           Descarcă Fulger.ipa și instalează-l cu Sideloadly folosind Apple ID-ul tău."
           gh release view nativ-ios-latest >/dev/null 2>&1 \
-            || gh release create nativ-ios-latest --title "Fulger nativ iPhone" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
-          gh release edit nativ-ios-latest --title "Fulger nativ iPhone v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
+            || gh release create nativ-ios-latest --title "Fulger AN iPhone" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          gh release edit nativ-ios-latest --title "Fulger AN iPhone v$FULGER_VER (#$FULGER_BUILD)" --notes "$NOTES"
           gh release upload nativ-ios-latest Fulger.ipa --clobber
           # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
           printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json

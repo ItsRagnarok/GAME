@@ -19,7 +19,12 @@ export type FelVibratie =
   | "tick"
   | "succes"
   | "trasnet"
-  | "pocnet";
+  | "pocnet"
+  // fulgerul din chatul gol
+  | "scanteie"
+  | "incarca"
+  | "bubuit"
+  | "supra";
 export type Intensitate = "fina" | "medie" | "puternica";
 
 const CHEIE = "fulger-vibratii";
@@ -58,7 +63,7 @@ const stil = (baza: Stil, i: Intensitate): Stil => {
 };
 
 /** Cele care vin des: cel mult una la atâtea milisecunde. */
-const RAR: Partial<Record<FelVibratie, number>> = { tick: 90, raspuns: 400 };
+const RAR: Partial<Record<FelVibratie, number>> = { scanteie: 70, tick: 90, incarca: 120, raspuns: 400 };
 const ultima: Partial<Record<FelVibratie, number>> = {};
 const dupa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const impact = (s: Stil) => Haptics.impactAsync(s);
@@ -80,6 +85,20 @@ export async function vibreaza(fel: FelVibratie, forta?: Intensitate) {
       case "raspuns":
         return await impact(stil(S.Light, i));
       case "trasnet":
+        return await impact(S.Heavy);
+      case "scanteie":
+        return await impact(stil(S.Light, i));
+      case "incarca":
+        return await impact(stil(S.Medium, i));
+      case "bubuit":
+        await impact(S.Heavy);
+        await dupa(90);
+        return await impact(S.Heavy);
+      case "supra":
+        await impact(S.Heavy);
+        await dupa(70);
+        await impact(stil(S.Medium, i));
+        await dupa(70);
         return await impact(S.Heavy);
       case "singur":
         await impact(stil(S.Medium, i));
