@@ -169,6 +169,15 @@ export async function fulgerGate(request: { headers: Headers }): Promise<"ok" | 
   return "plata";
 }
 
+/** Refuzul pentru o cerere care nu poate folosi Fulger: 401 dacă nu e intrat, 402 dacă n-are abonament activ. Null = poate. */
+export async function refuzFulger(request: { headers: Headers }, json = false): Promise<Response | null> {
+  const g = await fulgerGate(request);
+  if (g === "ok") return null;
+  if (g === "login") return json ? Response.json({ error: "Intră din nou în cont." }, { status: 401 }) : new Response("Neautorizat", { status: 401 });
+  const m = "Abonamentul tău nu e activ acum.";
+  return json ? Response.json({ error: m }, { status: 402 }) : new Response(m, { status: 402 });
+}
+
 /** Cererea poate folosi Fulger. */
 export async function fulgerAllowed(request: { headers: Headers }): Promise<boolean> {
   return (await fulgerGate(request)) === "ok";

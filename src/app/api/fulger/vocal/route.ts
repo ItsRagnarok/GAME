@@ -1,4 +1,4 @@
-import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { accountOf, refuzFulger } from "@/lib/auth";
 import { noteazaEveniment } from "@/lib/consum";
 import { transcrie, VoceError, VOCAL_MAX_BYTES, VOCAL_MAX_SEC } from "@/lib/voce";
 
@@ -6,7 +6,8 @@ export const maxDuration = 60;
 
 /** Un mesaj vocal din chat: primim sunetul, dăm înapoi textul. Sunetul nu se păstrează nicăieri. */
 export async function POST(request: Request) {
-  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const refuz = await refuzFulger(request);
+  if (refuz) return refuz;
   const tip = (request.headers.get("content-type") || "audio/webm").split(";")[0].trim();
   if (!tip.startsWith("audio/") && !tip.startsWith("video/")) return Response.json({ eroare: "Nu e un mesaj vocal." }, { status: 400 });
   const sec = Math.round(Number(request.headers.get("x-durata")) || 0);
