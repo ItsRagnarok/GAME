@@ -48,6 +48,8 @@ import { TUR_KEY, Tur } from "@/ui/Tur";
 import { Dust } from "@/ui/Dust";
 import { T } from "@/ui/kit";
 import { TextFulger, TextTau } from "@/ui/Mesaj";
+import { sunetOcupat, sunetPocnet } from "@/lib/sunete";
+import { ChatGol } from "@/ui/Trasnet";
 import { vibreaza } from "@/lib/vibratii";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
@@ -452,7 +454,10 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
                 accessibilityLabel="Conversație nouă"
                 onPress={() => {
                   tap();
-                  if (newConv()) onClose();
+                  if (newConv()) {
+                    sunetPocnet();
+                    onClose();
+                  }
                 }}
                 hitSlop={6}
                 style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36, paddingHorizontal: 4 }}
@@ -565,7 +570,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
           </T>
         </Pressable>
         <T style={{ fontSize: 12, color: "#6E6E68", paddingHorizontal: 8 }}>
-          Fulger v{Constants.expoConfig?.version} · aplicație nativă
+          Fulger AN v{Constants.expoConfig?.version}
         </T>
       </Animated.View>
     </Modal>
@@ -903,6 +908,7 @@ export default function Chat() {
       await recorder.stop();
     } catch {}
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    sunetOcupat("vocal", false);
     const uri = recorder.uri;
     const sterge = () => {
       try {
@@ -937,12 +943,14 @@ export default function Chat() {
     opresteCitirea();
     const p = await requestRecordingPermissionsAsync().catch(() => null);
     if (!p?.granted) return setPozeNote("Ca să-mi trimiți vocale, lasă-mă să folosesc microfonul, din setările telefonului.");
+    sunetOcupat("vocal", true);
     try {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      sunetOcupat("vocal", false);
       return setPozeNote("Nu pot porni înregistrarea. Mai încearcă.");
     }
     const now = Date.now();
@@ -1063,19 +1071,6 @@ export default function Chat() {
               </View>
             ) : undefined
           }
-          ListEmptyComponent={
-            waiting ? undefined : (
-              <View style={{ transform: [{ scaleY: -1 }], alignItems: "center", paddingTop: 140 }}>
-                <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: C.edge, backgroundColor: "#141413", alignItems: "center", justifyContent: "center" }}>
-                  <Bolt size={46} />
-                </View>
-                <T weight="semibold" style={{ fontSize: 22, marginTop: 20 }}>
-                  Salut. Zi orice.
-                </T>
-                <T style={{ color: C.muted, marginTop: 6, textAlign: "center" }}>Răspunde repede. Și dacă taci, poate îți scrie el.</T>
-              </View>
-            )
-          }
           renderItem={({ item, index }) =>
             item.type === "msg" ? (
               <Bubble
@@ -1109,6 +1104,14 @@ export default function Chat() {
             )
           }
         />
+        {items.length === 0 && !waiting && (
+          <ChatGol still={reduce}>
+            <T weight="semibold" style={{ fontSize: 22 }}>
+              Salut. Zi orice.
+            </T>
+            <T style={{ color: C.muted, marginTop: 6, textAlign: "center" }}>Răspunde repede. Și dacă taci, poate îți scrie el.</T>
+          </ChatGol>
+        )}
         {!jos && (
           <Pressable
             accessibilityRole="button"

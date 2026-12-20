@@ -7,11 +7,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { captureRef } from "react-native-view-shot";
 import { deveniti, incarcaLeg, linii, ziScurt, type Leg, type Provocare, type Rezumat } from "@/lib/legatura";
-import { vibreaza } from "@/lib/vibratii";
 import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { Bolt, CHAT_ICONS, ICONS, Icon } from "./Bolt";
 import { CHEV, lin, useReduceMotion } from "./Grup";
 import { Button, T } from "./kit";
+import { sunetPocnet } from "@/lib/sunete";
 
 /** Intră ușor de sus (cardurile din chat). */
 function useIntrare(still: boolean) {
@@ -87,7 +87,7 @@ export function NivelNou({ leg, onGata }: { leg: Leg | null; onGata: () => void 
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!leg) return;
-    void vibreaza("pocnet");
+    sunetPocnet();
     if (still) {
       pop.setValue(1);
       glow.setValue(1);

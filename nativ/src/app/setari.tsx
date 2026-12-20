@@ -495,7 +495,7 @@ export default function Setari() {
       </Grup>
 
       <T style={{ textAlign: "center", color: "#6E6E68", fontSize: 12, marginTop: 28 }}>
-        Fulger v{Application.nativeApplicationVersion} (#{Application.nativeBuildVersion}) · aplicație nativă
+        Fulger AN v{Application.nativeApplicationVersion} (#{Application.nativeBuildVersion})
       </T>
     </Page>
   );

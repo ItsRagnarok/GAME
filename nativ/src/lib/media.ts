@@ -6,6 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useSyncExternalStore } from "react";
 import { citesteCuVoce } from "./api";
 import type { Poza } from "./brain";
+import { sunetOcupat } from "./sunete";
 
 export const POZE_PE_MESAJ = 4;
 export const pozeText = (n: number) => (n === 1 ? "o poză" : `${n} poze`);
@@ -86,6 +87,7 @@ function curata() {
     if (fisier?.exists) fisier.delete();
   } catch {}
   fisier = null;
+  sunetOcupat("voce", false);
 }
 
 /** Oprește ce citește acum (sau nimic). */
@@ -124,6 +126,7 @@ export function citeste(k: string, text: string) {
     try {
       const mp3 = await citesteCuVoce(text, c.signal);
       if (c.signal.aborted || cine !== k) return;
+      sunetOcupat("voce", true);
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "doNotMix", shouldPlayInBackground: false }).catch(() => {});
       const f = new File(Paths.cache, `fulger-voce-${Date.now()}.mp3`);
       if (!f.exists) f.create();

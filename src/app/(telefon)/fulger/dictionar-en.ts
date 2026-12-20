@@ -1006,8 +1006,8 @@ export const TIPARE: [string, string][] = [
   "Nothing about “$1” in this conversation."
  ],
  [
-  "^Aplicația v(\\S*) · Model Fulger v(\\S*)$",
-  "App v$1 · Fulger model v$2"
+  "^A\\.O\\. v(\\S*) · Model Fulger v(\\S*)$",
+  "A.O. v$1 · Fulger model v$2"
  ],
  [
   "^Mai deștept la orice\\. (.+) pe lună\\.$",

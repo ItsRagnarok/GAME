@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Animated, Easing, Modal, Pressable, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { sunetTrasnet } from "@/lib/sunete";
 import { vibreaza } from "@/lib/vibratii";
 import { C, alfa, useAccent } from "@/lib/theme";
 import { BOLT, Bolt, ICONS, Icon } from "./Bolt";
@@ -216,7 +217,7 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
     }
     setLov({ id: ++nr.current, canal: canal(x, y, vw), x, y });
     later(() => {
-      void vibreaza("trasnet");
+      sunetTrasnet();
       setRect(r);
     }, LIDER);
     later(() => setGata(true), LIDER + 420);
