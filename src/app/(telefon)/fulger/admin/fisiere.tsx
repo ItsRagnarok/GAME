@@ -140,6 +140,43 @@ const Icon = ({
   </svg>
 );
 const UP = "M12 16V4M7 9l5-5 5 5M5 20h14";
+const DOSAR = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 16v-5M9.5 13.5 12 11l2.5 2.5";
+
+/** Fișierele de sistem din dosare (Mac, Windows) nu se urcă. */
+const ASCUNS = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$|^\._/i;
+/** Un fișier dintr-un dosar urcat, cu calea lui („Acte/2024/factura.pdf”). */
+type DinDosar = { file: File; cale: string };
+/** Dosarul în care intră: dosarul de acum, apoi dosarele din cale, legate cu „›” (dosarele de aici n-au subdosare). */
+const dosarPentru = (aici: string, cale: string) =>
+  [aici, ...cale.split("/").slice(0, -1)]
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(" › ");
+
+/** Ce ai tras peste filă: citește și dosarele, cu tot ce e în ele. null = n-a fost niciun dosar. */
+async function dinTras(items: DataTransferItemList): Promise<DinDosar[] | null> {
+  const intrari = Array.from(items)
+    .map((i) => (i.kind === "file" ? i.webkitGetAsEntry?.() : null))
+    .filter((x): x is FileSystemEntry => !!x);
+  if (!intrari.some((e) => e.isDirectory)) return null;
+  const out: DinDosar[] = [];
+  const umbla = async (e: FileSystemEntry, cale: string): Promise<void> => {
+    if (e.isFile) {
+      const file = await new Promise<File>((da, nu) => (e as FileSystemFileEntry).file(da, nu));
+      if (!ASCUNS.test(file.name)) out.push({ file, cale: cale + file.name });
+      return;
+    }
+    const cititor = (e as FileSystemDirectoryEntry).createReader();
+    // readEntries dă câte o bucată; citim până vine goală.
+    for (;;) {
+      const parte = await new Promise<FileSystemEntry[]>((da, nu) => cititor.readEntries(da, nu));
+      if (!parte.length) break;
+      for (const x of parte) await umbla(x, `${cale}${e.name}/`);
+    }
+  };
+  for (const e of intrari) await umbla(e, "");
+  return out;
+}
 const DOWN = "M12 4v12M7 11l5 5 5-5M5 20h14";
 
 export function Fisiere() {
@@ -161,6 +198,15 @@ export function Fisiere() {
   const [stergAlese, setStergAlese] = useState(false);
   const [stergDosar, setStergDosar] = useState(false);
   const [aleg, setAleg] = useState(false); // pe iPhone: Poze (original) sau alte fișiere
+  const inputDosar = useRef<HTMLInputElement>(null);
+  // Dosare întregi: doar pe calculator (pe telefon browserul nu le dă).
+  const [poateDosar, setPoateDosar] = useState(false);
+  useEffect(() => {
+    setPoateDosar(
+      "webkitdirectory" in HTMLInputElement.prototype &&
+        matchMedia("(pointer: fine)").matches,
+    );
+  }, []);
   const [loc, setLoc] = useState<{ ocupat: number; limita: number } | null>(
     null,
   );
@@ -214,11 +260,22 @@ export function Fisiere() {
     [lista],
   );
 
-  const urca = async (files: FileList | File[] | DeUrcat[]) => {
+  const urca = async (
+    files: FileList | File[] | DeUrcat[] | DinDosar[],
+  ) => {
     setNota("");
     const aici = dosar;
-    for (const x of Array.from(files as ArrayLike<File | DeUrcat>)) {
-      const file: DeUrcat = x instanceof File ? dinPagina(x) : x;
+    let gresite = 0;
+    for (const x of Array.from(
+      files as ArrayLike<File | DeUrcat | DinDosar>,
+    )) {
+      const dinD = "cale" in x && "file" in x ? x : null;
+      const file: DeUrcat = dinD
+        ? dinPagina(dinD.file)
+        : x instanceof File
+          ? dinPagina(x)
+          : (x as DeUrcat);
+      const unde = dinD ? dosarPentru(aici, dinD.cale) : aici;
       const cheie = `${file.name}-${file.size}-${Math.random()}`;
       const opreste = new AbortController();
       setUrcari((u) => [...u, { cheie, nume: file.name, procent: 0, opreste }]);
@@ -238,7 +295,7 @@ export function Fisiere() {
           body: JSON.stringify({
             nou: {
               nume: file.name,
-              dosar: aici,
+              dosar: unde,
               tip: file.type,
               marime: file.size,
             },
@@ -294,6 +351,7 @@ export function Fisiere() {
           void fetch(`${API}?id=${encodeURIComponent(id)}`, {
             method: "DELETE",
           }).catch(() => {});
+        gresite++;
         const m = opreste.signal.aborted
           ? "Oprit."
           : (e as Error)?.message || "Nu s-a putut urca.";
@@ -305,6 +363,22 @@ export function Fisiere() {
       }
     }
     void incarca(); // ca să se vadă și locul rămas
+    return gresite;
+  };
+
+  /** Un dosar întreg (din buton sau tras): fiecare fișier intră în dosarul lui, cu subdosarele legate prin „›”. */
+  const urcaDosar = async (lista: DinDosar[]) => {
+    const bune = lista.filter((x) => !ASCUNS.test(x.file.name));
+    if (!bune.length) return setNota("Dosarul e gol.");
+    const nume = [...new Set(bune.map((x) => x.cale.split("/")[0]))];
+    const gresite = await urca(bune);
+    const ce = nume.length === 1 ? `dosarul „${nume[0]}”` : `${nume.length} dosare`;
+    const bucati = (n: number) => (n === 1 ? "un fișier" : `${n} fișiere`);
+    setNota(
+      gresite
+        ? `Am urcat ${ce}, dar ${bucati(gresite)} n-au mers. Le vezi mai sus.`
+        : `Am urcat ${ce}: ${bucati(bune.length)}.`,
+    );
   };
 
   const sterge = async (f: Fisier) => {
@@ -509,7 +583,17 @@ export function Fisiere() {
       onDrop={(e) => {
         e.preventDefault();
         setTrag(false);
-        if (e.dataTransfer.files.length) void urca(e.dataTransfer.files);
+        const fisiere = e.dataTransfer.files;
+        // Intrările trebuie luate pe loc, înainte de orice așteptare.
+        const citire = dinTras(e.dataTransfer.items);
+        void citire
+          .then(async (d) => {
+            if (d) await urcaDosar(d);
+            else if (fisiere.length) await urca(fisiere);
+          })
+          .catch(() =>
+            setNota("Nu am putut citi dosarul. Încearcă cu butonul Încarcă dosar."),
+          );
       }}
     >
       <div className={`${card} p-4 ${trag ? "border-[#C6FF4A]" : ""}`}>
@@ -532,6 +616,35 @@ export function Fisiere() {
           >
             <Icon d={UP} s={18} /> Încarcă
           </button>
+          {poateDosar && (
+            <button
+              type="button"
+              onClick={() => inputDosar.current?.click()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#2A2A28] px-4 text-[15px] font-semibold text-[#F4F4F1] hover:border-[#3A3A38] active:scale-[.98]"
+            >
+              <Icon d={DOSAR} s={18} /> Încarcă dosar
+            </button>
+          )}
+          <input
+            ref={(el) => {
+              inputDosar.current = el;
+              el?.setAttribute("webkitdirectory", "");
+            }}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const f = Array.from(e.target.files ?? []);
+              if (f.length)
+                void urcaDosar(
+                  f.map((file) => ({
+                    file,
+                    cale: file.webkitRelativePath || file.name,
+                  })),
+                );
+              e.target.value = "";
+            }}
+          />
           <input
             ref={input}
             type="file"
@@ -582,7 +695,9 @@ export function Fisiere() {
           Orice fel: documente, poze, video, arhive.{" "}
           {dosar
             ? `Ce urci acum intră în dosarul „${dosar}”.`
-            : "Pe calculator le poți și trage aici."}
+            : poateDosar
+              ? "Le poți și trage aici, chiar și dosare întregi."
+              : "Pe calculator le poți și trage aici."}
         </p>
 
         {urcari.length > 0 && (
