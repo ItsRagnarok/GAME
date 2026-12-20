@@ -3,13 +3,14 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { FOCUS, LENGTH, TONE, type Profile } from "@/lib/profil";
 import { get, set } from "@/lib/store";
-import { C, F } from "@/lib/theme";
+import { C, F, useAccent } from "@/lib/theme";
 import { Label, Page } from "@/ui/Page";
 import { Button, Segments, T } from "@/ui/kit";
 
 const field = { minHeight: 96, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", padding: 14, color: C.text, fontFamily: F.regular, fontSize: 15, textAlignVertical: "top" as const };
 
 export default function Personalizare() {
+  useAccent();
   const [p, setP] = useState<Profile>(get().profile);
   const changed = JSON.stringify(p) !== JSON.stringify(get().profile);
   const upd = (patch: Partial<Profile>) => setP((x) => ({ ...x, ...patch }));
@@ -42,7 +43,7 @@ export default function Personalizare() {
               onPress={() => upd({ focus: f.id })}
               style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: "center", borderWidth: 1, borderColor: on ? C.lime : C.edge, backgroundColor: on ? C.lime : "transparent" }}
             >
-              <T weight="medium" style={{ fontSize: 14, color: on ? C.bg : C.soft }}>
+              <T weight="medium" style={{ fontSize: 14, color: on ? C.onLime : C.soft }}>
                 {f.label}
               </T>
             </Pressable>

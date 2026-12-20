@@ -6,6 +6,7 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import type { Profile } from "./profil";
+import { C } from "./theme";
 
 export const API: string = (Constants.expoConfig?.extra?.api as string) ?? "https://www.fulger.app";
 const SESIUNE_KEY = "fulger-sesiune";
@@ -73,7 +74,7 @@ export async function loginCu(cu: "google" | "apple"): Promise<Rezultat | null> 
   if (!r) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
   if (!r.url) return { ok: false, error: cu === "apple" ? "Intrarea cu Apple nu e pornită încă." : "Intrarea cu Google nu e pornită încă." };
   let inchis = false;
-  void WebBrowser.openBrowserAsync(r.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: "#C6FF4A", toolbarColor: "#0E0E0D", dismissButtonStyle: "cancel" })
+  void WebBrowser.openBrowserAsync(r.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: C.lime, toolbarColor: C.bg, dismissButtonStyle: "cancel" })
     .then(() => (inchis = true))
     .catch(() => (inchis = true));
   // Până la 15 minute, cât e valabilă cererea. După ce închizi browserul mai întrebăm puțin (poate ai terminat chiar atunci).
@@ -102,7 +103,7 @@ export function anuleazaLogin() {
 
 /** Deschide o pagină a site-ului în browserul din aplicație (cont nou, parolă uitată). */
 export function deschide(cale: string) {
-  void WebBrowser.openBrowserAsync(`${API}${cale}`, { controlsColor: "#C6FF4A", toolbarColor: "#0E0E0D" }).catch(() => {});
+  void WebBrowser.openBrowserAsync(`${API}${cale}`, { controlsColor: C.lime, toolbarColor: C.bg }).catch(() => {});
 }
 
 export async function logout() {
@@ -139,7 +140,7 @@ async function refuz(res: Response): Promise<string> {
 }
 
 /** O cerere cu sesiunea în antet. Fără internet aruncă NetError. */
-async function cere(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; signal?: AbortSignal } = {}) {
+export async function cere(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; signal?: AbortSignal } = {}) {
   try {
     return await streamFetch(`${API}${path}`, { ...init, headers: { ...(init.headers ?? {}), ...auth() } });
   } catch (e) {
@@ -234,15 +235,16 @@ export async function eu(): Promise<{ email: string | null; pro: boolean } | nul
   return d ? { email: typeof d.email === "string" ? d.email.toLowerCase() : null, pro: !!d.pro } : null;
 }
 
-/** Până când a fost ștearsă fiecare conversație (și de pe alt telefon sau de pe site). */
-export async function stersePeServer(): Promise<Record<string, number> | null> {
+/** Setările lui Chogni (vin odată cu ștergerile) și până când a fost ștearsă fiecare conversație (și de pe alt telefon sau de pe site). */
+export async function chogniServer(): Promise<{ setari: Record<string, unknown>; sters: Record<string, number> | null } | null> {
   const res = await cere("/api/fulger/chogni").catch(() => null);
   if (!res?.ok) return null;
-  const d = (await res.json().catch(() => null)) as { sters?: Record<string, unknown> } | null;
-  if (!d?.sters || typeof d.sters !== "object") return null;
+  const d = (await res.json().catch(() => null)) as ({ sters?: Record<string, unknown> } & Record<string, unknown>) | null;
+  if (!d || typeof d !== "object") return null;
+  if (!d.sters || typeof d.sters !== "object") return { setari: d, sters: null };
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(d.sters)) if (Number(v) > 0) out[k] = Number(v);
-  return out;
+  return { setari: d, sters: out };
 }
 
 /** Câte poze a trimis azi și câte poate (Fulger 5, Fulger Pro 30; null = fără limită). */

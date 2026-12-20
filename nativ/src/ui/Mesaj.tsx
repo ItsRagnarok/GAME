@@ -3,7 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { memo, useState, type ReactNode } from "react";
 import { Image, Pressable, View, type TextStyle } from "react-native";
 import { viaServer } from "@/lib/api";
-import { C } from "@/lib/theme";
+import { C, useAccent } from "@/lib/theme";
 import { T } from "@/ui/kit";
 
 const URL_RE = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?"'”»])/g;
@@ -88,7 +88,8 @@ const linkStyle = (color: string): TextStyle => ({ fontSize: 16, lineHeight: 23,
 
 /** Răspunsul lui Fulger, cu paragrafe, liste, linkuri și poze. */
 export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
-  const o: Opt = { color, linkColor: C.lime, maxW, onLongPress };
+  const acc = useAccent();
+  const o: Opt = { color, linkColor: acc, maxW, onLongPress };
   const blocks: ReactNode[] = [];
   let list: { mark: string; text: string }[] = [];
   const flush = () => {
@@ -124,11 +125,12 @@ export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPr
 
 /** Mesajul tău: adresele devin linkuri. */
 export const TextTau = memo(function TextTau({ text, onLongPress }: { text: string; onLongPress?: () => void }) {
+  useAccent();
   return (
-    <T weight="medium" onLongPress={onLongPress} style={{ fontSize: 16, lineHeight: 23, color: C.bg }}>
+    <T weight="medium" onLongPress={onLongPress} style={{ fontSize: 16, lineHeight: 23, color: C.onLime }}>
       {text.split(LINK_RE).map((p, i) =>
         /^https?:\/\//.test(p) ? (
-          <T key={i} weight="medium" accessibilityRole="link" onPress={() => deschideLink(p)} onLongPress={onLongPress} style={linkStyle(C.bg)}>
+          <T key={i} weight="medium" accessibilityRole="link" onPress={() => deschideLink(p)} onLongPress={onLongPress} style={linkStyle(C.onLime)}>
             {p}
           </T>
         ) : (

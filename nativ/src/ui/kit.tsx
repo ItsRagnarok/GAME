@@ -1,13 +1,14 @@
 // Bucăți refolosite: text cu fontul Geist, butoane, comutatoare, segmente.
 import type { ReactNode } from "react";
 import { Pressable, Text as RNText, View, type TextProps, type ViewStyle } from "react-native";
-import { C, F } from "@/lib/theme";
+import { C, F, useAccent } from "@/lib/theme";
 
 export function T({ style, weight = "regular", ...p }: TextProps & { weight?: keyof typeof F }) {
   return <RNText {...p} style={[{ fontFamily: F[weight], color: C.text, fontSize: 15 }, style]} />;
 }
 
 export function Segments<V extends string | number>({ options, value, onChange, label }: { options: { v: V; label: string }[]; value: V; onChange: (v: V) => void; label: string }) {
+  useAccent();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: C.bg }}>
       {options.map((o) => {
@@ -20,7 +21,7 @@ export function Segments<V extends string | number>({ options, value, onChange, 
             onPress={() => onChange(o.v)}
             style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.lime : "transparent" }}
           >
-            <T weight="medium" style={{ fontSize: 13, color: on ? C.bg : C.soft }}>
+            <T weight="medium" style={{ fontSize: 13, color: on ? C.onLime : C.soft }}>
               {o.label}
             </T>
           </Pressable>
@@ -31,6 +32,7 @@ export function Segments<V extends string | number>({ options, value, onChange, 
 }
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+  useAccent();
   return (
     <Pressable
       accessibilityRole="switch"
@@ -46,6 +48,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: () => v
 }
 
 export function Button({ children, onPress, kind = "lime", style, disabled }: { children: ReactNode; onPress: () => void; kind?: "lime" | "ghost"; style?: ViewStyle; disabled?: boolean }) {
+  useAccent();
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,9 +69,13 @@ export function Button({ children, onPress, kind = "lime", style, disabled }: { 
         style,
       ]}
     >
-      <T weight="semibold" style={{ fontSize: 15, color: kind === "lime" ? C.bg : C.text }}>
-        {children}
-      </T>
+      {typeof children === "string" || typeof children === "number" ? (
+        <T weight="semibold" style={{ fontSize: 15, color: kind === "lime" ? C.onLime : C.text }}>
+          {children}
+        </T>
+      ) : (
+        children
+      )}
     </Pressable>
   );
 }

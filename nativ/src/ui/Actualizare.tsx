@@ -4,13 +4,14 @@ import * as Application from "expo-application";
 import { useEffect, useState } from "react";
 import { AppState, Linking, Platform, Pressable, View } from "react-native";
 import { API } from "@/lib/api";
-import { C } from "@/lib/theme";
+import { C, alfa, useAccent } from "@/lib/theme";
 import { Icon, ICONS } from "@/ui/Bolt";
 import { T } from "@/ui/kit";
 
 type Noua = { ver: string; build: number; url: string };
 
 export function Actualizare() {
+  useAccent();
   const [noua, setNoua] = useState<Noua | null>(null);
   const [ascuns, setAscuns] = useState<number | null>(null);
 
@@ -37,7 +38,7 @@ export function Actualizare() {
   if (!noua || ascuns === noua.build) return null;
   const android = Platform.OS === "android";
   return (
-    <View accessibilityRole="alert" style={{ marginHorizontal: 12, marginTop: 10, padding: 14, paddingRight: 48, borderRadius: 18, borderWidth: 1, borderColor: "rgba(198,255,74,.35)", backgroundColor: C.card }}>
+    <View accessibilityRole="alert" style={{ marginHorizontal: 12, marginTop: 10, padding: 14, paddingRight: 48, borderRadius: 18, borderWidth: 1, borderColor: alfa(C.lime, 0.35), backgroundColor: C.card }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Ascunde"
@@ -56,7 +57,7 @@ export function Actualizare() {
           onPress={() => void Linking.openURL(noua.url)}
           style={{ alignSelf: "flex-start", marginTop: 10, minHeight: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.lime, justifyContent: "center" }}
         >
-          <T weight="semibold" style={{ fontSize: 14, color: C.bg }}>
+          <T weight="semibold" style={{ fontSize: 14, color: C.onLime }}>
             Descarcă
           </T>
         </Pressable>
