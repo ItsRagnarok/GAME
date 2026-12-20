@@ -184,6 +184,10 @@ export function Fisiere() {
   const input = useRef<HTMLInputElement>(null);
   const [vazut, setVazut] = useState(false);
   const [lista, setLista] = useState<Fisier[] | null>(null);
+  const listaRef = useRef<Fisier[] | null>(null);
+  useEffect(() => {
+    listaRef.current = lista;
+  }, [lista]);
   const [eroare, setEroare] = useState("");
   const [dosar, setDosar] = useState<string>(""); // "" = toate
   const [dosareNoi, setDosareNoi] = useState<string[]>([]);
@@ -262,10 +266,16 @@ export function Fisiere() {
 
   const urca = async (
     files: FileList | File[] | DeUrcat[] | DinDosar[],
+    dinDosar = false,
   ) => {
     setNota("");
     const aici = dosar;
     let gresite = 0;
+    let sarite = 0;
+    // Ce e deja urcat (nume, mărime, dosar) se sare singur: a doua încercare nu face dubluri.
+    const urcate = new Set(
+      (listaRef.current ?? []).map((f) => `${f.dosar}\u0000${f.nume}\u0000${f.marime}`),
+    );
     for (const x of Array.from(
       files as ArrayLike<File | DeUrcat | DinDosar>,
     )) {
@@ -276,6 +286,12 @@ export function Fisiere() {
           ? dinPagina(x)
           : (x as DeUrcat);
       const unde = dinD ? dosarPentru(aici, dinD.cale) : aici;
+      const semn = `${unde}\u0000${file.name.trim().slice(0, 200)}\u0000${file.size}`;
+      if (urcate.has(semn)) {
+        sarite++;
+        file.gata?.();
+        continue;
+      }
       const cheie = `${file.name}-${file.size}-${Math.random()}`;
       const opreste = new AbortController();
       setUrcari((u) => [...u, { cheie, nume: file.name, procent: 0, opreste }]);
@@ -289,6 +305,7 @@ export function Fisiere() {
           id: string;
           bucata: number;
           bucati: number;
+          exista?: Fisier;
         }>(API, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -302,6 +319,13 @@ export function Fisiere() {
           }),
           signal: opreste.signal,
         });
+        if (start.exista) {
+          // Serverul îl avea deja (urcat din altă parte sau lista nu era la zi).
+          sarite++;
+          urcate.add(semn);
+          setUrcari((u) => u.filter((x) => x.cheie !== cheie));
+          continue;
+        }
         id = start.id;
         // Câte trei bucăți deodată; fiecare bucată se mai încearcă de două ori dacă pică.
         let urm = 0;
@@ -345,6 +369,7 @@ export function Fisiere() {
           body: JSON.stringify({ gata: { id } }),
         });
         setLista((l) => [fisier, ...(l ?? [])]);
+        urcate.add(semn);
         setUrcari((u) => u.filter((x) => x.cheie !== cheie));
       } catch (e) {
         if (id)
@@ -363,7 +388,13 @@ export function Fisiere() {
       }
     }
     void incarca(); // ca să se vadă și locul rămas
-    return gresite;
+    if (sarite && !dinDosar)
+      setNota(
+        sarite === 1
+          ? "Un fișier era deja urcat, așa că l-am sărit."
+          : `${sarite} fișiere erau deja urcate, așa că le-am sărit.`,
+      );
+    return { gresite, sarite };
   };
 
   /** Un dosar întreg (din buton sau tras): fiecare fișier intră în dosarul lui, cu subdosarele legate prin „›”. */
@@ -371,13 +402,17 @@ export function Fisiere() {
     const bune = lista.filter((x) => !ASCUNS.test(x.file.name));
     if (!bune.length) return setNota("Dosarul e gol.");
     const nume = [...new Set(bune.map((x) => x.cale.split("/")[0]))];
-    const gresite = await urca(bune);
+    const { gresite, sarite } = await urca(bune, true);
     const ce = nume.length === 1 ? `dosarul „${nume[0]}”` : `${nume.length} dosare`;
     const bucati = (n: number) => (n === 1 ? "un fișier" : `${n} fișiere`);
+    const noi = bune.length - gresite - sarite;
+    const sarit = sarite
+      ? ` ${sarite === 1 ? "Unul era deja urcat și l-am sărit." : `${sarite} erau deja urcate și le-am sărit.`}`
+      : "";
     setNota(
       gresite
-        ? `Am urcat ${ce}, dar ${bucati(gresite)} n-au mers. Le vezi mai sus.`
-        : `Am urcat ${ce}: ${bucati(bune.length)}.`,
+        ? `Am urcat ${ce}, dar ${bucati(gresite)} n-au mers. Le vezi mai sus; dacă încerci din nou, urc doar ce lipsește.${sarit}`
+        : `Am urcat ${ce}: ${noi ? `${bucati(noi)} noi` : "nimic nou"}.${sarit}`,
     );
   };
 
