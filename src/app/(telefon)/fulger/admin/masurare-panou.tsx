@@ -65,6 +65,30 @@ export function MasurarePanou({ r }: { r: Rezumat | null }) {
               </div>
             ))}
           </div>
+          {r.perPlan.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {r.perPlan.map((p) => (
+                <div key={p.plan} className={`rounded-xl border bg-[#0E0E0D] px-3 py-2.5 ${p.plan === "pro" ? "border-[#C6FF4A]/50" : "border-[#2A2A28]"}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`text-[14px] font-semibold ${p.plan === "pro" ? "text-[#C6FF4A]" : ""}`}>
+                      {p.plan === "pro" ? "Fulger Pro" : p.plan === "standard" ? "Fulger" : "Altele"}
+                    </span>
+                    <span className="font-mono text-[15px] font-semibold">{usd(p.usd, 3)}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#8C8C85]">
+                    {p.conturi} {p.conturi === 1 ? "cont" : "conturi"} · {p.mesaje} mesaje · {p.mesaje ? `${usd(p.perMesaj)} / mesaj` : "fără chat"}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+                    {p.ce.map((x) => (
+                      <span key={x.k} className="rounded-full border border-[#2A2A28] px-2 py-0.5">
+                        <span className="text-[#C9C9C2]">{x.k}</span> <span className="text-[#8C8C85]">{x.n} ·</span> {usd(x.usd, 3)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {r.perCe.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
               {r.perCe.map((x) => (
