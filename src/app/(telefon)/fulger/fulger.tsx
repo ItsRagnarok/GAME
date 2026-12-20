@@ -18,6 +18,7 @@ import { TeSuna } from "./te-suna";
 import { TUR_KEY, Tur } from "./tur";
 import { LegToast, NivelNou, ProvocareCard, RezumatDuminica, incarcaLeg, trimiteLeg, type Leg, type Provocare } from "./legatura";
 import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart, DemoSugestie, type DemoInfo } from "./demo-tur";
+import { CONV_IDS, convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 
 type Msg = {
   role: "user" | "assistant";
@@ -125,8 +126,7 @@ type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_min
 
 const EMPTY: State = { messages: [], nextCheckAt: null, unanswered: 0, note: null };
 const STATE_KEY = "fulger-v1";
-/** Cel mult două conversații: „main” (prima, în cheia veche) și „a2”. */
-type ConvId = "main" | "a2";
+/** Conversațiile: „main” (prima, în cheia veche), apoi „a2”…„a5” (Fulger: 2, Fulger Pro: 5). */
 const CONVS_KEY = "fulger-convs-v1";
 const CHOGNI_KEY = "fulger-chogni-v1";
 const INBOX_SINCE_KEY = "fulger-inbox-since";
@@ -209,7 +209,7 @@ type PushNotif = {
 type Apel = { motiv: string; conv: ConvId; at: number; respins?: boolean; raspunde?: boolean };
 const toApel = (d: Record<string, unknown> | undefined | null): Apel | null =>
   d && typeof (d.apel ?? d.motiv) === "string" && String(d.apel ?? d.motiv).trim()
-    ? { motiv: String(d.apel ?? d.motiv).slice(0, 200), conv: d.conv === "a2" ? "a2" : "main", at: Number(d.at) || Date.now(), respins: !!d.respins, raspunde: !!d.raspunde }
+    ? { motiv: String(d.apel ?? d.motiv).slice(0, 200), conv: convDin(d.conv), at: Number(d.at) || Date.now(), respins: !!d.respins, raspunde: !!d.raspunde }
     : null;
 type LocalNotif = {
   checkPermissions(): Promise<{ display: string }>;
@@ -496,7 +496,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     const wiped = readWiped();
     let list = [...convsRef.current];
     let goTo: ConvId | null = null;
-    for (const c of ["main", "a2"] as ConvId[]) {
+    for (const c of CONV_IDS) {
       const srv = d.conv[c] ?? [];
       if (!srv.length) continue;
       const st = c === convRef.current ? stateRef.current : readState(c);
@@ -552,7 +552,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     } catch {}
     try {
       const cv = JSON.parse(localStorage.getItem(CONVS_KEY) || "null");
-      const list: ConvId[] = Array.isArray(cv?.list) ? cv.list.filter((x: unknown) => x === "main" || x === "a2") : [];
+      const list: ConvId[] = Array.isArray(cv?.list) ? cv.list.filter(esteConv) : [];
       const all: ConvId[] = list.length ? list : ["main"];
       const act: ConvId = all.includes(cv?.active) ? cv.active : all[0];
       convRef.current = act;
@@ -582,7 +582,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         localStorage.setItem(CHOGNI_KEY, JSON.stringify(v));
         // conversație ștearsă de pe alt telefon/browser (sau de pe server): o golim și aici
         const seen = readWiped();
-        for (const c of ["main", "a2"] as ConvId[]) {
+        for (const c of CONV_IDS) {
           const t = Number(d.sters?.[c]) || 0;
           if (!t || t <= (seen[c] ?? 0)) continue;
           seen[c] = t;
@@ -628,7 +628,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const wiped = readWiped();
       const add = (m: { content?: unknown; at?: unknown; conv?: unknown } | null) => {
         if (!m || typeof m.content !== "string" || !m.content) return;
-        const c: ConvId = m.conv === "a2" ? "a2" : "main";
+        const c: ConvId = convDin(m.conv);
         const at = Number(m.at) || Date.now();
         if (at <= (wiped[c] ?? 0)) return; // din înainte de ștergere
         got.push({ role: "assistant", content: m.content, at, nudge: true, conv: c });
@@ -1531,9 +1531,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   }
 
   function newConv() {
-    if (busy.current || convsRef.current.length >= 2) return;
+    if (busy.current || convsRef.current.length >= maxConv(pro)) return;
     sunetPocnet();
-    const id: ConvId = convsRef.current.includes("main") ? "a2" : "main";
+    const id = CONV_IDS.find((x) => !convsRef.current.includes(x));
+    if (!id) return;
     localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
     localStorage.removeItem(stateKey(id));
     ahead.current = null;
@@ -1725,7 +1726,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       unread: unread === c,
     })),
     onSwitch: switchConv,
-    onNewConv: convs.length < 2 && !streaming ? newConv : null,
+    onNewConv: convs.length < maxConv(pro) && !streaming ? newConv : null,
     onDelete: removeConv,
     busy: streaming,
     account,

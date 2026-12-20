@@ -4,13 +4,14 @@ import { CatTeStie, type Provocare } from "./legatura";
 
 // Nucleul de memorie: un creier din particule. Forma e acolo de la început (gri);
 // fiecare amintire adevărată aprinde un grup de particule. Verde = felul tău (rămâne),
-// albastru = ce știe din cele două conversații (pleacă odată cu ele). Amintirile care țin
+// albastru = ce știe din conversații (pleacă odată cu ele). Amintirile care țin
 // una de alta sunt legate prin fire pe care circulă lumină. Aici doar te uiți: nu se șterge nimic.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hexTema, rgb } from "./tema";
+import { convDin, nrConv, type ConvId } from "@/lib/conversatii";
 
-type Item = { id: string; fel: "p" | "c"; text: string; conv?: "main" | "a2"; at: number };
+type Item = { id: string; fel: "p" | "c"; text: string; conv?: ConvId; at: number };
 type Data = { items: Item[]; legaturi: [string, string][]; lucrez: boolean };
 type Filter = "toate" | "p" | "c";
 
@@ -545,7 +546,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean; onSpune?: (
               <p className="mt-1.5 text-[13px] text-[#8C8C85]">
                 {s.fel === "p"
                   ? "Din felul în care îi scrii · rămâne"
-                  : `Conversația ${s.conv === "a2" ? 2 : 1} · ${when(s.at)} · pleacă dacă ștergi conversația`}
+                  : `Conversația ${nrConv(convDin(s.conv))} · ${when(s.at)} · pleacă dacă ștergi conversația`}
               </p>
               {linked.length > 0 && (
                 <div className="mt-3 flex flex-col gap-1.5">

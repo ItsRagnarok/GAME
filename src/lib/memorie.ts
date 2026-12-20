@@ -4,6 +4,7 @@ import "server-only";
 // Păstrează mesajele și ce a învățat Fulger despre om. Dacă baza nu e legată încă, totul merge ca înainte, fără memorie.
 
 import { d1On, q } from "./d1";
+import { CONV_IDS, convDin, type ConvId } from "./conversatii";
 
 /** Contul principal (intrat cu codul); fiecare cont nou are memoria lui, după email. */
 export const OWNER = "eu";
@@ -28,10 +29,10 @@ export function memoryText(list: string[]) {
   return `Cum vorbește și cum se poartă omul, din conversațiile voastre (vorbește cu el în felul ăsta; nu le înșira și nu spune că „ai în memorie”):\n${list.map((m) => `- ${m}`).join("\n")}`;
 }
 
-/** Cel mult două conversații separate: „main” (prima) și „a2”. */
-export const CONVS = ["main", "a2"] as const;
-export type Conv = (typeof CONVS)[number];
-export const cleanConv = (v: unknown): Conv => (v === "a2" ? "a2" : "main");
+/** Conversațiile separate: „main” (prima), apoi „a2”…„a5” (Fulger: 2, Fulger Pro: 5). */
+export const CONVS = CONV_IDS;
+export type Conv = ConvId;
+export const cleanConv = convDin;
 
 /** Șterge tot ce ține de o conversație (mesajele ei). Stilul învățat rămâne, el ține de om, nu de conversație. */
 export async function deleteConv(account: string, conv: Conv): Promise<number> {

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
 import { Trasnet } from "./logo";
 import { TEME, aplicaTema, temaCurenta, type TemaId } from "./tema";
+import { convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
@@ -70,7 +71,7 @@ const ICONS = {
   ),
 };
 
-export type ConvItem = { id: "main" | "a2"; title: string; active: boolean; unread: boolean };
+export type ConvItem = { id: ConvId; title: string; active: boolean; unread: boolean };
 
 export function Menu(props: {
   onClose: () => void;
@@ -178,8 +179,10 @@ export function Menu(props: {
               ),
             )}
           </ul>
-          {!props.onNewConv && props.convs.length >= 2 && (
-            <p className="mt-2 px-1.5 text-[12px] leading-snug text-[#6E6E68]">Cel mult 2 conversații. Șterge una ca să începi alta.</p>
+          {!props.onNewConv && props.convs.length >= maxConv(props.pro) && (
+            <p className="mt-2 px-1.5 text-[12px] leading-snug text-[#6E6E68]">
+              {props.pro ? "Cel mult 5 conversații. Șterge una ca să începi alta." : "Cel mult 2 conversații. Șterge una ca să începi alta, sau treci pe Fulger Pro pentru 5."}
+            </p>
           )}
         </div>
 
@@ -832,8 +835,8 @@ export type ChogniForm = {
   /** Îți scrie și când taci: după câte secunde (0 = nu). */
   tacere: number;
   subiect: string;
-  conv: "" | "main" | "a2";
-  scrieIn: "main" | "a2";
+  conv: "" | ConvId;
+  scrieIn: ConvId;
   fel: string;
   /** Te poate suna el. */
   suna: boolean;
@@ -851,8 +854,8 @@ export function cleanChogniForm(d: unknown): ChogniForm {
     ore: (ORE as readonly number[]).includes(Number(r.ore)) ? Number(r.ore) : 1,
     tacere: [0, 120, 600, 3600].includes(Number(r.tacere)) ? Number(r.tacere) : 600,
     subiect: typeof r.subiect === "string" ? r.subiect : "",
-    conv: r.conv === "main" || r.conv === "a2" ? r.conv : "",
-    scrieIn: r.scrieIn === "a2" ? "a2" : "main",
+    conv: esteConv(r.conv) ? r.conv : "",
+    scrieIn: convDin(r.scrieIn),
     fel: r.fel === "idei" || r.fel === "intrebari" ? r.fel : "amandoua",
     suna: r.suna === true,
   };
@@ -872,7 +875,7 @@ export function Chogni(props: {
   convs: ConvItem[];
   value: ChogniForm;
   onSaved: (f: ChogniForm) => void;
-  onMessage: (text: string, conv: "main" | "a2") => void;
+  onMessage: (text: string, conv: ConvId) => void;
 }) {
   const [saved, setSaved] = useState<ChogniForm>(props.value);
   const [f, setF] = useState<ChogniForm>(props.value);
@@ -918,7 +921,7 @@ export function Chogni(props: {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d?.error || "Nu a mers acum.");
     if (d.scrie && d.mesaj) {
-      props.onMessage(d.mesaj, d.conv === "a2" ? "a2" : "main");
+      props.onMessage(d.mesaj, convDin(d.conv));
       return "Ți-a scris în chat.";
     }
     return d.motiv === "gol" ? "Încă nu aveți o conversație. Vorbește puțin cu Fulger întâi." : "Acum n-a găsit nimic nou de spus.";

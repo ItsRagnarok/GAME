@@ -2,7 +2,7 @@ import "server-only";
 import { cuScop } from "./consum";
 
 // Nucleul de memorie: harta a ce știe Fulger despre om, pentru desenul cu particule.
-// Verde = felul lui (stilul învățat, rămâne). Albastru = ce știe din cele două conversații (pleacă odată cu ele).
+// Verde = felul lui (stilul învățat, rămâne). Albastru = ce știe din conversații (pleacă odată cu ele).
 // Harta e doar pentru desen: nu intră în instrucțiunile lui Fulger.
 
 import { mapMemory, type NucleuMsg } from "./fulger";
