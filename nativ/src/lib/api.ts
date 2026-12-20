@@ -10,7 +10,7 @@ import type { Profile } from "./profil";
 export const API: string = (Constants.expoConfig?.extra?.api as string) ?? "https://www.fulger.app";
 const SESIUNE_KEY = "fulger-sesiune";
 
-export type Turn = { role: "user" | "assistant"; content: string };
+export type Turn = { role: "user" | "assistant"; content: string; images?: string[] };
 export type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_minute: number };
 export type Metode = { email: boolean; google: boolean; apple: boolean };
 
@@ -111,32 +111,166 @@ export async function logout() {
 }
 
 const ERROR_MARK = "\u0000";
+const STEP_MARK = "\u0001";
 
-/** Răspunsul lui, cuvânt cu cuvânt. onText primește tot textul de până acum. */
-export async function streamReply(history: Turn[], profile: Profile, onText: (text: string) => void, signal: AbortSignal): Promise<string> {
-  const res = await streamFetch(`${API}/api/fulger`, {
+/** Cererea n-a ajuns la server (fără internet, conexiune căzută). Mesajul poate pleca mai târziu. */
+export class NetError extends Error {
+  constructor() {
+    super("Nu mă pot conecta. Verifică internetul.");
+  }
+}
+
+/** Ce spune serverul când refuză (sesiune expirată, abonament, limite). */
+async function refuz(res: Response): Promise<string> {
+  const t = (await res.text().catch(() => "")).trim();
+  if (res.status === 401) return EXPIRAT;
+  if (res.status === 403) return BLOCKED;
+  if (res.status === 402) {
+    if (t === "DEMO_GATA") return "Ai folosit cele 3 mesaje din demo. Hai la pasul 2: sună-l pe Fulger.";
+    return t && t !== "Plata nu e făcută" ? t : FARA_ABONAMENT;
+  }
+  if (t.startsWith("{")) {
+    try {
+      const d = JSON.parse(t) as { error?: string; eroare?: string };
+      if (d.eroare || d.error) return (d.eroare || d.error) as string;
+    } catch {}
+  }
+  return t && t.length < 400 ? t : "Ceva n-a mers. Mai încearcă.";
+}
+
+/** O cerere cu sesiunea în antet. Fără internet aruncă NetError. */
+async function cere(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; signal?: AbortSignal } = {}) {
+  try {
+    return await streamFetch(`${API}${path}`, { ...init, headers: { ...(init.headers ?? {}), ...auth() } });
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
+    throw new NetError();
+  }
+}
+
+/** Răspunsul lui, cuvânt cu cuvânt. onText primește tot textul de până acum, onStep pașii (ce caută, unde se uită). */
+export async function streamReply(
+  history: Turn[],
+  profile: Profile,
+  conv: string,
+  on: { onText: (text: string) => void; onStep: (pasi: string[]) => void },
+  signal: AbortSignal,
+): Promise<string> {
+  const res = await cere("/api/fulger", {
     method: "POST",
-    headers: { "content-type": "application/json", ...auth() },
-    body: JSON.stringify({ history, fast: true, profile }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ history, fast: true, profile, conv }),
     signal,
   });
-  if (res.status === 401) throw new Error(EXPIRAT);
-  if (res.status === 402) throw new Error(FARA_ABONAMENT);
-  if (res.status === 403) throw new Error(BLOCKED);
-  if (!res.ok || !res.body) throw new Error((await res.text()) || "Ceva n-a mers.");
+  if (!res.ok || !res.body) throw new Error(await refuz(res));
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let reply = "";
+  let rest = "";
+  const pasi: string[] = [];
   for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    reply += decoder.decode(value, { stream: true });
+    let chunk: { done: boolean; value?: Uint8Array };
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (!reply) throw new NetError();
+      throw new Error("Conexiunea s-a întrerupt. Mai încearcă.");
+    }
+    if (chunk.done) break;
+    // Pașii vin între două semne \u0001 (ex. „web_search”); restul e textul răspunsului.
+    rest += decoder.decode(chunk.value, { stream: true });
+    let pasNou = false;
+    for (;;) {
+      const a = rest.indexOf(STEP_MARK);
+      if (a < 0) {
+        reply += rest;
+        rest = "";
+        break;
+      }
+      reply += rest.slice(0, a);
+      const b = rest.indexOf(STEP_MARK, a + 1);
+      if (b < 0) {
+        rest = rest.slice(a);
+        break;
+      }
+      const u = rest.slice(a + 1, b);
+      if (u && pasi.at(-1) !== u) {
+        pasi.push(u);
+        pasNou = true;
+      }
+      rest = rest.slice(b + 1);
+    }
+    if (pasNou) on.onStep([...pasi]);
     const err = reply.indexOf(ERROR_MARK);
-    if (err >= 0) throw new Error(reply.slice(err + 1) || "Ceva n-a mers.");
-    onText(reply);
+    if (err >= 0) throw new Error(reply.slice(err + 1).trim() || "Ceva n-a mers.");
+    if (reply) on.onText(reply);
   }
   return reply;
 }
+
+export type ServerMsg = { role: string; content: string; kind: string; at: number };
+
+/** Mesajele de pe server, pe conversații (scrise pe alt telefon, pe site, sau pierdute la o reinstalare). */
+export async function serverConvs(): Promise<Record<string, ServerMsg[]> | null> {
+  const res = await cere("/api/fulger/conversatie").catch(() => null);
+  if (!res?.ok) return null;
+  const d = (await res.json().catch(() => null)) as { conv?: Record<string, ServerMsg[]> } | null;
+  return d?.conv ?? null;
+}
+
+/** Șterge conversația și din memoria de pe server. Întoarce momentul ștergerii (ms). */
+export async function deleteServerConv(conv: string): Promise<number | null> {
+  const res = await cere("/api/fulger/conversatie", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ conv }) }).catch(() => null);
+  const d = res?.ok ? ((await res.json().catch(() => null)) as { sters?: number } | null) : null;
+  return typeof d?.sters === "number" ? d.sters : null;
+}
+
+/** Cine e intrat: emailul și dacă e pe Fulger Pro. */
+export async function eu(): Promise<{ email: string | null; pro: boolean } | null> {
+  const res = await cere("/api/auth/eu").catch(() => null);
+  if (!res?.ok) return null;
+  const d = (await res.json().catch(() => null)) as { email?: unknown; pro?: unknown } | null;
+  return d ? { email: typeof d.email === "string" ? d.email.toLowerCase() : null, pro: !!d.pro } : null;
+}
+
+/** Până când a fost ștearsă fiecare conversație (și de pe alt telefon sau de pe site). */
+export async function stersePeServer(): Promise<Record<string, number> | null> {
+  const res = await cere("/api/fulger/chogni").catch(() => null);
+  if (!res?.ok) return null;
+  const d = (await res.json().catch(() => null)) as { sters?: Record<string, unknown> } | null;
+  if (!d?.sters || typeof d.sters !== "object") return null;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(d.sters)) if (Number(v) > 0) out[k] = Number(v);
+  return out;
+}
+
+/** Câte poze a trimis azi și câte poate (Fulger 5, Fulger Pro 30; null = fără limită). */
+export async function pozeAzi(): Promise<{ folosite: number; limita: number | null } | null> {
+  const res = await cere("/api/fulger/poze").catch(() => null);
+  if (!res?.ok) return null;
+  const d = (await res.json().catch(() => null)) as { folosite?: unknown; limita?: unknown } | null;
+  return d && typeof d.folosite === "number" ? { folosite: d.folosite, limita: typeof d.limita === "number" ? d.limita : null } : null;
+}
+
+/** Mesajul vocal: trimite sunetul, primește textul. */
+export async function transcrie(audio: Uint8Array<ArrayBuffer>, tip: string, sec: number): Promise<string> {
+  const res = await cere("/api/fulger/vocal", { method: "POST", headers: { "content-type": tip, "x-durata": String(sec) }, body: audio });
+  if (res.status === 401 || res.status === 402 || res.status === 403) throw new Error(await refuz(res));
+  const d = (await res.json().catch(() => null)) as { text?: string; eroare?: string } | null;
+  if (!res.ok || !d?.text) throw new Error(d?.eroare || "Nu am putut înțelege mesajul vocal. Mai încearcă.");
+  return d.text;
+}
+
+/** Răspunsul lui citit cu vocea lui (MP3). */
+export async function citesteCuVoce(text: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const res = await cere("/api/fulger/voce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 1500) }), signal });
+  if (!res.ok) throw new Error(await refuz(res));
+  return res.arrayBuffer();
+}
+
+/** Pozele din răspunsuri trec prin serverul nostru (multe site-uri nu le lasă afișate direct). */
+export const viaServer = (u: string) => ({ uri: `${API}/api/fulger/imagine?u=${encodeURIComponent(u)}`, headers: auth() });
 
 /** Biletul pentru un apel vocal, plus ce trebuie să știe el (ora, profilul, chatul). */
 export async function startCall(history: Turn[], profile: Profile): Promise<{ token: string; prompt: string; firstMessage: string }> {
@@ -154,7 +288,7 @@ export async function startCall(history: Turn[], profile: Profile): Promise<{ to
 }
 
 /** Fulger decide dacă îți scrie (și ce), la momentul „at”. */
-export async function decide(body: { history: Turn[]; minutesAway: number; unanswered: number; at?: number; profile: Profile }): Promise<Decision> {
+export async function decide(body: { history: Turn[]; minutesAway: number; unanswered: number; at?: number; profile: Profile; conv?: string }): Promise<Decision> {
   const res = await fetch(`${API}/api/fulger/nudge`, {
     method: "POST",
     headers: { "content-type": "application/json", ...auth() },

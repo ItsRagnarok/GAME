@@ -1,0 +1,208 @@
+// Conversațiile, ca pe site: le aduce de pe server, le schimbă, începe una nouă, o șterge.
+// Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import NetInfo from "@react-native-community/netinfo";
+import { deleteServerConv, eu, pozeAzi, serverConvs, stersePeServer } from "./api";
+import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
+import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type Chat, type ConvId, type Msg } from "./store";
+
+/** Până când a fost ștearsă fiecare conversație: ce e mai vechi nu mai apare. */
+const WIPED_KEY = "fulger-sters-v1";
+/** Contul căruia îi aparțin conversațiile din telefon. */
+const CONT_KEY = "fulger-cont";
+
+type Wiped = Partial<Record<ConvId, number>>;
+const readWiped = async (): Promise<Wiped> => {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(WIPED_KEY)) || "{}") ?? {};
+  } catch {
+    return {};
+  }
+};
+const writeWiped = (w: Wiped) => AsyncStorage.setItem(WIPED_KEY, JSON.stringify(w)).catch(() => {});
+
+/** Titlul din meniu: începutul primului tău mesaj. */
+export function titleOf(messages: Msg[]) {
+  const first = messages.find((m) => m.role === "user" && !m.call && m.content.trim())?.content.trim();
+  if (!first) return messages.some((m) => m.role === "user" && m.images?.length) ? "Poze" : "Conversație nouă";
+  const one = first.replace(/\s+/g, " ");
+  return one.length > 38 ? `${one.slice(0, 38)}…` : one;
+}
+
+const chatOf = (c: ConvId): Chat => (c === get().conv ? get().chat : (get().others[c] ?? EMPTY));
+
+/** Deschide altă conversație. */
+export function switchConv(c: ConvId) {
+  const a = get();
+  if (c === a.conv || a.streaming) return;
+  if (isBusy()) stop();
+  resetAhead();
+  const others = { ...a.others, [a.conv]: a.chat };
+  const chat = others[c] ?? EMPTY;
+  delete others[c];
+  saveConv(a.conv, a.chat);
+  set({ conv: c, chat, others, convs: a.convs.includes(c) ? a.convs : [...a.convs, c], unread: a.unread === c ? null : a.unread });
+  trimiteCoada();
+}
+
+export const canNewConv = () => get().convs.length < maxConv(get().pro) && !get().streaming;
+
+/** Începe o conversație nouă (Fulger: cel mult 2, Fulger Pro: 5). */
+export function newConv(): boolean {
+  const a = get();
+  if (!canNewConv()) return false;
+  const id = CONV_IDS.find((x) => !a.convs.includes(x));
+  if (!id) return false;
+  resetAhead();
+  void AsyncStorage.removeItem(chatKey(id)).catch(() => {});
+  const others = { ...a.others, [a.conv]: a.chat };
+  delete others[id];
+  saveConv(a.conv, a.chat);
+  set({ conv: id, chat: EMPTY, others, convs: [...a.convs, id] });
+  return true;
+}
+
+/** Șterge conversația de tot: din telefon și din memoria de pe server. */
+export async function removeConv(c: ConvId) {
+  const a = get();
+  if (a.streaming) return;
+  if (isBusy()) stop();
+  const sters = await deleteServerConv(c);
+  // Fără internet: o ștergem măcar aici (și nu o mai aducem înapoi de pe server).
+  void writeWiped({ ...(await readWiped()), [c]: sters ?? Date.now() });
+  void AsyncStorage.removeItem(chatKey(c)).catch(() => {});
+  const b = get();
+  const rest = b.convs.filter((x) => x !== c);
+  const others = { ...b.others };
+  delete others[c];
+  if (c !== b.conv && rest.length) return set({ convs: rest, others, unread: b.unread === c ? null : b.unread });
+  resetAhead();
+  const next: ConvId = rest[0] ?? "main";
+  const chat = rest.length ? (others[next] ?? EMPTY) : EMPTY;
+  delete others[next];
+  set({ conv: next, chat, others, convs: rest.length ? rest : ["main"], unread: b.unread === c || b.unread === next ? null : b.unread });
+}
+
+// Același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele.
+const VOCAL = /^\(vocal\)\s*/;
+const cheie = (role: string, t: string) =>
+  `${role}|${t
+    .replace(VOCAL, "")
+    .replace(/^\[a trimis [^\]]*\]\s*/, "")
+    .toLowerCase()
+    .replace(/[\s!-\/:-@[-`{-~„”“«»…–—’‘]+/g, " ")
+    .trim()
+    .slice(0, 120)}`;
+
+let lastSync = 0;
+let syncing = false;
+
+/** Aduce de pe server tot ce lipsește aici: mesaje scrise pe alt telefon, pe site, sau pierdute la o reinstalare. */
+export async function syncServer(force = false) {
+  if (syncing || (!force && Date.now() - lastSync < 15_000)) return;
+  syncing = true;
+  lastSync = Date.now();
+  try {
+    const cine = await eu();
+    if (cine) {
+      set({ pro: cine.pro });
+      // Alt cont pe același telefon: conversațiile celui de dinainte dispar.
+      if (cine.email) {
+        const fost = await AsyncStorage.getItem(CONT_KEY).catch(() => null);
+        if (fost && fost !== cine.email) {
+          stop();
+          resetAhead();
+          await wipeConvs();
+          await AsyncStorage.removeItem(WIPED_KEY).catch(() => {});
+          set({ conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null });
+        }
+        if (fost !== cine.email) await AsyncStorage.setItem(CONT_KEY, cine.email).catch(() => {});
+      }
+    }
+    void pozeAzi().then((p) => p && set({ pozeInfo: p }));
+    const [srv, sterse] = await Promise.all([serverConvs(), stersePeServer()]);
+    const wiped = await readWiped();
+    // Conversație ștearsă de pe alt telefon sau de pe site: o golim și aici.
+    if (sterse) {
+      let schimbat = false;
+      for (const c of CONV_IDS) {
+        const t = sterse[c] ?? 0;
+        if (!t || t <= (wiped[c] ?? 0)) continue;
+        wiped[c] = t;
+        schimbat = true;
+        if (c === get().conv && get().streaming) continue;
+        const st = chatOf(c);
+        const kept = st.messages.filter((m) => m.at > t || m.asteapta);
+        if (kept.length === st.messages.length) continue;
+        const nx: Chat = { ...st, messages: kept, unanswered: 0, nextCheckAt: null, note: null };
+        if (c === get().conv) set({ chat: nx });
+        else {
+          set((a) => ({ others: { ...a.others, [c]: nx } }));
+          saveConv(c, nx);
+        }
+      }
+      if (schimbat) void writeWiped(wiped);
+    }
+    if (!srv || get().streaming) return;
+    let list = [...get().convs];
+    let goTo: ConvId | null = null;
+    for (const c of CONV_IDS) {
+      const rows = srv[c] ?? [];
+      if (!rows.length) continue;
+      const st = chatOf(c);
+      const have = new Set(st.messages.map((m) => cheie(m.role, m.content)));
+      const lipsa: Msg[] = rows
+        .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.at > (wiped[c] ?? 0))
+        .filter((m) => {
+          const k = cheie(m.role, m.content);
+          if (have.has(k)) return false;
+          have.add(k);
+          return true;
+        })
+        .map((m) => ({
+          role: m.role as Msg["role"],
+          content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
+          at: m.at,
+          ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
+          ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
+        }));
+      if (!lipsa.length) continue;
+      const nx: Chat = { ...st, messages: [...st.messages, ...lipsa].sort((x, y) => x.at - y.at) };
+      if (c === get().conv) set({ chat: nx });
+      else {
+        set((a) => ({ others: { ...a.others, [c]: nx }, unread: c }));
+        saveConv(c, nx);
+      }
+      if (!list.includes(c)) list = [...list, c];
+      // Conversația deschisă acum n-are niciun răspuns: deschidem pe cea adusă.
+      if (c !== get().conv && !get().chat.messages.some((m) => m.role === "assistant" && !m.error)) goTo = c;
+    }
+    if (list.length !== get().convs.length) set({ convs: list.filter(esteConv) });
+    if (goTo) switchConv(goTo);
+  } finally {
+    syncing = false;
+  }
+}
+
+/** Câte poze a trimis azi (ca să-i spunem dinainte dacă a ajuns la limită). */
+export async function loadPozeInfo() {
+  const p = await pozeAzi();
+  if (p) set({ pozeInfo: p });
+  return get().pozeInfo;
+}
+
+/** Urmărește internetul: când revine, pleacă ce ai scris. Reîncearcă și din 8 în 8 secunde. */
+export function watchNetwork(): () => void {
+  const unsub = NetInfo.addEventListener((s) => {
+    // Doar „are rețea”: verificarea de internet a telefonului poate greși. Dacă rețeaua nu duce nicăieri,
+    // cererea cade și mesajul intră oricum la „Așteaptă internetul”.
+    const online = s.isConnected !== false;
+    if (online !== get().online) set({ online });
+    if (online) trimiteCoada();
+  });
+  const id = setInterval(trimiteCoada, 8000);
+  return () => {
+    unsub();
+    clearInterval(id);
+  };
+}
