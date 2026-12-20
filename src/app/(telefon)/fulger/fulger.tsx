@@ -1930,7 +1930,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                           <>
                             <Nota sus on={m.nota === 1} onClick={() => noteaza(i, 1)} />
                             <Nota on={m.nota === -1} onClick={() => noteaza(i, -1)} />
-                            {prev?.voce != null && !!m.content.trim() && <Asculta text={m.content} />}
+                            {!!m.content.trim() && <Asculta text={m.content} />}
                           </>
                         )}
                       </span>
@@ -3183,7 +3183,7 @@ function linisteWav() {
   return (liniste = URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
 }
 
-/** „Ascultă”: răspunsul lui Fulger citit cu vocea lui (apare sub răspunsurile la mesajele vocale). */
+/** „Ascultă”: răspunsul lui Fulger citit cu vocea lui (apare sub fiecare răspuns). */
 function Asculta({ text }: { text: string }) {
   const [st, setSt] = useState<"" | "incarc" | "canta" | "eroare">("");
   const stop = useRef<(() => void) | null>(null);
