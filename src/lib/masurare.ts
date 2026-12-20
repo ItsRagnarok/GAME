@@ -25,6 +25,7 @@ type Rand = {
   stop: string | null;
   ms: number | null;
   det: string | null;
+  plan: string | null;
 };
 
 export async function sesiune(): Promise<Sesiune | null> {
@@ -109,7 +110,7 @@ export async function raport(start: number): Promise<string> {
   const [s] = await q<Sesiune>("SELECT start, stop, actualizat, voce_start FROM masurare WHERE start = ?", [start]);
   const end = s?.stop ?? Date.now();
   const [rows, mesaje, conturi, credit, voce] = await Promise.all([
-    q<Rand>("SELECT ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det FROM consum_ai WHERE ts >= ? AND ts <= ? ORDER BY ts LIMIT 50000", [start, end]),
+    q<Rand>("SELECT ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det, plan FROM consum_ai WHERE ts >= ? AND ts <= ? ORDER BY ts LIMIT 50000", [start, end]),
     q<{ account: string; conv: string; role: string; kind: string; n: number; car: number }>(
       "SELECT account, conv, role, kind, COUNT(*) AS n, SUM(LENGTH(content)) AS car FROM messages WHERE created_at >= ? AND created_at <= ? GROUP BY account, conv, role, kind",
       [new Date(start).toISOString(), new Date(end).toISOString()],
@@ -191,6 +192,27 @@ export async function raport(start: number): Promise<string> {
     p();
   }
 
+  // Fulger vs Fulger Pro: fiecare plan cu funcțiile lui, ca să le optimizăm separat.
+  p(`## Fulger vs Fulger Pro`);
+  p();
+  const numePlan = (x: string | null) => (x === "pro" ? "Fulger Pro" : x === "standard" ? "Fulger" : "Altele (atelier, fără cont)");
+  p(`| plan | conturi | cost | apeluri AI | mesaje chat ale omului | cost / mesaj al omului | cost / cont | proiecție 30 zile | apeluri vocale | mesaje vocale | răspunsuri citite | Chogni |\n|---|---|---|---|---|---|---|---|---|---|---|---|`);
+  for (const [k, a] of grupeaza(rows, (r) => numePlan(r.plan))) {
+    const rp = rows.filter((r) => numePlan(r.plan) === k);
+    const cont = new Set(rp.map((r) => r.cine)).size;
+    const om = rp.filter((r) => (r.ce === "Chat" || r.ce === "Chat Pro") && (detOf(r).runda ?? 0) === 0);
+    const cu = (f: (c: string) => boolean) => rp.filter((r) => f(r.ce ?? "")).length;
+    p(`| ${k} | ${cont} | ${$(a.usd)} | ${rp.filter((r) => r.usd > 0).length} | ${om.length} | ${om.length ? $(rp.filter((r) => r.ce === "Chat" || r.ce === "Chat Pro").reduce((x, r) => x + r.usd, 0) / om.length, 5) : "-"} | ${cont ? $(a.usd / cont) : "-"} | ${$((a.usd / ore) * 720, 2)} | ${cu((c) => c.startsWith("Apel vocal"))} | ${cu((c) => c === "Mesaj vocal")} | ${cu((c) => c === "Răspuns citit")} | ${cu((c) => c.startsWith("Chogni"))} |`);
+  }
+  p();
+  for (const [k] of grupeaza(rows, (r) => numePlan(r.plan))) {
+    p(`### ${k} · pe funcții`);
+    p();
+    p(capTabel);
+    for (const [f, a] of grupeaza(rows.filter((r) => numePlan(r.plan) === k), (r) => r.ce ?? "?")) p(rand(f, a));
+    p();
+  }
+
   p(`## Pe conturi`);
   p();
   const perCine = grupeaza(rows, (r) => r.cine ?? "necunoscut");
@@ -260,6 +282,8 @@ export type Rezumat = {
   voce: number | null;
   perCine: { k: string; usd: number; n: number }[];
   perCe: { k: string; usd: number; n: number }[];
+  /** Fulger vs Fulger Pro: totalul fiecărui plan și funcțiile lui. */
+  perPlan: { plan: string; usd: number; n: number; conturi: number; mesaje: number; perMesaj: number; ce: { k: string; usd: number; n: number }[] }[];
 };
 
 /** Cifrele scurte pentru panoul din admin. */
@@ -267,7 +291,7 @@ export async function rezumat(): Promise<Rezumat | null> {
   const s = await sesiune();
   if (!s) return null;
   const end = s.stop ?? Date.now();
-  const [[t], perCine, perCe, voce] = await Promise.all([
+  const [[t], perCine, perCe, voce, planCe, planTot] = await Promise.all([
     q<{ usd: number; n: number; m: number; mu: number; cit: number; tin: number; v: number }>(
       `SELECT COALESCE(SUM(usd),0) AS usd, SUM(CASE WHEN usd > 0 THEN 1 ELSE 0 END) AS n,
         SUM(CASE WHEN ce IN ('Chat','Chat Pro') AND COALESCE(json_extract(det,'$.runda'),0) = 0 THEN 1 ELSE 0 END) AS m,
@@ -280,6 +304,17 @@ export async function rezumat(): Promise<Rezumat | null> {
     q<{ k: string; usd: number; n: number }>("SELECT COALESCE(cine,'necunoscut') AS k, SUM(usd) AS usd, COUNT(*) AS n FROM consum_ai WHERE ts >= ? AND ts <= ? GROUP BY k ORDER BY usd DESC LIMIT 20", [s.start, end]),
     q<{ k: string; usd: number; n: number }>("SELECT COALESCE(ce,'?') AS k, SUM(usd) AS usd, COUNT(*) AS n FROM consum_ai WHERE ts >= ? AND ts <= ? GROUP BY k ORDER BY usd DESC", [s.start, end]),
     s.stop ? Promise.resolve(null) : stareVoce(),
+    q<{ plan: string; k: string; usd: number; n: number }>(
+      "SELECT COALESCE(plan,'altul') AS plan, COALESCE(ce,'?') AS k, SUM(usd) AS usd, COUNT(*) AS n FROM consum_ai WHERE ts >= ? AND ts <= ? GROUP BY 1, 2 ORDER BY usd DESC",
+      [s.start, end],
+    ).catch(() => []),
+    q<{ plan: string; usd: number; n: number; conturi: number; m: number; mu: number }>(
+      `SELECT COALESCE(plan,'altul') AS plan, COALESCE(SUM(usd),0) AS usd, COUNT(*) AS n, COUNT(DISTINCT cine) AS conturi,
+        SUM(CASE WHEN ce IN ('Chat','Chat Pro') AND COALESCE(json_extract(det,'$.runda'),0) = 0 THEN 1 ELSE 0 END) AS m,
+        COALESCE(SUM(CASE WHEN ce IN ('Chat','Chat Pro') THEN usd ELSE 0 END),0) AS mu
+       FROM consum_ai WHERE ts >= ? AND ts <= ? GROUP BY 1 ORDER BY usd DESC`,
+      [s.start, end],
+    ).catch(() => []),
   ]);
   return {
     s,
@@ -292,5 +327,14 @@ export async function rezumat(): Promise<Rezumat | null> {
     voce: voce && "folosit" in voce && s.voce_start != null ? voce.folosit - s.voce_start : null,
     perCine,
     perCe,
+    perPlan: planTot.map((x) => ({
+      plan: x.plan,
+      usd: Number(x.usd),
+      n: Number(x.n),
+      conturi: Number(x.conturi),
+      mesaje: Number(x.m),
+      perMesaj: x.m ? Number(x.mu) / Number(x.m) : 0,
+      ce: planCe.filter((c) => c.plan === x.plan).map((c) => ({ k: c.k, usd: Number(c.usd), n: Number(c.n) })),
+    })),
   };
 }

@@ -54,6 +54,23 @@ export function detaliu(k: string, v: unknown) {
   if (s) s.det[k] = v;
 }
 
+/** Pe ce plan e contul: „pro” (Fulger Pro), „standard” (Fulger) sau nimic (atelier, necunoscut).
+ * Ținut minte un minut, ca să nu întrebăm baza de date la fiecare apel. */
+const planuri = new Map<string, { v: string | null; t: number }>();
+const PROPRIETAR = ["admin@fulger.app", "admin@electrofield.ro"];
+export async function planCont(cine: string | null | undefined): Promise<string | null> {
+  if (!cine || (cine !== "eu" && !cine.includes("@"))) return null;
+  const c = planuri.get(cine);
+  if (c && Date.now() - c.t < 60_000) return c.v;
+  const mail = cine === "eu" ? PROPRIETAR : [cine.toLowerCase()];
+  const [r] = await q<{ p: number | null }>(`SELECT MAX(pro) AS p FROM users WHERE email IN (${mail.map(() => "?").join(",")})`, mail).catch(() => []);
+  const v = r?.p === 1 ? "pro" : "standard";
+  planuri.set(cine, { v, t: Date.now() });
+  return v;
+}
+const planDin = async (cine: string, ce: string, det: Record<string, unknown>) =>
+  det.plan === "pro" || det.plan === "standard" ? (det.plan as string) : / Pro$/.test(ce) ? "pro" : planCont(cine);
+
 /** Ce mai știm despre un apel, în afară de tokeni: cât a durat, de ce s-a oprit, ce unelte a folosit. */
 export type Extra = { ms?: number; stop?: string | null; [k: string]: unknown };
 
@@ -64,19 +81,23 @@ export async function noteazaCost(model: string, u: Usage | null | undefined, ex
   const tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
   const { ms, stop, ...rest } = extra;
   const det = { ...(s?.det ?? {}), ...rest, nou: u.input_tokens ?? 0 };
+  const cine = s?.cine ?? "necunoscut";
+  const ce = s?.ce ?? "Altceva";
+  const plan = await planDin(cine, ce, det);
   await q(
-    "INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det, plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
-      Date.now(), usd, s?.cine ?? "necunoscut", s?.ce ?? "Altceva", u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0,
+      Date.now(), usd, cine, ce, u.speed === "fast" ? `${model} (rapid)` : model, tin, u.output_tokens ?? 0,
       u.cache_read_input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
-      u.server_tool_use?.web_search_requests ?? 0, stop ?? null, typeof ms === "number" ? Math.round(ms) : null, JSON.stringify(det),
+      u.server_tool_use?.web_search_requests ?? 0, stop ?? null, typeof ms === "number" ? Math.round(ms) : null, JSON.stringify(det), plan,
     ],
   ).catch((e) => console.error("Consum AI:", e));
 }
 
 /** Un eveniment fără cost de AI pe factura Anthropic (de exemplu un apel vocal pornit): doar ca să se numere. */
 export async function noteazaEveniment(cine: string, ce: string, model: string, det: Record<string, unknown> = {}) {
-  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, det) VALUES (?, 0, ?, ?, ?, 0, 0, 0, ?)", [Date.now(), cine, ce, model, JSON.stringify(det)]).catch(
+  const plan = await planDin(cine, ce, det);
+  await q("INSERT INTO consum_ai (ts, usd, cine, ce, model, tin, tout, tcache, det, plan) VALUES (?, 0, ?, ?, ?, 0, 0, 0, ?, ?)", [Date.now(), cine, ce, model, JSON.stringify(det), plan]).catch(
     (e) => console.error("Consum AI:", e),
   );
 }
