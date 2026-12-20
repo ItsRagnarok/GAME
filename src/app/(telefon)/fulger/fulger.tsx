@@ -51,6 +51,7 @@ const PAS: Record<string, [string, string]> = {
   calendar_vezi: ["Mă uit în calendar", "M-am uitat în calendar"],
   calendar_adauga: ["Pun în calendar", "Am pus în calendar"],
   aminteste: ["Pun mementoul", "Am pus mementoul"],
+  mementouri: ["Mă uit la mementouri", "M-am uitat la mementouri"],
   notion_cauta: ["Caut în Notion", "Am căutat în Notion"],
   notion_citeste: ["Citesc din Notion", "Am citit din Notion"],
   notion_adauga: ["Scriu în Notion", "Am scris în Notion"],

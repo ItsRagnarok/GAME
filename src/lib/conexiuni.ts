@@ -5,7 +5,7 @@ import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/message
 import { TIME_ZONE } from "./format";
 import * as G from "./google";
 import * as I from "./imap";
-import { cand, programeazaMemento } from "./memento";
+import { cand, mementouriCont, puneMemento } from "./memento";
 import { pushReady } from "./push";
 import type { Conv } from "./memorie";
 
@@ -60,7 +60,7 @@ export function connPrompt(ctx?: ToolCtx): string {
   ].filter(Boolean);
   if (!on.length) return "";
   // Ora nu stă aici (s-ar schimba în fiecare minut și n-ar mai merge cache-ul): e la finalul ultimului mesaj al omului.
-  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
+  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Un memento pus o dată rămâne pus: nu-l pune din nou și nu spune niciodată că „nu l-ai activat” dacă în conversație scrie că l-ai pus; dacă nu ești sigur, verifici cu unealta mementouri. Dacă te întreabă unde e mementoul: îl ține Fulger pe serverul lui, iar la ora aia îi scrii aici în chat și primește notificare pe telefon (spus simplu, fără cuvinte ca „trigger” sau „sistem”). Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
 }
 
 // ---------- Unelte ----------
@@ -80,6 +80,7 @@ const Schemas = {
   gmail_cauta: z.object({ cautare: z.string().max(300), cate: z.number().int().min(1).max(20).optional() }),
   gmail_citeste: z.object({ id: z.string().min(5).max(100) }),
   aminteste: z.object({ cand: isoish, mesaj: z.string().min(1).max(600) }),
+  mementouri: z.object({}),
   notion_cauta: z.object({ text: z.string().max(200) }),
   notion_citeste: z.object({ pagina_id: z.string().min(8).max(100) }),
   notion_adauga: z.object({ pagina_id: z.string().min(8).max(100), text: z.string().min(1).max(8000) }),
@@ -103,6 +104,7 @@ export function connTools(ctx?: ToolCtx): BetaTool[] {
         cand: { type: "string", description: "Când, ISO 8601 cu fus orar (ora României), ex. 2026-12-16T09:00:00+02:00" },
         mesaj: { type: "string", description: "Ce îi scrii atunci, cu vocea ta, scurt și direct (ex. „E ora: sun-o pe mama.”)" },
       }, ["cand", "mesaj"]),
+      tool("mementouri", "Vezi ce mementouri are omul programate (când și ce îi scrii). Folosește-l când te întreabă de mementouri sau înainte să spui că ai pus sau n-ai pus unul.", {}, []),
     );
   if (ctx?.gmail)
     t.push(
@@ -169,6 +171,7 @@ export async function runTool(name: string, input: unknown, ctx?: ToolCtx): Prom
       gmail_cauta: (x: z.infer<typeof Schemas.gmail_cauta>) => (ctx?.imap ? I.imapCauta(ctx.account, x.cautare, x.cate) : ctx?.gmail ? G.gmailCauta(ctx.account, x.cautare, x.cate) : nope()),
       gmail_citeste: (x: z.infer<typeof Schemas.gmail_citeste>) => (ctx?.imap ? I.imapCiteste(ctx.account, x.id) : ctx?.gmail ? G.gmailCiteste(ctx.account, x.id) : nope()),
       aminteste: (x: z.infer<typeof Schemas.aminteste>) => (ctx ? aminteste(ctx, x) : nope()),
+      mementouri: () => (ctx ? mementouri(ctx) : nope()),
       notion_cauta: notionSearch,
       notion_citeste: notionRead,
       notion_adauga: notionAppend,
@@ -187,9 +190,16 @@ const nope = async (): Promise<string> => {
 async function aminteste(ctx: ToolCtx, x: z.infer<typeof Schemas.aminteste>) {
   const at = cand(x.cand);
   if (typeof at === "string") throw new Error(at);
-  await programeazaMemento({ account: ctx.account, at, mesaj: x.mesaj.trim(), conv: ctx.conv }, ctx.origin);
-  const cand2 = new Date(at).toLocaleString("ro-RO", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-  return `Memento pus pentru ${cand2}. Atunci îi scrii: „${x.mesaj.trim()}”.`;
+  const { deja } = await puneMemento({ account: ctx.account, at, mesaj: x.mesaj.trim(), conv: ctx.conv }, ctx.origin);
+  if (deja) return `Mementoul era deja pus pentru ${ziOra(deja.at)} („${deja.mesaj}”). Nu l-am pus a doua oară. Spune-i omului că e pus și că atunci îi scrii în chat și primește notificare.`;
+  return `Memento pus pentru ${ziOra(at)}. Atunci îi scrii: „${x.mesaj.trim()}”.`;
+}
+const ziOra = (at: number) => new Date(at).toLocaleString("ro-RO", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+async function mementouri(ctx: ToolCtx) {
+  const l = await mementouriCont(ctx.account);
+  if (!l.length) return "Nu are niciun memento programat.";
+  return `Mementouri programate:\n${l.map((m) => `- ${ziOra(m.at)}: „${m.mesaj}”`).join("\n")}`;
 }
 
 async function http(url: string, init: RequestInit, who: string) {
