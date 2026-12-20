@@ -1,30 +1,49 @@
-# Clipuri poveste (stil „explainer” cu voce)
+# Clipuri poveste — planul nou (stilul reclamei de referință)
 
-Format: 9:16, 1080x1920, cam 35–40 de secunde. Vocea lui Fulger (Riko). Subtitrare cuvânt cu cuvânt la mijlocul ecranului, desene plate pe negru și verde, iar la final fulgerul real și fulger.app.
-Structura are 6 pași: întrebare, problema, „Așa a apărut Fulger”, ce face, prețul, unde intri.
+## Regula de bază
+- Prima jumătate e numai poveste: o situație în care omul se regăsește. Nu apare nici Fulger, nici aplicația.
+- Fulger intră pe la jumătate („De aici a pornit Fulger”). Nu se vinde: povestește cum a ajuns aici (ce ne-am dorit, ce l-am învățat, versiune după versiune, ce am ales).
+- Prețul și fulger.app apar doar în ultimele 5–6 secunde, cu „dacă vrei să faci și tu parte din poveste”.
+- Fără nume de alte firme sau AI-uri. Fără cifre sau oameni inventați. Fără „gratis”, „singurul”, „cel mai”.
+- 9:16, aproximativ 80 de secunde, vocea lui Fulger (Riko). Subtitrare cuvânt cu cuvânt, titlu sus care se schimbă pe secțiuni, desene albe pe fundal întunecat. Textul nu intră în treimea de jos.
+- Fiecare clip are altă temă de culoare din aplicație.
 
-## Ce reguli respectăm (din cercetare)
-- Cârligul vine în primele 3 secunde, iar „Fulger” apare înainte de secunda 15.
-- Textul nu intră în ultima treime de jos a ecranului, unde stau butoanele Instagram/TikTok.
-- Nu spunem „gratis”. Nu spunem „singurul”, „cel mai ieftin” sau că alții nu știu românește (Legea 158/2008).
-- Comparația de preț e în clipul 1, cu notă pe ecran cu sursa: Google AI Pro și Microsoft 365 Premium, 109,99 lei/lună; ChatGPT Plus, 20 $/lună (prețuri oficiale la 19.12.2026). Păstrăm capturi cu prețurile. Spunem doar lucruri adevărate despre ceilalți (sunt americani, costă atât), nimic inventat.
-- Prețul 25 lei e preț de lansare. De la 1 februarie 2027 trebuie refăcut finalul (35 lei).
+## Cât seamănă cu reclama de referință (ținta: minim 70%)
+Am notat cinci lucruri, fiecare cu greutatea lui:
 
-## Clipul 1 — „Cât costă un asistent AI bun?” (pe structura reclamei de exemplu: prețul, apoi „așa a apărut”)
-De ce să plătești peste 100 de lei pe lună pe un asistent AI? Atât costă abonamentele de top ale celor mai cunoscute AI-uri. Sunt făcute în America, pentru toată lumea. Așa a apărut Fulger. Făcut în România, pentru tine. Vorbește românește, ca un prieten, și ține minte ce-i spui. Îi trimiți un mesaj vocal din mers. Îți citește mailul și calendarul, și îți scrie el primul, când e util. Iar dacă vrei, te și sună. Și costă 25 de lei pe lună. Intră pe fulger.app.
-Pe ecran nu apar numele celorlalte AI-uri, doar „AI cunoscut 1, 2, 3” cu prețul lor. Numele lor apar doar în nota mică cu sursa prețurilor.
+| | greutate | „Drum” (verde) | clipurile noi |
+|---|---|---|---|
+| Aceiași pași ai poveștii (15 pași: întrebare, cum merge, ce costă, „buni, dar…”, de aici a pornit, dorința, drumul, cele 3 lucruri, alegerea, „și tot crește”, următorul pas, „parte din poveste”) | 40% | 15 din 15 → 40 | 13–14 din 15 → 35–37 |
+| Același aspect (desene albe, lumină de reflector, titlu sus cu cuvinte colorate) | 20% | 20 | 20 |
+| Aceeași subtitrare (cuvânt cu cuvânt, gri → alb) | 15% | 15 | 15 |
+| Lungime și ritm (79 s în referință) | 10% | 81,6 s → 10 | 75–85 s → 9–10 |
+| Produsul nu se vinde de la început | 15% | numit la 25%, vândut la final → 12 | numit pe la 45–50%, vândut la final → 15 |
+| **Total** | | **97%** | **94–97%** |
 
-## Clipul 2 — „Serile înapoi” (pentru firme mici)
-Câți clienți ți-au scris azi și încă așteaptă răspuns? Când ai o firmă mică, ești și șef, și secretară, și contabil. Iar seara n-ai putere să mai scrii frumos. Așa a apărut Fulger. Citește mailul firmei și îți spune ce e important. Învață cum scrii tu și te ajută să răspunzi pe tonul tău. Faci poză la o factură și îți amintește de scadență. Iar când e ceva important, te sună. Totul în română, 25 de lei pe lună. Intră pe fulger.app și ia-ți serile înapoi.
+Peste 70% la toate. Diferența față de referință e făcută intenționat: Fulger intră mai târziu, ca povestea să țină.
 
-## Clipul 3 — „Hârtia, pe înțeles” (scrisori, contracte, analize)
-Ai primit o scrisoare de la ANAF și n-ai înțeles nimic din ea? Nu ești singurul. Hârtiile oficiale par scrise în altă limbă. Și de obicei afli ce scria abia după ce a trecut termenul. Așa a apărut Fulger. Faci o poză și îți explică pe românește ce scrie. Scrisori de la ANAF, contracte, facturi, chiar și analize. Apoi te întreabă dacă vrei să-ți amintească de termen. Îl poți întreba și cu un mesaj vocal. Costă 25 de lei pe lună. Intră pe fulger.app și nu mai rata niciun termen.
-Pe ecran apare și nota „Nu înlocuiește contabilul sau medicul.”
+## Clipul 2 — „Hârtia” (Albastru Electric)
+Fulger intră la aproximativ 45% din clip.
 
-## Cifre utile pentru descrieri (cu sursă)
-- În 2025, 18% dintre români au folosit AI generativ, cel mai puțin din UE (Eurostat, 10.02.2026).
-- 39% dintre români trimit zilnic cel puțin un mesaj vocal (sondaj OnePoll pentru Heineken, noiembrie 2025).
-- Doar 24% dintre români au folosit site-uri sau aplicații ale statului în 2025, față de 72% media UE (Eurostat, prin presă).
+De ce o singură scrisoare de la stat îți poate strica toată ziua? Deschizi plicul și dai de termene, articole de lege și cuvinte pe care nu le folosește nimeni. Și te întrebi: am greșit ceva? Trebuie să plătesc? Până când? Ce faci atunci? Suni un văr, întrebi contabilul, cauți pe internet. Și oamenii ăștia chiar te ajută. Doar că nu poți suna pe cineva pentru fiecare hârtie, la zece seara. Așa că mulți o lasă pe mâine. Iar mâine, uneori, trece termenul.
+**De aici a pornit Fulger.** Ne-am dorit ca oricine să poată face o poză unei hârtii și să afle pe loc, pe românește, ce scrie în ea. Așa că l-am învățat limba hârtiilor: ANAF, primărie, facturi, contracte. Versiune după versiune. Căutam trei lucruri: să explice simplu, să-ți spună ce ai de făcut, și să-ți amintească de termen înainte să treacă. Nu înlocuiește contabilul. Dar îți spune când chiar ai nevoie de el. Puteam să-l facem doar pentru firme. Am ales să-l facem pentru oricine are o hârtie pe masă. Azi te ajută cu hârtiile, cu mailul și cu calendarul. Și tot crește. Iar dacă vrei să faci și tu parte din poveste, încearcă-l. Douăzeci și cinci de lei pe lună, pe fulger punct app.
+
+Titluri sus: „O scrisoare. *O zi stricată.*” · „Termene. Articole. *Amenzi?*” · „Văr. Contabil. Internet.” · „Buni. *Dar nu la 10 seara.*” · „Mâine = *prea târziu*” · „De aici a pornit Fulger” · „O poză. *Pe românește.*” · „ANAF. Primărie. Facturi.” · „Simplu. Ce faci. *Termenul.*” · „Pentru *oricine*” · „Și tot crește.”
+
+## Clipul 3 — „Uitatul” (Mov Cyber)
+Fulger intră la aproximativ 47% din clip.
+
+Câte lucruri ai uitat săptămâna asta? O factură. O zi de naștere. Un telefon pe care trebuia să-l dai. Nu pentru că nu-ți pasă. Ci pentru că ai prea multe în cap deodată. Așa că îți faci liste. Notițe. Alarme. Zeci de alarme. Și sunt bune, chiar ajută. Doar că trebuie să-ți amintești tu să le deschizi. Iar când ești obosit, exact asta uiți. Și afli prea târziu: de la o penalizare, de la un prieten supărat, sau de la un client care nu mai sună.
+**De aici a pornit Fulger.** Ne-am întrebat: ce-ar fi dacă asistentul și-ar aminti el, în locul tău? Prima versiune doar răspundea la întrebări. Apoi a învățat să țină minte ce-i spui. Apoi să-ți scrie el primul, când e ceva de spus. Iar când chiar contează, te sună. Puteam să-l facem să-ți scrie toată ziua. Am ales să-ți scrie doar când merită. Tu ai destule pe cap. Lasă-l pe el să țină minte. Azi ține minte, îți scrie primul și te sună. Și tot crește. Iar dacă vrei să faci și tu parte din poveste, încearcă-l. Douăzeci și cinci de lei pe lună, pe fulger punct app.
+
+## Clipul 4 — „Seara” (Portocaliu Foc)
+Fulger intră la aproximativ 48% din clip.
+
+La ce oră se termină, de fapt, ziua ta de lucru? Închizi la șase. Apoi vin mailurile. Ofertele. Facturile. Mesajele clienților care întreabă dacă mai ai pe stoc. Când ai o firmă mică, ești și șef, și secretară, și contabil. Și le faci pe toate seara, obosit, pe telefon. Ai putea angaja pe cineva. Și un om bun chiar te scapă. Doar că un ajutor costă cât un salariu, iar la început nu-ți permiți. Așa că mai stai o oră. Și încă una.
+**De aici a pornit Fulger.** Ne-am dorit ca omul cu o firmă mică să aibă și el un ajutor, fără să plătească un salariu. Întâi l-am învățat să scrie ca tine, pe tonul tău. Apoi să citească mailul firmei și să-ți spună pe scurt ce e important. Apoi să-ți pună întâlnirile și să-ți amintească de scadențe. Puteam să-l facem pentru firme mari. Am ales să-l facem pentru cei care fac totul singuri. Azi scrie, citește, îți amintește și te sună când chiar contează. Și tot crește. Iar dacă vrei să faci și tu parte din poveste, încearcă-l. Douăzeci și cinci de lei pe lună, pe fulger punct app. Și ia-ți serile înapoi.
+
+## Rămase pentru mai târziu
+Roz Electrizant și Alb Pur, pentru următoarele două idei (sau pentru exemplele noi pe care le trimiți).
 
 ## Cum se refac
-`node poveste.cjs` (vocile sunt în `poveste/`, iar timpii sunt calculați din pauzele vocii).
+`node poveste2.cjs <id>` (vocile și timpii cuvintelor sunt în `poveste/`). Prețul de 25 de lei e de lansare: de la 1 februarie 2027 se reface finalul cu 35 de lei.

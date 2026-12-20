@@ -4,17 +4,17 @@ const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const FPS = 30, DIR = __dirname, OFF = 0.4;
-const NOTA = "Google AI Pro: 109,99 lei/lună, preț oficial la 19.12.2026.";
+
 const r = (x) => `<r>${x}</r>`, l = (x) => `<l>${x}</l>`;
 
 const CLIPURI = {
   drum: {
     voce: "poveste/d.mp3", tema: "verde", cuvinte: "poveste/d-cuvinte.json",
     sc: [
-      { at: 0, s: "cumpar", h: [["Ce face un asistent AI", 0], [`<br>atât de ${r("scump?")}`, 5]], nota: NOTA },
+      { at: 0, s: "cumpar", h: [["Ce face un asistent AI", 0], [`<br>atât de ${r("scump?")}`, 5]] },
       { at: 8, s: "reteta", h: [["Model", 12], [" + servere", 13], [` ${r("+ timp")}`, 15]] },
       { at: 18, s: "scena", h: [["Birouri.", 26], [" Reclame.", 28], [` ${r("Promovare.")}`, 33]] },
-      { at: 34, s: "raft", h: [["Buni.", 40], [` ${r("Dar prea scumpi.")}`, 41]], nota: NOTA },
+      { at: 34, s: "raft", h: [["Buni.", 40], [` ${r("Dar prea scumpi.")}`, 41]] },
       { at: 55, s: "oras" },
       { at: 60, s: "gand" },
       { at: 74, s: "gol", h: [["Fără birouri.", 75], [" Fără reclame.", 78]] },
