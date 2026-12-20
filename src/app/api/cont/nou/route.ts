@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { isOwnerEmail, sessionCookie } from "@/lib/auth";
+import { isOwnerEmail, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
 import { emailOn, REDUCERE_DUPA_MIN, welcomeEmail } from "@/lib/email";
 import { payLink, pretLei } from "@/lib/plata-link";
 import { originOf, publishLater } from "@/lib/push";
@@ -22,7 +22,10 @@ export async function POST(request: Request) {
     // Venit cu link de invitație: 7 zile pe noi (dacă prietenul care l-a invitat are abonament).
     const cod = readCookie(request.headers, "fulger_inv");
     const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
+    // Aplicația nativă primește sesiunea în răspuns (o ține în spațiul securizat al telefonului), ca la /api/cont/intra.
+    const nativ = vreaNativ(request.headers);
     if (cadou) {
+      if (nativ) return Response.json({ ok: true, next: "/chat?bun-venit=1", sesiune: await sessionValue({ email, paidUntil: cadou, remember: true, nativ: true }) }, { headers: { "set-cookie": "fulger_inv=; Path=/; Max-Age=0" } });
       const cookie = await sessionCookie({ email, paidUntil: cadou, remember: body?.tine !== false }, isSecure(request));
       return Response.json({ ok: true, next: "/chat?bun-venit=1" }, { headers: [["set-cookie", cookie], ["set-cookie", "fulger_inv=; Path=/; Max-Age=0"]] });
     }
@@ -34,8 +37,10 @@ export async function POST(request: Request) {
         await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
       });
     }
+    const next = u.paid_until > Date.now() ? "/chat" : "/plata";
+    if (nativ) return Response.json({ ok: true, next, sesiune: await sessionValue({ email, paidUntil: u.paid_until, remember: true, nativ: true }) });
     const cookie = await sessionCookie({ email, paidUntil: u.paid_until, remember: body?.tine !== false }, isSecure(request));
-    return Response.json({ ok: true, next: u.paid_until > Date.now() ? "/chat" : "/plata" }, { headers: { "set-cookie": cookie } });
+    return Response.json({ ok: true, next }, { headers: { "set-cookie": cookie } });
   } catch (err) {
     console.error("Cont nou:", err);
     return Response.json({ error: "Nu am putut face contul acum. Mai încearcă." }, { status: 500 });

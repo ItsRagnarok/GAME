@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
-import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
+import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
@@ -18,7 +18,8 @@ export const maxDuration = 120;
 
 /** Răspunsul lui Fulger, ca text simplu trimis pe bucăți, imediat ce apare. */
 export async function POST(request: Request) {
-  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const refuz = await refuzFulger(request);
+  if (refuz) return refuz;
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history, true);
   if (!history.length || history.at(-1)!.role !== "user") return new Response("Scrie un mesaj.", { status: 400 });

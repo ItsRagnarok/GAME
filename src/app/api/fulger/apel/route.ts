@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
-import { accountOf, fulgerAllowed, sessionEmail } from "@/lib/auth";
+import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting } from "@/lib/apel";
 import { toolCtx } from "@/lib/conexiuni";
@@ -19,7 +19,8 @@ const rosteste = (t: string) => t.replace(/Chogni/gi, "Cogni");
 
 /** Pornește un apel vocal: biletul ElevenLabs plus ce trebuie să știe Fulger (ora, profilul, chatul). */
 export async function POST(request: Request) {
-  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const refuz = await refuzFulger(request, true);
+  if (refuz) return refuz;
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
   // Demo-ul gratuit: două apeluri scurte (îl suni tu, te sună Chogni), cu test de auz la început.
