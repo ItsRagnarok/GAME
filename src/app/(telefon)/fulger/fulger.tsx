@@ -306,6 +306,11 @@ type Vars = CSSProperties & Record<`--${string}`, string>;
 export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string; limba?: Limba; limbaNoua?: boolean }) {
   // Blocarea cu Face ID (doar în aplicația de iPhone, dacă omul a pornit-o).
   const { blocat, deblocat } = useLacat();
+  // Datele pentru Setări › Invită un prieten vin dinainte, ca secțiunea să nu apară cu întârziere.
+  useEffect(() => {
+    const t = setTimeout(() => void incarcaInvita(), 3000);
+    return () => clearTimeout(t);
+  }, []);
   // Limba contului vine de pe server; cookie-ul (pentru texte) trebuie să fie la fel. Dacă nu e, îl punem și reîncărcăm o dată.
   const [anuntLimba, setAnuntLimba] = useState(limbaNoua);
   useEffect(() => {
@@ -2792,14 +2797,35 @@ const BIFA = <path d="M20 6 9 17l-5-5" />;
 
 /** Setări › Limbă: română sau engleză. În engleză: toată aplicația, Fulger și apelurile sunt doar în engleză. */
 /** Invită un prieten: el are 7 zile pe noi; tu, o lună când se abonează. */
+type InvitaDate = { cod: string | null; adusi?: number; abonati?: number; zile?: number };
+const INVITA_CHEIE = "fulger-invita";
+/** Ce știm despre invitații: ținut în telefon, ca secțiunea să apară pe loc când deschizi Setările. */
+function invitaStiut(): InvitaDate | null {
+  try {
+    return JSON.parse(localStorage.getItem(INVITA_CHEIE) || "null");
+  } catch {
+    return null;
+  }
+}
+/** Aduce de pe server (la intrarea în aplicație și când deschizi Setările) și ține minte. */
+function incarcaInvita(): Promise<InvitaDate | null> {
+  return fetch("/api/fulger/invita", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: InvitaDate | null) => {
+      if (d)
+        try {
+          localStorage.setItem(INVITA_CHEIE, JSON.stringify(d));
+        } catch {}
+      return d;
+    })
+    .catch(() => null);
+}
+
 function InvitaSectiune() {
-  const [d, setD] = useState<{ cod: string | null; adusi?: number; abonati?: number; zile?: number } | null>(null);
+  const [d, setD] = useState<InvitaDate | null>(() => (typeof window === "undefined" ? null : invitaStiut()));
   const [gata, setGata] = useState("");
   useEffect(() => {
-    void fetch("/api/fulger/invita", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setD)
-      .catch(() => {});
+    void incarcaInvita().then((x) => x && setD(x));
   }, []);
   if (!d?.cod) return null;
   const link = `https://www.fulger.app/i/${d.cod}`;
