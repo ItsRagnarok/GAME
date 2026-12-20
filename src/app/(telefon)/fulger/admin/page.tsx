@@ -12,6 +12,7 @@ import { ProButon } from "./pro-buton";
 import { StergeButon } from "./sterge-buton";
 import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
+import { DemoApple } from "./demo-apple";
 import { ProbaVibratii } from "./proba-vibratii";
 import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
@@ -433,6 +434,7 @@ async function Content() {
 
           <section>
             <TestApel />
+            <DemoApple />
             <ProbaVibratii />
             <MasurarePanou r={masura} />
           </section>
