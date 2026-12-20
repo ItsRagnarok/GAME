@@ -11,6 +11,7 @@ import { vibreaza } from "@/lib/vibratii";
 import { BOLT } from "@/ui/Bolt";
 import { useReduceMotion } from "@/ui/Grup";
 import { Button, T } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 const TOTAL = 30 * 60_000;
 const PORTOCALIU = "#FF8A5C";
@@ -68,7 +69,7 @@ export function PastilaCadou({ s }: { s: StareCadou }) {
     <View
       accessible
       accessibilityRole="timer"
-      accessibilityLabel={`Acces cadou: mai ai ${mmss(s.ramas)}`}
+      accessibilityLabel={tr(`Acces cadou: mai ai ${mmss(s.ramas)}`)}
       style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 4, paddingRight: 10, borderRadius: 16, borderWidth: 1, borderColor: rosu ? alfa(PORTOCALIU, 0.5) : C.edge, backgroundColor: "#161615" }}
     >
       <Svg width={22} height={22} viewBox="0 0 22 22">

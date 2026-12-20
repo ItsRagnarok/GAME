@@ -7,6 +7,7 @@ import { API } from "@/lib/api";
 import { C, alfa, useAccent } from "@/lib/theme";
 import { Icon, ICONS } from "@/ui/Bolt";
 import { T } from "@/ui/kit";
+import { tr } from "@/lib/limba";
 
 type Noua = { ver: string; build: number; url: string };
 
@@ -41,7 +42,7 @@ export function Actualizare() {
     <View accessibilityRole="alert" style={{ marginHorizontal: 12, marginTop: 10, padding: 14, paddingRight: 48, borderRadius: 18, borderWidth: 1, borderColor: alfa(C.lime, 0.35), backgroundColor: C.card }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Ascunde"
+        accessibilityLabel={tr("Ascunde")}
         onPress={() => setAscuns(noua.build)}
         style={{ position: "absolute", top: 4, right: 4, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
       >

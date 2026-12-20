@@ -10,6 +10,7 @@ import { C, useAccent } from "@/lib/theme";
 import { Bolt } from "./Bolt";
 import { useReduceMotion } from "./Grup";
 import { T } from "./kit";
+import { tr } from "@/lib/limba";
 
 const RAMA = "M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3";
 const FATA = "M9 9v1.5M15 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0";
@@ -127,7 +128,7 @@ function EcranLacat({ onGata }: { onGata: () => void }) {
   return (
     <Animated.View
       accessibilityViewIsModal
-      accessibilityLabel="Fulger e blocat"
+      accessibilityLabel={tr("Fulger e blocat")}
       style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32, paddingTop: insets.top + 56, paddingBottom: insets.bottom + 40, opacity: fade, transform: [{ scale: mare }] }]}
     >
       <View />

@@ -10,6 +10,7 @@ import { C, alfa, useAccent } from "@/lib/theme";
 import { BOLT, Bolt, ICONS, Icon } from "./Bolt";
 import { CHEV, useReduceMotion } from "./Grup";
 import { T } from "./kit";
+import { tr } from "@/lib/limba";
 
 export const TUR_KEY = "fulger-tur-vazut";
 
@@ -311,7 +312,7 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={inchide} statusBarTranslucent>
-      <View accessibilityViewIsModal accessibilityLabel="Turul Fulger" style={{ flex: 1 }}>
+      <View accessibilityViewIsModal accessibilityLabel={tr("Turul Fulger")} style={{ flex: 1 }}>
         {/* macheta lui Chogni (pașii 4–7), sub întuneric, ca ținta să fie „gaura” luminată */}
         {arataMacheta && (
           <View pointerEvents="none" style={{ position: "absolute", left: 16, right: 16, top: mockTop }}>
@@ -391,7 +392,7 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
 
         {/* pe Chogni apasă omul */}
         {pasCurent?.apasa && rect && gata && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Chogni" onPress={next} style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h, borderRadius: rect.r }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Chogni")} onPress={next} style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h, borderRadius: rect.r }} />
         )}
 
         {pas === -1 && gata && (
@@ -428,7 +429,7 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
             )}
             <Cuvinte text={pasCurent.text} acc={acc} />
             <Animated.View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, opacity: butoane }}>
-              <View accessible accessibilityLabel={`Pasul ${pas + 1} din ${N}`} style={{ flexDirection: "row", gap: 6 }}>
+              <View accessible accessibilityLabel={tr(`Pasul ${pas + 1} din ${N}`)} style={{ flexDirection: "row", gap: 6 }}>
                 {PASI.map((_, i) => (
                   <View key={i} style={{ height: 6, width: i === pas ? 16 : 6, borderRadius: 3, backgroundColor: i === pas ? acc : "#3A3A37" }} />
                 ))}

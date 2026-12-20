@@ -11,6 +11,7 @@ import { C, alfa } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon } from "@/ui/Bolt";
 import { T } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
+import { tr } from "@/lib/limba";
 
 
 type Phase = "prep" | "connect" | "listen" | "think" | "speak" | "nomic" | "error";
@@ -213,7 +214,7 @@ function CallScreen() {
   if (phase === "nomic") {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Înapoi în chat" onPress={close} style={{ width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Înapoi în chat")} onPress={close} style={{ width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center" }}>
           <Icon d={CALL_ICONS.back} size={24} />
         </Pressable>
         <View style={{ flex: 1, alignItems: "center", paddingTop: 40 }}>
@@ -249,7 +250,7 @@ function CallScreen() {
           </T>
           <T style={{ fontSize: 13, color: C.muted, fontVariant: ["tabular-nums"] }}>{started.current && phase !== "error" ? mmss(secs) : "apel vocal"}</T>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Subtitrări" accessibilityState={{ selected: cc }} onPress={() => setCc(!cc)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Subtitrări")} accessibilityState={{ selected: cc }} onPress={() => setCc(!cc)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={CALL_ICONS.cc} color={cc ? C.lime : C.dim} />
         </Pressable>
       </View>
@@ -272,7 +273,7 @@ function CallScreen() {
           )}
           <Animated.View
             accessible
-            accessibilityLabel="Fulger"
+            accessibilityLabel={tr("Fulger")}
             style={{
               width: 132, height: 132, borderRadius: 66, borderWidth: 1, backgroundColor: "#141413", alignItems: "center", justifyContent: "center",
               borderColor: phase === "speak" ? alfa(C.lime, 0.45) : muted ? C.line : C.edge,
@@ -346,7 +347,7 @@ function CallScreen() {
         <View style={{ alignItems: "center", gap: 7 }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Microfon"
+            accessibilityLabel={tr("Microfon")}
             accessibilityState={{ selected: muted, disabled: busy || phase === "error" }}
             disabled={busy || phase === "error"}
             onPress={() => {
@@ -360,7 +361,7 @@ function CallScreen() {
           <T style={{ fontSize: 12, color: C.muted }}>{muted ? "Pornește" : "Microfon"}</T>
         </View>
         <View style={{ alignItems: "center", gap: 7 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Închide apelul" onPress={hangUp} style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "#E5484D" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide apelul")} onPress={hangUp} style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "#E5484D" }}>
             <View style={{ transform: [{ rotate: "135deg" }] }}>
               <Icon d={CALL_ICONS.phone} size={28} color="#FFFFFF" />
             </View>

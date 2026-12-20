@@ -4,6 +4,7 @@ import { AccessibilityInfo, LayoutAnimation, Pressable, View, type ViewStyle } f
 import { C, amesteca, useAccent } from "@/lib/theme";
 import { Icon } from "./Bolt";
 import { T } from "./kit";
+import { tr } from "@/lib/limba";
 
 export const CHEV = "M9 6l6 6-6 6";
 
@@ -101,7 +102,7 @@ export function Rand(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={props.label}
+      accessibilityLabel={tr(props.label)}
       accessibilityState={props.expanded === undefined ? { disabled: props.disabled } : { expanded: props.expanded, disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}

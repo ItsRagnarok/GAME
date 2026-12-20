@@ -52,6 +52,7 @@ import { sunetOcupat, sunetPocnet } from "@/lib/sunete";
 import { ChatGol } from "@/ui/Trasnet";
 import { AnunturiCadou, PastilaCadou, useCadou } from "@/ui/Cadou";
 import { vibreaza } from "@/lib/vibratii";
+import { tr } from "@/lib/limba";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -135,7 +136,7 @@ function Dots({ still }: { still: boolean }) {
     return () => loops.forEach((l) => l.stop());
   }, [a, still]);
   return (
-    <View accessibilityLabel="Fulger scrie" style={{ alignSelf: "flex-start", flexDirection: "row", gap: 5, paddingVertical: 15, paddingHorizontal: 16, backgroundColor: C.bubble, borderRadius: 20, borderBottomLeftRadius: 6, marginTop: 6 }}>
+    <View accessibilityLabel={tr("Fulger scrie")} style={{ alignSelf: "flex-start", flexDirection: "row", gap: 5, paddingVertical: 15, paddingHorizontal: 16, backgroundColor: C.bubble, borderRadius: 20, borderBottomLeftRadius: 6, marginTop: 6 }}>
       {a.map((v, i) => (
         <Animated.View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.lime, opacity: v }} />
       ))}
@@ -209,7 +210,7 @@ function CallCard({ call }: { call: NonNullable<Msg["call"]> }) {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sună din nou"
+          accessibilityLabel={tr("Sună din nou")}
           onPress={() => {
             if (!acordDat()) return cereDinNouAcord();
             opresteCitirea();
@@ -255,7 +256,7 @@ function Asculta({ k, text }: { k: string; text: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={activ ? "Oprește citirea" : "Ascultă răspunsul"}
+      accessibilityLabel={tr(activ ? "Oprește citirea" : "Ascultă răspunsul")}
       onPress={() => {
         tap();
         citeste(k, text);
@@ -324,7 +325,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
               {imgs.length > 0 && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginHorizontal: -6, marginTop: -4, marginBottom: m.content ? 8 : -4, width: inner + 12 }}>
                   {imgs.map((src, k) => (
-                    <Pressable key={k} accessibilityRole="imagebutton" accessibilityLabel="Mărește poza" onPress={() => onZoom(src)} onLongPress={copy}>
+                    <Pressable key={k} accessibilityRole="imagebutton" accessibilityLabel={tr("Mărește poza")} onPress={() => onZoom(src)} onLongPress={copy}>
                       <Image
                         source={{ uri: src }}
                         accessibilityIgnoresInvertColors
@@ -411,7 +412,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const item = (label: string, icon: string, onPress: () => void, right?: string | null, lime = false) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={right ? `${label}, ${right}` : label}
+      accessibilityLabel={tr(right ? `${label}, ${right}` : label)}
       onPress={onPress}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
     >
@@ -424,7 +425,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel="Închide meniul" onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.55)" }} />
+      <Pressable accessibilityLabel={tr("Închide meniul")} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.55)" }} />
       <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 304, backgroundColor: C.card, borderRightWidth: 1, borderRightColor: C.edge, paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18, paddingHorizontal: 14, transform: [{ translateX: x }] }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 6, marginBottom: 20 }}>
           <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "#141413", borderWidth: 1, borderColor: C.edge, alignItems: "center", justifyContent: "center" }}>
@@ -452,7 +453,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
             {poateNoua && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Conversație nouă"
+                accessibilityLabel={tr("Conversație nouă")}
                 onPress={() => {
                   tap();
                   if (newConv()) {
@@ -520,7 +521,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
                       {title}
                     </T>
                     {unread === c && (
-                      <View accessibilityLabel="Mesaj nou" style={{ borderRadius: 999, backgroundColor: C.lime, paddingHorizontal: 7, paddingVertical: 1 }}>
+                      <View accessibilityLabel={tr("Mesaj nou")} style={{ borderRadius: 999, backgroundColor: C.lime, paddingHorizontal: 7, paddingVertical: 1 }}>
                         <T weight="semibold" style={{ fontSize: 11, color: C.onLime }}>
                           nou
                         </T>
@@ -529,7 +530,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Șterge conversația ${i + 1}`}
+                    accessibilityLabel={tr(`Șterge conversația ${i + 1}`)}
                     disabled={streaming}
                     onPress={() => setConfirm(c)}
                     style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: streaming ? 0.4 : 1 }}
@@ -996,7 +997,7 @@ export default function Chat() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <Dust />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: insets.top + 8, paddingBottom: 12, paddingLeft: 8, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: "rgba(14,14,13,.9)" }}>
-        <Pressable ref={tMeniu} accessibilityRole="button" accessibilityLabel={unread ? "Meniu, ai un mesaj nou" : "Meniu"} onPress={() => setMenu(true)} hitSlop={6} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable ref={tMeniu} accessibilityRole="button" accessibilityLabel={tr(unread ? "Meniu, ai un mesaj nou" : "Meniu")} onPress={() => setMenu(true)} hitSlop={6} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={ICONS.menu} />
           {unread && <View style={{ position: "absolute", top: 9, right: 7, width: 9, height: 9, borderRadius: 5, backgroundColor: C.lime, borderWidth: 2, borderColor: C.bg }} />}
         </Pressable>
@@ -1011,14 +1012,14 @@ export default function Chat() {
         </View>
         <PastilaCadou s={cadou} />
         {messages.length > 0 && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Caută în conversație" onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Caută în conversație")} onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <Icon d={ICONS.search} size={21} />
           </Pressable>
         )}
         <Pressable
           ref={tSuna}
           accessibilityRole="button"
-          accessibilityLabel="Sună-l pe Fulger"
+          accessibilityLabel={tr("Sună-l pe Fulger")}
           disabled={streaming || recording}
           onPress={() => {
             if (!acordDat()) return cereDinNouAcord();
@@ -1118,7 +1119,7 @@ export default function Chat() {
         {!jos && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Du-te la ultimul mesaj"
+            accessibilityLabel={tr("Du-te la ultimul mesaj")}
             onPress={() => {
               tap();
               laCapat();
@@ -1147,10 +1148,10 @@ export default function Chat() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 6, paddingRight: 8, alignItems: "flex-end" }}>
                 {attach.map((p, k) => (
                   <View key={k} style={{ width: 68, height: 68 }}>
-                    <Image source={{ uri: p.thumb }} accessibilityLabel={`Poza ${k + 1}`} style={{ width: 68, height: 68, borderRadius: 14, borderWidth: 1, borderColor: C.edge }} />
+                    <Image source={{ uri: p.thumb }} accessibilityLabel={tr(`Poza ${k + 1}`)} style={{ width: 68, height: 68, borderRadius: 14, borderWidth: 1, borderColor: C.edge }} />
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Scoate poza ${k + 1}`}
+                      accessibilityLabel={tr(`Scoate poza ${k + 1}`)}
                       onPress={() => setAttach((a) => a.filter((_, j) => j !== k))}
                       hitSlop={10}
                       style={{ position: "absolute", top: -6, right: -6, width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: C.edge, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}
@@ -1199,7 +1200,7 @@ export default function Chat() {
               <View accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingLeft: 4, paddingRight: 16 }}>
                 {recording ? (
                   <>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Anulează mesajul vocal" onPress={() => void opresteVocal(true)} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={tr("Anulează mesajul vocal")} onPress={() => void opresteVocal(true)} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
                       <Icon d={CHAT_ICONS.trash} size={18} color={C.muted} width={2} />
                     </Pressable>
                     <RecDot still={reduce} />
@@ -1219,7 +1220,7 @@ export default function Chat() {
               <>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Trimite o poză"
+                  accessibilityLabel={tr("Trimite o poză")}
                   disabled={streaming || attach.length >= POZE_PE_MESAJ || pregatesc}
                   onPress={ataseaza}
                   style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", opacity: streaming || attach.length >= POZE_PE_MESAJ || pregatesc ? 0.4 : 1 }}
@@ -1230,27 +1231,27 @@ export default function Chat() {
                   ref={campRef}
                   value={input}
                   onChangeText={setInput}
-                  placeholder="Mesaj"
+                  placeholder={tr("Mesaj")}
                   placeholderTextColor={C.dim}
                   multiline
-                  accessibilityLabel="Mesaj"
+                  accessibilityLabel={tr("Mesaj")}
                   onFocus={() => setTimeout(() => laCapat(), 120)}
                   style={{ flex: 1, minHeight: 46, maxHeight: 132, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, color: C.text, fontFamily: F.regular, fontSize: 16 }}
                 />
               </>
             )}
             {streaming ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Oprește" onPress={() => stop()} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr("Oprește")} onPress={() => stop()} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
                 <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.lime }} />
               </Pressable>
             ) : recording ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Trimite mesajul vocal" onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr("Trimite mesajul vocal")} onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
                 <Icon d={ICONS.up} size={20} width={2.6} color={C.onLime} />
               </Pressable>
             ) : gol ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Trimite un mesaj vocal"
+                accessibilityLabel={tr("Trimite un mesaj vocal")}
                 accessibilityHint="Atinge ca să înregistrezi, sau ține apăsat și ridică degetul ca să trimiți"
                 disabled={thinking || ascult || pregatesc}
                 onPress={() => void incepeVocal()}
@@ -1267,7 +1268,7 @@ export default function Chat() {
             ) : (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Trimite"
+                accessibilityLabel={tr("Trimite")}
                 disabled={thinking || pregatesc}
                 onPress={submit}
                 style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !thinking && !pregatesc ? C.lime : "#242422" }}
@@ -1306,8 +1307,8 @@ export default function Chat() {
       )}
       <AnunturiCadou s={cadou} sus={insets.top + 64} jos={insets.bottom + 76} />
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
-        <Pressable accessibilityRole="button" accessibilityLabel="Închide poza" onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          {zoom && <Image source={{ uri: zoom }} accessibilityLabel="Poză" resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide poza")} onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          {zoom && <Image source={{ uri: zoom }} accessibilityLabel={tr("Poză")} resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}
         </Pressable>
       </Modal>
     </KeyboardAvoidingView>

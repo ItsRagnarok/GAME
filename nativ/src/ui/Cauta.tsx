@@ -6,6 +6,7 @@ import type { Msg } from "@/lib/store";
 import { C, F, useAccent } from "@/lib/theme";
 import { Icon, ICONS } from "./Bolt";
 import { T } from "./kit";
+import { tr } from "@/lib/limba";
 
 /** Fără diacritice și litere mari, ca „sedinta” să găsească „ședința”. */
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -39,10 +40,10 @@ export function Cauta({ visible, messages, onClose, onPick }: { visible: boolean
     const cut = text.slice(from, at + needle.length + 70);
     const k = at - from;
     return (
-      <T style={{ fontSize: 14, lineHeight: 20, color: "#E4E4DF" }}>
+      <T brut style={{ fontSize: 14, lineHeight: 20, color: "#E4E4DF" }}>
         {from > 0 ? "…" : ""}
         {cut.slice(0, k)}
-        <T weight="semibold" style={{ fontSize: 14, color: C.onLime, backgroundColor: acc }}>
+        <T brut weight="semibold" style={{ fontSize: 14, color: C.onLime, backgroundColor: acc }}>
           {cut.slice(k, k + needle.length)}
         </T>
         {cut.slice(k + needle.length)}
@@ -58,17 +59,17 @@ export function Cauta({ visible, messages, onClose, onPick }: { visible: boolean
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={inchide}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: insets.top + 8, paddingBottom: 12, paddingLeft: 6, paddingRight: 12, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Înapoi" onPress={inchide} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Înapoi")} onPress={inchide} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <Icon d={ICONS.back} size={22} />
           </Pressable>
           <TextInput
             value={q}
             onChangeText={setQ}
             autoFocus
-            placeholder="Caută în conversație"
+            placeholder={tr("Caută în conversație")}
             placeholderTextColor={C.dim}
             returnKeyType="search"
-            accessibilityLabel="Caută în conversație"
+            accessibilityLabel={tr("Caută în conversație")}
             autoCorrect={false}
             style={{ flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingHorizontal: 16, color: C.text, fontFamily: F.regular, fontSize: 16 }}
           />

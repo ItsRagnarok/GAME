@@ -9,6 +9,7 @@ import { AppState, View, type GestureResponderEvent, type LayoutChangeEvent } fr
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { sunetBubuit, sunetIncarca, sunetScanteie, sunetSpreDeget, sunetSupra, sunetTrasnet } from "@/lib/sunete";
 import { useAccent } from "@/lib/theme";
+import { tr } from "@/lib/limba";
 
 type Pt = [number, number];
 type Ramura = { pts: Pt[]; w: number; from?: number };
@@ -434,7 +435,7 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
       onResponderTerminate={() => atinge.current?.lasa()}
       style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" }}
       accessible
-      accessibilityLabel="Fulger. Atinge-l ca să-l încarci."
+      accessibilityLabel={tr("Fulger. Atinge-l ca să-l încarci.")}
     >
       {W > 0 && f && (
         <Svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
