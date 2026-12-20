@@ -6,6 +6,11 @@ import type { ExpoConfig } from "expo/config";
 const version: string = require("../package.json").version;
 const build = Number(process.env.FULGER_BUILD) || 1;
 
+// Ce scrie telefonul când cere voie (iPhone).
+const MICROFON = "Ca să vorbești cu Fulger în apel.";
+const POZE = "Ca să-i trimiți poze lui Fulger.";
+const CAMERA = "Ca să-i trimiți o poză făcută acum.";
+
 const config: ExpoConfig = {
   name: "Fulger",
   slug: "fulger",
@@ -19,7 +24,13 @@ const config: ExpoConfig = {
     bundleIdentifier: "ro.fulger.nativ",
     buildNumber: String(build),
     supportsTablet: false,
-    infoPlist: { ITSAppUsesNonExemptEncryption: false, NSMicrophoneUsageDescription: "Ca să vorbești cu Fulger în apel.", UIBackgroundModes: ["audio"] },
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+      NSMicrophoneUsageDescription: MICROFON,
+      NSPhotoLibraryUsageDescription: POZE,
+      NSCameraUsageDescription: CAMERA,
+      UIBackgroundModes: ["audio"],
+    },
   },
   android: {
     package: "ro.fulger.nativ",
@@ -53,6 +64,11 @@ const config: ExpoConfig = {
     // Apelul vocal (ElevenLabs prin WebRTC).
     "@livekit/react-native-expo-plugin",
     "@config-plugins/react-native-webrtc",
+    // Pozele din chat (galerie și cameră). Textele sunt date aici ca să nu le pună pluginul pe cele în engleză;
+    // microfonul rămâne pornit (îl folosesc apelul și mesajele vocale).
+    ["expo-image-picker", { photosPermission: POZE, cameraPermission: CAMERA, microphonePermission: MICROFON }],
+    // Mesajele vocale și „Ascultă”. Fără serviciul de redare în fundal pe Android (nu e nevoie).
+    ["expo-audio", { microphonePermission: MICROFON, recordAudioAndroid: true, enableBackgroundPlayback: false }],
   ],
   experiments: { typedRoutes: false },
   extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app" },
