@@ -1,11 +1,12 @@
 // Cum gândește Fulger: răspunde, iar când taci decide singur dacă îți scrie.
 // Ce ar scrie se gândește dinainte și se programează ca notificare în telefon,
 // ca să vină la timp chiar dacă aplicația e închisă.
-import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import { AppState, Platform } from "react-native";
+import { acordDat } from "./acord";
 import { decide, NetError, streamReply, type Decision, type Turn } from "./api";
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
+import { vibreaza } from "./vibratii";
 
 export const MAX_UNANSWERED = 6;
 export const CHANNEL = "mesaje";
@@ -55,8 +56,7 @@ const pozeInAsteptare = new Map<number, string[]>();
 
 export const isBusy = () => busy;
 
-const vibra = (k: "raspuns" | "eroare") =>
-  void (k === "raspuns" ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)).catch(() => {});
+const vibra = (k: "raspuns" | "eroare") => void vibreaza(k);
 
 /** Fără internet: mesajul rămâne în chat cu „Așteaptă internetul” și pleacă singur când revine. */
 function pune(userMsg: Msg, base: Msg[], imgs?: Poza[]) {
@@ -86,6 +86,8 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
   const content = text.trim();
   const imgs = o.imgs?.length ? o.imgs : undefined;
   if ((!content && !imgs) || busy) return;
+  // Fără acordul pentru furnizorii de inteligență artificială nu pleacă nimic (ecranul de acord se ocupă).
+  if (!acordDat()) return;
   const start = Date.now();
   const userMsg: Msg = { role: "user", content, at: start, ...(imgs ? { images: imgs.map((p) => p.thumb) } : {}), ...(o.voce != null ? { voce: o.voce } : {}) };
   if (!get().online) return pune(userMsg, o.base ?? get().chat.messages, imgs);
@@ -196,7 +198,7 @@ export function resetAhead() {
 export async function check() {
   const typing = ui.typing;
   const { chat, ahead, profile } = get();
-  if (busy || !chat.nextCheckAt || chat.nextCheckAt > Date.now() || chat.messages.at(-1)?.asteapta) return;
+  if (busy || !chat.nextCheckAt || chat.nextCheckAt > Date.now() || chat.messages.at(-1)?.asteapta || !acordDat()) return;
   if (typing) {
     set({ chat: { ...chat, nextCheckAt: Date.now() + 30_000 } });
     return;
@@ -209,6 +211,7 @@ export async function check() {
     const due = ahead.steps.filter((s) => s.at <= Date.now());
     if (due.length) {
       for (const s of due) x = applyDecision(x, s.d, s.at);
+      if (due.some((s) => s.d.scrie) && AppState.currentState === "active") void vibreaza("singur");
       const rest = ahead.steps.slice(due.length);
       set({ chat: x, ahead: rest.length ? { key: aheadKey(x), steps: rest } : null });
       return;
@@ -220,6 +223,7 @@ export async function check() {
   try {
     const d = await decide({ history: toHistory(chat.messages), minutesAway: (Date.now() - lastUser.at) / 60000, unanswered: chat.unanswered, profile, conv });
     set((a) => (a.conv === conv ? { chat: applyDecision(a.chat, d, Date.now()), ahead: null } : {}));
+    if (d.scrie && AppState.currentState === "active") void vibreaza("singur");
   } catch (e) {
     set((a) =>
       a.conv === conv
@@ -237,7 +241,7 @@ let thinkingAhead: string | null = null;
 /** Se gândește dinainte la următoarele lui mesaje (până la 3) și le programează ca notificări. */
 export async function thinkAhead() {
   const { chat, settings, ahead, streaming, conv } = get();
-  if (!settings.notif || streaming || !chat.nextCheckAt || chat.unanswered >= MAX_UNANSWERED || chat.messages.at(-1)?.asteapta) return;
+  if (!acordDat() || !settings.notif || streaming || !chat.nextCheckAt || chat.unanswered >= MAX_UNANSWERED || chat.messages.at(-1)?.asteapta) return;
   const key = aheadKey(chat);
   if (ahead?.key === key || thinkingAhead === key) return;
   thinkingAhead = key;

@@ -30,6 +30,8 @@ export type Msg = {
   voce?: number;
   /** Scris fără internet: pleacă singur când revine. */
   asteapta?: boolean;
+  /** Nota dată de om răspunsului (bun = 1, slab = -1). */
+  nota?: 1 | -1;
 };
 export type CallLine = { who: "tu" | "el"; text: string };
 export type CallResult = { secs: number; lines: CallLine[]; at: number };
@@ -78,6 +80,10 @@ type All = {
   chogni: ChogniForm | null;
   streaming: boolean;
   thinking: boolean;
+  /** Turul cu trăsnet: „intreaba” (prima dată), „direct” (din Setări › Refă turul). */
+  tur: false | "intreaba" | "direct";
+  /** Din Nucleu memorie › „Spune-i”: întrebarea pe care chatul o pune când revii în el. */
+  spune: { id: string; q: string } | null;
 };
 
 export const EMPTY: Chat = { messages: [], nextCheckAt: null, unanswered: 0, note: null };
@@ -105,6 +111,8 @@ let all: All = {
   chogni: null,
   streaming: false,
   thinking: false,
+  tur: false,
+  spune: null,
 };
 const listeners = new Set<() => void>();
 
@@ -178,7 +186,7 @@ export async function load() {
     convs,
     others,
     settings: { ...all.settings, ...(settings ?? {}) },
-    profile: { ...DEFAULT_PROFILE, ...(profile ?? {}) },
+    profile: { ...DEFAULT_PROFILE, ...(profile ?? {}), style: { ...((profile as { style?: object } | null)?.style ?? {}) } },
     ahead: ahead ?? null,
     chogni: chogni && typeof chogni === "object" ? (chogni as ChogniForm) : null,
   };

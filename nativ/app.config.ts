@@ -10,6 +10,7 @@ const build = Number(process.env.FULGER_BUILD) || 1;
 const MICROFON = "Ca să vorbești cu Fulger în apel.";
 const POZE = "Ca să-i trimiți poze lui Fulger.";
 const CAMERA = "Ca să-i trimiți o poză făcută acum.";
+const FACE_ID = "Ca să deschizi Fulger doar tu, cu fața ta.";
 
 const config: ExpoConfig = {
   name: "Fulger",
@@ -29,6 +30,7 @@ const config: ExpoConfig = {
       NSMicrophoneUsageDescription: MICROFON,
       NSPhotoLibraryUsageDescription: POZE,
       NSCameraUsageDescription: CAMERA,
+      NSFaceIDUsageDescription: FACE_ID,
       UIBackgroundModes: ["audio"],
     },
   },
@@ -69,6 +71,8 @@ const config: ExpoConfig = {
     ["expo-image-picker", { photosPermission: POZE, cameraPermission: CAMERA, microphonePermission: MICROFON }],
     // Mesajele vocale și „Ascultă”. Fără serviciul de redare în fundal pe Android (nu e nevoie).
     ["expo-audio", { microphonePermission: MICROFON, recordAudioAndroid: true, enableBackgroundPlayback: false }],
+    // Blocarea cu Face ID (Setări › Siguranță).
+    ["expo-local-authentication", { faceIDPermission: FACE_ID }],
   ],
   experiments: { typedRoutes: false },
   extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app" },

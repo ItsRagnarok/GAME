@@ -2,9 +2,9 @@ import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { File } from "expo-file-system";
-import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router, useFocusEffect } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   ActionSheetIOS,
@@ -26,19 +26,29 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { acordDat, cereDinNouAcord, incarcaAcord, useAcord } from "@/lib/acord";
+import { useBlocat } from "@/lib/lacat";
 import { logout, transcrie } from "@/lib/api";
 import { isBusy, retry, send, stop, trimiteCoada, ui, type Poza } from "@/lib/brain";
 import { chogniEticheta } from "@/lib/chogni";
+import { antrenareCerut, setAntrenare } from "@/lib/cont";
+import { incarcaLeg, trimiteLeg, trimiteNota, turGata, turVazut, type Leg, type Provocare } from "@/lib/legatura";
 import { loadPozeInfo, newConv, removeConv, switchConv, syncServer, titleOf, watchNetwork } from "@/lib/conv";
 import { POZE_PE_MESAJ, RECORDING, VOCAL_MAX_SEC, VOCAL_TIP, alegePoze, citeste, opresteCitirea, useCitire } from "@/lib/media";
 import { FOCUS } from "@/lib/profil";
 import { flushSaves, get, maxConv, set, useStore, type ConvId, type Msg } from "@/lib/store";
 import { C, F, alfa, useAccent } from "@/lib/theme";
 import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
+import { EcranAcord, FaraAcord } from "@/ui/Acord";
 import { Actualizare } from "@/ui/Actualizare";
+import { Cauta } from "@/ui/Cauta";
+import { LegToast, NivelNou, ProvocareCard, RezumatDuminica } from "@/ui/Legatura";
+import { AcordAntrenare, NotaBtn } from "@/ui/Nota";
+import { TUR_KEY, Tur } from "@/ui/Tur";
 import { Dust } from "@/ui/Dust";
 import { T } from "@/ui/kit";
 import { TextFulger, TextTau } from "@/ui/Mesaj";
+import { vibreaza } from "@/lib/vibratii";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -50,7 +60,7 @@ const dayLabel = (ms: number) => {
   if (d.toDateString() === y.toDateString()) return "Ieri";
   return d.toLocaleDateString("ro-RO", { day: "numeric", month: "long" });
 };
-const tap = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+const tap = () => void vibreaza("gest");
 
 /** Pașii lui Fulger, cum îi vede omul: în timp ce lucrează și după (ca pe site). */
 const PAS: Record<string, [string, string]> = {
@@ -198,6 +208,7 @@ function CallCard({ call }: { call: NonNullable<Msg["call"]> }) {
           accessibilityRole="button"
           accessibilityLabel="Sună din nou"
           onPress={() => {
+            if (!acordDat()) return cereDinNouAcord();
             opresteCitirea();
             router.push("/apel");
           }}
@@ -260,9 +271,23 @@ function Asculta({ k, text }: { k: string; text: string }) {
 // Lățimea maximă a unei bule: 80% din lista de mesaje (ecranul fără marginile ei).
 const BUBBLE_W = Math.floor((Dimensions.get("window").width - 28) * 0.8);
 
-type BubbleProps = { m: Msg; i: number; first: boolean; last: boolean; next: boolean; live: boolean; anim: boolean; still: boolean; onZoom: (src: string) => void; onCopy: (t: string) => void };
+type BubbleProps = {
+  m: Msg;
+  i: number;
+  first: boolean;
+  last: boolean;
+  next: boolean;
+  live: boolean;
+  anim: boolean;
+  still: boolean;
+  /** Găsit din căutare: se aprinde o clipă. */
+  aprins: boolean;
+  onZoom: (src: string) => void;
+  onCopy: (t: string) => void;
+  onNota: (i: number, nota: 1 | -1) => void;
+};
 
-const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still, onZoom, onCopy }: BubbleProps) {
+const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still, aprins, onZoom, onCopy, onNota }: BubbleProps) {
   useAccent();
   if (m.call) return <CallCard call={m.call} />;
   const mine = m.role === "user";
@@ -283,8 +308,8 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
             paddingVertical: 10,
             paddingHorizontal: 14,
             backgroundColor: mine ? C.lime : C.bubble,
-            borderWidth: m.error || m.nudge ? 1 : 0,
-            borderColor: m.error ? "#4A2A25" : alfa(C.lime, 0.35),
+            borderWidth: aprins ? 2 : m.error || m.nudge ? 1 : 0,
+            borderColor: aprins ? (mine ? C.text : C.lime) : m.error ? "#4A2A25" : alfa(C.lime, 0.35),
             borderTopLeftRadius: !mine && !first ? s : r,
             borderTopRightRadius: mine && !first ? s : r,
             borderBottomLeftRadius: !mine ? s : r,
@@ -339,7 +364,13 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
         ) : (last || m.nudge) && !m.error && m.content ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 2, marginTop: 4, marginHorizontal: 6 }}>
             <T style={{ fontSize: 11, color: C.dim }}>{mine && next ? `Văzut ${clock(m.at)}` : clock(m.at)}</T>
-            {!mine && !live && <Asculta k={`${m.at}:${i}`} text={m.content} />}
+            {!mine && !live && (
+              <>
+                <NotaBtn sus on={m.nota === 1} onPress={() => onNota(i, 1)} />
+                <NotaBtn on={m.nota === -1} onPress={() => onNota(i, -1)} />
+                <Asculta k={`${m.at}:${i}`} text={m.content} />
+              </>
+            )}
           </View>
         ) : null}
       </View>
@@ -370,7 +401,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
       setConfirmOut(false);
     }
   }, [open, x]);
-  const go = (path: "/setari" | "/personalizare" | "/chogni" | "/conexiuni") => {
+  const go = (path: "/setari" | "/personalizare" | "/chogni" | "/conexiuni" | "/nucleu") => {
     onClose();
     router.push(path);
   };
@@ -446,7 +477,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
                         accessibilityRole="button"
                         onPress={() => {
                           setConfirm(null);
-                          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                          void vibreaza("sterge");
                           void removeConv(c);
                         }}
                         style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: "#FF8A7A", alignItems: "center", justifyContent: "center" }}
@@ -511,6 +542,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
           <View style={{ height: 1, backgroundColor: C.line, marginVertical: 16 }} />
           {item("Chogni", ICONS.chogni, () => go("/chogni"), chogni, !!chogni && chogni !== "oprit")}
           {item("Stilul tău", ICONS.sliders, () => go("/personalizare"))}
+          {item("Nucleu memorie", ICONS.nucleu, () => go("/nucleu"))}
           {item("Conexiuni", ICONS.link, () => go("/conexiuni"))}
           {item("Setări", ICONS.gear, () => go("/setari"))}
         </ScrollView>
@@ -580,11 +612,151 @@ export default function Chat() {
   const recStart = useRef<number | null>(null);
   const tinut = useRef(false);
   const list = useRef<FlatList<Item>>(null);
+  const campRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Țintele turului (le măsoară când trăsnește).
+  const tMeniu = useRef<ComponentRef<typeof View>>(null);
+  const tMesaj = useRef<ComponentRef<typeof View>>(null);
+  const tSuna = useRef<ComponentRef<typeof View>>(null);
+  const tFulger = useRef<ComponentRef<typeof View>>(null);
+  const email = useStore((a) => a.email);
+  const authed = useStore((a) => a.authed);
+  const loaded = useStore((a) => a.loaded);
+  const tur = useStore((a) => a.tur);
+  const spune = useStore((a) => a.spune);
+  const { acord, amanat } = useAcord();
+  const blocat = useBlocat();
+  const [cauta, setCauta] = useState(false);
+  const [aprins, setAprins] = useState<number | null>(null);
+  // Cât te știe Fulger: provocarea zilei, mesajul de după răspuns, nivelul nou și rezumatul de duminică.
+  const [leg, setLeg] = useState<Leg | null>(null);
+  const [provActiva, setProvActiva] = useState<Provocare | null>(null);
+  const [legToast, setLegToast] = useState<Leg | null>(null);
+  const [nivelNou, setNivelNou] = useState<Leg | null>(null);
+  const [rezumatDeschis, setRezumatDeschis] = useState(false);
+  const rezumatAratat = useRef(false);
+  // Notele: acordul pentru îmbunătățirea Fulger (null = neîntrebat), și nota care așteaptă răspunsul.
+  const [acordAntrenare, setAcordAntrenare] = useState<boolean | null | undefined>(undefined);
+  const [cereAntrenare, setCereAntrenare] = useState<{ i: number; nota: 1 | -1 } | null>(null);
+  const [turVazutCont, setTurVazutCont] = useState<boolean | null>(null);
   // Doar bulele care apar de acum încolo intră animat (nu tot istoricul la deschidere sau la schimbarea conversației).
   const deschis = useRef({ conv, at: Date.now() });
   if (deschis.current.conv !== conv) deschis.current = { conv, at: Date.now() };
 
   const items = useMemo(() => build(messages), [messages]);
+  const empty = loaded && messages.length === 0;
+
+  // Acordul pentru furnizorii externi: pe contul ăsta (la intrare și când se schimbă contul).
+  useEffect(() => {
+    if (authed) void incarcaAcord(email);
+  }, [authed, email]);
+
+  useEffect(() => {
+    if (!authed) return;
+    void antrenareCerut().then(setAcordAntrenare);
+    // turul: o dată pe cont (serverul ține minte); fără răspuns de la server, ce știe telefonul
+    let viu = true;
+    void (async () => {
+      const local = !!(await AsyncStorage.getItem(TUR_KEY).catch(() => null));
+      const v = await turVazut();
+      if (!viu) return;
+      if (v === null) return setTurVazutCont(local);
+      if (!v && local) void turGata();
+      setTurVazutCont(v || local);
+    })();
+    return () => {
+      viu = false;
+    };
+  }, [authed, email]);
+
+  // La fiecare întoarcere în chat (și după Nucleu memorie): cât te știe. Duminică seara se deschide rezumatul, o dată.
+  useFocusEffect(
+    useCallback(() => {
+      if (!authed) return;
+      let viu = true;
+      let t: ReturnType<typeof setTimeout> | undefined;
+      void incarcaLeg().then((d) => {
+        if (!viu || !d) return;
+        setLeg(d);
+        if (d.rezumat && !rezumatAratat.current && !get().tur) {
+          rezumatAratat.current = true;
+          t = setTimeout(() => viu && setRezumatDeschis(true), 1800);
+        }
+      });
+      return () => {
+        viu = false;
+        clearTimeout(t);
+      };
+    }, [authed]),
+  );
+
+  // Turul: doar la prima intrare pe cont, cu chatul gol și după acord.
+  useEffect(() => {
+    if (tur || !loaded || !authed || acord !== true || menu || turVazutCont !== false || !empty) return;
+    const t = setTimeout(() => set({ tur: "intreaba" }), 2600);
+    return () => clearTimeout(t);
+  }, [tur, loaded, authed, acord, menu, turVazutCont, empty]);
+  const turTerminat = () => {
+    void AsyncStorage.setItem(TUR_KEY, "1").catch(() => {});
+    if (turVazutCont !== true) void turGata();
+    setTurVazutCont(true);
+    set({ tur: false });
+  };
+
+  /** Pune întrebarea provocării ca mesaj de la Fulger și deschide tastatura. */
+  const startProvocare = useCallback((p: Provocare) => {
+    if (!acordDat()) return cereDinNouAcord();
+    setProvActiva(p);
+    set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, { role: "assistant", content: p.q, at: Date.now(), nudge: true }] } }));
+    setTimeout(() => campRef.current?.focus(), 350);
+  }, []);
+  // Din Nucleu memorie › „Spune-i”
+  useEffect(() => {
+    if (!spune) return;
+    set({ spune: null });
+    const t = setTimeout(() => startProvocare(spune), 400);
+    return () => clearTimeout(t);
+  }, [spune, startProvocare]);
+
+  // ---- Notele (bun / slab) ----
+  const trimiteNotaLa = useCallback((i: number, nota: 1 | -1) => {
+    const msgs = get().chat.messages;
+    const m = msgs[i];
+    if (!m || m.role !== "assistant") return;
+    const before = msgs.slice(0, i).filter((x) => !x.call && !x.error && x.content);
+    const intrebare = [...before].reverse().find((x) => x.role === "user")?.content ?? "";
+    set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.map((y, k) => (k === i ? { ...y, nota: y.nota === nota ? undefined : nota } : y)) } }));
+    void vibreaza("tick");
+    if (m.nota === nota) return; // a doua apăsare doar o scoate
+    void trimiteNota({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })) });
+  }, []);
+  const acordAntrenareRef = useRef(acordAntrenare);
+  acordAntrenareRef.current = acordAntrenare;
+  const onNota = useCallback(
+    (i: number, nota: 1 | -1) => {
+      if (acordAntrenareRef.current === null) return setCereAntrenare({ i, nota });
+      trimiteNotaLa(i, nota);
+    },
+    [trimiteNotaLa],
+  );
+  const alegeAntrenare = (da: boolean) => {
+    const c = cereAntrenare;
+    setCereAntrenare(null);
+    setAcordAntrenare(da);
+    void setAntrenare(da);
+    if (c) trimiteNotaLa(c.i, c.nota);
+  };
+
+  // ---- Căutarea: sare la mesaj și îl aprinde o clipă ----
+  const laMesaj = (i: number) => {
+    setCauta(false);
+    const idx = items.findIndex((it) => it.type === "msg" && it.i === i);
+    if (idx < 0) return;
+    setTimeout(() => {
+      list.current?.scrollToIndex({ index: idx, animated: !reduce, viewPosition: 0.5 });
+      setAprins(i);
+      setTimeout(() => setAprins((x) => (x === i ? null : x)), 1800);
+    }, 300);
+  };
   const last = messages.at(-1);
   const waiting = thinking || (streaming && last?.role === "assistant" && !last.content && !last.error);
   const pasiAcum = streaming && last?.role === "assistant" && !last.content ? (last.pasi ?? []) : [];
@@ -647,7 +819,7 @@ export default function Chat() {
   const onCopy = useCallback((t: string) => {
     void Clipboard.setStringAsync(t)
       .then(() => {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        void vibreaza("copiat");
         setCopiat(true);
         setTimeout(() => setCopiat(false), 1400);
       })
@@ -658,7 +830,19 @@ export default function Chat() {
   const submit = () => {
     if (streaming) return stop();
     if (isBusy() || thinking || pregatesc || (!input.trim() && !attach.length)) return;
-    tap();
+    if (!acordDat()) return acord === false ? cereDinNouAcord() : undefined;
+    void vibreaza("trimite");
+    if (provActiva && input.trim()) {
+      const p = provActiva;
+      setProvActiva(null);
+      void trimiteLeg({ fac: "raspuns", id: p.id, text: input.trim() }).then((d) => {
+        if (!d) return;
+        setLeg(d);
+        setLegToast(d);
+        setTimeout(() => setLegToast(null), 3800);
+        if (d.nivel > d.nivelVazut) setTimeout(() => setNivelNou(d), 2600);
+      });
+    }
     const a = attach;
     const text = input;
     setAttach([]);
@@ -748,6 +932,7 @@ export default function Chat() {
   };
   const incepeVocal = async () => {
     if (recStart.current != null || ascult || streaming || isBusy()) return;
+    if (!acordDat()) return acord === false ? cereDinNouAcord() : undefined;
     setPozeNote("");
     opresteCitirea();
     const p = await requestRecordingPermissionsAsync().catch(() => null);
@@ -764,7 +949,7 @@ export default function Chat() {
     recStart.current = now;
     setRecSec(0);
     setRec(now);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    void vibreaza("atingere");
   };
   useEffect(() => {
     if (rec == null) return;
@@ -800,12 +985,12 @@ export default function Chat() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <Dust />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: insets.top + 8, paddingBottom: 12, paddingLeft: 8, paddingRight: 16, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: "rgba(14,14,13,.9)" }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={unread ? "Meniu, ai un mesaj nou" : "Meniu"} onPress={() => setMenu(true)} hitSlop={6} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: insets.top + 8, paddingBottom: 12, paddingLeft: 8, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: "rgba(14,14,13,.9)" }}>
+        <Pressable ref={tMeniu} accessibilityRole="button" accessibilityLabel={unread ? "Meniu, ai un mesaj nou" : "Meniu"} onPress={() => setMenu(true)} hitSlop={6} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon d={ICONS.menu} />
           {unread && <View style={{ position: "absolute", top: 9, right: 7, width: 9, height: 9, borderRadius: 5, backgroundColor: C.lime, borderWidth: 2, borderColor: C.bg }} />}
         </Pressable>
-        <View style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.edge, backgroundColor: "#141413", alignItems: "center", justifyContent: "center" }}>
+        <View ref={tFulger} collapsable={false} style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.edge, backgroundColor: "#141413", alignItems: "center", justifyContent: "center" }}>
           <Bolt size={23} />
         </View>
         <View style={{ flex: 1 }}>
@@ -814,11 +999,18 @@ export default function Chat() {
           </T>
           <T style={{ fontSize: 13, color: C.muted }}>{waiting || streaming ? "scrie…" : "activ acum"}</T>
         </View>
+        {messages.length > 0 && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Caută în conversație" onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <Icon d={ICONS.search} size={21} />
+          </Pressable>
+        )}
         <Pressable
+          ref={tSuna}
           accessibilityRole="button"
           accessibilityLabel="Sună-l pe Fulger"
           disabled={streaming || recording}
           onPress={() => {
+            if (!acordDat()) return cereDinNouAcord();
             tap();
             opresteCitirea();
             router.push("/apel");
@@ -831,6 +1023,18 @@ export default function Chat() {
       </View>
       <FaraInternet />
       <Actualizare />
+      {leg?.azi && !provActiva && !tur && loaded && acord === true && (
+        <ProvocareCard
+          p={leg.azi}
+          serie={leg.serie}
+          puncte={leg.puncte}
+          onRaspunde={() => startProvocare(leg.azi!)}
+          onAscunde={() => {
+            setLeg((l) => (l ? { ...l, azi: null } : l));
+            void trimiteLeg({ fac: "ascunde" });
+          }}
+        />
+      )}
 
       <View style={{ flex: 1 }}>
         <FlatList
@@ -838,7 +1042,11 @@ export default function Chat() {
           inverted
           data={items}
           keyExtractor={(it) => it.k}
-          extraData={`${streaming}:${reduce}`}
+          extraData={`${streaming}:${reduce}:${aprins}`}
+          onScrollToIndexFailed={(e) => {
+            list.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
+            setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false, viewPosition: 0.5 }), 120);
+          }}
           contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
@@ -879,8 +1087,10 @@ export default function Chat() {
                 live={streaming && index === 0 && item.m.role === "assistant"}
                 anim={!reduce && item.m.at >= deschis.current.at}
                 still={reduce}
+                aprins={aprins === item.i}
                 onZoom={onZoom}
                 onCopy={onCopy}
+                onNota={onNota}
               />
             ) : item.type === "day" ? (
               <View style={{ alignSelf: "center", marginVertical: 10, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: C.bubble }}>
@@ -912,6 +1122,7 @@ export default function Chat() {
             <Icon d={CHAT_ICONS.down} size={19} color={C.lime} width={2.4} />
           </Pressable>
         )}
+        {legToast && <LegToast pct={legToast.pct} serie={legToast.serie} />}
         {copiat && (
           <View pointerEvents="none" style={{ position: "absolute", top: 12, left: 0, right: 0, alignItems: "center" }}>
             <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: alfa(C.lime, 0.35), backgroundColor: C.card }}>
@@ -955,6 +1166,7 @@ export default function Chat() {
                 accessibilityRole="button"
                 onPress={() => {
                   if (isBusy()) return;
+                  if (!acordDat()) return acord === false ? cereDinNouAcord() : undefined;
                   tap();
                   const a = attach;
                   setAttach([]);
@@ -973,89 +1185,119 @@ export default function Chat() {
             {!!pozeNote && <T style={{ fontSize: 12.5, lineHeight: 17, color: "#FFB86B" }}>{pozeNote}</T>}
           </View>
         )}
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          {recording || ascult ? (
-            <View accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingLeft: 4, paddingRight: 16 }}>
-              {recording ? (
-                <>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Anulează mesajul vocal" onPress={() => void opresteVocal(true)} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
-                    <Icon d={CHAT_ICONS.trash} size={18} color={C.muted} width={2} />
-                  </Pressable>
-                  <RecDot still={reduce} />
-                  <T style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>{durata(recSec)}</T>
-                  <T numberOfLines={1} style={{ flex: 1, fontSize: 14, color: C.dim }}>
-                    {tinut.current ? "Ridică degetul ca să trimiți" : "Te ascult…"}
-                  </T>
-                </>
-              ) : (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12 }}>
-                  <Pulse still={reduce} />
-                  <T style={{ fontSize: 14, color: C.muted }}>Scriu ce ai zis</T>
-                </View>
-              )}
-            </View>
-          ) : (
-            <>
+        {acord === false ? (
+          <FaraAcord />
+        ) : (
+          <View ref={tMesaj} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+            {recording || ascult ? (
+              <View accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingLeft: 4, paddingRight: 16 }}>
+                {recording ? (
+                  <>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Anulează mesajul vocal" onPress={() => void opresteVocal(true)} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
+                      <Icon d={CHAT_ICONS.trash} size={18} color={C.muted} width={2} />
+                    </Pressable>
+                    <RecDot still={reduce} />
+                    <T style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>{durata(recSec)}</T>
+                    <T numberOfLines={1} style={{ flex: 1, fontSize: 14, color: C.dim }}>
+                      {tinut.current ? "Ridică degetul ca să trimiți" : "Te ascult…"}
+                    </T>
+                  </>
+                ) : (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12 }}>
+                    <Pulse still={reduce} />
+                    <T style={{ fontSize: 14, color: C.muted }}>Scriu ce ai zis</T>
+                  </View>
+                )}
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Trimite o poză"
+                  disabled={streaming || attach.length >= POZE_PE_MESAJ || pregatesc}
+                  onPress={ataseaza}
+                  style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", opacity: streaming || attach.length >= POZE_PE_MESAJ || pregatesc ? 0.4 : 1 }}
+                >
+                  <Icon d={CHAT_ICONS.photo} size={23} color={C.muted} width={2} />
+                </Pressable>
+                <TextInput
+                  ref={campRef}
+                  value={input}
+                  onChangeText={setInput}
+                  placeholder="Mesaj"
+                  placeholderTextColor={C.dim}
+                  multiline
+                  accessibilityLabel="Mesaj"
+                  onFocus={() => setTimeout(() => laCapat(), 120)}
+                  style={{ flex: 1, minHeight: 46, maxHeight: 132, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, color: C.text, fontFamily: F.regular, fontSize: 16 }}
+                />
+              </>
+            )}
+            {streaming ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Oprește" onPress={() => stop()} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.lime }} />
+              </Pressable>
+            ) : recording ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Trimite mesajul vocal" onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
+                <Icon d={ICONS.up} size={20} width={2.6} color={C.onLime} />
+              </Pressable>
+            ) : gol ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Trimite o poză"
-                disabled={streaming || attach.length >= POZE_PE_MESAJ || pregatesc}
-                onPress={ataseaza}
-                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", opacity: streaming || attach.length >= POZE_PE_MESAJ || pregatesc ? 0.4 : 1 }}
+                accessibilityLabel="Trimite un mesaj vocal"
+                accessibilityHint="Atinge ca să înregistrezi, sau ține apăsat și ridică degetul ca să trimiți"
+                disabled={thinking || ascult || pregatesc}
+                onPress={() => void incepeVocal()}
+                onLongPress={() => {
+                  tinut.current = true;
+                  void incepeVocal();
+                }}
+                delayLongPress={250}
+                onPressOut={onMicOut}
+                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: thinking || ascult || pregatesc ? "#242422" : C.lime }}
               >
-                <Icon d={CHAT_ICONS.photo} size={23} color={C.muted} width={2} />
+                <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={thinking || ascult || pregatesc ? C.dim : C.onLime} />
               </Pressable>
-              <TextInput
-                value={input}
-                onChangeText={setInput}
-                placeholder="Mesaj"
-                placeholderTextColor={C.dim}
-                multiline
-                accessibilityLabel="Mesaj"
-                onFocus={() => setTimeout(() => laCapat(), 120)}
-                style={{ flex: 1, minHeight: 46, maxHeight: 132, borderRadius: 23, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, color: C.text, fontFamily: F.regular, fontSize: 16 }}
-              />
-            </>
-          )}
-          {streaming ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Oprește" onPress={() => stop()} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
-              <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.lime }} />
-            </Pressable>
-          ) : recording ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Trimite mesajul vocal" onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
-              <Icon d={ICONS.up} size={20} width={2.6} color={C.onLime} />
-            </Pressable>
-          ) : gol ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Trimite un mesaj vocal"
-              accessibilityHint="Atinge ca să înregistrezi, sau ține apăsat și ridică degetul ca să trimiți"
-              disabled={thinking || ascult || pregatesc}
-              onPress={() => void incepeVocal()}
-              onLongPress={() => {
-                tinut.current = true;
-                void incepeVocal();
-              }}
-              delayLongPress={250}
-              onPressOut={onMicOut}
-              style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: thinking || ascult || pregatesc ? "#242422" : C.lime }}
-            >
-              <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={thinking || ascult || pregatesc ? C.dim : C.onLime} />
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Trimite"
-              disabled={thinking || pregatesc}
-              onPress={submit}
-              style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !thinking && !pregatesc ? C.lime : "#242422" }}
-            >
-              <Icon d={ICONS.up} size={20} width={2.6} color={sus && !thinking && !pregatesc ? C.onLime : C.dim} />
-            </Pressable>
-          )}
-        </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Trimite"
+                disabled={thinking || pregatesc}
+                onPress={submit}
+                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !thinking && !pregatesc ? C.lime : "#242422" }}
+              >
+                <Icon d={ICONS.up} size={20} width={2.6} color={sus && !thinking && !pregatesc ? C.onLime : C.dim} />
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
       <Menu open={menu} onClose={() => setMenu(false)} />
+      {/* cât e blocat cu Face ID, nimic nu se deschide peste ecranul de blocare */}
+      {!blocat && (
+        <>
+          <Cauta visible={cauta} messages={messages} onClose={() => setCauta(false)} onPick={laMesaj} />
+          <AcordAntrenare visible={!!cereAntrenare} onAlege={alegeAntrenare} onClose={() => setCereAntrenare(null)} />
+          <NivelNou
+            leg={nivelNou}
+            onGata={() => {
+              const n = nivelNou?.nivel ?? 0;
+              setNivelNou(null);
+              void trimiteLeg({ fac: "nivel", nivel: n }).then((d) => d && setLeg(d));
+            }}
+          />
+          <RezumatDuminica
+            r={rezumatDeschis ? (leg?.rezumat ?? null) : null}
+            onClose={() => {
+              setRezumatDeschis(false);
+              setLeg((l) => (l ? { ...l, rezumat: null } : l));
+              void trimiteLeg({ fac: "rezumat" });
+            }}
+          />
+          {tur && <Tur direct={tur === "direct"} tinte={{ meniu: tMeniu, mesaj: tMesaj, suna: tSuna, fulger: tFulger }} onDone={turTerminat} />}
+          <EcranAcord visible={authed && acord === false && !amanat} />
+        </>
+      )}
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
         <Pressable accessibilityRole="button" accessibilityLabel="Închide poza" onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
           {zoom && <Image source={{ uri: zoom }} accessibilityLabel="Poză" resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}
