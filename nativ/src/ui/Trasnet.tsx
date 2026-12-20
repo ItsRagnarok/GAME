@@ -1,12 +1,26 @@
 // Fulgerul din chatul gol, ca pe site: un trăsnet lovește, apare fulgerul și din el sar descărcări electrice.
 // Atingi oriunde în jur: sare un arc spre deget. Pe fulger îl încarci de 3 ori, apoi trăsnetul îl deblochează
 // (ținut minte pe telefon). Deblocat: atingere scurtă = supraîncărcare, ținut apăsat = lanț de arcuri spre margini.
-// Desenul e același ca pe site; strălucirea e făcută din câteva linii transparente puse una peste alta.
+// Desenul e același ca pe site, cu aceeași lumină difuză. Totul se desenează pe placa grafică, într-o singură
+// imagine pe cadru, ca să nu încarce restul ecranului.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
-import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import {
+  BlendMode,
+  BlurStyle,
+  Canvas,
+  PaintStyle,
+  Picture,
+  Skia,
+  StrokeCap,
+  StrokeJoin,
+  TileMode,
+  type SkCanvas,
+  type SkMaskFilter,
+  type SkPicture,
+} from "@shopify/react-native-skia";
 import { sunetBubuit, sunetIncarca, sunetScanteie, sunetSpreDeget, sunetSupra, sunetTrasnet } from "@/lib/sunete";
 import { useAccent } from "@/lib/theme";
 import { tr } from "@/lib/limba";
@@ -31,19 +45,6 @@ type Arc = {
 type Spark = { x: number; y: number; vx: number; vy: number; born: number; life: number };
 type Lovitura = { b: Ramura[] | null; t: number; lovit: boolean; al2: boolean; intro: boolean; deblocheaza: boolean };
 
-/** O linie de desenat: drumul, culoarea (r,g,b), transparența și grosimea. */
-type Linie = { d: string; c: string; a: number; w: number };
-type Cadru = {
-  linii: Linie[];
-  scantei: { x: number; y: number; a: number }[];
-  bolt: { d: string; k: number; pop: number; glow: number; hot: number } | null;
-  inel: { arc: string; a: number } | null;
-  flash: number;
-  lf: number;
-  fx: number;
-  fy: number;
-};
-
 const BOLT: Pt[] = [[15.6, 1], [4.4, 13.6], [11.3, 13.6], [8.6, 23], [19.7, 10.3], [12.8, 10.3]];
 const S = 4.1;
 const CHEIE = "fulger-deblocat";
@@ -53,17 +54,12 @@ const rgbDin = (hex: string) => {
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
 };
 const spreAlb = ([r, g, b]: number[], t: number) => [r + (255 - r) * t, g + (255 - g) * t, b + (255 - b) * t].map(Math.round).join(",");
-const drum = (pts: Pt[], n = pts.length) => {
-  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-  for (let i = 1; i < n; i++) d += `L${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)}`;
-  return d;
-};
 
 /** Zona chatului gol: fulgerul sus, dedesubt ce scrie în `children`. */
 export function ChatGol({ still, children }: { still: boolean; children?: ReactNode }) {
   const acc = useAccent();
   const [dim, setDim] = useState({ W: 0, H: 0 });
-  const [cadru, setCadru] = useState<Cadru | null>(null);
+  const [pic, setPic] = useState<SkPicture | null>(null);
   const [vizibil, setVizibil] = useState(true);
   const [activ, setActiv] = useState(AppState.currentState === "active");
   const atinge = useRef<{ jos: (x: number, y: number) => void; sus: () => void; lasa: () => void } | null>(null);
@@ -95,7 +91,9 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
     if (!W || !H || !gataCitit) return;
     // culorile: baza temei și nuanțele ei spre alb (miezul, scânteile, lumina)
     const c = rgbDin(acc);
-    const CC = c.join(","), CORE = spreAlb(c, 0.8), SPARK = spreAlb(c, 0.4);
+    const culoare = (rgb: string) => Skia.Color(`rgb(${rgb})`);
+    const CC = culoare(c.join(",")), CORE = culoare(spreAlb(c, 0.8)), SPARK = culoare(spreAlb(c, 0.4));
+    const FLASH = spreAlb(c, 0.65), HOT = culoare(spreAlb(c, 0.9)), FILL = Skia.Color(acc);
 
     let seed = (Math.random() * 1e9) | 0;
     const rnd = () => {
@@ -132,17 +130,57 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
       return out;
     };
 
-    let linii: Linie[] = [];
-    /** Ca pe site (pe Android): strălucirea din trei linii transparente, apoi miezul. */
-    const stroke = (pts: Pt[], frac: number, alpha: number, width: number) => {
-      const n = Math.max(2, Math.floor(pts.length * frac));
-      const d = drum(pts, n);
-      for (const [lw, al] of [[13, 0.06], [7.5, 0.15], [4, 0.5]] as const) linii.push({ d, c: CC, a: al * alpha, w: width * lw });
-      linii.push({ d, c: CORE, a: alpha, w: width * 1.6 });
+    // Pensula și lumina difuză (aceeași ca umbra difuză de pe site; pe site e dată în „blur”, aici în sigma = blur / 2).
+    const paint = Skia.Paint();
+    paint.setAntiAlias(true);
+    paint.setStrokeCap(StrokeCap.Round);
+    paint.setStrokeJoin(StrokeJoin.Round);
+    const blururi = new Map<number, SkMaskFilter>();
+    const difuz = (blur: number) => {
+      const k = Math.max(1, Math.round(blur));
+      let m = blururi.get(k);
+      if (!m) blururi.set(k, (m = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, k / 2, false)));
+      return m;
     };
+    const pune = (cul: ReturnType<typeof Skia.Color>, a: number, stil: PaintStyle, w = 0, blur = 0) => {
+      paint.setColor(cul);
+      paint.setAlphaf(Math.max(0, Math.min(1, a)));
+      paint.setStyle(stil);
+      paint.setStrokeWidth(w);
+      paint.setMaskFilter(blur > 0 ? difuz(blur) : null);
+    };
+    const linie = (pts: Pt[], n = pts.length) => {
+      const b = Skia.PathBuilder.Make();
+      b.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < n; i++) b.lineTo(pts[i][0], pts[i][1]);
+      return b.detach();
+    };
+    const lumina = (cv: SkCanvas, x: number, y: number, a: number, R: number) => {
+      const p = Skia.Paint();
+      p.setShader(Skia.Shader.MakeRadialGradient({ x, y }, R, [Skia.Color(`rgba(${FLASH},${a.toFixed(3)})`), Skia.Color(`rgba(${FLASH},0)`)], null, TileMode.Clamp));
+      cv.drawRect(Skia.XYWHRect(0, 0, W, H), p);
+    };
+    /** Ca pe site: o linie groasă cu lumină difuză, apoi miezul aproape alb. */
+    const stroke = (cv: SkCanvas, pts: Pt[], frac: number, alpha: number, width: number) => {
+      const n = Math.max(2, Math.floor(pts.length * frac));
+      const p = linie(pts, n);
+      pune(CC, 0.35 * alpha * 0.9, PaintStyle.Stroke, width * 5, 18);
+      cv.drawPath(p, paint);
+      pune(CC, 0.35 * alpha, PaintStyle.Stroke, width * 5);
+      cv.drawPath(p, paint);
+      pune(CC, alpha * 0.9, PaintStyle.Stroke, width * 1.6, 8);
+      cv.drawPath(p, paint);
+      pune(CORE, alpha, PaintStyle.Stroke, width * 1.6);
+      cv.drawPath(p, paint);
+    };
+    const rec = Skia.PictureRecorder();
+    const cadruGol = Skia.XYWHRect(0, 0, W, H);
 
     const poly: Pt[] = BOLT.map(([x, y]) => [cx + (x - 12.05) * S, cy + (y - 12) * S]);
-    const polyD = drum(poly) + "Z";
+    const polyB = Skia.PathBuilder.Make();
+    poly.forEach(([x, y], i) => (i ? polyB.lineTo(x, y) : polyB.moveTo(x, y)));
+    polyB.close();
+    const polyP = polyB.detach();
     const edge = (): Pt => {
       const i = Math.floor(rnd() * poly.length), a = poly[i], b = poly[(i + 1) % poly.length], u = rnd();
       return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
@@ -262,7 +300,7 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
 
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
-      if (last && now - last < 24) return;
+      if (last && now - last < 15) return;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
       el = still ? 10 + (Date.now() - t0) / 1000 : (Date.now() - t0) / 1000;
@@ -282,7 +320,7 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
         tineUrm = el + 0.75;
         lant();
       }
-      linii = [];
+      const cv = rec.beginRecording(cadruGol);
 
       // trăsnetele care lovesc, fiecare de două ori
       lovituri = lovituri.filter((l) => el - l.t < 1.2 || (still && l.intro));
@@ -290,8 +328,8 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
         const rel = still && l.intro ? 10 : el - l.t;
         if (!l.b) {
           const din = rnd();
-          const [x0, y0] = din < 0.35 ? [W + 20, cy - H * (0.15 + rnd() * 0.15)] : din < 0.7 ? [-20, cy - H * (0.15 + rnd() * 0.15)] : [cx + (rnd() - 0.5) * W * 0.7, -20];
-          l.b = bolt(x0, y0, cx + 2, cy - 4, Math.max(150, W * 0.4), 7, true);
+          const [x0, y0] = din < 0.35 ? [W + 20, cy - H * (0.2 + rnd() * 0.15)] : din < 0.7 ? [-20, cy - H * (0.2 + rnd() * 0.15)] : [cx + (rnd() - 0.5) * W * 0.7, -20];
+          l.b = bolt(x0, y0, cx + 2, cy - 4, Math.max(150, W * 0.4), 8, true);
         }
         if (!l.lovit && rel >= T1) {
           l.lovit = true;
@@ -315,31 +353,52 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
         if (still) continue;
         for (const [frac, alpha] of [show(rel, T1 - 0.1, 0.1, 0.06, 0.22), show(rel, T2, 0.02, 0.05, 0.3)]) {
           if (alpha <= 0) continue;
+          paint.setBlendMode(BlendMode.Plus);
           for (const b of l.b) {
             const f = b.from === undefined ? frac : Math.max(0, (frac - b.from) / (1 - b.from));
-            if (f > 0.02) stroke(b.pts, f, alpha * (b.w < 1 ? 0.6 : 1), b.w * 1.4);
+            if (f > 0.02) stroke(cv, b.pts, f, alpha * (b.w < 1 ? 0.6 : 1), b.w * 1.4);
           }
+          paint.setBlendMode(BlendMode.SrcOver);
         }
       }
 
       // cercul de încărcare din jurul fulgerului
-      let inel: Cadru["inel"] = null;
       if (incarcatVazut > 0.01) {
-        const R = 96, u = Math.min(0.9999, incarcatVazut / 3), a0 = -Math.PI / 2, a1 = a0 + u * 6.283;
-        inel = {
-          arc: `M${cx} ${cy - R}A${R} ${R} 0 ${u > 0.5 ? 1 : 0} 1 ${(cx + Math.cos(a1) * R).toFixed(1)} ${(cy + Math.sin(a1) * R).toFixed(1)}`,
-          a: Math.min(1, incarcatVazut),
-        };
+        const R = 96;
+        pune(CC, 0.12, PaintStyle.Stroke, 4);
+        cv.drawCircle(cx, cy, R, paint);
+        const u = Math.min(1, incarcatVazut / 3), pas = Math.max(2, Math.ceil(u * 72));
+        const pts: Pt[] = [];
+        for (let i = 0; i <= pas; i++) {
+          const a = -Math.PI / 2 + (u * 6.283 * i) / pas;
+          pts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]);
+        }
+        const arcP = linie(pts);
+        pune(CC, 0.95, PaintStyle.Stroke, 4, 16);
+        cv.drawPath(arcP, paint);
+        pune(CORE, 0.95, PaintStyle.Stroke, 4);
+        cv.drawPath(arcP, paint);
       }
 
-      // fulgerul apare unde a lovit
+      // fulgerul apare unde a lovit, cu lumina difuză din jur (ca pe site)
       const k = Math.min(1, Math.max(0, (el - T1) / 0.35));
-      let boltF: Cadru["bolt"] = null;
       if (k > 0) {
         const pop = (1 + 0.18 * (1 - k) * (1 - k)) * (1 + sp);
-        const glow = Math.min(1.6, 0.5 + 0.12 * Math.sin(el * 2.2) + (arcs.length ? 0.25 : 0) + Math.max(0, 1.2 - (el - T1) * 1.5) + 0.4 * Math.min(1, caldura));
+        const glow = 0.5 + 0.12 * Math.sin(el * 2.2) + (arcs.length ? 0.25 : 0) + Math.max(0, 1.2 - (el - T1) * 1.5);
+        cv.save();
+        cv.translate(cx, cy);
+        cv.scale(pop, pop);
+        cv.translate(-cx, -cy);
+        pune(CC, k, PaintStyle.Fill, 0, 26 + 30 * Math.min(1, glow) + 22 * Math.min(1, caldura));
+        cv.drawPath(polyP, paint);
+        pune(FILL, k, PaintStyle.Fill);
+        cv.drawPath(polyP, paint);
         const hot = Math.min(1, Math.max(0, 1 - (el - T1) * 1.4) + Math.max(0, caldura - 0.5));
-        boltF = { d: polyD, k, pop, glow, hot };
+        if (hot > 0) {
+          pune(HOT, hot * 0.85 * k, PaintStyle.Fill);
+          cv.drawPath(polyP, paint);
+        }
+        cv.restore();
       }
 
       // descărcările care sar din el
@@ -359,6 +418,7 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
           next = 0.35 + rnd() * 1.1;
         }
       }
+      paint.setBlendMode(BlendMode.Plus);
       arcs = arcs.filter((a) => el - a.born < a.life);
       for (const a of arcs) {
         if (el < a.born) continue;
@@ -369,21 +429,24 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
         if (!a.pts || rnd() < 0.45) a.pts = bolt(a.from[0], a.from[1], a.to[0], a.to[1], a.rough, 5, a.branch ?? (!a.crawl && rnd() < 0.5));
         const life = 1 - (el - a.born) / a.life;
         const fl = (0.55 + 0.45 * rnd()) * Math.min(1, life * 2.5);
-        for (const b of a.pts) stroke(b.pts, 1, fl * (b.w < 1 ? 0.55 : 1), b.w * (a.crawl ? 0.7 : 0.9) * (a.gros ?? 1));
+        for (const b of a.pts) stroke(cv, b.pts, 1, fl * (b.w < 1 ? 0.55 : 1), b.w * (a.crawl ? 0.7 : 0.9) * (a.gros ?? 1));
         if (!a.sparked && !a.crawl) {
           a.sparked = true;
           scantei(a.to[0], a.to[1], a.scantei ?? 6);
         }
       }
       sparks = sparks.filter((s) => el - s.born < s.life);
-      const sc: Cadru["scantei"] = [];
       for (const s of sparks) {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.vy += 60 * dt;
-        sc.push({ x: s.x, y: s.y, a: 1 - (el - s.born) / s.life });
+        pune(SPARK, 1 - (el - s.born) / s.life, PaintStyle.Fill);
+        cv.drawCircle(s.x, s.y, 1.3, paint);
       }
-      setCadru({ linii, scantei: sc, bolt: boltF, inel, flash, lf, fx, fy });
+      paint.setBlendMode(BlendMode.SrcOver);
+      if (flash > 0.01) lumina(cv, cx, cy, flash, Math.hypot(W, H) * 0.7);
+      if (lf > 0.01) lumina(cv, fx, fy, lf, 140);
+      setPic(rec.finishRecordingAsPicture());
       // Cerut „mai puțină mișcare”: un singur cadru, liniștit, apoi doar când atingi.
       if (still && !arcs.length && !sparks.length && flash < 0.01 && lf < 0.01 && incarcatVazut < 0.01 && !tine) {
         cancelAnimationFrame(raf);
@@ -421,10 +484,6 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
     if (Math.abs(width - W) > 1 || Math.abs(height - H) > 1) setDim({ W: width, H: height });
   };
   const loc = (e: GestureResponderEvent) => [e.nativeEvent.locationX, e.nativeEvent.locationY] as const;
-  const c = rgbDin(acc);
-  const CC = c.join(","), FLASH = spreAlb(c, 0.65), HOT = spreAlb(c, 0.9), CORE = spreAlb(c, 0.8);
-  const f = cadru;
-
   return (
     <View
       onLayout={onLayout}
@@ -437,46 +496,10 @@ export function ChatGol({ still, children }: { still: boolean; children?: ReactN
       accessible
       accessibilityLabel={tr("Fulger. Atinge-l ca să-l încarci.")}
     >
-      {W > 0 && f && (
-        <Svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
-          <Defs>
-            <RadialGradient id="tfl" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={`rgb(${FLASH})`} stopOpacity={1} />
-              <Stop offset="1" stopColor={`rgb(${FLASH})`} stopOpacity={0} />
-            </RadialGradient>
-            <RadialGradient id="tgl" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={`rgb(${CC})`} stopOpacity={0.55} />
-              <Stop offset="0.45" stopColor={`rgb(${CC})`} stopOpacity={0.16} />
-              <Stop offset="1" stopColor={`rgb(${CC})`} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          {f.flash > 0.01 && <Circle cx={cx} cy={cy} r={Math.hypot(W, H) * 0.7} fill="url(#tfl)" opacity={f.flash} />}
-          {f.lf > 0.01 && <Circle cx={f.fx} cy={f.fy} r={140} fill="url(#tfl)" opacity={f.lf} />}
-          {f.inel && (
-            <G opacity={f.inel.a}>
-              <Circle cx={cx} cy={cy} r={96} stroke={`rgba(${CC},0.12)`} strokeWidth={4} fill="none" />
-              <Path d={f.inel.arc} stroke={`rgba(${CC},0.35)`} strokeWidth={12} strokeLinecap="round" fill="none" />
-              <Path d={f.inel.arc} stroke={`rgb(${CORE})`} strokeWidth={4} strokeLinecap="round" fill="none" />
-            </G>
-          )}
-          {f.bolt && (
-            <G opacity={f.bolt.k}>
-              <Circle cx={cx} cy={cy} r={(80 + 40 * f.bolt.glow) * f.bolt.pop} fill="url(#tgl)" opacity={Math.min(1, 0.45 + 0.4 * f.bolt.glow)} />
-              <G transform={`translate(${cx} ${cy}) scale(${f.bolt.pop.toFixed(3)}) translate(${-cx} ${-cy})`}>
-                <Path d={f.bolt.d} fill="none" stroke={`rgba(${CC},0.18)`} strokeWidth={14} strokeLinejoin="round" />
-                <Path d={f.bolt.d} fill="none" stroke={`rgba(${CC},0.35)`} strokeWidth={6} strokeLinejoin="round" />
-                <Path d={f.bolt.d} fill={acc} />
-                {f.bolt.hot > 0 && <Path d={f.bolt.d} fill={`rgb(${HOT})`} opacity={f.bolt.hot * 0.85} />}
-              </G>
-            </G>
-          )}
-          {f.linii.map((l, i) => (
-            <Path key={i} d={l.d} fill="none" stroke={`rgb(${l.c})`} strokeOpacity={Math.max(0, Math.min(1, l.a))} strokeWidth={l.w} strokeLinecap="round" strokeLinejoin="round" />
-          ))}
-          {f.scantei.map((s, i) => (
-            <Circle key={`s${i}`} cx={s.x} cy={s.y} r={1.4} fill={`rgb(${spreAlb(c, 0.4)})`} opacity={Math.max(0, s.a)} />
-          ))}
-        </Svg>
+      {W > 0 && pic && (
+        <Canvas pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+          <Picture picture={pic} />
+        </Canvas>
       )}
       <View pointerEvents="none" style={{ position: "absolute", left: 24, right: 24, top: cy + 78, alignItems: "center" }}>
         {children}
