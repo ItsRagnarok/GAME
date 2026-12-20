@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { loadSession, sesiuneSalvata } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
@@ -78,16 +79,20 @@ export default function Layout() {
 
   if (!ready || !fonts) return null;
   return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
     <SafeAreaProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: "slide_from_right" }}>
         <Stack.Screen name="index" options={{ animation: "none" }} />
         <Stack.Screen name="login" options={{ animation: "fade" }} />
         <Stack.Screen name="chat" options={{ animation: "fade" }} />
+        {/* iOS 26 dă înapoi trăgând oriunde pe ecran; aici tragi de creier, așa că înapoi merge doar de la marginea din stânga. */}
+        <Stack.Screen name="nucleu" options={{ gestureResponseDistance: { end: 44 } }} />
         <Stack.Screen name="apel" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", gestureEnabled: false }} />
         <Stack.Screen name="te-suna" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
       </Stack>
       <Siguranta activ={authed} />
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -11,6 +11,7 @@ import {
   Alert,
   Animated,
   AppState,
+  BackHandler,
   Dimensions,
   Easing,
   FlatList,
@@ -21,6 +22,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   TextInput,
   View,
   useWindowDimensions,
@@ -29,6 +31,8 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, { Easing as REasing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { acordDat, cereDinNouAcord, incarcaAcord, useAcord } from "@/lib/acord";
 import { useBlocat } from "@/lib/lacat";
 import { transcrie } from "@/lib/api";
@@ -713,15 +717,21 @@ const versiune = (() => {
   return model ? `AN v${v} · Model Fulger v${String(model)}` : `AN v${v}`;
 })();
 
-const Menu = memo(function Menu({ open, onClose, still }: { open: boolean; onClose: () => void; still: boolean }) {
+/** Cât de deschis e meniul (0–1) după ce dai drumul degetului: urmează viteza degetului, fără să sară peste capăt. */
+export function snapMeniu(p: SharedValue<number>, deschis: boolean, vitezaX: number, W: number, still: boolean) {
+  "worklet";
+  const tinta = deschis ? 1 : 0;
+  p.value = still ? tinta : withSpring(tinta, { velocity: vitezaX / W, damping: 30, stiffness: 320, mass: 1, overshootClamping: true });
+}
+const EASE_DESCHIDE = REasing.bezier(0.2, 0.85, 0.2, 1);
+const EASE_INCHIDE = REasing.bezier(0.4, 0, 0.2, 1);
+export const latimeMeniu = (width: number) => Math.min(318, Math.round(width * 0.86));
+
+const Menu = memo(function Menu({ open, onClose, onGest, p, still }: { open: boolean; onClose: () => void; onGest: (deschis: boolean) => void; p: SharedValue<number>; still: boolean }) {
   useAccent();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const W = Math.min(318, Math.round(width * 0.86));
-  const v = useRef(new Animated.Value(0)).current;
-  // Rămâne pe ecran cât se închide (animat), apoi dispare.
-  const [montat, setMontat] = useState(open);
-  if (open && !montat) setMontat(true);
+  const W = latimeMeniu(width);
   const [confirm, setConfirm] = useState<ConvId | null>(null);
   const email = useStore((a) => a.email);
   const convs = useStore((a) => a.convs);
@@ -730,46 +740,70 @@ const Menu = memo(function Menu({ open, onClose, still }: { open: boolean; onClo
   const unread = useStore((a) => a.unread);
   const pro = useStore((a) => a.pro);
   const streaming = useStore((a) => a.streaming);
-  const activeTitle = useStore((a) => (open ? titleOf(a.chat.messages) : ""));
+  const activeTitle = useStore((a) => titleOf(a.chat.messages));
   const poateNoua = useStore((a) => a.convs.length < maxConv(a.pro) && !a.streaming);
   const chogni = useStore((a) => chogniEticheta(a.chogni));
   useEffect(() => {
-    if (!open) setConfirm(null);
-    if (still) {
-      v.setValue(open ? 1 : 0);
-      if (!open) setMontat(false);
+    if (!open) {
+      setConfirm(null);
       return;
     }
-    // Ca pe site (fg-drawer): vine din stânga 40 px și apare, 300 ms.
-    const a = Animated.timing(v, { toValue: open ? 1 : 0, duration: open ? 300 : 200, easing: open ? EASE_POP : EASE_CSS, useNativeDriver: true });
-    a.start(({ finished }) => {
-      if (finished && !open) setMontat(false);
+    // Android: butonul Înapoi închide meniul.
+    const b = BackHandler.addEventListener("hardwareBackPress", () => {
+      onClose();
+      return true;
     });
-    return () => a.stop();
-  }, [open, v, still]);
+    return () => b.remove();
+  }, [open, onClose]);
+  // Ca pe iPhone: tragi spre stânga pe meniu (sau pe fundal) și se închide după deget.
+  const tragInchide = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(open)
+        .activeOffsetX(-12)
+        .failOffsetY([-14, 14])
+        .onUpdate((e) => {
+          p.value = Math.min(1, Math.max(0, 1 + (e.translationX + 12) / W));
+        })
+        .onEnd((e) => {
+          const v = e.velocityX;
+          const deschis = !(v < -450 || (v < 450 && p.value < 0.6));
+          snapMeniu(p, deschis, v, W, still);
+          runOnJS(onGest)(deschis);
+        }),
+    [open, W, p, still, onGest],
+  );
+  const fundal = useAnimatedStyle(() => ({ opacity: p.value }));
+  const sertar = useAnimatedStyle(() => ({ transform: [{ translateX: (p.value - 1) * (W + 2) }] }));
   const go = (path: "/setari" | "/personalizare" | "/chogni" | "/conexiuni" | "/nucleu") => {
     onClose();
     router.push(path);
   };
   const initiala = (email ?? "F").trim().charAt(0).toUpperCase();
   return (
-    <Modal visible={montat} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View style={{ flex: 1, backgroundColor: "rgba(0,0,0,.6)", opacity: v }}>
+    <GestureDetector gesture={tragInchide}>
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <Reanimated.View pointerEvents={open ? "auto" : "none"} style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,.6)" }, fundal]}>
         <Pressable accessibilityLabel={tr("Închide meniul")} onPress={onClose} style={{ flex: 1 }} />
-      </Animated.View>
-      <Animated.View
-        style={{
-          position: "absolute",
-          top: 0,
-          bottom: 0,
-          left: 0,
-          width: W,
-          backgroundColor: "#121211",
-          borderRightWidth: 1,
-          borderRightColor: "#1F1F1E",
-          opacity: v,
-          transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-40, 0] }) }],
-        }}
+      </Reanimated.View>
+      <Reanimated.View
+        accessibilityViewIsModal={open}
+        accessibilityElementsHidden={!open}
+        importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+        pointerEvents={open ? "auto" : "none"}
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: W,
+            backgroundColor: "#121211",
+            borderRightWidth: 1,
+            borderRightColor: "#1F1F1E",
+          },
+          sertar,
+        ]}
       >
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: Math.max(24, insets.top), paddingBottom: Math.max(20, insets.bottom) }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 24 }}>
@@ -937,8 +971,9 @@ const Menu = memo(function Menu({ open, onClose, still }: { open: boolean; onClo
             </T>
           </View>
         </ScrollView>
-      </Animated.View>
-    </Modal>
+      </Reanimated.View>
+    </View>
+    </GestureDetector>
   );
 });
 
@@ -1671,11 +1706,52 @@ export default function Chat() {
       .catch(() => {});
   }, []);
   const onZoom = useCallback((src: string) => setZoom(src), []);
-  const inchideMeniu = useCallback(() => setMenu(false), []);
+  // Meniul: se deschide cu butonul sau trăgând spre dreapta oriunde pe chat (ca pe iPhone) și vine după deget.
+  const { width: latEcran } = useWindowDimensions();
+  const latMeniu = latimeMeniu(latEcran);
+  const pMeniu = useSharedValue(0);
+  const deschideMeniu = useCallback(() => {
+    Keyboard.dismiss();
+    setMenu(true);
+    pMeniu.value = reduce ? 1 : withTiming(1, { duration: 300, easing: EASE_DESCHIDE });
+  }, [pMeniu, reduce]);
+  const inchideMeniu = useCallback(() => {
+    setMenu(false);
+    pMeniu.value = reduce ? 0 : withTiming(0, { duration: 220, easing: EASE_INCHIDE });
+  }, [pMeniu, reduce]);
+  const dupaGest = useCallback((deschis: boolean) => {
+    setMenu((m) => {
+      if (deschis && !m) tap();
+      return deschis;
+    });
+  }, []);
+  const tragDeschide = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!menu && !tur && !blocat && !cauta)
+        .activeOffsetX(12)
+        .failOffsetY([-14, 14])
+        .onStart(() => {
+          runOnJS(Keyboard.dismiss)();
+        })
+        .onUpdate((e) => {
+          pMeniu.value = Math.min(1, Math.max(0, (e.translationX - 12) / latMeniu));
+        })
+        .onEnd((e) => {
+          const v = e.velocityX;
+          const deschis = v > 450 || (v > -450 && pMeniu.value > 0.4);
+          snapMeniu(pMeniu, deschis, v, latMeniu, reduce);
+          runOnJS(dupaGest)(deschis);
+        }),
+    [menu, tur, blocat, cauta, latMeniu, pMeniu, reduce, dupaGest],
+  );
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Dust ascuns={reduce} />
+      <GestureDetector gesture={tragDeschide}>
+      <View style={{ flex: 1 }}>
       <Animated.View style={{ opacity: intro }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: Math.max(12, insets.top), paddingBottom: 12, paddingLeft: 6, paddingRight: 16, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg }}>
           <Pressable
@@ -1684,7 +1760,7 @@ export default function Chat() {
             accessibilityLabel={tr(unread ? "Meniu, ai un mesaj nou" : "Meniu")}
             onPress={() => {
               tap();
-              setMenu(true);
+              deschideMeniu();
             }}
             hitSlop={6}
             style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
@@ -1785,11 +1861,12 @@ export default function Chat() {
           </View>
         )}
       </View>
+      </View>
+      </GestureDetector>
 
       <Animated.View style={urcaCompozitor}>
         <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={setRecording} />
       </Animated.View>
-      <Menu open={menu} onClose={inchideMeniu} still={reduce} />
       {/* cât e blocat cu Face ID, nimic nu se deschide peste ecranul de blocare */}
       {!blocat && (
         <>
@@ -1822,5 +1899,7 @@ export default function Chat() {
         </Pressable>
       </Modal>
     </KeyboardAvoidingView>
+    <Menu open={menu} onClose={inchideMeniu} onGest={dupaGest} p={pMeniu} still={reduce} />
+    </View>
   );
 }
