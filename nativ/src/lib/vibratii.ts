@@ -63,7 +63,7 @@ const stil = (baza: Stil, i: Intensitate): Stil => {
 };
 
 /** Cele care vin des: cel mult una la atâtea milisecunde. */
-const RAR: Partial<Record<FelVibratie, number>> = { scanteie: 70, tick: 90, incarca: 120, raspuns: 400 };
+const RAR: Partial<Record<FelVibratie, number>> = { scanteie: 70, tick: 90, incarca: 120, raspuns: 400, supra: 260, bubuit: 300, trasnet: 120 };
 const ultima: Partial<Record<FelVibratie, number>> = {};
 const dupa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const impact = (s: Stil) => Haptics.impactAsync(s);

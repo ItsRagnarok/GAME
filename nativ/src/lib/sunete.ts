@@ -20,7 +20,12 @@ const FISIERE = {
 } as const;
 type Nume = keyof typeof FISIERE;
 
-const playere: Partial<Record<Nume, AudioPlayer>> = {};
+// Câte voci are fiecare sunet: cele care vin des (scântei, atingeri, încărcare) au mai multe, ca la atingeri
+// repezi să nu se taie unul pe altul și să nu rămână în urmă.
+const VOCI: Partial<Record<Nume, number>> = { scanteieMica: 4, scanteieMare: 4, degetScurt: 4, degetLung: 4, incarca1: 2, incarca2: 2, incarca3: 2, trasnet: 2, supra: 2 };
+const playere: Partial<Record<Nume, AudioPlayer[]>> = {};
+const urmatorul: Partial<Record<Nume, number>> = {};
+const ultimul: Partial<Record<Nume, number>> = {};
 const ocupat = new Set<string>();
 let modEfecte = false;
 
@@ -31,32 +36,47 @@ export function sunetOcupat(cine: string, da: boolean) {
   modEfecte = false;
 }
 
+function voci(n: Nume): AudioPlayer[] {
+  let v = playere[n];
+  if (!v) {
+    v = Array.from({ length: VOCI[n] ?? 1 }, () => createAudioPlayer(FISIERE[n]));
+    playere[n] = v;
+  }
+  return v;
+}
+
 function canta(n: Nume) {
   if (ocupat.size > 0) return;
-  void (async () => {
-    try {
-      if (!modEfecte) {
-        modEfecte = true;
-        await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers", allowsRecording: false, shouldPlayInBackground: false });
-      }
-      let p = playere[n];
-      if (!p) {
-        p = createAudioPlayer(FISIERE[n]);
-        playere[n] = p;
-      }
-      await p.seekTo(0);
-      p.play();
-    } catch {
-      // Un sunet ratat nu strică nimic.
+  // același sunet de două ori în 40 ms se aude ca unul singur: nu-l mai pornim
+  const acum = Date.now();
+  if (acum - (ultimul[n] ?? 0) < 40) return;
+  ultimul[n] = acum;
+  try {
+    if (!modEfecte) {
+      modEfecte = true;
+      void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers", allowsRecording: false, shouldPlayInBackground: false }).catch(() => {
+        modEfecte = false;
+      });
     }
-  })();
+    const v = voci(n);
+    const i = (urmatorul[n] ?? 0) % v.length;
+    urmatorul[n] = i + 1;
+    const p = v[i];
+    // vocea următoare pornește de la început; celelalte își termină sunetul liniștite
+    void p
+      .seekTo(0)
+      .then(() => p.play())
+      .catch(() => {});
+  } catch {
+    // Un sunet ratat nu strică nimic.
+  }
 }
 
 /** Ca să nu întârzie primul sunet: le pregătim la pornire. */
 export function pregatesteSunete() {
   for (const n of Object.keys(FISIERE) as Nume[]) {
     try {
-      playere[n] ??= createAudioPlayer(FISIERE[n]);
+      voci(n);
     } catch {}
   }
 }
