@@ -1178,7 +1178,7 @@ export default function Chat() {
                   const a = attach;
                   setAttach([]);
                   setPozeNote("");
-                  void send(a.length > 1 ? "Ce scrie în hârtiile astea și ce am de făcut?" : "Ce scrie în hârtia asta și ce am de făcut?", { imgs: a });
+                  void send(tr(a.length > 1 ? "Ce scrie în hârtiile astea și ce am de făcut?" : "Ce scrie în hârtia asta și ce am de făcut?"), { imgs: a });
                   laCapat();
                 }}
                 style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: alfa(C.lime, 0.4) }}
