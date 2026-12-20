@@ -1111,10 +1111,10 @@ export default function Chat() {
         />
         {items.length === 0 && !waiting && (
           <ChatGol still={reduce}>
-            <T weight="semibold" style={{ fontSize: 22 }}>
-              Salut. Zi orice.
+            <T weight="bold" style={{ fontSize: 30, letterSpacing: -0.6 }}>
+              Fulger
             </T>
-            <T style={{ color: C.muted, marginTop: 6, textAlign: "center" }}>Răspunde repede. Și dacă taci, poate îți scrie el.</T>
+            <T style={{ color: C.muted, fontSize: 16, marginTop: 8, textAlign: "center" }}>Scrie-i ceva.</T>
           </ChatGol>
         )}
         {!jos && (
