@@ -10,7 +10,7 @@ import { C, alfa, useAccent } from "@/lib/theme";
 import { BOLT, Bolt, ICONS, Icon } from "./Bolt";
 import { CHEV, useReduceMotion } from "./Grup";
 import { T } from "./kit";
-import { tr } from "@/lib/limba";
+import { tr, useLimbaUi } from "@/lib/limba";
 
 export const TUR_KEY = "fulger-tur-vazut";
 
@@ -144,9 +144,11 @@ function Trasnet({ l, vw, vh, acc }: { l: Lovitura; vw: number; vh: number; acc:
 }
 
 /** Textul bulei: <b>…</b> = cuvinte aprinse. */
-function Cuvinte({ text, acc }: { text: string; acc: string }) {
+function Cuvinte({ text: ro, acc }: { text: string; acc: string }) {
+  useLimbaUi();
+  const text = tr(ro);
   return (
-    <T style={{ fontSize: 16, lineHeight: 23 }}>
+    <T brut style={{ fontSize: 16, lineHeight: 23 }}>
       {text.split(/(<b>.*?<\/b>)/).map((seg, i) =>
         seg.startsWith("<b>") ? (
           <T key={i} weight="semibold" style={{ fontSize: 16, lineHeight: 23, color: acc }}>
@@ -266,7 +268,7 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
       butoane.setValue(1);
       return;
     }
-    const cuv = pas >= 0 && pas < N ? PASI[pas].text.replace(/<\/?b>/g, "").split(/\s+/).length : 6;
+    const cuv = pas >= 0 && pas < N ? tr(PASI[pas].text).replace(/<\/?b>/g, "").split(/\s+/).length : 6;
     Animated.parallel([
       Animated.timing(intra, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(butoane, { toValue: 1, duration: 300, delay: Math.min(1400, 300 + cuv * 50), useNativeDriver: true }),

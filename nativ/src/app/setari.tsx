@@ -35,6 +35,7 @@ import { Grup, Rand, Sectiune, lin } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
+import { setLimbaUi } from "@/lib/limba";
 import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 
 const I = {
@@ -212,7 +213,11 @@ function LimbaSectiune() {
   const [err, setErr] = useState("");
   useEffect(() => {
     void limbaStiuta().then(setL);
-    void limba().then((x) => x && setL(x));
+    void limba().then((x) => {
+      if (!x) return;
+      setL(x);
+      setLimbaUi(x);
+    });
   }, []);
   const alege = async (n: Limba) => {
     if (n === l || busy) return;
@@ -228,6 +233,7 @@ function LimbaSectiune() {
       setErr("Nu am putut schimba limba acum. Mai încearcă.");
       return;
     }
+    setLimbaUi(n);
     // Ce gândise dinainte să-ți scrie era în limba veche.
     resetAhead();
   };
@@ -247,7 +253,7 @@ function LimbaSectiune() {
           />
           {l === "en" ? (
             <View style={{ marginTop: 14, gap: 8 }}>
-              {["Fulger îți scrie doar în engleză", "Apelurile sunt doar în engleză, cu o voce englezească", "Aplicația de pe telefon rămâne deocamdată în română"].map((t) => (
+              {["Fulger îți scrie doar în engleză", "Apelurile sunt doar în engleză, cu o voce englezească", "Toată aplicația e în engleză"].map((t) => (
                 <View key={t} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
                   <View style={{ marginTop: 1 }}>
                     <Icon d={I.bifa} size={18} color={acc} />

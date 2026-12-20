@@ -10,6 +10,8 @@ import { loadSession } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
+import { limba } from "@/lib/cont";
+import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
 import { C, incarcaTema } from "@/lib/theme";
 import { pregatesteSunete } from "@/lib/sunete";
 import { incarcaVibratii } from "@/lib/vibratii";
@@ -23,8 +25,9 @@ export default function Layout() {
 
   useEffect(() => {
     void (async () => {
-      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), incarcaVibratii(), incarcaLacat(), setupNotifications().catch(() => {})]);
+      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), incarcaVibratii(), incarcaLacat(), incarcaLimbaUi(), setupNotifications().catch(() => {})]);
       set({ authed: s.intrat, email: s.email, metode: s.metode });
+      traduceFerestrele();
       setReady(true);
       pregatesteSunete();
     })();
@@ -52,6 +55,11 @@ export default function Layout() {
   }, [ready]);
 
   const authed = useStore((a) => a.authed);
+
+  // Limba din cont (se poate schimba și de pe site): o luăm de acolo la pornire și după intrare.
+  useEffect(() => {
+    if (ready && authed) void limba().then((x) => x && setLimbaUi(x));
+  }, [ready, authed]);
 
   // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.
   const key = useStore((a) => `${a.settings.notif}:${a.streaming}:${a.chat.nextCheckAt}:${a.chat.messages.length}:${a.chat.unanswered}:${a.ahead ? 1 : 0}`);
