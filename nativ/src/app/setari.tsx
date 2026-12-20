@@ -1,7 +1,6 @@
 // Setări, ca pe site: abonamentul (doar starea), notificările, invitațiile, limba, tema, datele tale și contul.
 // Pe iPhone nu se cumpără nimic de aici: nici prețuri, nici linkuri de plată.
 import * as Application from "expo-application";
-import * as Haptics from "expo-haptics";
 import { router, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
@@ -26,14 +25,17 @@ import {
   type Limba,
   type Plan,
 } from "@/lib/cont";
+import { disponibil, numeLacat, setAscunde, setLacat, useSiguranta, type TipLacat } from "@/lib/lacat";
 import { opresteCitirea } from "@/lib/media";
 import { DEFAULT_PROFILE } from "@/lib/profil";
 import { EMPTY, set, useStore, wipeConvs } from "@/lib/store";
 import { C, TEME, amesteca, useAccent } from "@/lib/theme";
 import { CHAT_ICONS, ICONS, Icon } from "@/ui/Bolt";
 import { Grup, Rand, Sectiune, lin } from "@/ui/Grup";
+import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
+import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 
 const I = {
   bolt: "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z",
@@ -44,7 +46,115 @@ const I = {
   invata: "M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z",
   scut: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
   bifa: "M20 6 9 17l-5-5",
+  fata: "M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 9v1.5M15 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0",
+  ochi: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6zM3 3l18 18",
+  vibra: "M8 4h8a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM3 9v6M21 9v6",
 };
+
+/** Siguranță: blocare cu Face ID și ascunderea conversației în lista de aplicații (ca în aplicația de iPhone). */
+function SigurantaSectiune() {
+  const { lacat, ascunde } = useSiguranta();
+  const [tip, setTip] = useState<TipLacat | null>(null);
+  const [nota, setNota] = useState("");
+  useEffect(() => {
+    void disponibil().then(setTip);
+  }, []);
+  // Pe telefoanele fără Face ID, Touch ID sau cod nu apare nimic.
+  if (!tip || tip === "nimic") return null;
+  const nume = numeLacat(tip);
+  const comuta = async () => {
+    setNota("");
+    if (lacat) return setLacat(false);
+    // Înainte să pornim, verificăm o dată că merge (și telefonul cere acordul pentru Face ID).
+    const r = await verificaPentruPornire();
+    if (r !== "ok") {
+      lin();
+      return setNota(`Nu s-a pornit. Dacă ai refuzat ${nume}, îl permiți din Setările telefonului › Fulger.`);
+    }
+    setLacat(true);
+    void vibreaza("atingere");
+  };
+  return (
+    <>
+      <Sectiune>Siguranță</Sectiune>
+      <Grup>
+        <Rand
+          icon={I.fata}
+          on={lacat}
+          title={`Blocare cu ${nume}`}
+          sub={`Cere ${tip === "faceid" ? "fața ta" : nume} când deschizi Fulger sau te întorci după 5 minute.`}
+          right={<Toggle on={lacat} label={`Blocare cu ${nume}`} onChange={() => void comuta()} />}
+        />
+        {Platform.OS === "ios" ? (
+          <Rand
+            icon={I.ochi}
+            on={ascunde}
+            title="Ascunde în lista de aplicații"
+            sub="Când schimbi aplicația, conversația nu se vede în previzualizare."
+            right={<Toggle on={ascunde} label="Ascunde în lista de aplicații" onChange={() => setAscunde(!ascunde)} />}
+          />
+        ) : null}
+      </Grup>
+      {nota ? (
+        <T accessibilityRole="alert" style={{ marginTop: 8, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: "#FF9C8F" }}>
+          {nota}
+        </T>
+      ) : null}
+    </>
+  );
+}
+
+/** Vibrații: pornite sau oprite și cât de tare (ca pe site). Se aplică la toate vibrațiile din aplicație. */
+function VibratiiSectiune() {
+  useAccent();
+  const [on, setOn] = useState(vibratiiPornite);
+  const [k, setK] = useState<Intensitate>(intensitateAleasa);
+  return (
+    <>
+      <Sectiune>Vibrații</Sectiune>
+      <Grup>
+        <View>
+          <Rand
+            icon={I.vibra}
+            on={on}
+            title="Vibrații"
+            sub="La mesaje, la apel și la atingeri."
+            right={
+              <Toggle
+                on={on}
+                label="Vibrații"
+                onChange={() => {
+                  lin();
+                  setVibratii(!on);
+                  setOn(!on);
+                  if (!on) void vibreaza("atingere", k);
+                }}
+              />
+            }
+          />
+          {on ? (
+            <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+              <Segments
+                label="Cât de tare"
+                options={[
+                  { v: "fina" as Intensitate, label: "Fină" },
+                  { v: "medie" as Intensitate, label: "Medie" },
+                  { v: "puternica" as Intensitate, label: "Puternică" },
+                ]}
+                value={k}
+                onChange={(x) => {
+                  setIntensitate(x);
+                  setK(x);
+                  void vibreaza("atingere", x);
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      </Grup>
+    </>
+  );
+}
 
 /** Invită un prieten: el are câteva zile pe noi; tu, o lună când se abonează (ca pe site). */
 function InvitaSectiune() {
@@ -58,7 +168,7 @@ function InvitaSectiune() {
   const zile = d.zile ?? 7;
   const link = linkInvitatie(d.cod);
   const trimite = async () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    void vibreaza("atingere");
     const text = textInvitatie(zile);
     // iPhone: textul și linkul separat (linkul arată previzualizarea); Android: într-un singur mesaj.
     await Share.share(Platform.OS === "ios" ? { message: text, url: link } : { message: `${text} ${link}`, title: "Fulger" }, { dialogTitle: "Invită un prieten" }).catch(() => {});
@@ -209,7 +319,7 @@ function Sterge({ email, platit }: { email: string | null; platit: boolean }) {
       return;
     }
     setStep("gone");
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    void vibreaza("succes");
     // Tot ce era al contului dispare și din telefon.
     stop();
     opresteCitirea();
@@ -331,10 +441,27 @@ export default function Setari() {
 
       <InvitaSectiune />
       <LimbaSectiune />
+      <SigurantaSectiune />
+      <VibratiiSectiune />
 
       <Sectiune>Aspect</Sectiune>
       <Grup>
         <Rand icon={I.tema} on title="Temă" sub={tema} chevron onPress={() => router.push("/teme")} />
+      </Grup>
+
+      <Sectiune>Ajutor</Sectiune>
+      <Grup>
+        <Rand
+          icon={I.bolt}
+          on
+          title="Refă turul"
+          sub="Îți arată din nou ce poate Fulger"
+          chevron
+          onPress={() => {
+            set({ tur: "direct" });
+            router.back();
+          }}
+        />
       </Grup>
 
       <Sectiune>Datele tale</Sectiune>

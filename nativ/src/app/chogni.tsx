@@ -1,5 +1,4 @@
 // Chogni: comutatorul mare pentru tot ce-ți scrie Fulger singur. Ca pe site: se salvează singur, la o clipă după ultima schimbare.
-import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, TextInput, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -11,6 +10,7 @@ import { Bolt, Icon } from "@/ui/Bolt";
 import { CHEV, Chip, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { Button, T, Toggle } from "@/ui/kit";
+import { vibreaza } from "@/lib/vibratii";
 
 type Citeste = "tot" | "subiect" | "conv";
 type Rand = "" | "cand" | "cit" | "fel" | "tac";
@@ -27,7 +27,7 @@ function OraFixa({ ora, onChange }: { ora: string; onChange: (o: string) => void
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => {
-        void Haptics.selectionAsync().catch(() => {});
+        void vibreaza("gest");
         fn();
       }}
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "#2A2A28" : "#1C1C1B", borderWidth: 1, borderColor: C.edge })}
@@ -201,7 +201,7 @@ export default function Chogni() {
     const r = await incearcaAcum({ ...form, scrieIn: form.conv || activeConv });
     if (r.ok) {
       setNote(r.d);
-      if (r.d === "Ți-a scris în chat.") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      if (r.d === "Ți-a scris în chat.") void vibreaza("succes");
     } else setErr(r.error);
     setBusy("");
   }

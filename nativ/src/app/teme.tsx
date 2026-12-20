@@ -1,5 +1,4 @@
 // Setări › Temă: alegi culoarea lui Fulger. Se schimbă toată aplicația (bulele, butoanele, fulgerul, apelul).
-import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, View } from "react-native";
 import { TEME, alfa, amesteca, aplicaTema, useAccent, type TemaId } from "@/lib/theme";
@@ -7,6 +6,7 @@ import { Bolt } from "@/ui/Bolt";
 import { useReduceMotion } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { T } from "@/ui/kit";
+import { vibreaza } from "@/lib/vibratii";
 
 function Dala({ id, nume, hex, on, reduce }: { id: TemaId; nume: string; hex: string; on: boolean; reduce: boolean }) {
   // Pe dala aleasă, fulgerul „lovește”: crește scurt și se așază (doar transform și opacitate, pe firul nativ).
@@ -29,7 +29,7 @@ function Dala({ id, nume, hex, on, reduce }: { id: TemaId; nume: string; hex: st
       accessibilityLabel={`Tema ${nume}`}
       onPress={() => {
         if (on) return;
-        void Haptics.selectionAsync().catch(() => {});
+        void vibreaza("gest");
         aplicaTema(id);
       }}
       style={({ pressed }) => ({

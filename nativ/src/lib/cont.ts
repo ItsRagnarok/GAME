@@ -102,6 +102,11 @@ export async function antrenare(): Promise<boolean | null> {
   const r = await json<{ acord?: boolean | null }>("/api/fulger/antrenare");
   return r.ok ? !!r.d.acord : null;
 }
+/** Pentru note în chat: null = încă neîntrebat (apare întrebarea), undefined = nu am putut afla. */
+export async function antrenareCerut(): Promise<boolean | null | undefined> {
+  const r = await json<{ acord?: boolean | null }>("/api/fulger/antrenare");
+  return r.ok ? (typeof r.d.acord === "boolean" ? r.d.acord : null) : undefined;
+}
 export async function setAntrenare(acord: boolean) {
   await json("/api/fulger/antrenare", { method: "PUT", body: { acord } });
 }

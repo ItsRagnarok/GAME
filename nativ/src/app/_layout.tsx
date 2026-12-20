@@ -9,7 +9,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { loadSession } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { load, set, useStore } from "@/lib/store";
+import { incarcaLacat } from "@/lib/lacat";
 import { C, incarcaTema } from "@/lib/theme";
+import { incarcaVibratii } from "@/lib/vibratii";
+import { Siguranta } from "@/ui/Lacat";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -19,7 +22,7 @@ export default function Layout() {
 
   useEffect(() => {
     void (async () => {
-      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), setupNotifications().catch(() => {})]);
+      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), incarcaVibratii(), incarcaLacat(), setupNotifications().catch(() => {})]);
       set({ authed: s.intrat, email: s.email, metode: s.metode });
       setReady(true);
     })();
@@ -46,6 +49,8 @@ export default function Layout() {
     };
   }, [ready]);
 
+  const authed = useStore((a) => a.authed);
+
   // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.
   const key = useStore((a) => `${a.settings.notif}:${a.streaming}:${a.chat.nextCheckAt}:${a.chat.messages.length}:${a.chat.unanswered}:${a.ahead ? 1 : 0}`);
   useEffect(() => {
@@ -62,6 +67,7 @@ export default function Layout() {
         <Stack.Screen name="chat" options={{ animation: "fade" }} />
         <Stack.Screen name="apel" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", gestureEnabled: false }} />
       </Stack>
+      <Siguranta activ={authed} />
     </SafeAreaProvider>
   );
 }

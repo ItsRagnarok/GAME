@@ -1,0 +1,242 @@
+// Ecranul „Fulger e blocat” (ca EcranLacat de pe site) și acoperirea din lista de aplicații.
+// Blocarea: la pornire, dacă e pornită în Setări, și când revii după mai mult de 5 minute plecat.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, AppState, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+import { BLOCHEAZA_DUPA_MS, deblocheaza, disponibil, lacatPornit, numeLacat, setBlocatAcum, useSiguranta, type TipLacat } from "@/lib/lacat";
+import { vibreaza } from "@/lib/vibratii";
+import { C, useAccent } from "@/lib/theme";
+import { Bolt } from "./Bolt";
+import { useReduceMotion } from "./Grup";
+import { T } from "./kit";
+
+const RAMA = "M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3";
+const FATA = "M9 9v1.5M15 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0";
+const DEGET = "M12 8a4 4 0 0 1 4 4v1M8 13v-1a4 4 0 0 1 2-3.5M12 12v4M9.5 16.5c.3-.8.5-1.6.5-2.5";
+
+/** Cât timp telefonul cere fața, aplicația devine „inactivă”: atunci nu punem acoperirea peste. */
+let verifica = false;
+
+async function cere(motiv: string) {
+  verifica = true;
+  try {
+    return await deblocheaza(motiv);
+  } finally {
+    // Telefonul ne face din nou activi puțin după ce se închide fereastra lui.
+    setTimeout(() => (verifica = false), 700);
+  }
+}
+
+/** Pornirea blocării din Setări: întâi o verificare reușită. */
+export const verificaPentruPornire = () => cere("Pornește blocarea lui Fulger");
+
+/** Iconița de pe buton: Face ID (sau amprenta), cu o linie care scanează cât verifică telefonul. */
+function IconitaLacat({ tip, scan, still }: { tip: TipLacat; scan: boolean; still: boolean }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!scan || still) return;
+    v.setValue(0);
+    const l = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }));
+    l.start();
+    return () => l.stop();
+  }, [scan, still, v]);
+  return (
+    <View style={{ width: 22, height: 22, overflow: "hidden" }}>
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
+        <Path d={RAMA} stroke={C.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={tip === "faceid" || tip === "cod" ? FATA : DEGET} stroke={C.bg} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+      {scan && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 4,
+            right: 4,
+            top: 10,
+            height: 1.6,
+            borderRadius: 1,
+            backgroundColor: C.bg,
+            opacity: still ? 0.8 : v.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [{ translateY: still ? 0 : v.interpolate({ inputRange: [0, 1], outputRange: [-6, 6] }) }],
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+function EcranLacat({ onGata }: { onGata: () => void }) {
+  const acc = useAccent();
+  const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
+  const [tip, setTip] = useState<TipLacat>("faceid");
+  const [stare, setStare] = useState<"astept" | "verific" | "gresit" | "deschis">("astept");
+  const respira = useRef(new Animated.Value(0)).current;
+  const scutura = useRef(new Animated.Value(0)).current;
+  const deschide = useRef(new Animated.Value(0)).current;
+  const intra = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const pornit = useRef(false);
+
+  useEffect(() => {
+    if (still) return;
+    const l = Animated.loop(Animated.timing(respira, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
+    l.start();
+    Animated.timing(intra, { toValue: 1, duration: 420, delay: 80, useNativeDriver: true }).start();
+    return () => l.stop();
+  }, [still, respira, intra]);
+
+  const incearca = useCallback(async () => {
+    setStare("verific");
+    const r = await cere("Deschide Fulger");
+    if (r === "ok") {
+      setStare("deschis");
+      void vibreaza("succes");
+      if (still) return onGata();
+      Animated.timing(deschide, { toValue: 1, duration: 400, easing: Easing.bezier(0.3, 0.7, 0.2, 1), useNativeDriver: true }).start(() => onGata());
+      return;
+    }
+    // A apăsat Anulează: doar așteptăm, fără „greșit”.
+    if (r === "anulat") return setStare("astept");
+    setStare("gresit");
+    void vibreaza("eroare");
+    if (still) return;
+    scutura.setValue(0);
+    Animated.sequence([-9, 9, -9, 9, 0].map((x) => Animated.timing(scutura, { toValue: x, duration: 90, useNativeDriver: true }))).start();
+  }, [onGata, deschide, scutura, still]);
+
+  useEffect(() => {
+    void disponibil().then((t) => setTip(t === "nimic" ? "cod" : t));
+    if (pornit.current) return;
+    pornit.current = true;
+    const t = setTimeout(() => void incearca(), 350);
+    return () => clearTimeout(t);
+  }, [incearca]);
+
+  const nume = numeLacat(tip);
+  const scale = respira.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] });
+  const halo = respira.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.12, 0.3, 0.12] });
+  const haloScale = respira.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.92, 1.04, 0.92] });
+  const fade = deschide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const mare = deschide.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  const semn = deschide.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] });
+  const roteste = deschide.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-8deg"] });
+  const sus = intra.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
+
+  return (
+    <Animated.View
+      accessibilityViewIsModal
+      accessibilityLabel="Fulger e blocat"
+      style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32, paddingTop: insets.top + 56, paddingBottom: insets.bottom + 40, opacity: fade, transform: [{ scale: mare }] }]}
+    >
+      <View />
+      <View style={{ alignItems: "center", gap: 18 }}>
+        <Animated.View style={{ transform: [{ translateX: scutura }] }}>
+          <Animated.View
+            pointerEvents="none"
+            style={{ position: "absolute", top: -18, left: -18, right: -18, bottom: -18, borderRadius: 40, backgroundColor: acc, opacity: still ? 0.2 : halo, transform: [{ scale: still ? 1 : haloScale }] }}
+          />
+          <Animated.View
+            style={{
+              width: 96,
+              height: 96,
+              borderRadius: 28,
+              backgroundColor: acc,
+              alignItems: "center",
+              justifyContent: "center",
+              transform: stare === "deschis" ? [{ scale: semn }, { rotate: roteste }] : [{ scale: still ? 1 : scale }],
+            }}
+          >
+            <Bolt size={48} color={C.onLime} />
+          </Animated.View>
+        </Animated.View>
+        <Animated.View style={{ alignItems: "center", gap: 10, opacity: intra, transform: [{ translateY: sus }] }}>
+          <T weight="bold" accessibilityRole="header" style={{ fontSize: 24, marginTop: 4 }}>
+            Fulger e blocat
+          </T>
+          <T accessibilityLiveRegion="polite" style={{ fontSize: 15, lineHeight: 22, color: C.muted, textAlign: "center" }}>
+            {stare === "gresit" ? "Nu te-am recunoscut. Mai încearcă." : "Conversațiile se deschid doar pentru tine."}
+          </T>
+        </Animated.View>
+      </View>
+      <Animated.View style={{ width: "100%", maxWidth: 360, opacity: intra }}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={stare === "verific" || stare === "deschis"}
+          onPress={() => void incearca()}
+          style={({ pressed }) => ({
+            minHeight: 54,
+            borderRadius: 27,
+            backgroundColor: C.text,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            opacity: stare === "verific" ? 0.8 : 1,
+            transform: [{ scale: pressed && !still ? 0.97 : 1 }],
+          })}
+        >
+          <IconitaLacat tip={tip} scan={stare === "verific"} still={still} />
+          <T weight="semibold" style={{ fontSize: 16.5, color: C.bg }}>
+            {tip === "cod" ? "Deschide cu codul telefonului" : `Deschide cu ${nume}`}
+          </T>
+        </Pressable>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** Acoperirea din lista de aplicații: fundalul închis, cu fulgerul în culoarea temei. */
+function Acoperire() {
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }]}>
+      <Bolt size={96} />
+    </View>
+  );
+}
+
+/**
+ * Siguranța întregii aplicații: blocarea cu Face ID și ascunderea conversației când schimbi aplicația.
+ * Stă peste toate ecranele (și peste meniul sau apelul deschise), doar cât e intrat cineva în cont.
+ */
+export function Siguranta({ activ }: { activ: boolean }) {
+  const { ascunde } = useSiguranta();
+  const [blocat, setBlocat] = useState(() => activ && lacatPornit());
+  const [acoperit, setAcoperit] = useState(false);
+  const plecat = useRef(0);
+
+  useEffect(() => {
+    if (!activ) setBlocat(false);
+  }, [activ]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "background") plecat.current = Date.now();
+      if (s === "active") {
+        setAcoperit(false);
+        if (activ && lacatPornit() && plecat.current && Date.now() - plecat.current > BLOCHEAZA_DUPA_MS) setBlocat(true);
+        plecat.current = 0;
+        return;
+      }
+      if (ascunde && activ && !verifica) setAcoperit(true);
+    });
+    return () => sub.remove();
+  }, [activ, ascunde]);
+
+  const gata = useCallback(() => setBlocat(false), []);
+  const arata = activ && (blocat || acoperit);
+  useEffect(() => {
+    setBlocatAcum(activ && blocat);
+  }, [activ, blocat]);
+  return (
+    <>
+      {/* Până apare fereastra de deasupra, conversația nu se vede nici o clipă. */}
+      {activ && blocat ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} /> : null}
+      <Modal visible={arata} transparent animationType="none" statusBarTranslucent supportedOrientations={["portrait"]} onRequestClose={() => {}}>
+      {blocat ? <EcranLacat onGata={gata} /> : null}
+      {acoperit ? <Acoperire /> : null}
+      </Modal>
+    </>
+  );
+}

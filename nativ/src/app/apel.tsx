@@ -1,6 +1,5 @@
 // Apelul vocal cu Fulger (ecranul din mockup „Apel-*”), prin ElevenLabs.
 import { ConversationProvider, useConversation } from "@elevenlabs/react-native";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Linking, PermissionsAndroid, Platform, Pressable, View } from "react-native";
@@ -11,6 +10,7 @@ import { get, type CallLine } from "@/lib/store";
 import { C, alfa } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon } from "@/ui/Bolt";
 import { T } from "@/ui/kit";
+import { vibreaza } from "@/lib/vibratii";
 
 
 type Phase = "prep" | "connect" | "listen" | "think" | "speak" | "nomic" | "error";
@@ -102,7 +102,7 @@ function CallScreen() {
     onConnect: () => {
       started.current = Date.now();
       setPhase("listen");
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      void vibreaza("apelDa");
     },
     onMessage: ({ message, role }) => {
       if (!message.trim()) return;
@@ -203,7 +203,7 @@ function CallScreen() {
   const breatheScale = breathe.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] });
 
   const hangUp = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    void vibreaza("apelNu");
     try {
       conv.endSession();
     } catch {}
@@ -350,7 +350,7 @@ function CallScreen() {
             accessibilityState={{ selected: muted, disabled: busy || phase === "error" }}
             disabled={busy || phase === "error"}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
+              void vibreaza("gest");
               conv.setMuted(!muted);
             }}
             style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: muted ? C.text : C.bubble, opacity: busy || phase === "error" ? 0.4 : 1 }}
