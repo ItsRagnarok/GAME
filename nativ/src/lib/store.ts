@@ -135,12 +135,16 @@ export function saveConv(c: ConvId, chat: Chat) {
 export function set(patch: Partial<All> | ((a: All) => Partial<All>)) {
   const p = typeof patch === "function" ? patch(all) : patch;
   if (!Object.keys(p).length) return;
+  const era = all.streaming;
   all = { ...all, ...p };
   if (all.loaded) {
     for (const k of ["settings", "profile", "ahead", "chogni"] as const) {
       if (k in p) void AsyncStorage.setItem(KEYS[k], JSON.stringify(all[k])).catch(() => {});
     }
-    if ("chat" in p) saveConv(all.conv, all.chat);
+    // Cât vine răspunsul nu scriem conversația pe disc (cu tot cu poze) la fiecare schimbare:
+    // o dată când pleacă mesajul tău și o dată la final, cu răspunsul întreg.
+    if (era && !all.streaming) saveConv(all.conv, all.chat);
+    else if ("chat" in p && !(era && all.streaming)) saveConv(all.conv, all.chat);
     if ("conv" in p || "convs" in p) void AsyncStorage.setItem(CONVS_KEY, JSON.stringify({ list: all.convs, active: all.conv })).catch(() => {});
   }
   listeners.forEach((l) => l());

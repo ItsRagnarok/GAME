@@ -33,6 +33,8 @@ const config: ExpoConfig = {
       NSCameraUsageDescription: CAMERA,
       NSFaceIDUsageDescription: FACE_ID,
       UIBackgroundModes: ["audio"],
+      // Animațiile (Nucleu, apelul) merg la 120 Hz pe iPhone-urile cu ProMotion.
+      CADisableMinimumFrameDurationOnPhone: true,
     },
   },
   android: {
@@ -62,7 +64,8 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-web-browser",
     "expo-font",
-    ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 96 }],
+    // Pătratul cu fulgerul, 80 pt, exact cât cel de pe ecranul de intrare (trecerea de la pornire e lină).
+    ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 80 }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C6FF4A", defaultChannel: "mesaje" }],
     // Apelul vocal (ElevenLabs prin WebRTC).
     "@livekit/react-native-expo-plugin",
@@ -78,7 +81,9 @@ const config: ExpoConfig = {
     ["expo-contacts", { contactsPermission: AGENDA }],
   ],
   experiments: { typedRoutes: false },
-  extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app" },
+  // `model` = versiunea modelului Fulger (ca pe site: „fulgerModel” din package.json-ul din rădăcină).
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  extra: { build, api: process.env.FULGER_URL || "https://www.fulger.app", model: String(require("../package.json").fulgerModel ?? "") },
 };
 
 export default config;

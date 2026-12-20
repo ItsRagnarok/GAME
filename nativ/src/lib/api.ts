@@ -5,6 +5,7 @@ import { fetch as streamFetch } from "expo/fetch";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Profile } from "./profil";
 import { C } from "./theme";
 
@@ -16,13 +17,38 @@ export type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_pe
 export type Metode = { email: boolean; google: boolean; apple: boolean };
 
 let sesiune: string | null = null;
+/** Sesiunea a fost citită din spațiul securizat (o singură dată, la pornire). */
+let citita = false;
+/** „Ține-mă minte”: oprit = sesiunea stă doar cât e deschisă aplicația (ca un cookie fără termen pe site). */
+let pastreaza = true;
+const METODE_KEY = "fulger-metode-v1";
 
 const auth = (): Record<string, string> => (sesiune ? { "x-fulger-sesiune": sesiune } : {});
 const NATIV = { "x-fulger-nativ": "1" };
 
 async function tine(v: string) {
   sesiune = v;
-  await SecureStore.setItemAsync(SESIUNE_KEY, v).catch(() => {});
+  citita = true;
+  if (pastreaza) await SecureStore.setItemAsync(SESIUNE_KEY, v).catch(() => {});
+  else await SecureStore.deleteItemAsync(SESIUNE_KEY).catch(() => {});
+}
+
+async function citeste() {
+  if (citita) return;
+  sesiune = await SecureStore.getItemAsync(SESIUNE_KEY).catch(() => null);
+  citita = true;
+}
+
+/** Ce metode de intrare a spus serverul ultima dată (ca ecranul de intrare să apară imediat). */
+async function metodeSalvate(): Promise<Metode | null> {
+  const t = await AsyncStorage.getItem(METODE_KEY).catch(() => null);
+  if (!t) return null;
+  try {
+    const m = JSON.parse(t) as Metode;
+    return typeof m?.email === "boolean" ? m : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Serverul a refuzat cererea (protecția de boți). */
@@ -30,37 +56,60 @@ export const BLOCKED = "Serverul a refuzat cererea. Mai încearcă puțin mai t�
 export const FARA_ABONAMENT = "Abonamentul tău nu e activ acum.";
 export const EXPIRAT = "Sesiunea a expirat. Ieși și intră din nou.";
 
-/** La pornire: sesiunea salvată și, dacă e internet, una reînnoită (plus ce metode de intrare sunt). */
-export async function loadSession(): Promise<{ intrat: boolean; email: string | null; metode: Metode | null }> {
-  sesiune = await SecureStore.getItemAsync(SESIUNE_KEY).catch(() => null);
+/** La pornire, fără internet: e salvată o sesiune? Plus metodele de intrare de data trecută. Nu așteaptă serverul. */
+export async function sesiuneSalvata(): Promise<{ intrat: boolean; metode: Metode | null }> {
+  const [, metode] = await Promise.all([citeste(), metodeSalvate()]);
+  return { intrat: !!sesiune, metode };
+}
+
+/**
+ * Sesiunea reînnoită de server (plus ce metode de intrare sunt). Nu așteaptă mai mult de `ms`:
+ * fără răspuns la timp sau fără internet, rămâi intrat cu ce ai („offline”).
+ */
+export async function loadSession(ms = 3000): Promise<{ intrat: boolean; email: string | null; metode: Metode | null; offline?: boolean }> {
+  await citeste();
+  const cu = sesiune;
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), ms);
   try {
-    const r = await fetch(`${API}/api/cont/aplicatie`, { headers: { ...auth() } });
+    const r = await fetch(`${API}/api/cont/aplicatie`, { headers: { ...auth() }, signal: stop.signal });
     const d = (await r.json()) as { intrat: boolean; email?: string; sesiune?: string; metode?: Metode };
+    if (d.metode) void AsyncStorage.setItem(METODE_KEY, JSON.stringify(d.metode)).catch(() => {});
+    // Între timp ai ieșit sau ai intrat în alt cont: răspunsul ăsta nu mai e despre tine.
+    if (sesiune !== cu) return { intrat: !!sesiune, email: null, metode: d.metode ?? null, offline: true };
     if (d.intrat && d.sesiune) await tine(d.sesiune);
     else if (sesiune) await logout();
     return { intrat: !!d.intrat, email: d.email ?? null, metode: d.metode ?? null };
   } catch {
-    // Fără internet: rămâi intrat cu ce ai.
-    return { intrat: !!sesiune, email: null, metode: null };
+    return { intrat: !!sesiune, email: null, metode: await metodeSalvate(), offline: true };
+  } finally {
+    clearTimeout(t);
   }
 }
 
 export type Rezultat = { ok: true; plata: boolean } | { ok: false; error: string };
 
-/** Intrare cu email și parolă. */
-export async function loginEmail(email: string, parola: string): Promise<Rezultat> {
-  const res = await fetch(`${API}/api/cont/intra`, {
+/** Intrare (sau cont nou) cu email și parolă. „minte” = ține-mă minte (sesiunea rămâne și după ce închizi aplicația). */
+async function cuParola(cale: "/api/cont/intra" | "/api/cont/nou", email: string, parola: string, minte: boolean): Promise<Rezultat> {
+  const res = await fetch(`${API}${cale}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...NATIV },
-    body: JSON.stringify({ email, parola, tine: true }),
+    body: JSON.stringify({ email, parola, tine: minte }),
   }).catch(() => null);
   if (!res) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
   if (res.status === 403) return { ok: false, error: BLOCKED };
   const d = (await res.json().catch(() => ({}))) as { sesiune?: string; next?: string; error?: string };
-  if (!res.ok || !d.sesiune) return { ok: false, error: d.error || "Nu am putut intra acum. Mai încearcă." };
+  if (!res.ok || !d.sesiune) return { ok: false, error: d.error || (cale === "/api/cont/nou" ? "Nu am putut face contul acum. Mai încearcă." : "Nu am putut intra acum. Mai încearcă.") };
+  pastreaza = minte;
   await tine(d.sesiune);
   return { ok: true, plata: d.next === "/plata" };
 }
+
+/** Intrare cu email și parolă. */
+export const loginEmail = (email: string, parola: string, minte = true) => cuParola("/api/cont/intra", email, parola, minte);
+
+/** Cont nou cu email și parolă; intră direct în el. */
+export const loginNou = (email: string, parola: string, minte = true) => cuParola("/api/cont/nou", email, parola, minte);
 
 let anulat = false;
 
@@ -86,6 +135,7 @@ export async function loginCu(cu: "google" | "apple"): Promise<Rezultat | null> 
       .then((x) => x.json() as Promise<{ gata?: boolean; sesiune?: string; next?: string }>)
       .catch(() => null);
     if (a?.gata && a.sesiune) {
+      pastreaza = true;
       await tine(a.sesiune);
       WebBrowser.dismissBrowser();
       return { ok: true, plata: a.next === "/plata" };
@@ -128,6 +178,14 @@ async function refuz(res: Response): Promise<string> {
   if (res.status === 403) return BLOCKED;
   if (res.status === 402) {
     if (t === "DEMO_GATA") return "Ai folosit cele 3 mesaje din demo. Hai la pasul 2: sună-l pe Fulger.";
+    if (t.startsWith("{")) {
+      try {
+        const d = JSON.parse(t) as { error?: string; eroare?: string };
+        return d.eroare || d.error || FARA_ABONAMENT;
+      } catch {
+        return FARA_ABONAMENT;
+      }
+    }
     return t && t !== "Plata nu e făcută" ? t : FARA_ABONAMENT;
   }
   if (t.startsWith("{")) {
@@ -275,18 +333,31 @@ export async function citesteCuVoce(text: string, signal: AbortSignal): Promise<
 export const viaServer = (u: string) => ({ uri: `${API}/api/fulger/imagine?u=${encodeURIComponent(u)}`, headers: auth() });
 
 /** Biletul pentru un apel vocal, plus ce trebuie să știe el (ora, profilul, chatul). */
-export async function startCall(history: Turn[], profile: Profile): Promise<{ token: string; prompt: string; firstMessage: string }> {
+export async function startCall(
+  history: Turn[],
+  profile: Profile,
+  /** Te-a sunat el: de ce (el începe apelul cu asta). */
+  motiv?: string,
+): Promise<{ token: string; prompt: string; firstMessage: string; llm?: string; limba: "ro" | "en"; voce?: string }> {
   const res = await fetch(`${API}/api/fulger/apel`, {
     method: "POST",
     headers: { "content-type": "application/json", ...auth() },
-    body: JSON.stringify({ history: history.slice(-30), profile }),
+    body: JSON.stringify({ history: history.slice(-30), profile, ...(motiv ? { motiv } : {}) }),
   });
   if (res.status === 403) throw new Error(BLOCKED);
   if (res.status === 401) throw new Error(EXPIRAT);
   if (res.status === 402) throw new Error(FARA_ABONAMENT);
-  const d = (await res.json().catch(() => ({ error: `Eroare ${res.status}` }))) as { token?: string; prompt?: string; firstMessage?: string; error?: string };
+  const d = (await res.json().catch(() => ({ error: `Eroare ${res.status}` }))) as { token?: string; prompt?: string; firstMessage?: string; llm?: unknown; limba?: unknown; voce?: unknown; error?: string };
   if (!res.ok || !d.token) throw new Error(d.error || "Nu pot porni apelul acum.");
-  return { token: d.token, prompt: d.prompt ?? "", firstMessage: d.firstMessage ?? "Salut. Te aud, zi." };
+  return {
+    token: d.token,
+    prompt: d.prompt ?? "",
+    firstMessage: d.firstMessage ?? "Salut. Te aud, zi.",
+    // ce model vorbește, în ce limbă și cu ce voce le hotărăște serverul (ca în A.O.)
+    llm: typeof d.llm === "string" ? d.llm : undefined,
+    limba: d.limba === "en" ? "en" : "ro",
+    voce: typeof d.voce === "string" ? d.voce : undefined,
+  };
 }
 
 /** Fulger decide dacă îți scrie (și ce), la momentul „at”. */

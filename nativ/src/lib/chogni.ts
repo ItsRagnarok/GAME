@@ -122,7 +122,7 @@ export async function incearcaAcum(f: ChogniForm): Promise<Raspuns<string>> {
 }
 
 /** Mesajul lui Chogni apare pe loc în conversația lui (serverul l-a salvat deja; sincronizarea nu-l dublează). */
-function adaugaMesaj(text: string, c: ConvId) {
+export function adaugaMesaj(text: string, c: ConvId) {
   const msg = { role: "assistant" as const, content: text, at: Date.now(), nudge: true };
   const a = get();
   if (c === a.conv) {

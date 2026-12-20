@@ -1,21 +1,32 @@
-// Apelul vocal cu Fulger (ecranul din mockup „Apel-*”), prin ElevenLabs.
+// Apelul vocal cu Fulger (ecranul din mockup „Apel-*”), prin ElevenLabs. La fel ca în A.O.:
+// aceleași inele, aceeași respirație, barele din ce aude microfonul și uneltele (memento, mail, calendar).
+// Tot ce se mișcă merge pe firul nativ; bucla de cadre doar mută valorile, fără să redeseneze ecranul.
 import { ConversationProvider, useConversation } from "@elevenlabs/react-native";
-import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Linking, PermissionsAndroid, Platform, Pressable, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { startCall } from "@/lib/api";
+import { cere, startCall } from "@/lib/api";
+import { ecranDeApel } from "@/lib/apel";
 import { addCall, toHistory } from "@/lib/brain";
-import { get, type CallLine } from "@/lib/store";
-import { C, alfa } from "@/lib/theme";
+import { esteConv, get, type CallLine } from "@/lib/store";
+import { C, alfa, useAccent } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon } from "@/ui/Bolt";
+import { useReduceMotion } from "@/ui/Grup";
 import { T } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
 import { tr } from "@/lib/limba";
 
-
 type Phase = "prep" | "connect" | "listen" | "think" | "speak" | "nomic" | "error";
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+// Curbele din A.O. (globals.css), făcute o singură dată: altfel fiecare redesenare ar reporni animațiile.
+const PING = Easing.bezier(0.2, 0.6, 0.3, 1);
+const EASE_OUT = Easing.bezier(0, 0, 0.58, 1);
+const EASE_IN_OUT = Easing.bezier(0.42, 0, 0.58, 1);
+const POP = Easing.bezier(0.2, 0.85, 0.2, 1);
+const EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
+const NR_BARE = 26;
 
 export default function Apel() {
   return (
@@ -25,19 +36,52 @@ export default function Apel() {
   );
 }
 
-/** O animație care se repetă la nesfârșit, de la 0 la 1. */
-function useLoop(ms: number, delay = 0, easing = Easing.linear) {
+/** O animație de la 0 la 1 care se repetă la nesfârșit; întârzierea e doar la început (ca `animation-delay`). */
+function useLoop(ms: number, delay = 0, easing: (t: number) => number = Easing.linear, still = false) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const l = Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: ms, easing, useNativeDriver: true })]));
+    if (still) return;
+    v.setValue(0);
+    const l = Animated.sequence([Animated.delay(delay), Animated.loop(Animated.timing(v, { toValue: 1, duration: ms, easing, useNativeDriver: true }))]);
     l.start();
     return () => l.stop();
-  }, [v, ms, delay, easing]);
+  }, [v, ms, delay, easing, still]);
   return v;
 }
 
-function Ring({ delay, kind }: { delay: number; kind: "ping" | "wave" }) {
-  const v = useLoop(kind === "ping" ? 1800 : 1350, delay, Easing.out(Easing.cubic));
+/** Du-te-întoarce (keyframes 0% → 50% → 100%, fiecare jumătate cu ease-in-out): 0 → 1 → 0. */
+function useVaiet(ms: number, still = false) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    v.setValue(0);
+    if (still) return;
+    const l = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: ms / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 0, duration: ms / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
+      ]),
+    );
+    l.start();
+    return () => l.stop();
+  }, [v, ms, still]);
+  return v;
+}
+
+/** Apare de jos, ușor (`.fg-in` din A.O.). */
+function PopIn({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const still = useReduceMotion();
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) return;
+    const a = Animated.timing(v, { toValue: 1, duration: 300, easing: POP, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [v, still]);
+  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{children}</Animated.View>;
+}
+
+const Ring = memo(function Ring({ delay, kind, acc }: { delay: number; kind: "ping" | "wave"; acc: string }) {
+  const v = useLoop(kind === "ping" ? 1800 : 1350, delay, kind === "ping" ? PING : EASE_OUT);
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, kind === "ping" ? 2.1 : 1.75] });
   const opacity = v.interpolate({ inputRange: [0, 1], outputRange: [kind === "ping" ? 0.7 : 0.55, 0] });
   return (
@@ -45,15 +89,15 @@ function Ring({ delay, kind }: { delay: number; kind: "ping" | "wave" }) {
       pointerEvents="none"
       style={{
         position: "absolute", width: 132, height: 132, borderRadius: 66,
-        borderWidth: kind === "ping" ? 1.5 : 0, borderColor: alfa(C.lime, 0.55),
-        backgroundColor: kind === "wave" ? alfa(C.lime, 0.1) : "transparent",
+        borderWidth: kind === "ping" ? 1.5 : 0, borderColor: alfa(acc, 0.55),
+        backgroundColor: kind === "wave" ? alfa(acc, 0.1) : "transparent",
         opacity, transform: [{ scale }],
       }}
     />
   );
-}
+});
 
-function Spinner({ size, ms, reverse, color, side }: { size: number; ms: number; reverse?: boolean; color: string; side: "top" | "bottom" }) {
+const Spinner = memo(function Spinner({ size, ms, reverse, color, base }: { size: number; ms: number; reverse?: boolean; color: string; base?: string }) {
   const v = useLoop(ms);
   const rotate = v.interpolate({ inputRange: [0, 1], outputRange: reverse ? ["360deg", "0deg"] : ["0deg", "360deg"] });
   return (
@@ -61,29 +105,100 @@ function Spinner({ size, ms, reverse, color, side }: { size: number; ms: number;
       pointerEvents="none"
       style={{
         position: "absolute", width: size, height: size, borderRadius: size / 2, borderWidth: 2,
-        borderColor: side === "top" ? alfa(C.lime, 0.12) : "transparent",
-        ...(side === "top" ? { borderTopColor: color } : { borderBottomColor: color }),
+        borderColor: base ?? "transparent",
+        ...(base ? { borderTopColor: color } : { borderBottomColor: color }),
         transform: [{ rotate }],
       }}
     />
   );
+});
+
+/** Cele trei puncte de lângă „Stai puțin” (`.fg-typing`): clipesc pe rând. */
+const Punct = memo(function Punct({ delay, acc }: { delay: number; acc: string }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const l = Animated.sequence([
+      Animated.delay(delay),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(v, { toValue: 1, duration: 440, easing: EASE_IN_OUT, useNativeDriver: true }),
+          Animated.timing(v, { toValue: 0, duration: 440, easing: EASE_IN_OUT, useNativeDriver: true }),
+          Animated.delay(220),
+        ]),
+      ),
+    ]);
+    l.start();
+    return () => l.stop();
+  }, [v, delay]);
+  return <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: acc, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) }} />;
+});
+
+/** Un cuvânt din replica lui: se aprinde lin (în 0,2 s, ca `transition: color .2s`) când ajunge vocea la el. */
+const STINS = [0x4a, 0x4a, 0x46];
+const APRINS = [0xf4, 0xf4, 0xf1];
+const Cuvant = memo(function Cuvant({ w, lit }: { w: string; lit: boolean }) {
+  const [k, setK] = useState(lit ? 1 : 0);
+  const kRef = useRef(k);
+  useEffect(() => {
+    const tinta = lit ? 1 : 0;
+    const de = kRef.current;
+    if (de === tinta) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const pas = () => {
+      const u = Math.min(1, (performance.now() - t0) / 200);
+      const e = EASE(u);
+      kRef.current = de + (tinta - de) * e;
+      setK(kRef.current);
+      if (u < 1) raf = requestAnimationFrame(pas);
+    };
+    raf = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(raf);
+  }, [lit]);
+  const c = STINS.map((x, i) => Math.round(x + (APRINS[i] - x) * k));
+  return <Text style={{ color: `rgb(${c[0]},${c[1]},${c[2]})` }}>{w + " "}</Text>;
+});
+
+/** Cronometrul: își ține singur ceasul, ca restul ecranului să nu se redeseneze la fiecare jumătate de secundă. */
+function Cronometru({ started, merge }: { started: React.RefObject<number | null>; merge: boolean }) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!merge) return;
+    const iv = setInterval(() => started.current && setSecs(Math.round((Date.now() - started.current) / 1000)), 500);
+    return () => clearInterval(iv);
+  }, [merge, started]);
+  return <T style={{ fontSize: 13, lineHeight: 18, color: C.muted, fontVariant: ["tabular-nums"] }}>{started.current && merge ? mmss(secs) : "apel vocal"}</T>;
+}
+
+/** Valori care merg pe firul nativ; `setValue` le trimite direct acolo, fără animații pornite din JS. */
+function valoriNative(n: number, start: number) {
+  return Array.from({ length: n }, () => {
+    const v = new Animated.Value(start);
+    Animated.timing(v, { toValue: start, duration: 0, useNativeDriver: true }).start();
+    return v;
+  });
 }
 
 function CallScreen() {
   const insets = useSafeAreaInsets();
+  const acc = useAccent();
+  const still = useReduceMotion();
+  const params = useLocalSearchParams<{ motiv?: string; conv?: string }>();
+  const motiv = typeof params.motiv === "string" && params.motiv.trim() ? params.motiv.trim().slice(0, 200) : undefined;
+  const convId = esteConv(params.conv) ? params.conv : get().conv;
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
-  const [secs, setSecs] = useState(0);
   const [cc, setCc] = useState(true);
   const [cut, setCut] = useState(false);
   const [shown, setShown] = useState(0);
-  const [levels, setLevels] = useState<number[]>(() => Array(22).fill(0.12));
   const started = useRef<number | null>(null);
   const linesRef = useRef<CallLine[]>([]);
   const done = useRef(false);
   const mode = useRef<"speaking" | "listening">("listening");
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => valoriNative(1, 1)[0]);
+  const [bare] = useState(() => valoriNative(NR_BARE, 0.12));
+  const [glow] = useState(() => new Animated.Value(0));
 
   const close = useCallback(() => {
     if (done.current) return;
@@ -99,7 +214,25 @@ function CallScreen() {
     setLines(linesRef.current);
   };
 
+  // Uneltele din apel (memento, mailuri, calendar): vocea le cere, telefonul le trimite serverului și îi dă răspunsul.
+  const unealta = (name: string) => async (input: unknown) => {
+    try {
+      const r = await cere("/api/fulger/unealta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, input, conv: convId }) });
+      const d = (await r.json().catch(() => null)) as { text?: unknown } | null;
+      return String(d?.text ?? "Nu a mers acum.");
+    } catch {
+      return "Nu a mers acum: fără conexiune.";
+    }
+  };
+
   const conv = useConversation({
+    clientTools: {
+      aminteste: unealta("aminteste"),
+      gmail_cauta: unealta("gmail_cauta"),
+      gmail_citeste: unealta("gmail_citeste"),
+      calendar_vezi: unealta("calendar_vezi"),
+      calendar_adauga: unealta("calendar_adauga"),
+    },
     onConnect: () => {
       started.current = Date.now();
       setPhase("listen");
@@ -133,12 +266,16 @@ function CallScreen() {
       if (d.reason === "error") {
         setError("S-a întrerupt legătura.");
         setPhase("error");
+        // ca în A.O.: după o clipă se întoarce singur în chat
+        setTimeout(() => done.current || close(), 1800);
       } else close();
     },
     onError: (m) => console.warn("Apel:", m),
   });
   const convRef = useRef(conv);
   convRef.current = conv;
+  // cât vorbiți, alt „Fulger te sună” nu întrerupe apelul
+  useEffect(ecranDeApel, []);
 
   useEffect(() => {
     let off = false;
@@ -150,12 +287,15 @@ function CallScreen() {
       if (off) return;
       setPhase("connect");
       try {
-        const c = await startCall(toHistory(get().chat.messages), get().profile);
+        const c = await startCall(toHistory(get().chat.messages), get().profile, motiv);
         if (off) return;
         convRef.current.startSession({
           conversationToken: c.token,
           connectionType: "webrtc",
-          overrides: { agent: { prompt: { prompt: c.prompt }, firstMessage: c.firstMessage, language: "ro" } },
+          overrides: {
+            agent: { prompt: { prompt: c.prompt, ...(c.llm ? { llm: c.llm } : {}) }, firstMessage: c.firstMessage, language: c.limba === "en" ? "en" : "ro" },
+            ...(c.voce ? { tts: { voiceId: c.voce } } : {}),
+          },
         });
       } catch (e) {
         if (off) return;
@@ -173,23 +313,59 @@ function CallScreen() {
         convRef.current.endSession();
       } catch {}
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Cronometrul, barele microfonului și pulsul fulgerului după vocea lui.
+  // Barele: ce aude microfonul, în timp real. Fulgerul pulsează după vocea lui. Fără stare React: doar valori native.
   const muted = conv.isMuted;
   useEffect(() => {
-    if (phase === "prep" || phase === "connect" || phase === "nomic" || phase === "error") return;
-    const iv = setInterval(() => {
-      if (started.current) setSecs(Math.round((Date.now() - started.current) / 1000));
+    const bars = phase === "listen" && !muted;
+    const speak = phase === "speak";
+    if (!speak) pulse.setValue(1);
+    if (!bars && !speak) return;
+    const shown = bare.map(() => 0.12);
+    let p = 1;
+    let raf = 0;
+    let last = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
+      last = now;
       const c = convRef.current;
-      if (phase === "listen" && !muted) {
-        const v = Math.min(1, c.getInputVolume() * 2.2);
-        setLevels((old) => old.map((_, i) => 0.12 + v * (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 140 + i * 1.7)))));
+      if (bars) {
+        const f = c.getInputByteFrequencyData();
+        // ca `transition: transform 75ms` din A.O.: barele se apropie lin de valoarea nouă
+        const k = 1 - Math.exp(-dt / 0.04);
+        for (let i = 0; i < NR_BARE; i++) {
+          const v = f.length ? f[Math.floor((i / NR_BARE) * Math.min(f.length, 64))] / 255 : 0;
+          const tinta = 0.12 + v * 0.88;
+          const nou = shown[i] + (tinta - shown[i]) * k;
+          if (Math.abs(nou - shown[i]) > 0.002) {
+            shown[i] = nou;
+            bare[i].setValue(nou);
+          }
+        }
       }
-      Animated.timing(pulse, { toValue: phase === "speak" ? 1 + Math.min(1, c.getOutputVolume() * 2) * 0.12 : 1, duration: 90, useNativeDriver: true }).start();
-    }, 90);
-    return () => clearInterval(iv);
-  }, [phase, muted, pulse]);
+      if (speak) {
+        const tinta = 1 + Math.min(c.getOutputVolume(), 1) * 0.14;
+        const nou = p + (tinta - p) * (1 - Math.exp(-dt / 0.03));
+        if (Math.abs(nou - p) > 0.001) {
+          p = nou;
+          pulse.setValue(p);
+        }
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, muted, bare, pulse]);
+
+  // Lumina din jurul cercului cât vorbește el (trecerea de 300 ms din A.O.).
+  useEffect(() => {
+    const a = Animated.timing(glow, { toValue: phase === "speak" ? 1 : 0, duration: still ? 0 : 300, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [phase, glow, still]);
 
   // Ce spune el apare cuvânt cu cuvânt, cam în ritmul vorbirii.
   const cur = phase === "speak" && lines.at(-1)?.who === "el" ? lines.at(-1)! : null;
@@ -200,8 +376,11 @@ function CallScreen() {
     return () => clearTimeout(t);
   }, [cur, shown, words.length]);
 
-  const breathe = useLoop(phase === "think" ? 1400 : phase === "listen" ? 3200 : 1800, 0, Easing.inOut(Easing.sin));
-  const breatheScale = breathe.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] });
+  const stopBreathe = phase === "speak" || (muted && phase === "listen");
+  const breathe = useVaiet(phase === "think" ? 1400 : phase === "listen" ? 3200 : 1800, stopBreathe);
+  const breatheScale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] });
+  const boltGlow = useVaiet(1400, phase !== "think");
+  const hintGlow = useVaiet(2400, phase !== "speak");
 
   const hangUp = () => {
     void vibreaza("apelNu");
@@ -213,7 +392,7 @@ function CallScreen() {
 
   if (phase === "nomic") {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
+      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(30, insets.bottom), paddingHorizontal: 24 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Înapoi în chat")} onPress={close} style={{ width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center" }}>
           <Icon d={CALL_ICONS.back} size={24} />
         </Pressable>
@@ -226,7 +405,7 @@ function CallScreen() {
           </T>
           <T style={{ fontSize: 15, lineHeight: 22, color: C.muted, marginTop: 10, textAlign: "center" }}>Pornește microfonul pentru Fulger din setările telefonului. Apoi sună din nou.</T>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={{ minHeight: 52, borderRadius: 16, backgroundColor: C.lime, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={{ minHeight: 52, borderRadius: 16, backgroundColor: acc, alignItems: "center", justifyContent: "center" }}>
           <T weight="semibold" style={{ fontSize: 16, color: C.onLime }}>
             Deschide setările
           </T>
@@ -236,29 +415,29 @@ function CallScreen() {
   }
 
   const label =
-    phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin…" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
+    phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
   const past = (cur ? lines.slice(0, -1) : lines).slice(-2);
   const busy = phase === "prep" || phase === "connect";
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: Math.max(16, insets.top), paddingHorizontal: 12, paddingBottom: 8 }}>
         <View style={{ width: 44 }} />
         <View style={{ flex: 1, alignItems: "center" }}>
-          <T weight="semibold" style={{ fontSize: 17 }}>
+          <T weight="semibold" style={{ fontSize: 17, lineHeight: 21 }}>
             Fulger
           </T>
-          <T style={{ fontSize: 13, color: C.muted, fontVariant: ["tabular-nums"] }}>{started.current && phase !== "error" ? mmss(secs) : "apel vocal"}</T>
+          <Cronometru started={started} merge={!busy && phase !== "error"} />
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Subtitrări")} accessibilityState={{ selected: cc }} onPress={() => setCc(!cc)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-          <Icon d={CALL_ICONS.cc} color={cc ? C.lime : C.dim} />
+          <Icon d={CALL_ICONS.cc} color={cc ? acc : C.dim} />
         </Pressable>
       </View>
 
       <View style={{ flex: 1, alignItems: "center", paddingTop: 28 }}>
         <View style={{ width: 250, height: 250, alignItems: "center", justifyContent: "center" }}>
-          {busy && [0, 600, 1200].map((d) => <Ring key={d} delay={d} kind="ping" />)}
-          {phase === "speak" && [0, 450, 900].map((d) => <Ring key={d} delay={d} kind="wave" />)}
+          {busy && [0, 600, 1200].map((d) => <Ring key={`p${d}`} delay={d} kind="ping" acc={acc} />)}
+          {phase === "speak" && [0, 450, 900].map((d) => <Ring key={`w${d}`} delay={d} kind="wave" acc={acc} />)}
           {phase === "listen" && !muted && (
             <>
               <View style={{ position: "absolute", width: 132, height: 132, borderRadius: 66, borderWidth: 1, borderColor: C.edge, transform: [{ scale: 1.32 }] }} />
@@ -267,83 +446,112 @@ function CallScreen() {
           )}
           {phase === "think" && (
             <>
-              <Spinner size={156} ms={1000} color={C.lime} side="top" />
-              <Spinner size={176} ms={1700} reverse color={alfa(C.lime, 0.45)} side="bottom" />
+              <Spinner size={156} ms={1000} color={acc} base={alfa(acc, 0.12)} />
+              <Spinner size={176} ms={1700} reverse color={alfa(acc, 0.45)} />
             </>
           )}
           <Animated.View
             accessible
             accessibilityLabel={tr("Fulger")}
-            style={{
-              width: 132, height: 132, borderRadius: 66, borderWidth: 1, backgroundColor: "#141413", alignItems: "center", justifyContent: "center",
-              borderColor: phase === "speak" ? alfa(C.lime, 0.45) : muted ? C.line : C.edge,
-              opacity: busy ? 0.8 : 1,
-              shadowColor: C.lime, shadowOpacity: phase === "speak" ? 0.45 : 0, shadowRadius: 26, elevation: phase === "speak" ? 12 : 0,
-              transform: [{ scale: phase === "speak" ? pulse : muted ? 1 : breatheScale }],
-            }}
+            style={{ width: 132, height: 132, opacity: busy ? 0.8 : 1, transform: [{ scale: phase === "speak" ? pulse : stopBreathe ? 1 : breatheScale }] }}
           >
-            <Bolt size={58} color={muted && phase === "listen" ? "#55554F" : C.lime} />
+            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 66, borderWidth: 1, backgroundColor: "#141413", borderColor: muted ? C.line : C.edge }} />
+            {/* cât vorbește el: marginea în culoarea temei și lumina din jur apar lin */}
+            <Animated.View
+              pointerEvents="none"
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 66, borderWidth: 1, borderColor: alfa(acc, 0.45), backgroundColor: "#141413", shadowColor: acc, shadowOpacity: 0.28, shadowRadius: 23, shadowOffset: { width: 0, height: 0 }, opacity: glow }}
+            />
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+              <Animated.View
+                style={{
+                  opacity: phase === "think" ? boltGlow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) : 1,
+                  ...(phase === "speak" ? { shadowColor: acc, shadowOpacity: 0.7, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } } : {}),
+                }}
+              >
+                <Bolt size={58} color={muted && phase === "listen" ? "#55554F" : acc} />
+              </Animated.View>
+            </View>
           </Animated.View>
         </View>
 
-        <T weight="medium" accessibilityLiveRegion="polite" style={{ marginTop: 6, fontSize: 15, textAlign: "center", paddingHorizontal: 32, color: phase === "speak" ? C.lime : phase === "error" ? C.red : C.muted }}>
-          {label}
-        </T>
+        <View accessibilityLiveRegion="polite" style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 32, ...(phase === "error" ? { maxWidth: 300 } : { height: 22 }) }}>
+          <T weight="medium" style={{ fontSize: 15, lineHeight: 20, textAlign: "center", color: phase === "speak" ? acc : phase === "error" ? "#FF9C8F" : C.muted }}>
+            {label}
+          </T>
+          {phase === "think" && (
+            <View style={{ flexDirection: "row", gap: 4, marginLeft: 2 }}>
+              {[0, 150, 300].map((d) => (
+                <Punct key={d} delay={d} acc={acc} />
+              ))}
+            </View>
+          )}
+        </View>
 
         <View style={{ height: 44, marginTop: 12, flexDirection: "row", alignItems: "center", gap: 3 }}>
-          {phase === "listen" && !muted &&
-            levels.map((l, i) => <View key={i} style={{ width: 4, height: 44 * l, borderRadius: 2, backgroundColor: i % 5 === 2 ? C.lime : C.text, opacity: 0.55 + ((i * 37) % 45) / 100 }} />)}
+          {phase === "listen" &&
+            !muted &&
+            bare.map((v, i) => (
+              <Animated.View key={i} style={{ width: 4, height: 44, borderRadius: 2, backgroundColor: i % 5 === 2 ? acc : C.text, opacity: 0.55 + ((i * 37) % 45) / 100, transform: [{ scaleY: v }] }} />
+            ))}
         </View>
 
         {cut && (
-          <View style={{ marginTop: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.bubble, borderWidth: 1, borderColor: C.edge }}>
+          <PopIn style={{ marginTop: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.bubble, borderWidth: 1, borderColor: C.edge }}>
             <T weight="medium" style={{ fontSize: 12, color: C.soft }}>
               L-ai întrerupt. Zi, te ascultă.
             </T>
-          </View>
+          </PopIn>
         )}
         {muted && phase !== "error" && (
-          <View style={{ marginTop: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: C.bubble, borderWidth: 1, borderColor: C.edge }}>
-            <T style={{ fontSize: 13, lineHeight: 19, color: C.soft, textAlign: "center" }}>{"Fulger nu te aude acum.\nAtinge microfonul ca să vorbești."}</T>
-          </View>
+          <PopIn style={{ marginTop: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: C.bubble, borderWidth: 1, borderColor: C.edge }}>
+            <T style={{ fontSize: 13, lineHeight: 18, color: C.soft, textAlign: "center" }}>{"Fulger nu te aude acum.\nAtinge microfonul ca să vorbești."}</T>
+          </PopIn>
         )}
         {phase === "error" && (
-          <Pressable accessibilityRole="button" onPress={close} style={{ marginTop: 14, minHeight: 44, paddingHorizontal: 20, borderRadius: 999, backgroundColor: C.bubble, alignItems: "center", justifyContent: "center" }}>
-            <T weight="medium" style={{ color: C.lime }}>
-              Înapoi în chat
-            </T>
-          </Pressable>
+          <PopIn style={{ marginTop: 12 }}>
+            <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, paddingHorizontal: 20, borderRadius: 999, backgroundColor: C.bubble, alignItems: "center", justifyContent: "center" }}>
+              <T weight="medium" style={{ fontSize: 14, color: acc }}>
+                Înapoi în chat
+              </T>
+            </Pressable>
+          </PopIn>
         )}
 
         {cc && (
           <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 0, right: 0, bottom: 10, height: 176, paddingHorizontal: 26, justifyContent: "flex-end", gap: 12, overflow: "hidden" }}>
             {past.map((h, i) => (
-              <T key={lines.length - past.length + i} style={{ fontSize: 15, lineHeight: 21, color: i === past.length - 1 && !cur ? C.soft : "#7A7A74" }}>
-                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: "#6E6E68" }}>
-                  {(h.who === "el" ? "FULGER" : "TU") + "\n"}
+              <PopIn key={lines.length - past.length + i}>
+                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: "#6E6E68", marginBottom: 2 }}>
+                  {h.who === "el" ? "FULGER" : "TU"}
                 </T>
-                {h.text}
-              </T>
+                <T brut style={{ fontSize: 15, lineHeight: 21, color: i === past.length - 1 && !cur ? C.soft : "#7A7A74" }}>
+                  {h.text}
+                </T>
+              </PopIn>
             ))}
             {cur && (
-              <T weight="medium" style={{ fontSize: 21, lineHeight: 28 }}>
-                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: C.lime }}>
-                  {"FULGER\n"}
+              <View>
+                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: acc, marginBottom: 3 }}>
+                  FULGER
                 </T>
-                {words.map((w, i) => (
-                  <T key={i} weight="medium" style={{ fontSize: 21, color: i < shown ? C.text : "#4A4A46" }}>
-                    {w + " "}
-                  </T>
-                ))}
-              </T>
+                <T brut weight="medium" style={{ fontSize: 21, lineHeight: 28, letterSpacing: -0.2 }}>
+                  {words.map((w, i) => (
+                    <Cuvant key={i} w={w} lit={i < shown} />
+                  ))}
+                </T>
+              </View>
             )}
           </View>
         )}
       </View>
 
-      {phase === "speak" && <T style={{ textAlign: "center", fontSize: 12, color: C.dim, marginBottom: 12 }}>Vorbește peste el ca să-l întrerupi</T>}
+      {phase === "speak" && (
+        <Animated.View style={{ alignItems: "center", marginBottom: 12, opacity: hintGlow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }}>
+          <T style={{ textAlign: "center", fontSize: 12, color: C.dim }}>Vorbește peste el ca să-l întrerupi</T>
+        </Animated.View>
+      )}
 
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: 30, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 12) + 18 }}>
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: 30, paddingHorizontal: 24, paddingTop: 8, paddingBottom: Math.max(30, insets.bottom) }}>
         <View style={{ alignItems: "center", gap: 7 }}>
           <Pressable
             accessibilityRole="button"

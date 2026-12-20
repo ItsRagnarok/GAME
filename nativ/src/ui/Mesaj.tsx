@@ -40,16 +40,20 @@ function PozaRaspuns({ url, alt, maxW, onLongPress }: { url: string; alt: string
   );
 }
 
-type Opt = { color: string; linkColor: string; maxW: number; onLongPress?: () => void };
+// Ca pe site: text-[15px] leading-[1.45] (15/21.75).
+const FS = 15;
+const LH = 22;
 
-/** O bucată de rând: text, îngroșat, link sau poză. */
-function inline(s: string, o: Opt, key: string): ReactNode[] {
+type Opt = { color: string; maxW: number; onLongPress?: () => void };
+
+/** O bucată de rând: text, îngroșat, link sau poză. `w` = grosimea textului obișnuit (titlurile sunt semibold). */
+function inline(s: string, o: Opt, key: string, w: "regular" | "semibold" = "regular"): ReactNode[] {
   const out: ReactNode[] = [];
   let run: ReactNode[] = [];
   const flush = () => {
     if (!run.length) return;
     out.push(
-      <T brut key={`${key}t${out.length}`} onLongPress={o.onLongPress} style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
+      <T brut key={`${key}t${out.length}`} weight={w} onLongPress={o.onLongPress} style={{ fontSize: FS, lineHeight: LH, color: o.color }}>
         {run}
       </T>,
     );
@@ -63,9 +67,10 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
       out.push(<PozaRaspuns key={`${key}i${i}`} url={img[2]} alt={img[1]} maxW={o.maxW} onLongPress={o.onLongPress} />);
       return;
     }
+    // <strong> pe site: bold (700).
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       run.push(
-        <T brut key={i} weight="semibold" style={{ fontSize: 16, lineHeight: 23, color: o.color }}>
+        <T brut key={i} weight="bold" style={{ fontSize: FS, lineHeight: LH, color: o.color }}>
           {part.slice(2, -2)}
         </T>,
       );
@@ -74,8 +79,9 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     const url = link ? link[2] : /^https?:\/\//.test(part) ? part : null;
     if (url) {
+      // Ca pe site: linkul are culoarea textului, subliniat.
       run.push(
-        <T brut key={i} accessibilityRole="link" onPress={() => deschideLink(url)} onLongPress={o.onLongPress} suppressHighlighting={false} style={linkStyle(o.linkColor)}>
+        <T brut key={i} weight={w} accessibilityRole="link" onPress={() => deschideLink(url)} onLongPress={o.onLongPress} suppressHighlighting={false} style={linkStyle(o.color)}>
           {link ? link[1] : part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
         </T>,
       );
@@ -87,60 +93,78 @@ function inline(s: string, o: Opt, key: string): ReactNode[] {
   return out;
 }
 
-const linkStyle = (color: string): TextStyle => ({ fontSize: 16, lineHeight: 23, color, textDecorationLine: "underline" });
+const linkStyle = (color: string): TextStyle => ({ fontSize: FS, lineHeight: LH, color, textDecorationLine: "underline" });
 
 /** Răspunsul lui Fulger, cu paragrafe, liste, linkuri și poze. */
 export const TextFulger = memo(function TextFulger({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
   const parti = bucatiSms(text);
   if (parti.length === 1 && parti[0].tip === "text") return <Paragrafe text={text} color={color} maxW={maxW} onLongPress={onLongPress} />;
+  // Cardurile SMS au marginea lor (8 sus și jos), ca pe site.
   return (
-    <View style={{ gap: 8 }}>
+    <View>
       {parti.map((b, i) => (b.tip === "sms" ? <CardSms key={i} {...b} /> : <Paragrafe key={i} text={b.text} color={color} maxW={maxW} onLongPress={onLongPress} />))}
     </View>
   );
 });
 
+type Bloc = { k: "p"; text: string; h: boolean } | { k: "l"; items: string[] };
+
+/** Ca pe site: paragrafele la 8 una de alta, listele cu buline (pl-5, 2 între rânduri, 4 sus și jos). */
 function Paragrafe({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
-  const acc = useAccent();
-  const o: Opt = { color, linkColor: acc, maxW, onLongPress };
-  const blocks: ReactNode[] = [];
-  let list: { mark: string; text: string }[] = [];
+  const o: Opt = { color, maxW, onLongPress };
+  const blocuri: Bloc[] = [];
+  let list: string[] = [];
   const flush = () => {
     if (!list.length) return;
-    const items = list;
+    blocuri.push({ k: "l", items: list });
     list = [];
-    blocks.push(
-      <View key={`l${blocks.length}`} style={{ gap: 3 }}>
-        {items.map((li, i) => (
-          <View key={i} style={{ flexDirection: "row", gap: 8, paddingLeft: 2 }}>
-            <T brut style={{ fontSize: 16, lineHeight: 23, color: C.muted, minWidth: 14 }}>{li.mark}</T>
-            <View style={{ flex: 1 }}>{inline(li.text, o, `l${blocks.length}-${i}`)}</View>
-          </View>
-        ))}
-      </View>,
-    );
   };
   for (const line of text.split("\n")) {
-    const m = line.match(/^\s*([-*•]|\d+\.)\s+(.*)$/);
+    const m = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
     if (m) {
-      list.push({ mark: /\d/.test(m[1]) ? m[1] : "•", text: m[2] });
+      list.push(m[1]);
       continue;
     }
     flush();
     if (!line.trim()) continue;
     const h = line.match(/^#{1,4}\s+(.*)$/);
-    const k = `p${blocks.length}`;
-    blocks.push(<View key={k}>{h ? inline(`**${h[1].replace(/\*\*/g, "")}**`, o, k) : inline(line, o, k)}</View>);
+    blocuri.push({ k: "p", text: h ? h[1] : line, h: !!h });
   }
   flush();
-  return <View style={{ gap: 8 }}>{blocks}</View>;
+  return (
+    <View>
+      {blocuri.map((b, j) => {
+        const k = `b${j}`;
+        // Marginile se adună ca pe site: după o listă 4, altfel 8; o listă are 4 sus (și jos, dacă e ultima).
+        const sus = j === 0 ? (b.k === "l" ? 4 : 0) : blocuri[j - 1].k === "l" ? 4 : 8;
+        if (b.k === "p")
+          return (
+            <View key={k} style={{ marginTop: sus }}>
+              {inline(b.text, o, k, b.h ? "semibold" : "regular")}
+            </View>
+          );
+        return (
+          <View key={k} style={{ marginTop: sus, marginBottom: j === blocuri.length - 1 ? 4 : 0, gap: 2 }}>
+            {b.items.map((li, i) => (
+              <View key={i} style={{ flexDirection: "row" }}>
+                <View style={{ width: 20 }}>
+                  <View style={{ width: 5, height: 5, borderRadius: 2.5, marginLeft: 10, marginTop: 8.5, backgroundColor: color }} />
+                </View>
+                <View style={{ flex: 1 }}>{inline(li, o, `${k}-${i}`)}</View>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 /** Mesajul tău: adresele devin linkuri. */
 export const TextTau = memo(function TextTau({ text, onLongPress }: { text: string; onLongPress?: () => void }) {
   useAccent();
   return (
-    <T brut weight="medium" onLongPress={onLongPress} style={{ fontSize: 16, lineHeight: 23, color: C.onLime }}>
+    <T brut weight="medium" onLongPress={onLongPress} style={{ fontSize: FS, lineHeight: LH, color: C.onLime }}>
       {text.split(LINK_RE).map((p, i) =>
         /^https?:\/\//.test(p) ? (
           <T brut key={i} weight="medium" accessibilityRole="link" onPress={() => deschideLink(p)} onLongPress={onLongPress} style={linkStyle(C.onLime)}>

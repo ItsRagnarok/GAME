@@ -1,3 +1,5 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 // Alegerile din „Personalizează”. Textul pentru model îl face serverul din aceste id-uri.
 export const FOCUS = [
   { id: "general", label: "General", hint: "Orice, ca un prieten deștept." },
@@ -44,3 +46,57 @@ export type Profile = {
   invata: boolean;
 };
 export const DEFAULT_PROFILE: Profile = { focus: "general", about: "", length: "normal", tone: "prietenos", extra: "", style: {}, invata: true };
+
+const pick = <T extends { id: string }>(list: readonly T[], id: unknown, fallback: string) => list.find((x) => x.id === id)?.id ?? fallback;
+
+/** Ca pe site (cleanProfile): textele fără spații la capete și tăiate la lungimea maximă, alegerile doar dintre cele știute. */
+export function cleanProfile(raw: unknown): Profile {
+  const r = (raw ?? {}) as Partial<Record<keyof Profile, unknown>>;
+  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 1500) : "");
+  const st = (r.style ?? {}) as Record<string, unknown>;
+  const style: Style = {};
+  for (const { id } of STYLE) {
+    const v = typeof st[id] === "string" ? (st[id] as string).trim().slice(0, 600) : "";
+    if (v) style[id] = v;
+  }
+  return {
+    focus: pick(FOCUS, r.focus, "general"),
+    about: text(r.about),
+    length: pick(LENGTH, r.length, "normal"),
+    tone: pick(TONE, r.tone, "prietenos"),
+    extra: text(r.extra),
+    style,
+    invata: r.invata !== false,
+  };
+}
+
+// ---------- Ce știm deja pentru Setări ----------
+// Citit din telefon o dată, la pornirea aplicației (fișierul ăsta se încarcă odată cu restul), ca Setările să
+// arate din primul cadru invitația, limba și „Ajută-l să învețe” așa cum sunt, fără să sară când vine răspunsul.
+// Aceleași chei ca în lib/cont.ts.
+export type InvitaStiut = { cod: string | null; adusi?: number; abonati?: number; zile?: number };
+export const CHEIE_INVITA = "fulger-invita";
+export const CHEIE_LIMBA = "fulger-limba";
+export const CHEIE_ANTRENARE = "fulger-antrenare";
+
+export const stiut: { invita: InvitaStiut | null; limba: "ro" | "en" | null; antrenare: boolean | null } = { invita: null, limba: null, antrenare: null };
+
+void AsyncStorage.multiGet([CHEIE_INVITA, CHEIE_LIMBA, CHEIE_ANTRENARE])
+  .then((kv) => {
+    const m = new Map(kv);
+    try {
+      const inv = JSON.parse(m.get(CHEIE_INVITA) || "null") as InvitaStiut | null;
+      if (!stiut.invita && inv && typeof inv === "object") stiut.invita = inv;
+    } catch {}
+    const l = m.get(CHEIE_LIMBA);
+    if (stiut.limba === null && (l === "ro" || l === "en")) stiut.limba = l;
+    const a = m.get(CHEIE_ANTRENARE);
+    if (stiut.antrenare === null && (a === "1" || a === "0")) stiut.antrenare = a === "1";
+  })
+  .catch(() => {});
+
+/** Ține minte „Ajută-l să învețe” (ca pe site), pentru data viitoare. */
+export function tineMinteAntrenare(on: boolean) {
+  stiut.antrenare = on;
+  void AsyncStorage.setItem(CHEIE_ANTRENARE, on ? "1" : "0").catch(() => {});
+}

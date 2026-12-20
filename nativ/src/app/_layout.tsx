@@ -1,14 +1,14 @@
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, useFonts } from "@expo-google-fonts/geist";
 import * as Notifications from "expo-notifications";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { loadSession } from "@/lib/api";
+import { loadSession, sesiuneSalvata } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
-import { load, set, useStore } from "@/lib/store";
+import { get, load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
 import { limba } from "@/lib/cont";
 import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
@@ -25,11 +25,20 @@ export default function Layout() {
 
   useEffect(() => {
     void (async () => {
-      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), incarcaVibratii(), incarcaLacat(), incarcaLimbaUi(), setupNotifications().catch(() => {})]);
-      set({ authed: s.intrat, email: s.email, metode: s.metode });
+      // Pornirea nu așteaptă serverul: intri cu sesiunea salvată în telefon, iar reînnoirea vine pe urmă.
+      const [, s] = await Promise.all([load(), sesiuneSalvata(), incarcaTema(), incarcaVibratii(), incarcaLacat(), incarcaLimbaUi(), setupNotifications().catch(() => {})]);
+      set({ authed: s.intrat, metode: s.metode });
       traduceFerestrele();
       setReady(true);
       pregatesteSunete();
+      const r = await loadSession(10_000);
+      if (r.offline) return;
+      set({ metode: r.metode ?? get().metode, ...(r.intrat && get().authed ? { email: r.email } : {}) });
+      // Serverul spune că sesiunea salvată nu mai e bună (expirată, cont șters): înapoi la intrare.
+      if (s.intrat && !r.intrat && get().authed) {
+        set({ authed: false, email: null });
+        router.replace("/login");
+      }
     })();
   }, []);
 
@@ -76,6 +85,7 @@ export default function Layout() {
         <Stack.Screen name="login" options={{ animation: "fade" }} />
         <Stack.Screen name="chat" options={{ animation: "fade" }} />
         <Stack.Screen name="apel" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", gestureEnabled: false }} />
+        <Stack.Screen name="te-suna" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
       </Stack>
       <Siguranta activ={authed} />
     </SafeAreaProvider>

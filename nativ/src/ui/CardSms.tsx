@@ -76,13 +76,13 @@ export function CardSms({ catre, numar, text, gata }: { catre: string; numar: st
     void Clipboard.setStringAsync(text).then(() => {
       void vibreaza("copiat");
       setStare("copiat");
-      setTimeout(() => setStare((s) => (s === "copiat" ? "" : s)), 1500);
+      setTimeout(() => setStare((s) => (s === "copiat" ? "" : s)), 1600);
     });
   }
 
   return (
-    <View style={{ marginVertical: 4, borderRadius: 18, borderWidth: 1, borderColor: C.edge, backgroundColor: "rgba(255,255,255,.04)", overflow: "hidden" }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+    <View style={{ marginVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,.10)", backgroundColor: "rgba(255,255,255,.04)", overflow: "hidden" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,.07)" }}>
         <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: alfa(acc, 0.16) }}>
           <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={acc} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />
@@ -104,7 +104,7 @@ export function CardSms({ catre, numar, text, gata }: { catre: string; numar: st
           </T>
         )}
       </View>
-      <T brut selectable style={{ paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, lineHeight: 22, color: C.text }}>
+      <T brut selectable style={{ paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, lineHeight: 22, color: C.text }}>
         {text || (gata ? "" : tr("Scriu mesajul…"))}
       </T>
       {gata && !!text && (
@@ -113,18 +113,18 @@ export function CardSms({ catre, numar, text, gata }: { catre: string; numar: st
             accessibilityRole="button"
             onPress={trimite}
             disabled={lucreaza}
-            style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: acc, opacity: lucreaza ? 0.6 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+            style={({ pressed }) => ({ flex: 1, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: acc, opacity: lucreaza ? 0.6 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}
           >
-            <T brut weight="semibold" style={{ fontSize: 15, color: C.onLime }}>
+            <T brut weight="semibold" style={{ fontSize: 14.5, color: C.onLime }}>
               {tr(stare === "trimis" ? "Trimite din nou" : "Trimite SMS")}
             </T>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={copiaza}
-            style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.edge, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+            style={({ pressed }) => ({ minHeight: 44, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,.15)", opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}
           >
-            <T brut weight="medium" style={{ fontSize: 15, color: C.text }}>
+            <T brut weight="medium" style={{ fontSize: 14.5, color: C.text }}>
               {tr(stare === "copiat" ? "Copiat" : "Copiază")}
             </T>
           </Pressable>

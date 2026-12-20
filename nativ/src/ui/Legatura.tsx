@@ -9,18 +9,21 @@ import { captureRef } from "react-native-view-shot";
 import { deveniti, incarcaLeg, linii, ziScurt, type Leg, type Provocare, type Rezumat } from "@/lib/legatura";
 import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { Bolt, CHAT_ICONS, ICONS, Icon } from "./Bolt";
-import { CHEV, lin, useReduceMotion } from "./Grup";
+import { Chevron, lin, useReduceMotion } from "./Grup";
 import { Button, T } from "./kit";
 import { sunetPocnet } from "@/lib/sunete";
 import { tr } from "@/lib/limba";
 
-/** Intră ușor de sus (cardurile din chat). */
+/** Intră ușor de jos în sus (ca „fg-up” de pe site: 12px, o jumătate de secundă). */
 function useIntrare(still: boolean) {
   const v = useRef(new Animated.Value(still ? 1 : 0)).current;
   useEffect(() => {
-    if (!still) Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    if (still) return;
+    const a = Animated.timing(v, { toValue: 1, duration: 500, easing: Easing.bezier(0.2, 0.85, 0.2, 1), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
   }, [still, v]);
-  return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] };
+  return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] };
 }
 
 /** Sus în chat: o întrebare mică pe zi. */
@@ -29,9 +32,9 @@ export function ProvocareCard({ p, serie, puncte, onRaspunde, onAscunde }: { p: 
   const still = useReduceMotion();
   const st = useIntrare(still);
   return (
-    <Animated.View style={[{ marginHorizontal: 12, marginTop: 10, borderRadius: 20, borderWidth: 1, borderColor: alfa(acc, 0.35), backgroundColor: C.card, padding: 16, paddingTop: 10 }, st]}>
+    <Animated.View style={[{ marginHorizontal: 12, marginTop: 10, borderRadius: 20, borderWidth: 1, borderColor: alfa(acc, 0.35), backgroundColor: C.card, padding: 16 }, st]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <T weight="bold" style={{ fontSize: 12, letterSpacing: 0.8, color: acc }}>
+        <T weight="bold" style={{ fontSize: 12, letterSpacing: 0.84, color: acc }}>
           PROVOCAREA DE AZI
         </T>
         {serie >= 2 && (
@@ -42,11 +45,17 @@ export function ProvocareCard({ p, serie, puncte, onRaspunde, onAscunde }: { p: 
             </T>
           </View>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel={tr("Ascunde azi")} onPress={onAscunde} style={{ marginLeft: "auto", marginRight: -10, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr("Ascunde azi")}
+          onPress={onAscunde}
+          hitSlop={4}
+          style={({ pressed }) => ({ marginLeft: "auto", marginRight: -8, marginVertical: -8, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "rgba(255,255,255,0.05)" : "transparent" })}
+        >
           <Icon d={ICONS.close} size={18} color={C.dim} width={2} />
         </Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityHint="Răspunde la provocare" onPress={onRaspunde}>
+      <Pressable accessibilityRole="button" accessibilityHint={tr("Răspunde la provocare")} onPress={onRaspunde} style={{ marginTop: 4 }}>
         <T weight="semibold" style={{ fontSize: 19, lineHeight: 25, letterSpacing: -0.2 }}>
           {p.q}
         </T>
@@ -95,11 +104,15 @@ export function NivelNou({ leg, onGata }: { leg: Leg | null; onGata: () => void 
       return;
     }
     pop.setValue(0);
-    glow.setValue(0);
-    Animated.parallel([
+    glow.setValue(0.55);
+    // Lumina respiră ca pe site (fg-niv-glow: 2,4 s, între 0,55 și 1); se oprește când se închide ecranul.
+    const val = Easing.inOut(Easing.ease);
+    const a = Animated.parallel([
       Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
-      Animated.loop(Animated.sequence([Animated.timing(glow, { toValue: 1, duration: 1400, useNativeDriver: true }), Animated.timing(glow, { toValue: 0.5, duration: 1400, useNativeDriver: true })])),
-    ]).start();
+      Animated.loop(Animated.sequence([Animated.timing(glow, { toValue: 1, duration: 1200, easing: val, useNativeDriver: true }), Animated.timing(glow, { toValue: 0.55, duration: 1200, easing: val, useNativeDriver: true })])),
+    ]);
+    a.start();
+    return () => a.stop();
   }, [leg, still, pop, glow]);
   if (!leg) return null;
   const nume = leg.niveluri[leg.nivel] ?? "";
@@ -159,14 +172,14 @@ export function NivelNou({ leg, onGata }: { leg: Leg | null; onGata: () => void 
 /** Cardul săptămânii: același pe ecran și în poza trimisă. */
 function CardSaptamana({ r }: { r: Rezumat }) {
   const acc = useAccent();
-  const [w, setW] = useState(0);
-  const [h, setH] = useState(0);
+  const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
   return (
     <View
       collapsable={false}
       onLayout={(e) => {
-        setW(e.nativeEvent.layout.width);
-        setH(e.nativeEvent.layout.height);
+        const { width, height } = e.nativeEvent.layout;
+        // O singură schimbare, și doar dacă s-a schimbat ceva (altfel cardul s-ar desena de două ori).
+        setSize((s) => (Math.abs(s.w - width) < 0.5 && Math.abs(s.h - height) < 0.5 ? s : { w: width, h: height }));
       }}
       style={{ borderRadius: 24, borderWidth: 1, borderColor: alfa(acc, 0.3), padding: 20, overflow: "hidden", backgroundColor: "#141413" }}
     >
@@ -335,9 +348,7 @@ export function CatTeStie({ onSpune }: { onSpune: (p: Provocare) => void }) {
           </T>
           {leg.urmator ? <T style={{ fontSize: 12.5, color: C.muted }}>{`La ${leg.urmator.la}% deveniți ${deveniti(leg.urmator.nume)}`}</T> : null}
         </View>
-        <View style={{ transform: [{ rotate: deschis ? "-90deg" : "90deg" }] }}>
-          <Icon d={CHEV} size={18} color={C.dim} width={2} />
-        </View>
+        <Chevron open={deschis} size={18} color={C.dim} width={2} closed={90} opened={270} />
       </Pressable>
       <View style={{ flexDirection: "row", gap: 4, marginTop: 12 }}>
         {leg.niveluri.map((n, i) => (

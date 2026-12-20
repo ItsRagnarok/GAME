@@ -1,15 +1,16 @@
 // Chogni: comutatorul mare pentru tot ce-ți scrie Fulger singur. Ca pe site: se salvează singur, la o clipă după ultima schimbare.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, TextInput, View } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { Animated, Platform, Pressable, TextInput, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { CHOGNI_DEFAULT, FEL, ORE, TACERE, incarcaChogni, incearcaAcum, salveazaChogni, type ChogniForm } from "@/lib/chogni";
 import { titleOf } from "@/lib/conv";
 import { get, useStore, type ConvId } from "@/lib/store";
 import { C, F, useAccent } from "@/lib/theme";
-import { Bolt, Icon } from "@/ui/Bolt";
-import { CHEV, Chip, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
+import { Bolt } from "@/ui/Bolt";
+import { Chevron, Chip, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
-import { Button, T, Toggle } from "@/ui/kit";
+import { T, Toggle } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
 import { tr } from "@/lib/limba";
 
@@ -19,47 +20,43 @@ type Rand = "" | "cand" | "cit" | "fel" | "tac";
 const pad = (n: number) => String(n).padStart(2, "0");
 const oreText = (n: number) => (n === 1 ? "oră" : "ore");
 
-/** Ora fixă, cu plus și minus (ore și minute din 5 în 5). */
+/** Ora fixă: roata nativă a telefonului (ca `input type="time"` din A.O.), orice minut. */
 function OraFixa({ ora, onChange }: { ora: string; onChange: (o: string) => void }) {
+  const acc = useAccent();
   const [h, m] = ora.split(":").map(Number);
-  const pune = (nh: number, nm: number) => onChange(`${pad((nh + 24) % 24)}:${pad((nm + 60) % 60)}`);
-  const pas = (label: string, plus: boolean, fn: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tr(label)}
-      onPress={() => {
-        void vibreaza("gest");
-        fn();
-      }}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "#2A2A28" : "#1C1C1B", borderWidth: 1, borderColor: C.edge })}
-    >
-      <Icon d={plus ? "M12 6v12M6 12h12" : "M6 12h12"} size={18} color={C.soft} />
-    </Pressable>
-  );
-  const coloana = (val: string, eticheta: string, minus: () => void, plus: () => void, cat: number, alege: (v: number) => void) => (
-    <View
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={tr(eticheta)}
-      accessibilityValue={{ text: val }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(e) => (e.nativeEvent.actionName === "increment" ? alege(cat + 1) : alege(cat - 1))}
-      style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-    >
-      {pas(`Scade ${eticheta.toLowerCase()}`, false, minus)}
-      <T weight="semibold" style={{ fontSize: 26, minWidth: 40, textAlign: "center", fontVariant: ["tabular-nums"] }}>
-        {val}
-      </T>
-      {pas(`Crește ${eticheta.toLowerCase()}`, true, plus)}
-    </View>
-  );
+  const value = new Date(2000, 0, 1, h || 0, m || 0);
+  const pune = (d?: Date) => {
+    if (!d) return;
+    const o = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (o !== ora) {
+      void vibreaza("gest");
+      onChange(o);
+    }
+  };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: C.edge, backgroundColor: "#1C1C1B" }}>
-      {coloana(pad(h), "Ora", () => pune(h - 1, m), () => pune(h + 1, m), h, (v) => pune(v, m))}
-      <T weight="semibold" style={{ fontSize: 26, color: C.dim }}>
-        :
-      </T>
-      {coloana(pad(m), "Minutul", () => pune(h, m % 5 ? m - (m % 5) : m - 5), () => pune(h, m % 5 ? m + 5 - (m % 5) : m + 5), m, (v) => pune(h, v))}
+    <View style={{ minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: "#1C1C1B", paddingHorizontal: 12, flexDirection: "row", alignItems: "center" }}>
+      {Platform.OS === "ios" ? (
+        <DateTimePicker
+          value={value}
+          mode="time"
+          display="compact"
+          themeVariant="dark"
+          accentColor={acc}
+          locale="ro-RO"
+          accessibilityLabel={tr("Ora")}
+          onValueChange={(_, d) => pune(d)}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr("Ora")}
+          accessibilityValue={{ text: ora }}
+          onPress={() => DateTimePickerAndroid.open({ value, mode: "time", is24Hour: true, onValueChange: (_, d) => pune(d) })}
+          style={{ flex: 1, minHeight: 46, justifyContent: "center", paddingHorizontal: 4 }}
+        >
+          <T style={{ fontSize: 16, fontVariant: ["tabular-nums"] }}>{ora}</T>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -74,7 +71,7 @@ function Card({ f, next, onToggle }: { f: ChogniForm; next: string; onToggle: ()
     else Animated.timing(v, { toValue: f.on ? 1 : 0, duration: 320, useNativeDriver: true }).start();
   }, [f.on, reduce, v]);
   return (
-    <View style={{ borderRadius: 24, borderWidth: 1, borderColor: "#23231F", backgroundColor: "#151514", padding: 18, overflow: "hidden" }}>
+    <View style={{ borderRadius: 24, borderWidth: 1, borderColor: "#23231F", backgroundColor: "#151514", padding: 20, overflow: "hidden" }}>
       <Animated.View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: v }}>
         <Svg width="100%" height="100%">
           <Defs>
@@ -101,14 +98,14 @@ function Card({ f, next, onToggle }: { f: ChogniForm; next: string; onToggle: ()
         <Toggle on={f.on} onChange={onToggle} label="Chogni pornit" />
       </View>
       {f.on && (
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 18 }}>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
           {[
             ["Următoarea", next],
             ["Ritmul", f.mod === "ora" ? "o dată pe zi" : `la ${f.ore} ${oreText(f.ore)}`],
           ].map(([k, val]) => (
             <View key={k} style={{ flex: 1, borderRadius: 16, backgroundColor: "rgba(0,0,0,.3)", padding: 14 }}>
               <T style={{ fontSize: 12, color: C.dim }}>{k}</T>
-              <T weight="semibold" style={{ marginTop: 2, fontSize: 16, fontVariant: ["tabular-nums"] }}>
+              <T weight="semibold" style={{ marginTop: 2, fontSize: 16, fontVariant: k === "Următoarea" ? ["tabular-nums"] : undefined }}>
                 {val}
               </T>
             </View>
@@ -250,15 +247,13 @@ export default function Chogni() {
         accessibilityState={{ expanded: open === k }}
         accessibilityLabel={tr(`${title}: ${value}`)}
         onPress={() => comuta(k)}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 16, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
       >
         <T style={{ flex: 1, fontSize: 15.5 }}>{title}</T>
-        <T numberOfLines={1} style={{ maxWidth: "48%", fontSize: 14, color: C.muted }}>
+        <T numberOfLines={1} style={{ maxWidth: "45%", fontSize: 14, color: C.muted }}>
           {value}
         </T>
-        <View style={{ transform: [{ rotate: open === k ? "90deg" : "0deg" }] }}>
-          <Icon d={CHEV} size={17} color="#6E6E68" />
-        </View>
+        <Chevron open={open === k} d="M9 5l7 7-7 7" size={18} width={2} color="#6E6E68" />
       </Pressable>
       {open === k && <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>{body}</View>}
     </View>
@@ -281,16 +276,23 @@ export default function Chogni() {
             </T>
           )}
           {f.on && (
-            <Button kind="ghost" disabled={!!busy || !gata} onPress={() => void tryNow()} style={{ minHeight: 52, borderRadius: 16, backgroundColor: "#171716" }}>
-              {busy === "try" ? "Se gândește…" : "Încearcă acum"}
-            </Button>
+            // Ca în A.O.: când nu se poate apăsa, butonul rămâne la fel și doar textul se stinge.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!busy || !gata }}
+              disabled={!!busy || !gata}
+              onPress={() => void tryNow()}
+              style={({ pressed }) => ({ minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: pressed ? "#1C1C1B" : "#171716", alignItems: "center", justifyContent: "center", paddingHorizontal: 20 })}
+            >
+              <T weight="semibold" style={{ fontSize: 15, color: busy || !gata ? C.dim : C.text }}>
+                {busy === "try" ? "Se gândește…" : "Încearcă acum"}
+              </T>
+            </Pressable>
           )}
         </View>
       }
     >
-      <View style={{ marginTop: 8 }}>
-        <Card f={f} next={next} onToggle={() => set({ on: !f.on })} />
-      </View>
+      <Card f={f} next={next} onToggle={() => set({ on: !f.on })} />
 
       {f.on && (
         <>
