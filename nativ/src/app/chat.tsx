@@ -50,6 +50,7 @@ import { T } from "@/ui/kit";
 import { TextFulger, TextTau } from "@/ui/Mesaj";
 import { sunetOcupat, sunetPocnet } from "@/lib/sunete";
 import { ChatGol } from "@/ui/Trasnet";
+import { AnunturiCadou, PastilaCadou, useCadou } from "@/ui/Cadou";
 import { vibreaza } from "@/lib/vibratii";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
@@ -593,6 +594,7 @@ function FaraInternet() {
 export default function Chat() {
   useAccent();
   const insets = useSafeAreaInsets();
+  const cadou = useCadou();
   const reduce = useReduceMotion();
   const messages = useStore((a) => a.chat.messages);
   const conv = useStore((a) => a.conv);
@@ -1007,6 +1009,7 @@ export default function Chat() {
           </T>
           <T style={{ fontSize: 13, color: C.muted }}>{waiting || streaming ? "scrie…" : "activ acum"}</T>
         </View>
+        <PastilaCadou s={cadou} />
         {messages.length > 0 && (
           <Pressable accessibilityRole="button" accessibilityLabel="Caută în conversație" onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <Icon d={ICONS.search} size={21} />
@@ -1301,6 +1304,7 @@ export default function Chat() {
           <EcranAcord visible={authed && acord === false && !amanat} />
         </>
       )}
+      <AnunturiCadou s={cadou} sus={insets.top + 64} jos={insets.bottom + 76} />
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
         <Pressable accessibilityRole="button" accessibilityLabel="Închide poza" onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
           {zoom && <Image source={{ uri: zoom }} accessibilityLabel="Poză" resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}
