@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { startCall } from "@/lib/api";
 import { addCall, toHistory } from "@/lib/brain";
 import { get, type CallLine } from "@/lib/store";
-import { C } from "@/lib/theme";
+import { C, alfa } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon } from "@/ui/Bolt";
 import { T } from "@/ui/kit";
 
@@ -44,8 +44,8 @@ function Ring({ delay, kind }: { delay: number; kind: "ping" | "wave" }) {
       pointerEvents="none"
       style={{
         position: "absolute", width: 132, height: 132, borderRadius: 66,
-        borderWidth: kind === "ping" ? 1.5 : 0, borderColor: "rgba(198,255,74,.55)",
-        backgroundColor: kind === "wave" ? "rgba(198,255,74,.10)" : "transparent",
+        borderWidth: kind === "ping" ? 1.5 : 0, borderColor: alfa(C.lime, 0.55),
+        backgroundColor: kind === "wave" ? alfa(C.lime, 0.1) : "transparent",
         opacity, transform: [{ scale }],
       }}
     />
@@ -60,7 +60,7 @@ function Spinner({ size, ms, reverse, color, side }: { size: number; ms: number;
       pointerEvents="none"
       style={{
         position: "absolute", width: size, height: size, borderRadius: size / 2, borderWidth: 2,
-        borderColor: side === "top" ? "rgba(198,255,74,.12)" : "transparent",
+        borderColor: side === "top" ? alfa(C.lime, 0.12) : "transparent",
         ...(side === "top" ? { borderTopColor: color } : { borderBottomColor: color }),
         transform: [{ rotate }],
       }}
@@ -226,7 +226,7 @@ function CallScreen() {
           <T style={{ fontSize: 15, lineHeight: 22, color: C.muted, marginTop: 10, textAlign: "center" }}>Pornește microfonul pentru Fulger din setările telefonului. Apoi sună din nou.</T>
         </View>
         <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={{ minHeight: 52, borderRadius: 16, backgroundColor: C.lime, alignItems: "center", justifyContent: "center" }}>
-          <T weight="semibold" style={{ fontSize: 16, color: C.bg }}>
+          <T weight="semibold" style={{ fontSize: 16, color: C.onLime }}>
             Deschide setările
           </T>
         </Pressable>
@@ -267,7 +267,7 @@ function CallScreen() {
           {phase === "think" && (
             <>
               <Spinner size={156} ms={1000} color={C.lime} side="top" />
-              <Spinner size={176} ms={1700} reverse color="rgba(198,255,74,.45)" side="bottom" />
+              <Spinner size={176} ms={1700} reverse color={alfa(C.lime, 0.45)} side="bottom" />
             </>
           )}
           <Animated.View
@@ -275,7 +275,7 @@ function CallScreen() {
             accessibilityLabel="Fulger"
             style={{
               width: 132, height: 132, borderRadius: 66, borderWidth: 1, backgroundColor: "#141413", alignItems: "center", justifyContent: "center",
-              borderColor: phase === "speak" ? "rgba(198,255,74,.45)" : muted ? C.line : C.edge,
+              borderColor: phase === "speak" ? alfa(C.lime, 0.45) : muted ? C.line : C.edge,
               opacity: busy ? 0.8 : 1,
               shadowColor: C.lime, shadowOpacity: phase === "speak" ? 0.45 : 0, shadowRadius: 26, elevation: phase === "speak" ? 12 : 0,
               transform: [{ scale: phase === "speak" ? pulse : muted ? 1 : breatheScale }],

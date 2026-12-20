@@ -4,6 +4,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import type { Decision, Metode } from "./api";
+import type { ChogniForm } from "./chogni";
 import { DEFAULT_PROFILE, type Profile } from "./profil";
 
 export const CONV_IDS = ["main", "a2", "a3", "a4", "a5"] as const;
@@ -73,12 +74,14 @@ type All = {
   settings: Settings;
   profile: Profile;
   ahead: Ahead | null;
+  /** Chogni, cum l-a spus serverul ultima dată (null = încă nu știm). */
+  chogni: ChogniForm | null;
   streaming: boolean;
   thinking: boolean;
 };
 
 export const EMPTY: Chat = { messages: [], nextCheckAt: null, unanswered: 0, note: null };
-const KEYS = { settings: "fulger-setari-v1", profile: "fulger-profil-v1", ahead: "fulger-inainte-v1" } as const;
+const KEYS = { settings: "fulger-setari-v1", profile: "fulger-profil-v1", ahead: "fulger-inainte-v1", chogni: "fulger-chogni-v1" } as const;
 const CHAT_KEY = "fulger-chat-v1";
 const CONVS_KEY = "fulger-convs-v1";
 export const chatKey = (c: ConvId) => (c === "main" ? CHAT_KEY : `${CHAT_KEY}:${c}`);
@@ -99,6 +102,7 @@ let all: All = {
   settings: { patience: 30, notif: false },
   profile: DEFAULT_PROFILE,
   ahead: null,
+  chogni: null,
   streaming: false,
   thinking: false,
 };
@@ -125,7 +129,7 @@ export function set(patch: Partial<All> | ((a: All) => Partial<All>)) {
   if (!Object.keys(p).length) return;
   all = { ...all, ...p };
   if (all.loaded) {
-    for (const k of ["settings", "profile", "ahead"] as const) {
+    for (const k of ["settings", "profile", "ahead", "chogni"] as const) {
       if (k in p) void AsyncStorage.setItem(KEYS[k], JSON.stringify(all[k])).catch(() => {});
     }
     if ("chat" in p) saveConv(all.conv, all.chat);
@@ -151,10 +155,11 @@ const cleanChat = (v: unknown): Chat => {
 };
 
 export async function load() {
-  const [settings, profile, ahead, cv, ...chats] = await Promise.all([
+  const [settings, profile, ahead, chogni, cv, ...chats] = await Promise.all([
     readJson(KEYS.settings),
     readJson(KEYS.profile),
     readJson(KEYS.ahead),
+    readJson(KEYS.chogni),
     readJson(CONVS_KEY),
     ...CONV_IDS.map((c) => readJson(chatKey(c))),
   ]);
@@ -175,6 +180,7 @@ export async function load() {
     settings: { ...all.settings, ...(settings ?? {}) },
     profile: { ...DEFAULT_PROFILE, ...(profile ?? {}) },
     ahead: ahead ?? null,
+    chogni: chogni && typeof chogni === "object" ? (chogni as ChogniForm) : null,
   };
   listeners.forEach((l) => l());
 }

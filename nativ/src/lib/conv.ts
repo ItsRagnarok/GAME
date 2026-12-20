@@ -2,7 +2,8 @@
 // Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { deleteServerConv, eu, pozeAzi, serverConvs, stersePeServer } from "./api";
+import { chogniServer, deleteServerConv, eu, pozeAzi, serverConvs } from "./api";
+import { primesteChogni } from "./chogni";
 import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
 import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type Chat, type ConvId, type Msg } from "./store";
 
@@ -120,7 +121,10 @@ export async function syncServer(force = false) {
       }
     }
     void pozeAzi().then((p) => p && set({ pozeInfo: p }));
-    const [srv, sterse] = await Promise.all([serverConvs(), stersePeServer()]);
+    const [srv, ch] = await Promise.all([serverConvs(), chogniServer()]);
+    const sterse = ch?.sters ?? null;
+    // Chogni e pe server (același pe site și pe alt telefon): „îmi scrie când tac” vine de acolo.
+    if (ch) primesteChogni(ch.setari);
     const wiped = await readWiped();
     // Conversație ștearsă de pe alt telefon sau de pe site: o golim și aici.
     if (sterse) {

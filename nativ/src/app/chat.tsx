@@ -28,11 +28,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logout, transcrie } from "@/lib/api";
 import { isBusy, retry, send, stop, trimiteCoada, ui, type Poza } from "@/lib/brain";
+import { chogniEticheta } from "@/lib/chogni";
 import { loadPozeInfo, newConv, removeConv, switchConv, syncServer, titleOf, watchNetwork } from "@/lib/conv";
 import { POZE_PE_MESAJ, RECORDING, VOCAL_MAX_SEC, VOCAL_TIP, alegePoze, citeste, opresteCitirea, useCitire } from "@/lib/media";
 import { FOCUS } from "@/lib/profil";
 import { flushSaves, get, maxConv, set, useStore, type ConvId, type Msg } from "@/lib/store";
-import { C, F } from "@/lib/theme";
+import { C, F, alfa, useAccent } from "@/lib/theme";
 import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { Actualizare } from "@/ui/Actualizare";
 import { Dust } from "@/ui/Dust";
@@ -103,6 +104,7 @@ function build(messages: Msg[]): Item[] {
 }
 
 function Dots({ still }: { still: boolean }) {
+  useAccent();
   const a = useRef([0, 1, 2].map(() => new Animated.Value(still ? 0.6 : 0.25))).current;
   useEffect(() => {
     if (still) return;
@@ -151,6 +153,7 @@ function Pulse({ still }: { still: boolean }) {
 
 /** Pașii, unul sub altul: cel de acum se mișcă, cei făcuți au bifă. */
 function Pasi({ pasi, lucreaza, still }: { pasi: string[]; lucreaza: boolean; still: boolean }) {
+  useAccent();
   return (
     <View accessibilityLiveRegion="polite" style={{ alignSelf: "flex-start", gap: 4, marginBottom: 4, marginTop: 6 }}>
       {pasi.map((u, k) => {
@@ -178,6 +181,7 @@ function Intrare({ on, children }: { on: boolean; children: ReactNode }) {
 
 /** Apelul, în chat: cât a durat și, la cerere, tot ce v-ați spus. */
 function CallCard({ call }: { call: NonNullable<Msg["call"]> }) {
+  useAccent();
   const [open, setOpen] = useState(false);
   const m = Math.floor(call.secs / 60), s = call.secs % 60;
   return (
@@ -231,6 +235,7 @@ function CallCard({ call }: { call: NonNullable<Msg["call"]> }) {
 
 /** „Ascultă”: răspunsul citit cu vocea lui. */
 function Asculta({ k, text }: { k: string; text: string }) {
+  useAccent();
   const st = useCitire(k);
   const activ = st === "incarc" || st === "canta";
   return (
@@ -258,6 +263,7 @@ const BUBBLE_W = Math.floor((Dimensions.get("window").width - 28) * 0.8);
 type BubbleProps = { m: Msg; i: number; first: boolean; last: boolean; next: boolean; live: boolean; anim: boolean; still: boolean; onZoom: (src: string) => void; onCopy: (t: string) => void };
 
 const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still, onZoom, onCopy }: BubbleProps) {
+  useAccent();
   if (m.call) return <CallCard call={m.call} />;
   const mine = m.role === "user";
   const r = 20, s = 6;
@@ -278,7 +284,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
             paddingHorizontal: 14,
             backgroundColor: mine ? C.lime : C.bubble,
             borderWidth: m.error || m.nudge ? 1 : 0,
-            borderColor: m.error ? "#4A2A25" : "rgba(198,255,74,.35)",
+            borderColor: m.error ? "#4A2A25" : alfa(C.lime, 0.35),
             borderTopLeftRadius: !mine && !first ? s : r,
             borderTopRightRadius: mine && !first ? s : r,
             borderBottomLeftRadius: !mine ? s : r,
@@ -303,8 +309,8 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
               )}
               {m.voce != null && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 2, opacity: 0.7 }}>
-                  <Icon d={CHAT_ICONS.mic} size={13} color={C.bg} width={2.4} />
-                  <T weight="semibold" style={{ fontSize: 12, color: C.bg }}>
+                  <Icon d={CHAT_ICONS.mic} size={13} color={C.onLime} width={2.4} />
+                  <T weight="semibold" style={{ fontSize: 12, color: C.onLime }}>
                     {m.voce > 0 ? `Mesaj vocal · ${durata(m.voce)}` : "Mesaj vocal"}
                   </T>
                 </View>
@@ -342,6 +348,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
 });
 
 function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useAccent();
   const insets = useSafeAreaInsets();
   const x = useRef(new Animated.Value(-320)).current;
   const [confirm, setConfirm] = useState<ConvId | null>(null);
@@ -355,6 +362,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const streaming = useStore((a) => a.streaming);
   const activeTitle = useStore((a) => (open ? titleOf(a.chat.messages) : ""));
   const poateNoua = useStore((a) => a.convs.length < maxConv(a.pro) && !a.streaming);
+  const chogni = useStore((a) => chogniEticheta(a.chogni));
   useEffect(() => {
     Animated.timing(x, { toValue: open ? 0 : -320, duration: open ? 260 : 200, useNativeDriver: true }).start();
     if (!open) {
@@ -362,20 +370,22 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
       setConfirmOut(false);
     }
   }, [open, x]);
-  const go = (path: "/setari" | "/personalizare") => {
+  const go = (path: "/setari" | "/personalizare" | "/chogni" | "/conexiuni") => {
     onClose();
     router.push(path);
   };
-  const item = (label: string, icon: string, onPress: () => void) => (
+  const item = (label: string, icon: string, onPress: () => void, right?: string | null, lime = false) => (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={right ? `${label}, ${right}` : label}
       onPress={onPress}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? "#1A1A19" : "transparent" })}
     >
-      <Icon d={icon} color={C.soft} />
-      <T weight="medium" style={{ fontSize: 16 }}>
+      <Icon d={icon} color={lime ? C.lime : C.soft} />
+      <T weight="medium" style={{ flex: 1, fontSize: 16 }}>
         {label}
       </T>
+      {right ? <T style={{ fontSize: 12.5, color: lime ? C.lime : "#6E6E68" }}>{right}</T> : null}
     </Pressable>
   );
   return (
@@ -393,7 +403,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
             <T style={{ fontSize: 13, color: C.muted }}>{FOCUS.find((f) => f.id === focus)?.label ?? "General"}</T>
           </View>
           {pro && (
-            <View style={{ borderWidth: 1, borderColor: "rgba(198,255,74,.4)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <View style={{ borderWidth: 1, borderColor: alfa(C.lime, 0.4), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
               <T weight="bold" style={{ fontSize: 12, color: C.lime }}>
                 PRO
               </T>
@@ -474,7 +484,7 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
                     </T>
                     {unread === c && (
                       <View accessibilityLabel="Mesaj nou" style={{ borderRadius: 999, backgroundColor: C.lime, paddingHorizontal: 7, paddingVertical: 1 }}>
-                        <T weight="semibold" style={{ fontSize: 11, color: C.bg }}>
+                        <T weight="semibold" style={{ fontSize: 11, color: C.onLime }}>
                           nou
                         </T>
                       </View>
@@ -495,11 +505,13 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
           </View>
           {!poateNoua && convs.length >= maxConv(pro) && (
             <T style={{ fontSize: 12, lineHeight: 17, color: "#6E6E68", marginTop: 8, paddingHorizontal: 6 }}>
-              {pro ? "Cel mult 5 conversații. Șterge una ca să începi alta." : "Cel mult 2 conversații. Șterge una ca să începi alta, sau treci pe Fulger Pro pentru 5."}
+              {pro ? "Cel mult 5 conversații. Șterge una ca să începi alta." : "Cel mult 2 conversații. Șterge una ca să începi alta."}
             </T>
           )}
           <View style={{ height: 1, backgroundColor: C.line, marginVertical: 16 }} />
-          {item("Personalizează", ICONS.sliders, () => go("/personalizare"))}
+          {item("Chogni", ICONS.chogni, () => go("/chogni"), chogni, !!chogni && chogni !== "oprit")}
+          {item("Stilul tău", ICONS.sliders, () => go("/personalizare"))}
+          {item("Conexiuni", ICONS.link, () => go("/conexiuni"))}
           {item("Setări", ICONS.gear, () => go("/setari"))}
         </ScrollView>
         <Pressable
@@ -542,6 +554,7 @@ function FaraInternet() {
 }
 
 export default function Chat() {
+  useAccent();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
   const messages = useStore((a) => a.chat.messages);
@@ -901,7 +914,7 @@ export default function Chat() {
         )}
         {copiat && (
           <View pointerEvents="none" style={{ position: "absolute", top: 12, left: 0, right: 0, alignItems: "center" }}>
-            <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(198,255,74,.35)", backgroundColor: C.card }}>
+            <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: alfa(C.lime, 0.35), backgroundColor: C.card }}>
               <T weight="medium" style={{ fontSize: 13 }}>
                 Copiat
               </T>
@@ -949,7 +962,7 @@ export default function Chat() {
                   void send(a.length > 1 ? "Ce scrie în hârtiile astea și ce am de făcut?" : "Ce scrie în hârtia asta și ce am de făcut?", { imgs: a });
                   laCapat();
                 }}
-                style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "rgba(198,255,74,.4)" }}
+                style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: alfa(C.lime, 0.4) }}
               >
                 <Icon d={CHAT_ICONS.doc} size={15} color={C.lime} />
                 <T weight="semibold" style={{ fontSize: 13.5, color: C.lime }}>
@@ -1010,7 +1023,7 @@ export default function Chat() {
             </Pressable>
           ) : recording ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Trimite mesajul vocal" onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
-              <Icon d={ICONS.up} size={20} width={2.6} color={C.bg} />
+              <Icon d={ICONS.up} size={20} width={2.6} color={C.onLime} />
             </Pressable>
           ) : gol ? (
             <Pressable
@@ -1027,7 +1040,7 @@ export default function Chat() {
               onPressOut={onMicOut}
               style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: thinking || ascult || pregatesc ? "#242422" : C.lime }}
             >
-              <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={thinking || ascult || pregatesc ? C.dim : C.bg} />
+              <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={thinking || ascult || pregatesc ? C.dim : C.onLime} />
             </Pressable>
           ) : (
             <Pressable
@@ -1037,7 +1050,7 @@ export default function Chat() {
               onPress={submit}
               style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !thinking && !pregatesc ? C.lime : "#242422" }}
             >
-              <Icon d={ICONS.up} size={20} width={2.6} color={sus && !thinking && !pregatesc ? C.bg : C.dim} />
+              <Icon d={ICONS.up} size={20} width={2.6} color={sus && !thinking && !pregatesc ? C.onLime : C.dim} />
             </Pressable>
           )}
         </View>

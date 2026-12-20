@@ -1,6 +1,7 @@
 // Praful care plutește în spate: puncte mici, albe și verzi, care urcă încet.
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useAccent } from "@/lib/theme";
 
 function rng(seed: number) {
   let t = seed;
@@ -9,20 +10,21 @@ function rng(seed: number) {
 
 export function Dust({ count = 26 }: { count?: number }) {
   const { width, height } = useWindowDimensions();
+  const acc = useAccent();
   const dots = useMemo(() => {
     const n = rng(3);
     return Array.from({ length: count }, () => ({
       x: n() * width,
       y: n() * height,
       s: 1 + n() * 2.4,
-      c: n() > 0.7 ? "#C6FF4A" : "#FFFFFF",
+      c: n() > 0.7 ? acc : "#FFFFFF",
       o: 0.15 + n() * 0.45,
       mx: (n() - 0.5) * 90,
       my: -40 - n() * 140,
       t: 6000 + n() * 8000,
       d: n(),
     }));
-  }, [count, width, height]);
+  }, [count, width, height, acc]);
   const anims = useRef(dots.map((p) => new Animated.Value(p.d))).current;
 
   useEffect(() => {

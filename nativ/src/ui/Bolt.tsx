@@ -1,12 +1,13 @@
 import Svg, { Path } from "react-native-svg";
-import { C } from "@/lib/theme";
+import { C, useAccent } from "@/lib/theme";
 
 export const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
-export function Bolt({ size = 24, color = C.lime }: { size?: number; color?: string }) {
+export function Bolt({ size = 24, color }: { size?: number; color?: string }) {
+  const acc = useAccent();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
-      <Path d={BOLT} fill={color} />
+      <Path d={BOLT} fill={color ?? acc} />
     </Svg>
   );
 }
@@ -30,6 +31,8 @@ export const ICONS = {
   sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
   plus: "M12 5v14M5 12h14",
   out: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10",
+  chogni: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
 };
 
 /** Iconițele apelului vocal. */

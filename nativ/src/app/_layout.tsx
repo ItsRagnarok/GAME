@@ -9,7 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { loadSession } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { load, set, useStore } from "@/lib/store";
-import { C } from "@/lib/theme";
+import { C, incarcaTema } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -19,7 +19,7 @@ export default function Layout() {
 
   useEffect(() => {
     void (async () => {
-      const [, s] = await Promise.all([load(), loadSession(), setupNotifications().catch(() => {})]);
+      const [, s] = await Promise.all([load(), loadSession(), incarcaTema(), setupNotifications().catch(() => {})]);
       set({ authed: s.intrat, email: s.email, metode: s.metode });
       setReady(true);
     })();

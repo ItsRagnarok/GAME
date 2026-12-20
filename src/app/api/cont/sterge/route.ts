@@ -1,15 +1,21 @@
 import { emailAllowed, isOwnerEmail, sessionEmail } from "@/lib/auth";
+import { cleanSetari, scheduleChogni } from "@/lib/chogni";
 import { cleanEmail, findUser } from "@/lib/conturi";
 import { q } from "@/lib/d1";
 import { stripe, stripeOn } from "@/lib/stripe";
 
-/** Din panoul de admin: șterge definitiv un cont, cu mesajele, memoria și setările lui; oprește și abonamentul. */
+/**
+ * Șterge definitiv un cont, cu mesajele, memoria și setările lui; oprește și abonamentul.
+ * - Din panoul de admin: { email } (doar adminul).
+ * - Din aplicație, pentru contul tău: { eu: true } șterge contul cu care ești intrat (cerut de Apple).
+ */
 export async function POST(request: Request) {
   const me = await sessionEmail(request.headers);
-  if (!me || !isOwnerEmail(me)) return Response.json({ error: "Doar adminul poate face asta." }, { status: 403 });
   const body = await request.json().catch(() => null);
-  const email = cleanEmail(body?.email);
-  if (!email || emailAllowed(email)) return Response.json({ error: "Contul ăsta nu se poate șterge." }, { status: 400 });
+  const eu = body?.eu === true;
+  if (!me || (!eu && !isOwnerEmail(me))) return Response.json({ error: eu ? "Intră din nou în cont." : "Doar adminul poate face asta." }, { status: eu ? 401 : 403 });
+  const email = cleanEmail(eu ? me : body?.email);
+  if (!email || (eu ? isOwnerEmail(email) : emailAllowed(email))) return Response.json({ error: "Contul ăsta nu se poate șterge." }, { status: 400 });
   const u = await findUser(email);
   if (!u) return Response.json({ ok: true });
   // abonamentul se oprește pe loc, ca să nu mai fie taxat
@@ -24,6 +30,8 @@ export async function POST(request: Request) {
       }
     }
   }
+  // Chogni nu se mai trezește pentru un cont care nu mai există.
+  if (eu) await scheduleChogni(email, { ...cleanSetari(null), on: false }, "").catch(() => {});
   for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);
   await q("DELETE FROM users WHERE email = ?", [email]);
   return Response.json({ ok: true });
