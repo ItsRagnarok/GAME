@@ -11,13 +11,13 @@ import { AppState, View, type GestureResponderEvent, type LayoutChangeEvent } fr
 import {
   BlendMode,
   BlurStyle,
-  Canvas,
   PaintStyle,
-  Picture,
   Skia,
+  SkiaPictureView,
   StrokeCap,
   StrokeJoin,
   TileMode,
+  type ISkiaViewApi,
   type SkCanvas,
   type SkMaskFilter,
   type SkPicture,
@@ -27,6 +27,34 @@ import { useAccent } from "@/lib/theme";
 import { tr } from "@/lib/limba";
 
 type Pt = [number, number];
+
+/** Fiecare cadru merge direct în vederea Skia (fără React), iar cadrul de dinainte se eliberează pe loc.
+ *  Așa atingerile repezi nu mai încarcă ecranul: nimic nu se re-randează la fiecare cadru. */
+function useCadre() {
+  const ref = useRef<SkiaPictureView>(null);
+  const prev = useRef<SkPicture | null>(null);
+  const arata = useCallback((pic: SkPicture) => {
+    const v = ref.current;
+    const api = (globalThis as unknown as { SkiaViewApi?: ISkiaViewApi }).SkiaViewApi;
+    if (v && api) {
+      api.setJsiProperty(v.nativeId, "picture", pic);
+      v.redraw();
+    }
+    prev.current?.dispose();
+    prev.current = pic;
+  }, []);
+  useEffect(
+    () => () => {
+      prev.current?.dispose();
+      prev.current = null;
+    },
+    [],
+  );
+  return { ref, arata };
+}
+/** Cel mult atâtea arcuri și scântei deodată: la zeci de atingeri pleacă cele mai vechi (nu se vede, dar nu sacadează). */
+const MAX_ARCURI = 26;
+const MAX_SCANTEI = 240;
 type Ramura = { pts: Pt[]; w: number; from?: number };
 type Arc = {
   from: Pt;
@@ -169,7 +197,7 @@ function usePornit() {
  *  `still` (telefonul cere mai puțină mișcare): fără trăsnet și fără scântei, doar fulgerul cu lumina lui. */
 export function TrasnetInline({ color, centru, size = 1.45, still }: { color: string; centru: { x: number; y: number } | null; size?: number; still: boolean }) {
   const [dim, setDim] = useState({ W: 0, H: 0 });
-  const [pic, setPic] = useState<SkPicture | null>(null);
+  const { ref: vedere, arata } = useCadre();
   const pornit = usePornit();
   const { W, H } = dim;
   const cx = centru?.x ?? W / 2;
@@ -213,7 +241,7 @@ export function TrasnetInline({ color, centru, size = 1.45, still }: { color: st
 
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
-      if (last && now - last < 15) return;
+      if (last && now - last < 12) return;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
       el = (still ? 10 : dinainte) + (Date.now() - t0) / 1000;
@@ -317,7 +345,7 @@ export function TrasnetInline({ color, centru, size = 1.45, still }: { color: st
       }
       paint.setBlendMode(BlendMode.SrcOver);
       if (flash > 0.01) lumina(cv, cx, cy, flash, Math.hypot(W, H) * 0.7);
-      setPic(rec.finishRecordingAsPicture());
+      arata(rec.finishRecordingAsPicture());
       // Mai puțină mișcare: un singur cadru, liniștit.
       if (still) {
         cancelAnimationFrame(raf);
@@ -326,7 +354,7 @@ export function TrasnetInline({ color, centru, size = 1.45, still }: { color: st
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [gata, pornit, W, H, cx, cy, color, size, still]);
+  }, [gata, pornit, W, H, cx, cy, color, size, still, arata]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -334,11 +362,7 @@ export function TrasnetInline({ color, centru, size = 1.45, still }: { color: st
   };
   return (
     <View pointerEvents="none" onLayout={onLayout} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}>
-      {W > 0 && pic && (
-        <Canvas style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-          <Picture picture={pic} />
-        </Canvas>
-      )}
+      {W > 0 && <SkiaPictureView ref={vedere} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />}
     </View>
   );
 }
@@ -347,7 +371,7 @@ export function TrasnetInline({ color, centru, size = 1.45, still }: { color: st
 export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: RefObject<ComponentRef<typeof View> | null>; children?: ReactNode }) {
   const acc = useAccent();
   const [dim, setDim] = useState({ W: 0, H: 0 });
-  const [pic, setPic] = useState<SkPicture | null>(null);
+  const { ref: vedere, arata } = useCadre();
   const [vizibil, setVizibil] = useState(true);
   const [activ, setActiv] = useState(AppState.currentState === "active");
   const atinge = useRef<{ jos: (x: number, y: number) => void; sus: () => void; lasa: () => void } | null>(null);
@@ -413,8 +437,10 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
     const arc = (from: Pt, to: Pt, o: Partial<Arc> & { peste?: number } = {}) => {
       const L = Math.hypot(to[0] - from[0], to[1] - from[1]);
       arcs.push({ crawl: false, rough: L * 0.45, life: 0.16 + rnd() * 0.22, ...o, from, to, born: el + (o.peste ?? 0), pts: null });
+      if (arcs.length > MAX_ARCURI) arcs.splice(0, arcs.length - MAX_ARCURI);
     };
     const scantei = (x: number, y: number, n: number, v = 1) => {
+      if (sparks.length + n > MAX_SCANTEI) sparks.splice(0, sparks.length + n - MAX_SCANTEI);
       for (let i = 0; i < n; i++) {
         const g = rnd() * 6.283, s = (30 + rnd() * 70) * v;
         sparks.push({ x, y, vx: Math.cos(g) * s, vy: Math.sin(g) * s, born: el, life: 0.3 + rnd() * 0.4 });
@@ -505,12 +531,17 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
 
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
-      if (last && now - last < 15) return;
+      if (last && now - last < 12) return;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
       el = still ? 10 + (Date.now() - t0) / 1000 : (Date.now() - t0) / 1000;
       sv += (-300 * sp - 11 * sv) * dt;
       sp += sv * dt;
+      // la atingeri foarte repezi arcul nu se mai umflă peste măsură (altfel fulgerul sare)
+      if (sp > 0.4 || sp < -0.3) {
+        sp = Math.max(-0.3, Math.min(0.4, sp));
+        sv *= 0.5;
+      }
       flash *= Math.exp(-dt * 7);
       lf *= Math.exp(-dt * 6);
       caldura += ((deblocat ? 0.3 : 0) + incarcat * 0.2 - caldura) * Math.min(1, dt * 2.5);
@@ -651,7 +682,7 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
       paint.setBlendMode(BlendMode.SrcOver);
       if (flash > 0.01) lumina(cv, cx, cy, flash, Math.hypot(W, H) * 0.7);
       if (lf > 0.01) lumina(cv, fx, fy, lf, 140);
-      setPic(rec.finishRecordingAsPicture());
+      arata(rec.finishRecordingAsPicture());
       // Cerut „mai puțină mișcare”: un singur cadru, liniștit, apoi doar când atingi.
       if (still && !arcs.length && !sparks.length && flash < 0.01 && lf < 0.01 && incarcatVazut < 0.01 && !tine) {
         cancelAnimationFrame(raf);
@@ -682,7 +713,7 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
       cancelAnimationFrame(raf);
       atinge.current = null;
     };
-  }, [W, H, cx, cy, acc, still, vizibil, activ, gataCitit]);
+  }, [W, H, cx, cy, acc, still, vizibil, activ, gataCitit, arata]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -701,11 +732,7 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
       accessible
       accessibilityLabel={tr("Fulger. Atinge-l ca să-l încarci.")}
     >
-      {W > 0 && pic && (
-        <Canvas pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-          <Picture picture={pic} />
-        </Canvas>
-      )}
+      {W > 0 && <SkiaPictureView ref={vedere} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />}
       {/* locul fulgerului, pentru turul ghidat (ca pe site) */}
       {W > 0 && <View ref={tinta} collapsable={false} pointerEvents="none" style={{ position: "absolute", left: cx - 56, top: cy - 56, width: 112, height: 112 }} />}
       <View pointerEvents="none" style={{ position: "absolute", left: 24, right: 24, top: cy + 78, alignItems: "center" }}>
