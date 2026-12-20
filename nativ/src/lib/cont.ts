@@ -19,7 +19,7 @@ async function json<T>(path: string, init?: { method: string; body?: unknown }):
 
 // ---------- Abonamentul (doar starea: fără cumpărare în aplicație) ----------
 
-export type Plan = { email: string | null; pro: boolean; pana: number; admin: boolean; /** Are abonament plătit acum (se oprește dacă își șterge contul). */ platit: boolean };
+export type Plan = { email: string | null; pro: boolean; pana: number; /** Până când ține accesul cadou de 30 de minute (0 = nu are). */ cadou: number; admin: boolean; /** Are abonament plătit acum (se oprește dacă își șterge contul). */ platit: boolean };
 
 export async function planul(): Promise<Plan | null> {
   const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown }>("/api/auth/eu");
@@ -29,6 +29,7 @@ export async function planul(): Promise<Plan | null> {
     email: typeof r.d.email === "string" ? r.d.email.toLowerCase() : null,
     pro: !!r.d.pro,
     pana: Math.max(n(r.d.paidUntil), n(r.d.giftUntil)),
+    cadou: n(r.d.giftUntil),
     admin: !!r.d.admin,
     platit: n(r.d.paidUntil) > Date.now(),
   };
