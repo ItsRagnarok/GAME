@@ -3,7 +3,7 @@
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { router, useNavigation } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +11,6 @@ import { logout } from "@/lib/api";
 import { arePlataApple, gestioneaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
 import {
-  PAGINA_CONFIDENTIALITATE,
   antrenare,
   invita,
   invitaStiut,
@@ -482,6 +481,7 @@ function Versiune() {
 
 export default function Setari() {
   const acc = useAccent();
+  const [legal, setLegal] = useState<Pagina | null>(null);
   const laIntrare = useLaIntrare();
   const settings = useStore((a) => a.settings);
   const emailStiut = useStore((a) => a.email);
@@ -621,7 +621,7 @@ export default function Setari() {
             icon={I.scut}
             title="Confidențialitate și termeni"
             chevron
-            onPress={() => void WebBrowser.openBrowserAsync(PAGINA_CONFIDENTIALITATE, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {})}
+            onPress={() => setLegal("confidentialitate")}
           />
         </Grup>
       </Bloc>
@@ -642,6 +642,7 @@ export default function Setari() {
       <ContSectiune email={email} platit={!!plan?.platit} />
 
       <Versiune />
+      <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
     </Page>
   );
 }
