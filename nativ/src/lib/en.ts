@@ -278,7 +278,7 @@ export const EXACT: Record<string, string> = {
 
 export const TIPARE: [string, string][] = [
   ["^Fulger s-a actualizat la v(.+)$", "Fulger just updated to v$1"],
-  ["^AN v(\\S*) · Model Fulger v(\\S*)$", "AN v$1 · Fulger model v$2"],
+  ["^AN v(.*) · Model Fulger v(\\S*)$", "AN v$1 · Fulger model v$2"],
   // chat
   ["^Mesaj vocal · (\\d+:\\d{2})$", "Voice message · $1"],
   ["^(\\d{1,2}:\\d{2}) · (\\d+) min (\\d+) s$", "$1 · $2 min $3 s"],

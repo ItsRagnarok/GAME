@@ -422,9 +422,11 @@ function Sterge({ email, platit }: { email: string | null; platit: boolean }) {
 const MODEL = String((Constants.expoConfig?.extra as { model?: unknown } | undefined)?.model ?? "");
 function Versiune() {
   const v = Application.nativeApplicationVersion ?? "";
+  // Numărul construcției (#51, #52…): așa se vede dacă e instalată ultima, chiar când versiunea rămâne aceeași.
+  const b = Application.nativeBuildVersion ?? "";
   return (
     <View style={{ marginTop: "auto", paddingTop: 14 }}>
-      <T style={{ textAlign: "center", color: "#6E6E68", fontSize: 12, fontVariant: ["tabular-nums"] }}>{MODEL ? `AN v${v} · Model Fulger v${MODEL}` : `AN v${v} (#${Application.nativeBuildVersion ?? ""})`}</T>
+      <T style={{ textAlign: "center", color: "#6E6E68", fontSize: 12, fontVariant: ["tabular-nums"] }}>{`AN v${v}${b ? ` (#${b})` : ""}${MODEL ? ` · Model Fulger v${MODEL}` : ""}`}</T>
     </View>
   );
 }

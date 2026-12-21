@@ -714,7 +714,8 @@ const MenuRand = memo(function MenuRand({ label, icon, onPress, right, lime }: {
 const versiune = (() => {
   const v = Constants.expoConfig?.version;
   const model = (Constants.expoConfig?.extra as { model?: unknown } | undefined)?.model;
-  return model ? `AN v${v} · Model Fulger v${String(model)}` : `AN v${v}`;
+  const b = (Constants.expoConfig?.extra as { build?: unknown } | undefined)?.build;
+  return `AN v${v}${b ? ` (#${String(b)})` : ""}${model ? ` · Model Fulger v${String(model)}` : ""}`;
 })();
 
 /** Cât de deschis e meniul (0–1) după ce dai drumul degetului: urmează viteza degetului, fără să sară peste capăt. */
