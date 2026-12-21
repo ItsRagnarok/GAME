@@ -741,3 +741,46 @@ export function ChatGol({ still, tinta, children }: { still: boolean; tinta?: Re
     </View>
   );
 }
+
+/** Încălzirea plăcii grafice, cât stă ecranul de pornire: desenăm o dată, nevăzut, aceleași lucruri ca fulgerul din chatul gol
+ *  (lumina, trăsnetul cu lumină difuză, fulgerul plin, scânteile). Așa telefonul își pregătește desenele dinainte, pe firul JS,
+ *  și primul cadru adevărat nu mai blochează ecranul la deschidere (prima dată după instalare). */
+export function incalzesteDesenul(acc: string) {
+  try {
+    const W = 320, H = 480;
+    const s = Skia.Surface.MakeOffscreen(W, H);
+    if (!s) return;
+    const cv = s.getCanvas();
+    const { bolt, paint, pune, linie, lumina, stroke, CC, CORE, SPARK, HOT, FILL } = unelte(W, H, acc, 1);
+    lumina(cv, W / 2, H / 3, 0.4, 200);
+    const b = bolt(W / 2, 0, W / 2, H / 3, 60, 5, true);
+    paint.setBlendMode(BlendMode.Plus);
+    for (const r of b) stroke(cv, r.pts, 1, 1, r.w * 1.4);
+    pune(SPARK, 0.8, PaintStyle.Fill);
+    cv.drawCircle(40, 40, 1.3, paint);
+    paint.setBlendMode(BlendMode.SrcOver);
+    const pb = Skia.PathBuilder.Make();
+    BOLT.forEach(([x, y], i) => (i ? pb.lineTo(W / 2 + (x - 12) * S, H / 3 + (y - 12) * S) : pb.moveTo(W / 2 + (x - 12) * S, H / 3 + (y - 12) * S)));
+    pb.close();
+    const poly = pb.detach();
+    for (const blur of [26, 40, 56, 78]) {
+      pune(CC, 1, PaintStyle.Fill, 0, blur);
+      cv.drawPath(poly, paint);
+    }
+    pune(FILL, 1, PaintStyle.Fill);
+    cv.drawPath(poly, paint);
+    pune(HOT, 0.8, PaintStyle.Fill);
+    cv.drawPath(poly, paint);
+    pune(CC, 0.12, PaintStyle.Stroke, 4);
+    cv.drawCircle(W / 2, H / 3, 96, paint);
+    pune(CC, 0.95, PaintStyle.Stroke, 4, 16);
+    cv.drawPath(linie([[10, 10], [60, 30], [90, 80]]), paint);
+    pune(CORE, 0.95, PaintStyle.Stroke, 4);
+    cv.drawPath(linie([[10, 10], [60, 30], [90, 80]]), paint);
+    s.flush();
+    s.makeImageSnapshot().dispose?.();
+    s.dispose?.();
+  } catch {
+    // Doar o pregătire: dacă nu merge, fulgerul se desenează oricum.
+  }
+}
