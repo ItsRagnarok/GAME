@@ -1,7 +1,8 @@
 import "server-only";
 import { limbaCont, pentruModel } from "./limba";
 import { cuScop } from "./consum";
-import { stareBuget } from "./buget";
+import { secundeRamase, stareBuget } from "./buget";
+import { isPro } from "./conturi";
 import { createHash } from "node:crypto";
 import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
@@ -199,6 +200,11 @@ async function eInAplicatie(account: string) {
 /** Trimite „Fulger te sună”: telefonul arată ecranul de apel; dacă atingi, apelul pornește cu motivul ăsta. */
 export async function trimiteApel(account: string, s: Stored, motiv: string, conv: Conv, origin: string) {
   if (!s.sub) return false;
+  // Nu sună dacă omul n-a mai rămas cu minute de apel luna asta.
+  if (account !== "eu") {
+    const m = await secundeRamase(account, await isPro(account).catch(() => false));
+    if (m.ramas < 60 || m.deschis) return false;
+  }
   const at = Date.now();
   const alive = await sendPush(s.sub, { title: "Fulger te sună", body: motiv, at, apel: motiv, conv }, origin).catch((err) => {
     console.error("Apel push:", err);

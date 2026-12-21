@@ -375,7 +375,7 @@ export async function startCall(
   profile: Profile,
   /** Te-a sunat el: de ce (el începe apelul cu asta). */
   motiv?: string,
-): Promise<{ token: string; prompt: string; firstMessage: string; llm?: string; limba: "ro" | "en"; voce?: string }> {
+): Promise<{ token: string; prompt: string; firstMessage: string; llm?: string; limba: "ro" | "en"; voce?: string; userId?: string; secunde?: number }> {
   const res = await fetch(`${API}/api/fulger/apel`, {
     method: "POST",
     headers: { "content-type": "application/json", ...auth() },
@@ -384,7 +384,7 @@ export async function startCall(
   if (res.status === 403) throw new Error(BLOCKED);
   if (res.status === 401) throw new Error(EXPIRAT);
   if (res.status === 402) throw new Error(FARA_ABONAMENT);
-  const d = (await res.json().catch(() => ({ error: `Eroare ${res.status}` }))) as { token?: string; prompt?: string; firstMessage?: string; llm?: unknown; limba?: unknown; voce?: unknown; error?: string };
+  const d = (await res.json().catch(() => ({ error: `Eroare ${res.status}` }))) as { token?: string; prompt?: string; firstMessage?: string; llm?: unknown; limba?: unknown; voce?: unknown; userId?: unknown; secunde?: unknown; error?: string };
   if (!res.ok || !d.token) throw new Error(d.error || "Nu pot porni apelul acum.");
   return {
     token: d.token,
@@ -394,6 +394,9 @@ export async function startCall(
     llm: typeof d.llm === "string" ? d.llm : undefined,
     limba: d.limba === "en" ? "en" : "ro",
     voce: typeof d.voce === "string" ? d.voce : undefined,
+    // cu el se numără minutele de apel ale lunii; „secunde”: cât mai poate ține apelul ăsta
+    userId: typeof d.userId === "string" ? d.userId : undefined,
+    secunde: typeof d.secunde === "number" ? d.secunde : undefined,
   };
 }
 

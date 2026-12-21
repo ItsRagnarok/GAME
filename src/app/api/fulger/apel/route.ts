@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
-import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting } from "@/lib/apel";
+import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting, idApel } from "@/lib/apel";
 import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { cleanHistory } from "@/lib/fulger";
@@ -10,7 +10,7 @@ import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
 import { noteazaEveniment } from "@/lib/consum";
 import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
-import { APELURI_PE_ZI, apeluriAzi, mesajBuget, stareBuget } from "@/lib/buget";
+import { APELURI_PE_ZI, apeluriAzi, mesajBuget, mesajMinute, secundeRamase, stareBuget } from "@/lib/buget";
 
 export const maxDuration = 30;
 
@@ -32,19 +32,24 @@ export async function POST(request: Request) {
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
       proP,
       eu ? null : proP.then((p) => stareBuget(account, p)),
       eu ? 0 : apeluriAzi(account),
+      // Minutele de apel ale lunii (demo-ul are apelurile lui, scurte).
+      eu || demo ? { ramas: Infinity, deschis: false } : proP.then((p) => secundeRamase(account, p)),
     ]);
-    // Fulger: 5 apeluri pe zi; Pro și proprietarul fără limită. Peste bugetul lunii, nici apeluri.
+    const ramas = min.ramas;
+    // Fulger: 5 apeluri pe zi; Pro oricâte. Toți au minutele lunii; proprietarul fără limită. Peste bugetul lunii, nici apeluri.
     if (!eu && b) {
       if (b.peste) return Response.json({ error: mesajBuget(b) }, { status: 429 });
+      if (!demo && ramas < 20) return Response.json({ error: mesajMinute(pro) }, { status: 429 });
+      if (!demo && min.deschis) return Response.json({ error: "Vorbești deja cu Fulger în alt apel. Închide-l și sună din nou." }, { status: 429 });
       if (!pro && azi >= APELURI_PE_ZI.fulger)
-        return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna oricând; altfel, de mâine poți iar.` }, { status: 429 });
+        return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna de oricâte ori pe zi; altfel, de mâine poți iar.` }, { status: 429 });
     }
     after(() => noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
       pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
@@ -72,6 +77,9 @@ export async function POST(request: Request) {
       firstMessage: rosteste(motiv ? `${en ? "Hey, it's me." : "Salut, eu sunt."} ${motiv.slice(0, 200)}` : greeting(history, new Date(), limba)),
       limba,
       ...(en ? { voce: VOCE_EN } : {}),
+      // Apelul e legat de cont (o amprentă, nu emailul), ca să numărăm minutele; se închide singur când se termină.
+      userId: idApel(account),
+      ...(Number.isFinite(ramas) ? { secunde: Math.floor(ramas) } : {}),
     });
   } catch (err) {
     console.error(err);

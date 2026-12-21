@@ -196,6 +196,10 @@ function CallScreen() {
   const linesRef = useRef<CallLine[]>([]);
   const done = useRef(false);
   const mode = useRef<"speaking" | "listening">("listening");
+  // Minutele de apel ale lunii: apelul se închide singur când se termină.
+  const limita = useRef<number | null>(null);
+  const ceas = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gataMinute = useRef(false);
   const [pulse] = useState(() => valoriNative(1, 1)[0]);
   const [bare] = useState(() => valoriNative(NR_BARE, 0.12));
   const [glow] = useState(() => new Animated.Value(0));
@@ -237,6 +241,13 @@ function CallScreen() {
       started.current = Date.now();
       setPhase("listen");
       void vibreaza("apelDa");
+      if (limita.current != null)
+        ceas.current = setTimeout(() => {
+          gataMinute.current = true;
+          try {
+            convRef.current.endSession();
+          } catch {}
+        }, limita.current * 1000);
     },
     onMessage: ({ message, role }) => {
       if (!message.trim()) return;
@@ -263,7 +274,13 @@ function CallScreen() {
       }
     },
     onDisconnect: (d) => {
-      if (d.reason === "error") {
+      if (gataMinute.current) {
+        setError("S-au terminat minutele de apel ale lunii. În chat vorbim în continuare.");
+        setPhase("error");
+        setTimeout(() => {
+          if (!done.current) close();
+        }, 2600);
+      } else if (d.reason === "error") {
         setError("S-a întrerupt legătura.");
         setPhase("error");
         // ca în A.O.: după o clipă se întoarce singur în chat
@@ -289,9 +306,11 @@ function CallScreen() {
       try {
         const c = await startCall(toHistory(get().chat.messages), get().profile, motiv);
         if (off) return;
+        limita.current = c.secunde ?? null;
         convRef.current.startSession({
           conversationToken: c.token,
           connectionType: "webrtc",
+          ...(c.userId ? { userId: c.userId } : {}),
           overrides: {
             agent: { prompt: { prompt: c.prompt, ...(c.llm ? { llm: c.llm } : {}) }, firstMessage: c.firstMessage, language: c.limba === "en" ? "en" : "ro" },
             ...(c.voce ? { tts: { voiceId: c.voce } } : {}),
@@ -309,6 +328,7 @@ function CallScreen() {
     })();
     return () => {
       off = true;
+      if (ceas.current) clearTimeout(ceas.current);
       try {
         convRef.current.endSession();
       } catch {}
