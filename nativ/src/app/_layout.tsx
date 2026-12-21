@@ -11,6 +11,7 @@ import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
 import { limba } from "@/lib/cont";
+import { inregistreazaIphone } from "@/lib/notificari";
 import { arePlataApple, sincronizeaza } from "@/lib/plata";
 import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
 import { C, incarcaTema } from "@/lib/theme";
@@ -74,6 +75,11 @@ export default function Layout() {
   // Pe iPhone: abonamentele din App Store rămase neconfirmate sau reînnoite, trimise în liniște la server.
   useEffect(() => {
     if (ready && authed && arePlataApple) void sincronizeaza();
+  }, [ready, authed]);
+
+  // Pe iPhone: adresa pentru notificările de pe server (Chogni, mementouri), ca să vină și cu aplicația închisă.
+  useEffect(() => {
+    if (ready && authed) void inregistreazaIphone();
   }, [ready, authed]);
 
   // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.

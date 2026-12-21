@@ -1,3 +1,4 @@
+import { apnsOn } from "@/lib/apns";
 import { fcmOn } from "@/lib/fcm";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory } from "@/lib/fulger";
@@ -8,7 +9,7 @@ import { cancelWakes, isPushSub, MAX_UNANSWERED, originOf, pushReady, scheduleWa
 /** Cheia publică pentru abonarea la notificări și dacă serverul le poate trimite. */
 export async function GET(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
-  return Response.json({ ready: pushReady(), key: pushReady() ? vapidKeys()!.publicKey : null, fcm: pushReady() && fcmOn() });
+  return Response.json({ ready: pushReady(), key: pushReady() ? vapidKeys()!.publicKey : null, fcm: pushReady() && fcmOn(), apns: apnsOn() });
 }
 
 /**
