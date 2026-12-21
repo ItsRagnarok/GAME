@@ -160,3 +160,4 @@ export async function stergeContul(): Promise<Raspuns<unknown>> {
 }
 
 export const PAGINA_CONFIDENTIALITATE = `${API}/confidentialitate`;
+export { json as cereJson };
