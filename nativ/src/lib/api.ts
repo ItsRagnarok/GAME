@@ -120,11 +120,13 @@ let anulat = false;
 /** „Continuă cu Apple” pe iPhone: fereastra de sistem (Face ID), fără pagină web. null = a renunțat. */
 export async function loginAppleNativ(): Promise<Rezultat | null> {
   let token: string | null = null;
+  let cod: string | null = null;
   try {
     const c = await AppleAuthentication.signInAsync({
       requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
     });
     token = c.identityToken;
+    cod = c.authorizationCode;
   } catch (e) {
     if ((e as { code?: string })?.code === "ERR_REQUEST_CANCELED") return null;
     return { ok: false, error: "Apple n-a putut porni intrarea acum. Mai încearcă." };
@@ -133,7 +135,7 @@ export async function loginAppleNativ(): Promise<Rezultat | null> {
   const res = await fetch(`${API}/api/auth/apple/nativ`, {
     method: "POST",
     headers: { "content-type": "application/json", ...NATIV },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, cod }),
   }).catch(() => null);
   if (!res) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
   if (res.status === 403) return { ok: false, error: BLOCKED };

@@ -6,7 +6,7 @@
 //   APPLE_PRIVATE_KEY  conținutul fișierului .p8 al cheii
 // Fără ele, butonul nu apare deloc.
 import { serverSecret } from "@/lib/auth";
-import { d1On } from "@/lib/d1";
+import { d1On, q } from "@/lib/d1";
 
 const ID = () => process.env.APPLE_SERVICES_ID ?? "";
 const TEAM = () => process.env.APPLE_TEAM_ID ?? "";
@@ -99,4 +99,48 @@ export async function appleNativEmail(token: string): Promise<string | null> {
   if (c.iss !== "https://appleid.apple.com" || !aud.includes(APPLE_BUNDLE()) || !c.exp || c.exp * 1000 < Date.now() - 60_000) return null;
   if (!verificat || typeof c.email !== "string" || !c.email.includes("@")) return null;
   return c.email.toLowerCase();
+}
+
+// ---------- Ștergerea contului (cerută de Apple) ----------
+// Când cineva intrat cu Apple își șterge contul, îi spunem și lui Apple să uite legătura (revoke).
+// Merge doar cu cheia de „Sign in with Apple” pusă în Vercel (APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY).
+// Fără ea, intrarea merge la fel; doar anunțul către Apple la ștergere lipsește.
+
+const cheieOn = () => !!(TEAM() && KEY_ID() && KEY().includes("PRIVATE KEY"));
+
+async function secretPentru(clientId: string): Promise<string> {
+  const pem = KEY().replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const key = await crypto.subtle.importKey("pkcs8", Buffer.from(pem, "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: "ES256", kid: KEY_ID() }));
+  const body = b64u(JSON.stringify({ iss: TEAM(), iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: clientId }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`));
+  return `${head}.${body}.${b64u(sig)}`;
+}
+
+/** După intrarea din iPhone: schimbăm codul primit pe tokenul de reîmprospătare și îl ținem, pentru ștergere. */
+export async function tineTokenApple(email: string, cod: string) {
+  if (!cheieOn() || !cod) return;
+  const client = APPLE_BUNDLE();
+  const res = await fetch("https://appleid.apple.com/auth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: client, client_secret: await secretPentru(client), code: cod, grant_type: "authorization_code" }),
+  });
+  const t = (await res.json().catch(() => null)) as { refresh_token?: string } | null;
+  if (!res.ok || !t?.refresh_token) throw new Error(`Token Apple: HTTP ${res.status}`);
+  await q("INSERT INTO settings (account, key, value) VALUES (?, 'apple-token', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value", [email, JSON.stringify({ c: client, t: t.refresh_token })]);
+}
+
+/** La ștergerea contului: Apple uită legătura cu Fulger. Nu oprește ștergerea dacă nu merge. */
+export async function revocaApple(email: string) {
+  const [r] = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND key = 'apple-token'", [email]).catch(() => []);
+  if (!r || !cheieOn()) return;
+  const { c, t } = JSON.parse(r.value) as { c: string; t: string };
+  const res = await fetch("https://appleid.apple.com/auth/revoke", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: c, client_secret: await secretPentru(c), token: t, token_type_hint: "refresh_token" }),
+  });
+  if (!res.ok) throw new Error(`Revoke Apple: HTTP ${res.status}`);
 }
