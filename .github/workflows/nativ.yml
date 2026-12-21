@@ -120,3 +120,129 @@ jobs:
           # Ca site-ul și aplicațiile să știe că e una nouă (după ce aplicația e deja sus).
           printf '{"ver":"%s","build":%s}\n' "$FULGER_VER" "$FULGER_BUILD" > versiune.json
           gh release upload nativ-ios-latest versiune.json --clobber
+
+  # Merge doar după ce pui cheia App Store Connect în secretele GitHub (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
+  are-cheie:
+    runs-on: ubuntu-latest
+    outputs:
+      da: ${{ steps.v.outputs.da }}
+    steps:
+      - id: v
+        env:
+          K: ${{ secrets.ASC_KEY_ID }}
+          I: ${{ secrets.ASC_ISSUER_ID }}
+          P: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -n "$K" ] && [ -n "$I" ] && [ -n "$P" ]; then echo "da=true" >> "$GITHUB_OUTPUT"; else echo "da=false" >> "$GITHUB_OUTPUT"; echo "Fără cheie App Store Connect: sar peste TestFlight."; fi
+
+  # Construcția semnată pentru App Store, urcată direct în App Store Connect (TestFlight).
+  # Semnătura se face aici, prin API (scripts/semnare.mjs): nu e nevoie de Mac.
+  testflight:
+    needs: are-cheie
+    if: needs.are-cheie.outputs.da == 'true' && github.ref_name == github.event.repository.default_branch
+    runs-on: macos-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: nativ
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: 5D6KVM68NZ
+      BUNDLE_ID: ro.fulger.nativ
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: nativ/package-lock.json
+      - run: npm ci
+      - run: npx expo prebuild --platform ios
+      - name: Certificat și profil App Store (prin API)
+        run: |
+          S="$RUNNER_TEMP/semn"; mkdir -p "$S"
+          # Cheia privată a certificatului se face aici și nu pleacă de pe mașina asta.
+          openssl genrsa -out "$S/cheie.pem" 2048
+          openssl req -new -key "$S/cheie.pem" -subj "/CN=Fulger CI/O=$APPLE_TEAM_ID/C=RO" -out "$S/cerere.csr"
+          node scripts/semnare.mjs pregateste "$S/cerere.csr" "$S"
+          openssl x509 -inform DER -in "$S/cert.cer" -out "$S/cert.pem"
+          P=$(openssl rand -hex 16)
+          openssl pkcs12 -export -legacy -inkey "$S/cheie.pem" -in "$S/cert.pem" -out "$S/cert.p12" -passout "pass:$P" 2>/dev/null \
+            || openssl pkcs12 -export -inkey "$S/cheie.pem" -in "$S/cert.pem" -out "$S/cert.p12" -passout "pass:$P"
+          KC="$RUNNER_TEMP/fulger.keychain-db"
+          security create-keychain -p "$P" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$P" "$KC"
+          curl -fsSL -o "$S/wwdr.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
+          security import "$S/wwdr.cer" -k "$KC" -T /usr/bin/codesign || true
+          security import "$S/cert.p12" -k "$KC" -P "$P" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$P" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          UUID=$(sed -n 2p "$S/profil.txt")
+          cp "$S/profil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PROFIL_NUME=$(sed -n 1p "$S/profil.txt")" >> "$GITHUB_ENV"
+          rm -f "$S/cheie.pem" "$S/cert.p12"
+      - name: Semnătura doar pe aplicație (notificări pentru App Store)
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :aps-environment production" ios/Fulger/Fulger.entitlements
+          ruby -e '
+            require "xcodeproj"
+            p = Xcodeproj::Project.open("ios/Fulger.xcodeproj")
+            t = p.targets.find { |x| x.name == "Fulger" }
+            t.build_configurations.each do |c|
+              s = c.build_settings
+              s["CODE_SIGN_STYLE"] = "Manual"
+              s["DEVELOPMENT_TEAM"] = ENV["APPLE_TEAM_ID"]
+              s["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+              s["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+              s["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFIL_NUME"]
+            end
+            p.root_object.attributes["TargetAttributes"] ||= {}
+            (p.root_object.attributes["TargetAttributes"][t.uuid] ||= {})["ProvisioningStyle"] = "Manual"
+            p.save
+            pods = Xcodeproj::Project.open("ios/Pods/Pods.xcodeproj")
+            pods.targets.each do |x|
+              next unless x.respond_to?(:product_type) && x.product_type == "com.apple.product-type.bundle"
+              x.build_configurations.each { |c| c.build_settings["CODE_SIGNING_ALLOWED"] = "NO" }
+            end
+            pods.save
+          '
+      - name: Arhiva semnată
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Fulger.xcworkspace -scheme Fulger -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Fulger.xcarchive" \
+            archive | tail -60
+      - name: Urcă în App Store Connect (TestFlight)
+        run: |
+          mkdir -p "$RUNNER_TEMP/k"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/k/AuthKey_$ASC_KEY_ID.p8"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$PROFIL_NUME</string></dict>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Fulger.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/k/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40
+          echo "Urcat: Fulger $FULGER_BUILD. Apare în TestFlight după ce îl procesează Apple (de obicei 5–30 de minute)."
+      - name: Curăță cheile
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/k" "$RUNNER_TEMP/semn"
+          security delete-keychain "$RUNNER_TEMP/fulger.keychain-db" 2>/dev/null || true

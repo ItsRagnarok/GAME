@@ -33,6 +33,9 @@ async function tine(v: string) {
   else await SecureStore.deleteItemAsync(SESIUNE_KEY).catch(() => {});
 }
 
+/** Sesiune nouă de la server (după plată sau la pornirea demo-ului). */
+export const tineSesiune = (v: string) => tine(v);
+
 async function citeste() {
   if (citita) return;
   sesiune = await SecureStore.getItemAsync(SESIUNE_KEY).catch(() => null);

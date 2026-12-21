@@ -1,4 +1,4 @@
-import { emailAllowed, session, sessionCookie } from "@/lib/auth";
+import { emailAllowed, session, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { accountsOn } from "@/lib/conturi";
 import { DEMO, demoAl, pasDemo, pornesteDemo } from "@/lib/demo";
@@ -15,6 +15,8 @@ export async function POST(request: Request) {
     if (emailAllowed(email) || (await paidUntilFor(email)) > Date.now()) return Response.json({ ok: true, next: "/chat" });
     const stare = await pornesteDemo(email);
     if (!stare) return Response.json({ error: "Nu găsesc contul." }, { status: 404 });
+    // Aplicația nativă ține sesiunea în antet: o primește în răspuns.
+    if (vreaNativ(request.headers)) return Response.json({ ok: true, next: "/chat?demo=1", sesiune: await sessionValue({ ...s, demo: true, remember: true, nativ: true }) });
     const cookie = await sessionCookie({ ...s, demo: true }, isSecure(request));
     return Response.json({ ok: true, next: "/chat?demo=1" }, { headers: { "set-cookie": cookie } });
   }

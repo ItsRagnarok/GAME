@@ -36,6 +36,16 @@ const config: ExpoConfig = {
       // Animațiile (Nucleu, apelul) merg la 120 Hz pe iPhone-urile cu ProMotion.
       CADisableMinimumFrameDurationOnPhone: true,
     },
+    // Ce cere Apple la urcare: de ce folosește aplicația câteva funcții ale telefonului. Fără urmărire.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyAccessedAPITypes: [
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: ["CA92.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons: ["C617.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime", NSPrivacyAccessedAPITypeReasons: ["35F9.1"] },
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons: ["E174.1"] },
+      ],
+    },
   },
   android: {
     package: "ro.fulger.nativ",
@@ -64,6 +74,8 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-web-browser",
     "expo-font",
+    // Abonamentele din App Store (plata pe iPhone).
+    "expo-iap",
     // Pătratul cu fulgerul, 80 pt, exact cât cel de pe ecranul de intrare (trecerea de la pornire e lină).
     ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 80 }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C6FF4A", defaultChannel: "mesaje" }],

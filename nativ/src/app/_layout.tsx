@@ -11,6 +11,7 @@ import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
 import { limba } from "@/lib/cont";
+import { arePlataApple, sincronizeaza } from "@/lib/plata";
 import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
 import { C, incarcaTema } from "@/lib/theme";
 import { pregatesteSunete } from "@/lib/sunete";
@@ -68,6 +69,11 @@ export default function Layout() {
   // Limba din cont (se poate schimba și de pe site): o luăm de acolo la pornire și după intrare.
   useEffect(() => {
     if (ready && authed) void limba().then((x) => x && setLimbaUi(x));
+  }, [ready, authed]);
+
+  // Pe iPhone: abonamentele din App Store rămase neconfirmate sau reînnoite, trimise în liniște la server.
+  useEffect(() => {
+    if (ready && authed && arePlataApple) void sincronizeaza();
   }, [ready, authed]);
 
   // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.
