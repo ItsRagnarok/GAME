@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logout } from "@/lib/api";
+import { doarEcranul } from "@/lib/navigare";
 import { arePlataApple, gestioneaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
 import {
@@ -343,7 +344,7 @@ function AntrenareRand() {
 /** Înapoi la intrare, fără nimic dedesubt (ca „înapoi” să nu ducă în chatul de dinainte). */
 function useLaIntrare() {
   const nav = useNavigation();
-  return () => nav.reset({ index: 0, routes: [{ name: "login" as never }] });
+  return () => doarEcranul(nav, "login");
 }
 
 /** Contul (varianta B): un card cu „Ieși din cont” și „Șterge contul”, ca restul Setărilor.
