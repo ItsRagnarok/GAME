@@ -76,8 +76,17 @@ export default function Layout() {
   }, [ready, authed]);
 
   // Pe iPhone: abonamentele din App Store rămase neconfirmate sau reînnoite, trimise în liniște la server.
+  // Și când revii în aplicație (cel mult o dată la 30 de minute), ca reînnoirea lunară să ajungă la server fără repornire.
   useEffect(() => {
-    if (ready && authed && arePlataApple) void sincronizeaza();
+    if (!ready || !authed || !arePlataApple) return;
+    let ultima = Date.now();
+    void sincronizeaza();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active" || Date.now() - ultima < 30 * 60_000) return;
+      ultima = Date.now();
+      void sincronizeaza();
+    });
+    return () => sub.remove();
   }, [ready, authed]);
 
   // Pe iPhone: adresa pentru notificările de pe server (Chogni, mementouri), ca să vină și cu aplicația închisă.
