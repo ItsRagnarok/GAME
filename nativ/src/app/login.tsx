@@ -3,7 +3,7 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { API, anuleazaLogin, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
@@ -155,11 +155,12 @@ export default function Login() {
       setError(r.error);
       return scutura();
     }
-    if (r.plata) setError(FARA_ABONAMENT);
+    if (r.plata && Platform.OS !== "ios") setError(FARA_ABONAMENT);
     void vibreaza("succes");
     const s = await loadSession();
     set({ authed: true, email: s.email, metode: s.metode ?? metode });
-    router.replace("/chat");
+    // Pe iPhone, contul fără abonament alege abonamentul (prin App Store) sau încearcă demo-ul.
+    router.replace(r.plata && Platform.OS === "ios" ? "/plata" : "/chat");
   }
 
   async function trimite() {
@@ -193,7 +194,8 @@ export default function Login() {
   }
 
   const apple = metode?.apple ?? false;
-  const google = metode?.google ?? false;
+  // Pe iPhone, Google apare doar lângă „Continuă cu Apple” (regula Apple pentru intrările cu alte conturi).
+  const google = (metode?.google ?? false) && (Platform.OS !== "ios" || apple);
   const rapid = apple || google;
   const asteapta = busy === "google" || busy === "apple";
   const formular = !rapid || cuParola;

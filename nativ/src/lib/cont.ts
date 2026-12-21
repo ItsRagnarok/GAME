@@ -19,10 +19,10 @@ async function json<T>(path: string, init?: { method: string; body?: unknown }):
 
 // ---------- Abonamentul (doar starea: fără cumpărare în aplicație) ----------
 
-export type Plan = { email: string | null; pro: boolean; pana: number; /** Până când ține accesul cadou de 30 de minute (0 = nu are). */ cadou: number; admin: boolean; /** Are abonament plătit acum (se oprește dacă își șterge contul). */ platit: boolean };
+export type Plan = { email: string | null; pro: boolean; pana: number; /** Până când ține accesul cadou de 30 de minute (0 = nu are). */ cadou: number; admin: boolean; /** Are abonament plătit acum (se oprește dacă își șterge contul). */ platit: boolean; /** Abonamentul e luat din App Store. */ apple: boolean };
 
 export async function planul(): Promise<Plan | null> {
-  const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown }>("/api/auth/eu");
+  const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown; apple?: unknown }>("/api/auth/eu");
   if (!r.ok) return null;
   const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0);
   return {
@@ -32,6 +32,7 @@ export async function planul(): Promise<Plan | null> {
     cadou: n(r.d.giftUntil),
     admin: !!r.d.admin,
     platit: n(r.d.paidUntil) > Date.now(),
+    apple: !!r.d.apple,
   };
 }
 
@@ -51,6 +52,7 @@ export const dataLunga = (ms: number) => {
 export function textPlan(p: Plan): { titlu: string; activ: boolean } {
   const nume = p.pro ? "Fulger Pro" : "Fulger";
   // Peste 20 de ani: e cont fără termen.
+  if (p.apple && p.pana > Date.now()) return { titlu: `Se reînnoiește pe ${dataLunga(p.pana)} · App Store`, activ: true };
   if (p.pana > Date.now() && p.pana < Date.now() + 20 * 365 * 86_400_000) return { titlu: `${nume}, activ până pe ${dataLunga(p.pana)}`, activ: true };
   if (p.pana > Date.now() || p.pro || p.admin) return { titlu: `${nume}, activ`, activ: true };
   return { titlu: "Abonamentul nu e activ pe acest cont.", activ: false };

@@ -5,7 +5,8 @@ import * as Notifications from "expo-notifications";
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordDat } from "./acord";
-import { decide, NetError, streamReply, type Decision, type Turn } from "./api";
+import { router } from "expo-router";
+import { decide, FARA_ABONAMENT, NetError, streamReply, type Decision, type Turn } from "./api";
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
@@ -182,6 +183,8 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
     } else {
       vibra("eroare");
       fin = { content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true };
+      // Pe iPhone, fără abonament: alegerea abonamentului (plata prin App Store).
+      if (Platform.OS === "ios" && e instanceof Error && e.message === FARA_ABONAMENT) setTimeout(() => router.push("/plata?din=chat"), 400);
     }
   } finally {
     abort = null;

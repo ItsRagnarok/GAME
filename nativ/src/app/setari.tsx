@@ -7,6 +7,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Linking, Platform, Pressable, Share, View } from "react-native";
 import { logout } from "@/lib/api";
+import { arePlataApple, gestioneaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
 import {
   PAGINA_CONFIDENTIALITATE,
@@ -489,7 +490,28 @@ export default function Setari() {
 
       {/* Abonamentul: doar starea (pe iPhone nu se cumpără de aici). Fără etichetă, ca pe site. */}
       <Grup lineColor={LINIE}>
-        <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare ? stare.titlu : planErr ? "Nu am putut încărca abonamentul." : "Se încarcă…"} />
+        {plan?.apple && stare?.activ ? (
+          // Luat din App Store: se schimbă sau se oprește din pagina de abonamente a iPhone-ului.
+          <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare.titlu} chevron onPress={() => void gestioneaza()} />
+        ) : (
+          <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare ? stare.titlu : planErr ? "Nu am putut încărca abonamentul." : "Se încarcă…"} />
+        )}
+        {arePlataApple && plan && !stare?.activ ? (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 2 }}>
+            <Button onPress={() => router.push("/plata?din=setari")}>
+              <T weight="bold" style={{ fontSize: 16, color: C.onLime }}>
+                Alege abonamentul
+              </T>
+            </Button>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/plata?din=setari")}
+              style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+            >
+              <T style={{ fontSize: 14, color: C.muted }}>Restaurează cumpărăturile</T>
+            </Pressable>
+          </View>
+        ) : null}
       </Grup>
 
       <Bloc titlu="Notificări">
