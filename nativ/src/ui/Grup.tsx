@@ -82,12 +82,12 @@ export function Chevron({ open, size = 18, color = "#4A4A46", width = 2, closed 
  *  Setări (ca pe site): cutie 36, mereu pe #1E1E1D; „on” schimbă doar culoarea iconiței.
  *  Conexiuni (`conn`): cutie 34, colorată slab în culoarea temei când e conectat.
  *  `plin`: o formă plină în culoarea iconiței (fulgerul plin, jumătatea cercului de la Temă). */
-export function RowIcon({ d, plin, on, conn }: { d?: string; plin?: string; on?: boolean; conn?: boolean }) {
+export function RowIcon({ d, plin, on, conn, danger }: { d?: string; plin?: string; on?: boolean; conn?: boolean; danger?: boolean }) {
   const acc = useAccent();
   const box = conn ? 34 : 36;
-  const cul = on ? acc : C.soft;
+  const cul = danger ? C.red : on ? acc : C.soft;
   return (
-    <View style={{ width: box, height: box, borderRadius: conn ? 10 : 11, alignItems: "center", justifyContent: "center", backgroundColor: conn && on ? amesteca(acc, 0.14) : "#1E1E1D" }}>
+    <View style={{ width: box, height: box, borderRadius: conn ? 10 : 11, alignItems: "center", justifyContent: "center", backgroundColor: danger ? "#2A1512" : conn && on ? amesteca(acc, 0.14) : "#1E1E1D" }}>
       <Svg width={conn ? 18 : 19} height={conn ? 18 : 19} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
         {d ? <Path d={d} stroke={cul} strokeWidth={conn ? 2 : 1.8} strokeLinecap="round" strokeLinejoin="round" /> : null}
         {plin ? <Path d={plin} fill={cul} /> : null}
@@ -118,7 +118,7 @@ export function Rand(props: {
   const { conn } = props;
   const inner = (
     <>
-      {props.icon || props.iconPlin ? <RowIcon d={props.icon} plin={props.iconPlin} on={props.on} conn={conn} /> : null}
+      {props.icon || props.iconPlin ? <RowIcon d={props.icon} plin={props.iconPlin} on={props.on} conn={conn} danger={props.danger} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T weight={conn ? "semibold" : "medium"} style={{ fontSize: conn ? 15 : 15.5, lineHeight: conn ? 19 : undefined, color: props.danger ? C.red : C.text }}>
           {props.title}

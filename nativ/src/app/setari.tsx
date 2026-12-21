@@ -5,7 +5,8 @@ import Constants from "expo-constants";
 import { router, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState, type ReactNode } from "react";
-import { AppState, Linking, Platform, Pressable, Share, View } from "react-native";
+import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logout } from "@/lib/api";
 import { arePlataApple, gestioneaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
@@ -15,7 +16,6 @@ import {
   invita,
   invitaStiut,
   limba,
-  linkAdmin,
   linkInvitatie,
   planul,
   schimbaLimba,
@@ -31,9 +31,9 @@ import { disponibil, numeLacat, setAscunde, setLacat, useSiguranta, type TipLaca
 import { opresteCitirea } from "@/lib/media";
 import { DEFAULT_PROFILE, stiut, tineMinteAntrenare } from "@/lib/profil";
 import { EMPTY, set, useStore, wipeConvs } from "@/lib/store";
-import { C, TEME, amesteca, useAccent } from "@/lib/theme";
+import { C, F, TEME, amesteca, useAccent } from "@/lib/theme";
 import { BOLT, Icon } from "@/ui/Bolt";
-import { Grup, Rand, Sectiune, lin } from "@/ui/Grup";
+import { Grup, Rand, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
@@ -53,6 +53,8 @@ const I = {
   bifa: "M20 6 9 17l-5-5",
   /** Panoul admin (ca pe site): bare. */
   admin: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  iesi: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10",
+  cos: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
 };
 
 const LINIE = "#1F1F1E";
@@ -345,21 +347,29 @@ function useLaIntrare() {
   return () => nav.reset({ index: 0, routes: [{ name: "login" as never }] });
 }
 
-/** Ștergerea contului (cerută de Apple): un text discret sub „Ieși din cont” (ca pe site), apoi o confirmare. */
-function Sterge({ email, platit }: { email: string | null; platit: boolean }) {
+/** Contul (varianta B): un card cu „Ieși din cont” și „Șterge contul”, ca restul Setărilor.
+ *  Ieșirea se confirmă cu fereastra iPhone-ului; ștergerea (cerută de Apple) cu o foaie de jos, unde scrii ȘTERGE. */
+function ContSectiune({ email, platit }: { email: string | null; platit: boolean }) {
   const laIntrare = useLaIntrare();
-  const [step, setStep] = useState<"idle" | "confirm" | "busy" | "gone">("idle");
-  const [err, setErr] = useState("");
-  const sterge = async () => {
-    setStep("busy");
-    setErr("");
-    const r = await stergeContul();
-    if (!r.ok) {
-      setErr(r.error);
-      setStep("confirm");
-      return;
-    }
-    setStep("gone");
+  const [foaie, setFoaie] = useState(false);
+  const [gata, setGata] = useState(false);
+  const iesi = () =>
+    Alert.alert("Ieși din cont?", email ? `Ieși din ${email}. Conversațiile rămân în cont.` : "Conversațiile rămân în cont.", [
+      { text: "Renunță", style: "cancel" },
+      {
+        text: "Ieși",
+        style: "destructive",
+        onPress: async () => {
+          stop();
+          opresteCitirea();
+          await logout();
+          set({ authed: false });
+          laIntrare();
+        },
+      },
+    ]);
+  const sters = async () => {
+    setGata(true);
     void vibreaza("succes");
     // Tot ce era al contului dispare și din telefon.
     stop();
@@ -370,55 +380,90 @@ function Sterge({ email, platit }: { email: string | null; platit: boolean }) {
     set({ authed: false, email: null, pro: false, conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null, chogni: null, profile: DEFAULT_PROFILE, pozeInfo: null });
     setTimeout(laIntrare, 900);
   };
-  if (step === "gone")
-    return (
-      <View accessibilityRole="alert" style={{ marginTop: -8, alignItems: "center" }}>
-        <T weight="medium" style={{ fontSize: 14, lineHeight: 20 }}>
-          Cont șters.
-        </T>
-        <T style={{ fontSize: 13, lineHeight: 18, color: C.dim }}>Te scoatem din aplicație…</T>
-      </View>
-    );
-  if (step === "idle")
-    return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          lin();
-          setStep("confirm");
-        }}
-        style={({ pressed }) => ({ marginTop: -8, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-      >
-        <T style={{ fontSize: 14, color: C.dim }}>Șterge contul</T>
-      </Pressable>
-    );
   return (
-    <View accessibilityRole="alert" style={{ padding: 16, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,107,90,.4)", backgroundColor: "rgba(255,107,90,.08)" }}>
-      <T style={{ fontSize: 14, lineHeight: 20 }}>
-        Ștergi definitiv contul{email ? " " : ""}
-        {email ? <T weight="bold" style={{ fontSize: 14 }}>{email}</T> : null}, cu toate mesajele, memoria și setările lui.
-        {platit ? " Abonamentul se oprește pe loc." : ""} Nu se mai poate recupera.
+    <Bloc titlu="Cont">
+      <Grup lineColor={LINIE}>
+        <Rand key="iesi" icon={I.iesi} title="Ieși din cont" chevron onPress={iesi} label={email ? `Ieși din cont, ${email}` : "Ieși din cont"} />
+        <Rand key="sterge" icon={I.cos} danger title={gata ? "Cont șters" : "Șterge contul"} sub={gata ? "Te scoatem din aplicație…" : null} chevron={!gata} onPress={gata ? undefined : () => setFoaie(true)} />
+      </Grup>
+      <T style={{ marginTop: 8, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: C.dim }}>
+        Ștergerea scoate definitiv conversațiile, memoria și stilul tău.{platit ? " Abonamentul se oprește." : ""}
       </T>
-      {err ? <T style={{ marginTop: 8, fontSize: 13, color: "#FFB39A" }}>{err}</T> : null}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-        <Button onPress={() => void sterge()} disabled={step === "busy"} style={{ minHeight: 44, backgroundColor: "#FF6B5A" }}>
-          <T weight="semibold" style={{ fontSize: 14, color: C.bg }}>
-            {step === "busy" ? "Se șterge…" : "Da, șterge definitiv"}
+      <FoaieSterge visible={foaie} email={email} platit={platit} onClose={() => setFoaie(false)} onSters={() => { setFoaie(false); void sters(); }} />
+    </Bloc>
+  );
+}
+
+/** Confirmarea ștergerii: foaie de jos, cu ȘTERGE de scris (merge și fără diacritice). */
+function FoaieSterge({ visible, email, platit, onClose, onSters }: { visible: boolean; email: string | null; platit: boolean; onClose: () => void; onSters: () => void }) {
+  const insets = useSafeAreaInsets();
+  const still = useReduceMotion();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (visible) {
+      setText("");
+      setErr("");
+      setBusy(false);
+    }
+  }, [visible]);
+  const bun = text.trim().toUpperCase().replace(/Ș|Ş/g, "S") === "STERGE";
+  const sterge = async () => {
+    if (!bun || busy) return;
+    setBusy(true);
+    setErr("");
+    const r = await stergeContul();
+    if (!r.ok) {
+      setErr(r.error);
+      setBusy(false);
+      return;
+    }
+    onSters();
+  };
+  return (
+    <Modal visible={visible} transparent animationType={still ? "fade" : "slide"} onRequestClose={() => { if (!busy) onClose(); }} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Închide" onPress={() => { if (!busy) onClose(); }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.6)" }} />
+        <View accessibilityViewIsModal style={{ borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: C.edge, backgroundColor: "#161615", paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 20, gap: 14 }}>
+          <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#3A3A37" }} />
+          <View style={{ alignSelf: "center", marginTop: 6, width: 56, height: 56, borderRadius: 18, backgroundColor: "#2A1512", alignItems: "center", justifyContent: "center" }}>
+            <Icon d={I.cos} size={26} width={2} color={C.red} />
+          </View>
+          <T weight="bold" accessibilityRole="header" style={{ textAlign: "center", fontSize: 22 }}>
+            Ștergi contul?
           </T>
-        </Button>
-        <Button
-          kind="ghost"
-          disabled={step === "busy"}
-          onPress={() => {
-            lin();
-            setStep("idle");
-          }}
-          style={{ minHeight: 44 }}
-        >
-          Renunță
-        </Button>
-      </View>
-    </View>
+          <T style={{ textAlign: "center", fontSize: 15, lineHeight: 22, color: C.muted }}>
+            {email ? `Se șterge ${email}, cu conversațiile, memoria și stilul tău.` : "Se șterg definitiv conversațiile, memoria și stilul tău."}
+            {platit ? " Abonamentul se oprește pe loc." : ""} Nu se mai poate recupera.
+          </T>
+          <View style={{ gap: 6 }}>
+            <T style={{ fontSize: 13, color: C.muted }}>Ca să confirmi, scrie ȘTERGE</T>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!busy}
+              accessibilityLabel="Scrie ȘTERGE ca să confirmi"
+              placeholder="ȘTERGE"
+              placeholderTextColor="#4A4A46"
+              onSubmitEditing={() => void sterge()}
+              style={{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: C.edge, backgroundColor: C.bg, color: C.text, paddingHorizontal: 14, fontSize: 16, fontFamily: F.regular }}
+            />
+          </View>
+          {err ? <T accessibilityRole="alert" style={{ fontSize: 13, color: "#FFB39A" }}>{err}</T> : null}
+          <Button onPress={() => void sterge()} disabled={!bun || busy} style={{ minHeight: 52, backgroundColor: "#FF6B5A", opacity: bun ? 1 : 0.45 }}>
+            <T weight="bold" style={{ fontSize: 16, color: C.bg }}>
+              {busy ? "Se șterge…" : "Șterge definitiv"}
+            </T>
+          </Button>
+          <Button kind="ghost" disabled={busy} onPress={onClose} style={{ minHeight: 48 }}>
+            Renunță
+          </Button>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -443,10 +488,8 @@ export default function Setari() {
   const proStiut = useStore((a) => a.pro);
   const [denied, setDenied] = useState(false);
   const [exact, setExact] = useState(true);
-  const [confirmOut, setConfirmOut] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planErr, setPlanErr] = useState(false);
-  const [adminErr, setAdminErr] = useState(false);
 
   useEffect(() => {
     const look = () => void exactAlarmsOk().then(setExact);
@@ -589,39 +632,14 @@ export default function Setari() {
             icon={I.admin}
             on
             title="Panou admin"
-            sub={adminErr ? "Nu s-a deschis. Mai încearcă." : "Doar pentru tine"}
+            sub="Doar pentru tine"
             chevron
-            onPress={async () => {
-              setAdminErr(false);
-              const url = await linkAdmin();
-              if (!url) return setAdminErr(true);
-              void WebBrowser.openBrowserAsync(url, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => setAdminErr(true));
-            }}
+            onPress={() => router.push("/admin")}
           />
         </Grup>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint={confirmOut ? undefined : email ?? undefined}
-        onPress={async () => {
-          if (!confirmOut) {
-            void vibreaza("atingere");
-            return setConfirmOut(true);
-          }
-          stop();
-          opresteCitirea();
-          await logout();
-          set({ authed: false });
-          laIntrare();
-        }}
-        style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-      >
-        <T weight="medium" style={{ fontSize: 15, color: "#FF8A7A" }}>
-          {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
-        </T>
-      </Pressable>
-      <Sterge email={email} platit={!!plan?.platit} />
+      <ContSectiune email={email} platit={!!plan?.platit} />
 
       <Versiune />
     </Page>
