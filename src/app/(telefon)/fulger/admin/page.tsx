@@ -23,6 +23,7 @@ import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
 import { MasurarePanou } from "./masurare-panou";
+import { ExamenPanou } from "./examen-panou";
 import { rezumat } from "@/lib/masurare";
 import { BUGET_USD, cheltuitLuna } from "@/lib/buget";
 
@@ -421,7 +422,11 @@ async function Content() {
               <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">
                 {invata.bune} bune · {invata.slabe} slabe · {invata.cuText} cu mesaj (anonim, cu acord)
               </p>
+              <Link href="/fulger/admin/note" className="mt-3 inline-flex min-h-10 items-center rounded-full border border-[#2A2A28] px-3.5 text-[13px] font-medium text-[#CFCFC8]">
+                Vezi notele
+              </Link>
             </div>
+            <ExamenPanou />
           </section>
 
           <section>
