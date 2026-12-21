@@ -77,7 +77,7 @@ const config: ExpoConfig = {
     // Abonamentele din App Store (plata pe iPhone).
     "expo-iap",
     // Pătratul cu fulgerul, 80 pt, exact cât cel de pe ecranul de intrare (trecerea de la pornire e lină).
-    ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 80 }],
+    ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 180 }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C6FF4A", defaultChannel: "mesaje" }],
     // Apelul vocal (ElevenLabs prin WebRTC).
     "@livekit/react-native-expo-plugin",
