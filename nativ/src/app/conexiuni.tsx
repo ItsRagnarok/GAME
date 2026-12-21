@@ -2,7 +2,7 @@
 // Google se deschide în browserul din aplicație; când îl închizi (sau revii în aplicație), starea se reîncarcă.
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, TextInput, View } from "react-native";
+import { AppState, Platform, Pressable, TextInput, View } from "react-native";
 import { conecteazaMail, conexiuni, google, linkGoogle, mail, pazaGoogle, pazaMail, scoateGoogle, scoateMail, type GoogleSt, type MailSt, type Status } from "@/lib/cont";
 import { C, F, alfa, useAccent } from "@/lib/theme";
 import { Grup, Nota, Rand, Sectiune, lin } from "@/ui/Grup";
@@ -201,7 +201,8 @@ export default function Conexiuni() {
 
   const deAdaugat = (!gOn && g?.pornit) || (!mOn && m?.pornit);
   // „În curând”: doar ce omul își va conecta singur. Fără nume de modele.
-  const curand = st && !st.notion ? ["Notion"] : [];
+  // Pe iPhone nu arătăm ce nu e gata încă: Apple respinge aplicațiile cu funcții „în curând”.
+  const curand = Platform.OS !== "ios" && st && !st.notion ? ["Notion"] : [];
 
   return (
     <Page title="Conexiuni">
