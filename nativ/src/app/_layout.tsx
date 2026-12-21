@@ -14,7 +14,8 @@ import { limba } from "@/lib/cont";
 import { inregistreazaIphone } from "@/lib/notificari";
 import { arePlataApple, sincronizeaza } from "@/lib/plata";
 import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
-import { C, incarcaTema } from "@/lib/theme";
+import { C, hexTema, incarcaTema } from "@/lib/theme";
+import { incalzesteDesenul } from "@/ui/Trasnet";
 import { pregatesteSunete } from "@/lib/sunete";
 import { incarcaVibratii } from "@/lib/vibratii";
 import { Siguranta } from "@/ui/Lacat";
@@ -31,6 +32,8 @@ export default function Layout() {
       const [, s] = await Promise.all([load(), sesiuneSalvata(), incarcaTema(), incarcaVibratii(), incarcaLacat(), incarcaLimbaUi(), setupNotifications().catch(() => {})]);
       set({ authed: s.intrat, metode: s.metode });
       traduceFerestrele();
+      // Cât stă ecranul de pornire: placa grafică își pregătește desenul fulgerului, ca primul cadru să nu înghețe ecranul.
+      incalzesteDesenul(hexTema());
       setReady(true);
       pregatesteSunete();
       const r = await loadSession(10_000);
