@@ -1,5 +1,5 @@
 import { isOwnerEmail, sessionEmail } from "@/lib/auth";
-import { opreste, porneste, raport, salveaza, sesiune } from "@/lib/masurare";
+import { opreste, porneste, raport, rezumat, salveaza, sesiune } from "@/lib/masurare";
 import { originOf, publishLater } from "@/lib/push";
 
 export const maxDuration = 60;
@@ -23,9 +23,17 @@ export async function POST(request: Request) {
   return Response.json({ ok: true, start: s.start });
 }
 
-/** Exportul: documentul complet, refăcut acum, descărcat ca fișier. */
+/** Exportul: documentul complet, refăcut acum, descărcat ca fișier.
+ *  Cu ?rezumat=1: doar cifrele scurte din panou, ca JSON (pentru aplicația nativă). */
 export async function GET(request: Request) {
   if (!(await admin(request))) return new Response("Doar adminul.", { status: 403 });
+  if (new URL(request.url).searchParams.get("rezumat") === "1") {
+    const r = await rezumat().catch((e) => {
+      console.error("Măsurare, rezumat:", e);
+      return null;
+    });
+    return Response.json({ r }, { headers: { "cache-control": "no-store" } });
+  }
   const s = await sesiune();
   if (!s) return new Response("Nu ai pornit încă o măsurare.", { status: 404 });
   const doc = s.stop ? await raport(s.start) : await salveaza(s.start);

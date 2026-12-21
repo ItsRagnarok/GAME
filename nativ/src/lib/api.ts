@@ -335,6 +335,9 @@ export async function citesteCuVoce(text: string, signal: AbortSignal): Promise<
 /** Pozele din răspunsuri trec prin serverul nostru (multe site-uri nu le lasă afișate direct). */
 export const viaServer = (u: string) => ({ uri: `${API}/api/fulger/imagine?u=${encodeURIComponent(u)}`, headers: auth() });
 
+/** O adresă de-a noastră cu sesiunea în antet (poze în <Image>, descărcări native). */
+export const cuSesiune = (path: string) => ({ uri: `${API}${path}`, headers: auth() });
+
 /** Biletul pentru un apel vocal, plus ce trebuie să știe el (ora, profilul, chatul). */
 export async function startCall(
   history: Turn[],

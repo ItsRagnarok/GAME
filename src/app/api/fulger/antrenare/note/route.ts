@@ -1,10 +1,34 @@
 import { isOwnerEmail, sessionEmail } from "@/lib/auth";
 import { q } from "@/lib/d1";
-import { adaugaInExamen, facExemplu, scoateExemplu } from "@/lib/examen";
+import { adaugaInExamen, exemple, facExemplu, scoateExemplu, situatiiExtra } from "@/lib/examen";
 
 // Din pagina „Note” a adminului: un răspuns notat devine exemplu sau intră în examen.
 
 type Rand = { id: number; nota: number; intrebare: string; raspuns: string; context: string };
+type Linie = { id: number; nota: number; intrebare: string; raspuns: string; model: string | null; pro: number };
+
+/** Pentru aplicația nativă: aceleași date ca pagina „Note” (?f=slabe / ?f=bune). */
+export async function GET(request: Request) {
+  const me = await sessionEmail(request.headers);
+  if (!me || !isOwnerEmail(me)) return Response.json({ error: "Doar adminul poate face asta." }, { status: 403 });
+  const f = new URL(request.url).searchParams.get("f");
+  const filtru = f === "slabe" ? " AND nota = -1" : f === "bune" ? " AND nota = 1" : "";
+  // Doar răspunsurile cu text (omul a fost de acord), deja curățate de date personale, fără cont.
+  const [randuri, ex, extra] = await Promise.all([
+    q<Linie>(`SELECT rowid AS id, nota, intrebare, raspuns, model, pro FROM antrenare WHERE raspuns != ''${filtru} ORDER BY rowid DESC LIMIT 200`, [], 6000).catch(() => [] as Linie[]),
+    exemple(),
+    situatiiExtra(),
+  ]);
+  const exemplu = new Set(ex.map((e) => e.id));
+  const examen = new Set(extra.map((s) => s.id));
+  return Response.json(
+    {
+      exemple: ex.map((e) => ({ id: e.id, intrebare: e.intrebare, raspuns: e.raspuns })),
+      randuri: randuri.map((r) => ({ ...r, pro: !!r.pro, eExemplu: exemplu.has(r.id), inExamen: examen.has(`nota-${r.id}`) })),
+    },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
 
 export async function POST(request: Request) {
   const me = await sessionEmail(request.headers);

@@ -4,6 +4,9 @@ import { statistici } from "@/lib/antrenare";
 import { BUGET_USD, cheltuitLuna } from "@/lib/buget";
 import { stareConsum, stareCredit, stareVoce } from "@/lib/consum";
 import { q } from "@/lib/d1";
+import { MODELE } from "@/lib/fulger";
+import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
+import { LLM_APEL } from "@/lib/apel";
 import { PRET, stripe, stripeOn } from "@/lib/stripe";
 
 // Panoul admin pentru aplicația nativă (AN): aceleași cifre ca pagina /admin, ca date.
@@ -76,6 +79,17 @@ export async function GET(request: Request) {
       : []),
   ]);
 
+  /** Abonamentul pe scurt (ca pe site): de când, următoarea plată, upgrade. La App Store știm doar până când e plătit. */
+  const abonament = (pro: boolean, bani: number, sub: LiveSub | null, inv: Inv[], ap: StareApple | null) => {
+    if (ap && ap.pana > Date.now()) return { prin: "apple" as const, viu: true, prima: 0, urmatoare: ap.pana, seOpreste: false, lansare: false, upgrade: 0 };
+    if (!sub && !inv.length) return null;
+    const viu = !!sub && ["active", "trialing", "past_due"].includes(sub.status);
+    const end = (sub?.items?.data?.[0]?.current_period_end ?? sub?.current_period_end ?? 0) * 1000;
+    const prima = sub?.start_date ? sub.start_date * 1000 : inv.length ? inv[inv.length - 1].created * 1000 : 0;
+    const up = inv.find((i) => i.billing_reason === "subscription_update" && i.total > 0);
+    return { prin: "stripe" as const, viu, prima, urmatoare: end, seOpreste: !!sub?.cancel_at_period_end, lansare: bani === (pro ? PRET.pro.lansare : PRET.fulger.lansare), upgrade: up ? up.created * 1000 : 0 };
+  };
+
   const act = new Map(activity.map((a) => [a.account, a]));
   const ONLINE_MS = 2.5 * 60_000;
   const NOU_MS = 48 * 3_600_000;
@@ -108,6 +122,7 @@ export async function GET(request: Request) {
       stripeClient: u.stripe_customer,
       buget: isOwnerEmail(u.email) ? null : { luna: luna.get(cont) ?? 0, max: u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger },
       plati: inv.map((i) => ({ id: i.id, cand: i.created * 1000, motiv: motiv(i), bani: i.status === "paid" ? i.amount_paid : i.total, status: i.status })),
+      abon: abonament(u.pro === 1, bani, sub ?? null, inv, ap),
     };
   });
 
@@ -139,6 +154,23 @@ export async function GET(request: Request) {
     voce: "eroare" in voce ? { eroare: voce.eroare } : voce,
     invata,
     consum: consum ? { perCine: consum.perCine.slice(0, 12), perCe: consum.perCe.slice(0, 12), perModel: consum.perModel.slice(0, 8) } : null,
+    // Consumul întreg (ca pe site, la „Pe ce se duce creditul” și pe cardul fiecărui cont); `tu` = cheile care sunt adminul.
+    consumTot: consum
+      ? {
+          ...consum,
+          tu: [...new Set([...consum.perCine.map((g) => g.cheie), ...consum.ultimele.map((a) => a.cine)])].filter((c) => c === "eu" || isOwnerEmail(c)),
+        }
+      : null,
+    // Ce model rulează acum (doar adminul vede asta).
+    modele: [
+      ["Chat Fulger", MODELE.fulger],
+      ["Chat Fulger Pro", `${MODELE.pro} · rapid când merge`],
+      ["Chogni", MODELE.fulger],
+      ["Îți scrie singur, învață stilul, nucleu, paza mailului", MODELE.fundal],
+      ["Apel vocal Fulger (plătit din ElevenLabs)", LLM_APEL.fulger],
+      ["Apel vocal Fulger Pro (plătit din ElevenLabs)", LLM_APEL.pro],
+      ["Atelier", MODEL_ATELIER],
+    ] as [string, string][],
     plati,
     oameni,
   });

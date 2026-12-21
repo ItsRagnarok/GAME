@@ -11,6 +11,12 @@ import { vibreaza } from "@/lib/vibratii";
 import { Icon, ICONS } from "@/ui/Bolt";
 import { Chevron, Grup, Sectiune, lin } from "@/ui/Grup";
 import { Button, Segments, T } from "@/ui/kit";
+import { ConsumCont, ConsumDetaliat, type Consum as ConsumTot, type Modele } from "@/admin/ConsumDetaliat";
+import { Examen } from "@/admin/Examen";
+import { Fisiere } from "@/admin/Fisiere";
+import { Masurare } from "@/admin/Masurare";
+import { Posta } from "@/admin/Posta";
+import { ProbaVibratii } from "@/admin/ProbaVibratii";
 import { Bare, CARD, Camp, Insigna, Mic, Mica, Placa, deCand, lei, ora, usd, zi, type Ton } from "@/admin/parti";
 
 // ---------- Datele ----------
@@ -35,6 +41,7 @@ type Om = {
   stripeClient: string | null;
   buget: { luna: number; max: number } | null;
   plati: Plata[];
+  abon: { prin: "apple" | "stripe"; viu: boolean; prima: number; urmatoare: number; seOpreste: boolean; lansare: boolean; upgrade: number } | null;
 };
 type GrupC = { cheie: string; usd: number; azi: number; n: number; tin: number; tout: number };
 type Panou = {
@@ -47,18 +54,49 @@ type Panou = {
   inscrieriLuna: number;
   platesc: number;
   venitLei: number;
-  credit: { sold: number | null; ramas: number | null; azi: number; luna: number; total: number; gol: boolean } | null;
+  credit: { sold: number | null; soldTs: number; dinSold: number; ramas: number | null; azi: number; luna: number; total: number; gol: boolean } | null;
   voce: { folosit: number; limita: number; reset: number; plan: string } | { eroare: string };
   invata: { bune: number; slabe: number; cuText: number };
   consum: { perCine: GrupC[]; perCe: GrupC[]; perModel: GrupC[] } | null;
+  consumTot?: ConsumTot | null;
+  modele?: Modele;
   plati: (Plata & { email: string })[];
   oameni: Om[];
 };
 
 // ---------- Oamenii ----------
 
-const OmRand = memo(function OmRand({ om, acum, deschis, onToggle, onSchimbat }: { om: Om; acum: number; deschis: boolean; onToggle: (e: string) => void; onSchimbat: () => void }) {
+/** Abonamentul pe scurt (ca pe site): ce are, de când, următoarea plată, upgrade. */
+function Abonament({ om }: { om: Om }) {
+  const a = om.abon!;
+  const rand = (eticheta: string, val: ReactNode) => (
+    <View style={{ width: "50%", paddingRight: 8, gap: 2, marginBottom: 8 }}>
+      <Mic>{eticheta}</Mic>
+      {typeof val === "string" ? <T style={{ fontSize: 13.5, lineHeight: 18 }}>{val}</T> : val}
+    </View>
+  );
+  const urm = !a.viu ? "Niciuna (oprit)" : a.seOpreste ? `Niciuna: se oprește pe ${zi(a.urmatoare)}` : a.urmatoare ? `${zi(a.urmatoare)} · ${lei(om.bani)}` : "–";
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
+      {rand(
+        "Are acum",
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <T weight="semibold" style={{ fontSize: 13.5 }}>
+            {om.pro ? "Fulger Pro" : "Fulger"} · {lei(om.bani)}
+          </T>
+          {a.lansare ? <Insigna ton="on">preț de lansare</Insigna> : null}
+        </View>,
+      )}
+      {rand("Abonat prima dată", a.prin === "apple" ? "prin App Store" : a.prima ? `${zi(a.prima)} · ${ora(a.prima)}` : "–")}
+      {rand(a.prin === "apple" ? "Plătit până pe" : "Următoarea plată", a.prin === "apple" ? zi(a.urmatoare) : urm)}
+      {rand("Upgrade", a.upgrade ? `La Pro pe ${zi(a.upgrade)}` : om.pro ? "Pro de la început" : "Niciunul")}
+    </View>
+  );
+}
+
+const OmRand = memo(function OmRand({ om, acum, deschis, onToggle, onSchimbat, consum }: { om: Om; acum: number; deschis: boolean; onToggle: (e: string) => void; onSchimbat: () => void; consum: ConsumTot | null }) {
   const acc = useAccent();
+  const [istoric, setIstoric] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const cadouActiv = om.cadouPana > acum;
@@ -147,18 +185,33 @@ const OmRand = memo(function OmRand({ om, acum, deschis, onToggle, onSchimbat }:
             </View>
           ) : null}
 
+          {om.abon ? <Abonament om={om} /> : null}
+
           {om.plati.length ? (
             <View style={{ gap: 4 }}>
-              {om.plati.slice(0, 6).map((p) => (
-                <View key={p.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                  <Mic>
-                    {zi(p.cand)} · {p.motiv}
-                  </Mic>
-                  <T style={{ fontSize: 12.5, color: p.status === "paid" ? C.soft : "#FFB547", fontVariant: ["tabular-nums"] }}>{p.status === "paid" ? lei(p.bani) : "neplătit"}</T>
-                </View>
-              ))}
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: istoric }} onPress={() => setIstoric((x) => !x)} style={{ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <T weight="medium" style={{ fontSize: 13.5, color: C.soft }}>
+                  Istoric plăți ({om.plati.length})
+                </T>
+                <Chevron open={istoric} />
+              </Pressable>
+              {istoric
+                ? om.plati.map((p) => (
+                    <View key={p.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <T style={{ fontSize: 13, color: C.text }}>{p.motiv}</T>
+                        <Mic>
+                          {zi(p.cand)} · {ora(p.cand)}
+                        </Mic>
+                      </View>
+                      <T style={{ fontSize: 12.5, color: p.status === "paid" ? C.soft : "#FFB547", fontVariant: ["tabular-nums"] }}>{p.status === "paid" ? lei(p.bani) : "neplătit"}</T>
+                    </View>
+                  ))
+                : null}
             </View>
           ) : null}
+
+          <ConsumCont d={consum} cont={om.tu ? "eu" : om.email.toLowerCase()} />
 
           {om.tu ? null : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -225,7 +278,7 @@ function Oameni({ d, onSchimbat }: { d: Panou; onSchimbat: () => void }) {
       {lista.length ? (
         <Grup>
           {lista.slice(0, 200).map((o) => (
-            <OmRand key={o.email} om={o} acum={d.acum} deschis={deschis === o.email} onToggle={toggle} onSchimbat={onSchimbat} />
+            <OmRand key={o.email} om={o} acum={d.acum} deschis={deschis === o.email} onToggle={toggle} onSchimbat={onSchimbat} consum={d.consumTot ?? null} />
           ))}
         </Grup>
       ) : (
@@ -255,6 +308,11 @@ function Bani({ d, onSchimbat }: { d: Panou; onSchimbat: () => void }) {
   };
   const c = d.credit;
   const v = d.voce;
+  const cProc = c?.sold ? Math.max(0, Math.min(1, (c.ramas ?? 0) / c.sold)) : 0;
+  const cPutin = !!c && c.ramas != null && c.sold != null && (c.ramas < 5 || cProc < 0.15);
+  const cCuloare = c?.gol ? "#FF6B5A" : cPutin ? "#FFB547" : C.text;
+  const vRamas = "eroare" in v ? 0 : Math.max(0, v.limita - v.folosit);
+  const vProc = "eroare" in v || !v.limita ? 0 : Math.min(1, v.folosit / v.limita);
   return (
     <View style={{ gap: 12 }}>
       <Sectiune style={{ marginTop: 4 }}>Ultimele plăți</Sectiune>
@@ -279,22 +337,59 @@ function Bani({ d, onSchimbat }: { d: Panou; onSchimbat: () => void }) {
       ) : (
         <Mic>Nicio plată cu cardul încă. Plățile din App Store le vezi în App Store Connect.</Mic>
       )}
+      {d.plati.length ? (
+        <Mic>Starea și plățile cu cardul vin direct de la Stripe.</Mic>
+      ) : null}
 
-      <Sectiune>Credit pentru răspunsuri</Sectiune>
-      <View style={[CARD, { gap: 8 }]}>
+      <Sectiune>Credit pentru răspunsuri · Anthropic</Sectiune>
+      <View style={[CARD, { gap: 10 }, c?.gol ? { borderColor: "rgba(255,107,90,.6)", backgroundColor: "#1E1311" } : null]}>
         {c ? (
           <>
-            <T weight="semibold" style={{ fontSize: 22, color: c.gol ? "#FFB547" : C.text }}>
-              {c.ramas == null ? "Sold nesetat" : `${usd(c.ramas)} rămași`}
-            </T>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Mic>Rămas</Mic>
+                <T weight="bold" style={{ fontSize: 28, fontVariant: ["tabular-nums"], color: cCuloare }}>
+                  {c.gol ? usd(0) : c.ramas != null ? usd(c.ramas) : "–"}
+                </T>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Mic>{c.sold != null ? "Consumat din sold" : "Consumat"}</Mic>
+                <T weight="bold" style={{ fontSize: 28, fontVariant: ["tabular-nums"] }}>
+                  {usd(c.sold != null ? c.dinSold : c.total)}
+                </T>
+              </View>
+            </View>
+            {c.sold != null ? <Bara f={c.gol ? 0 : cProc} culoare={cCuloare === C.text ? acc : cCuloare} /> : null}
+            {c.gol ? (
+              <T weight="semibold" style={{ fontSize: 14, color: "#FF6B5A" }}>
+                S-a terminat. Fulger nu poate răspunde nimănui până încarci.
+              </T>
+            ) : null}
+            <View style={{ flexDirection: "row", gap: 8, borderTopWidth: 1, borderTopColor: "#2A2A28", paddingTop: 10 }}>
+              {(
+                [
+                  ["Azi", c.azi],
+                  ["Luna asta", c.luna],
+                  [c.sold != null ? "Sold scris" : "Total", c.sold ?? c.total],
+                ] as const
+              ).map(([k, n]) => (
+                <View key={k} style={{ flex: 1 }}>
+                  <Mic>{k}</Mic>
+                  <T weight="semibold" style={{ fontSize: 14, fontVariant: ["tabular-nums"] }}>
+                    {usd(n)}
+                  </T>
+                </View>
+              ))}
+            </View>
             <Mic>
-              Azi {usd(c.azi)} · luna asta {usd(c.luna)} · în total {usd(c.total)}
+              {c.sold != null ? `Sold scris pe ${zi(c.soldTs)}. ` : "Scrie o dată soldul din consolă și de aici îl număr în jos. "}
+              Calculat din ce consumă Fulger; suma exactă e în consolă.
             </Mic>
           </>
         ) : (
-          <Mic>Nu am putut citi creditul.</Mic>
+          <Mic>Nu pot citi acum.</Mic>
         )}
-        <Mic>Ai pus bani în cont? Scrie soldul de acum, în dolari.</Mic>
+        <Mic>{c?.gol ? "Ai încărcat? Scrie soldul nou din consolă, în dolari." : "Ai pus bani în cont? Scrie soldul de acum, în dolari."}</Mic>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <View style={{ flex: 1 }}>
             <Camp value={sold} onChangeText={setSold} placeholder="ex. 50" numeric label="Soldul în dolari" />
@@ -306,24 +401,33 @@ function Bani({ d, onSchimbat }: { d: Panou; onSchimbat: () => void }) {
         {msg ? <T style={{ fontSize: 13, color: C.soft }}>{msg}</T> : null}
       </View>
 
-      <Sectiune>Voce pentru apeluri</Sectiune>
+      <Sectiune>{`Voce pentru apeluri · ElevenLabs${"eroare" in v || !v.plan ? "" : ` · ${v.plan}`}`}</Sectiune>
       <View style={[CARD, { gap: 6 }]}>
         {"eroare" in v ? (
           <Mic>{v.eroare}</Mic>
         ) : (
           <>
-            <T weight="semibold" style={{ fontSize: 22 }}>
-              {Math.max(0, v.limita - v.folosit).toLocaleString("ro-RO")} caractere rămase
+            <T weight="bold" style={{ fontSize: 28, fontVariant: ["tabular-nums"], color: vProc > 0.85 ? "#FFB547" : C.text }}>
+              {vRamas.toLocaleString("ro-RO")}
             </T>
+            <Mic>credite rămase</Mic>
+            <Bara f={vProc} culoare={vProc > 0.85 ? "#FFB547" : acc} />
             <Mic>
-              {v.folosit.toLocaleString("ro-RO")} din {v.limita.toLocaleString("ro-RO")} folosite{v.reset ? ` · se reface pe ${zi(v.reset)}` : ""}
+              Folosit {v.folosit.toLocaleString("ro-RO")} din {v.limita.toLocaleString("ro-RO")} ({Math.round(vProc * 100)}%)
             </Mic>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: "#242422", overflow: "hidden", marginTop: 4 }}>
-              <View style={{ width: `${Math.min(100, (v.folosit / Math.max(1, v.limita)) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: v.folosit > v.limita * 0.85 ? "#FFB547" : acc }} />
-            </View>
+            {v.reset > 0 ? <Mic>Se reîncarcă pe {zi(v.reset)}</Mic> : null}
           </>
         )}
       </View>
+    </View>
+  );
+}
+
+/** Bară de progres subțire (fără animație). */
+function Bara({ f, culoare }: { f: number; culoare: string }) {
+  return (
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: "#242422", overflow: "hidden" }}>
+      <View style={{ width: `${Math.max(0, Math.min(1, f)) * 100}%`, height: 6, borderRadius: 3, backgroundColor: culoare }} />
     </View>
   );
 }
@@ -357,6 +461,7 @@ function ListaConsum({ titlu, g }: { titlu: string; g: GrupC[] }) {
 }
 
 function Consum({ d }: { d: Panou }) {
+  const acc = useAccent();
   return (
     <View>
       <View style={[CARD, { gap: 4, marginTop: 4 }]}>
@@ -365,7 +470,14 @@ function Consum({ d }: { d: Panou }) {
           {d.invata.bune} note bune · {d.invata.slabe} slabe · {d.invata.cuText} cu mesajele păstrate
         </Mic>
       </View>
-      {d.consum ? (
+      <Pressable accessibilityRole="link" onPress={() => router.push("/admin-note")} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+        <T weight="semibold" style={{ fontSize: 14, color: acc }}>
+          Vezi notele și alege exemple
+        </T>
+      </Pressable>
+      {d.consumTot !== undefined ? (
+        <ConsumDetaliat d={d.consumTot} modele={d.modele} />
+      ) : d.consum ? (
         <>
           <ListaConsum titlu="Pe oameni (luna asta)" g={d.consum.perCine} />
           <ListaConsum titlu="Pe ce" g={d.consum.perCe} />
@@ -466,7 +578,7 @@ function ContDemo() {
 
 // ---------- Ecranul ----------
 
-type Tab = "oameni" | "bani" | "consum" | "unelte";
+type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "unelte";
 
 export default function Admin() {
   const acc = useAccent();
@@ -581,28 +693,46 @@ export default function Admin() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
               <Placa titlu="Plătesc" valoare={String(d.platesc)} sub={`din ${d.conturi}`} />
               <Placa titlu="Venit lunar" valoare={`${Math.round(d.venitLei)} lei`} sub="card și App Store" />
-              <Placa titlu="Credit răspunsuri" valoare={c ? (c.ramas == null ? "–" : usd(c.ramas)) : "–"} sub={c ? `azi ${usd(c.azi)}` : null} ton={c?.gol ? "warn" : undefined} />
+              <Placa
+                titlu="Credit răspunsuri"
+                valoare={!c ? "–" : c.gol ? usd(0) : c.ramas != null ? usd(c.ramas) : usd(c.total)}
+                sub={!c ? "nu am putut citi" : c.gol ? "s-a terminat" : c.ramas != null ? `rămași · azi ${usd(c.azi)}` : `consumat · azi ${usd(c.azi)}`}
+                ton={c?.gol || (c?.ramas != null && c.sold != null && (c.ramas < 5 || c.ramas / c.sold < 0.15)) ? "warn" : undefined}
+              />
               <Placa
                 titlu="Voce pentru apeluri"
-                valoare={v && !("eroare" in v) ? `${Math.round(Math.max(0, 1 - v.folosit / Math.max(1, v.limita)) * 100)}%` : "–"}
-                sub={v && !("eroare" in v) ? "rămasă luna asta" : "nu am putut citi"}
+                valoare={v && !("eroare" in v) ? Math.max(0, v.limita - v.folosit).toLocaleString("ro-RO") : "–"}
+                sub={v && !("eroare" in v) ? `credite rămase din ${v.limita.toLocaleString("ro-RO")}` : "nu am putut citi"}
                 ton={v && !("eroare" in v) && v.folosit > v.limita * 0.85 ? "warn" : undefined}
               />
             </View>
 
             <View style={{ marginTop: 8 }}>
-              <Segments
-                label="Secțiunea"
-                size="lg"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { v: "oameni", label: "Oameni" },
-                  { v: "bani", label: "Bani" },
-                  { v: "consum", label: "Consum" },
-                  { v: "unelte", label: "Unelte" },
-                ]}
-              />
+              {/* Șase secțiuni ca pe site: pe două rânduri, ca să încapă numele întregi pe telefon. */}
+              <View style={{ gap: 6 }}>
+                <Segments
+                  label="Secțiunea"
+                  size="lg"
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    { v: "oameni", label: "Oameni" },
+                    { v: "bani", label: "Bani" },
+                    { v: "consum", label: "Consum" },
+                  ]}
+                />
+                <Segments
+                  label="Secțiunea"
+                  size="lg"
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    { v: "mail", label: "Mail" },
+                    { v: "fisiere", label: "Fișiere" },
+                    { v: "unelte", label: "Unelte" },
+                  ]}
+                />
+              </View>
             </View>
 
             {tab === "oameni" ? (
@@ -610,11 +740,20 @@ export default function Admin() {
             ) : tab === "bani" ? (
               <Bani d={d} onSchimbat={() => void incarca()} />
             ) : tab === "consum" ? (
-              <Consum d={d} />
+              <View style={{ gap: 12 }}>
+                <Consum d={d} />
+                <Examen />
+              </View>
+            ) : tab === "mail" ? (
+              <Posta />
+            ) : tab === "fisiere" ? (
+              <Fisiere />
             ) : (
               <View style={{ gap: 12 }}>
                 <ContDemo />
                 <TestApel />
+                <ProbaVibratii />
+                <Masurare />
               </View>
             )}
           </>
