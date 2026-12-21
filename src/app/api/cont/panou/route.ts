@@ -46,7 +46,7 @@ export async function GET(request: Request) {
 
   const [luna, users, activity, invata, credit, voce, consum, pezi, appleRows] = await Promise.all([
     cheltuitLuna(),
-    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
     statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
     stareCredit().catch(() => null),
@@ -94,6 +94,8 @@ export async function GET(request: Request) {
   const ONLINE_MS = 2.5 * 60_000;
   const NOU_MS = 48 * 3_600_000;
   const creat = (u: Row) => Date.parse(u.created_at) || 0;
+  // Oamenii în ordinea înscrierii: cel mai nou cont sus, la egalitate după mail. Online/„Nou” nu mută pe nimeni.
+  users.sort((a, b) => creat(b) - creat(a) || (a.email < b.email ? -1 : a.email > b.email ? 1 : 0));
 
   const oameni = users.map((u) => {
     const sub = u.stripe_sub ? subs.get(u.email) : undefined;

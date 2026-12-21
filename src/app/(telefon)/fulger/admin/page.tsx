@@ -96,7 +96,7 @@ async function Content() {
   const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow] = await Promise.all([
     rezumat().catch(() => null),
     cheltuitLuna(),
-    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC", [], 6000),
+    q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
     statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
     stareCredit().catch(() => null),
@@ -133,11 +133,12 @@ async function Content() {
     const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.nou : PRET.fulger.nou);
     return { u, s, a, bani, sub: subs.get(u.email) ?? null, inv: invs.get(u.email) ?? [] };
   });
-  // online = a dat semn de viață în ultimele 2 minute; cei online apar primii
+  // online = a dat semn de viață în ultimele 2 minute; e doar bulina, nu schimbă ordinea
   const ONLINE_MS = 2.5 * 60_000;
   const isOn = (u: Row) => Date.now() - (u.last_seen || 0) < ONLINE_MS;
-  // cei înscriși cel mai recent sus (așa vin din baza de date)
+  // ordinea înscrierii: cel mai nou cont sus, la egalitate după mail (la fel ca în aplicație)
   const creat = (u: Row) => Date.parse(u.created_at) || 0;
+  rows.sort((x, y) => creat(y.u) - creat(x.u) || (x.u.email < y.u.email ? -1 : x.u.email > y.u.email ? 1 : 0));
   const recent = (u: Row) => Date.now() - creat(u) < NOU_MS;
   // „Nou” până îl vezi: prima dată când apare în admin se notează; mai rămâne „Nou” 10 minute, apoi dispare.
   const vazuti: Record<string, number> = (() => {
