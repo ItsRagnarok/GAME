@@ -19,8 +19,8 @@ export const PRODUS = { fulger: "fulger_lunar", pro: "fulger_pro_lunar" } as con
 export type Pachet = keyof typeof PRODUS;
 const SKUS: string[] = Object.values(PRODUS);
 
-/** Prețurile din App Store, cât nu răspunde magazinul. */
-export const PRET_IMPLICIT: Record<Pachet, string> = { fulger: "99 lei", pro: "249 lei" };
+/** Prețurile din App Store, cât nu răspunde magazinul (Apple are doar prețuri care se termină în ,99). */
+export const PRET_IMPLICIT: Record<Pachet, string> = { fulger: "99,99 lei", pro: "249,99 lei" };
 
 export const arePlataApple = Platform.OS === "ios";
 

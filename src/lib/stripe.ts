@@ -1,7 +1,8 @@
 import "server-only";
 
 // Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
-// Prețuri (din 21 decembrie 2026, la fel ca în App Store): Fulger 99 lei, Fulger Pro 249 lei pe lună.
+// Prețuri (din 21 decembrie 2026): pe site Fulger 99 lei, Fulger Pro 249 lei pe lună.
+// În App Store, Apple are doar prețuri care se termină în ,99: 99,99 lei și 249,99 lei (PRET_APP_STORE).
 // Cine s-a abonat înainte, la prețul de lansare (25 / 75 lei), își păstrează prețul (Stripe ține prețul abonamentului).
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
@@ -9,6 +10,8 @@ export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
 export const lansare = (_now = Date.now()) => false;
 /** „lansare”: prețul vechi, ținut de cine s-a abonat până acum; „nou”: prețul de acum. În bani. */
 export const PRET = { fulger: { lansare: 2500, nou: 9900 }, pro: { lansare: 7500, nou: 24900 } } as const;
+/** Prețurile din App Store (în bani), cum le-am pus în App Store Connect. */
+export const PRET_APP_STORE = { fulger: 9999, pro: 24999 } as const;
 /** Cât plătește acum cine se abonează la Fulger (în bani). */
 export const priceBani = () => PRET.fulger.nou;
 /** Cât plătește acum cine se abonează la Fulger Pro (în bani). */
