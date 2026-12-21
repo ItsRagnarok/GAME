@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
 import { CARACTER } from "./caracter";
@@ -177,4 +178,39 @@ export async function callToken(): Promise<{ token: string; agentId: string }> {
   const id = await agent();
   const r = await el<{ token: string }>(`/conversation/token?agent_id=${encodeURIComponent(id)}`);
   return { token: r.token, agentId: id };
+}
+
+/** Cum apare contul în ElevenLabs: o amprentă scurtă, nu emailul. Cu ea numărăm minutele de apel ale fiecăruia. */
+export function idApel(account: string): string {
+  return createHash("sha256").update(`fulger-apel:${account.toLowerCase()}`).digest("hex").slice(0, 24);
+}
+
+/** Cât a vorbit contul la telefon de la `deLa` (ms), după ElevenLabs, și dacă are acum un apel deschis.
+ * Apelurile încă deschise se socotesc cu cât au ținut până acum. Dacă ElevenLabs nu răspunde: 0 (apelul nu se blochează). */
+export async function secundeApel(account: string, deLa: number): Promise<{ secunde: number; deschis: boolean }> {
+  try {
+    const id = await agent();
+    const acum = Math.floor(Date.now() / 1000);
+    let secunde = 0;
+    let deschis = false;
+    let cursor: string | null = null;
+    for (let i = 0; i < 10; i++) {
+      const qs = new URLSearchParams({ agent_id: id, user_id: idApel(account), call_start_after_unix: String(Math.floor(deLa / 1000)), page_size: "100" });
+      if (cursor) qs.set("cursor", cursor);
+      const r = await el<{ conversations?: { call_duration_secs?: number; status?: string; start_time_unix_secs?: number }[]; has_more?: boolean; next_cursor?: string | null }>(`/conversations?${qs}`);
+      for (const c of r.conversations ?? []) {
+        const d = Number(c.call_duration_secs ?? 0);
+        // Un apel încă deschis (sau abia închis, încă neprocesat): cât a ținut până acum. ElevenLabs oprește orice apel după 10 minute.
+        const viu = (c.status === "initiated" || c.status === "in-progress" || c.status === "processing") && acum - Number(c.start_time_unix_secs ?? 0) < 15 * 60;
+        if (viu && c.status !== "processing") deschis = true;
+        secunde += viu && !d ? Math.max(0, acum - Number(c.start_time_unix_secs ?? acum)) : d;
+      }
+      if (!r.has_more || !r.next_cursor) break;
+      cursor = r.next_cursor;
+    }
+    return { secunde, deschis };
+  } catch (err) {
+    console.error("Minute apel:", err);
+    return { secunde: 0, deschis: false };
+  }
 }

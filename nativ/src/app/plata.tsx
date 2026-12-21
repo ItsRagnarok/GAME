@@ -23,8 +23,8 @@ const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 const TERMENI = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 
 const PLANURI: Record<Pachet, string[]> = {
-  pro: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar"],
-  fulger: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "Bun pentru zi cu zi"],
+  pro: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar", "30 de minute de apel pe lună"],
+  fulger: ["Vorbește ca tine și ține minte", "Îți scrie primul", "Bun pentru zi cu zi", "10 minute de apel pe lună"],
 };
 
 function Bifa({ c }: { c: string }) {

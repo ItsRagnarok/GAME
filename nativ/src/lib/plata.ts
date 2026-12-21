@@ -20,7 +20,7 @@ export type Pachet = keyof typeof PRODUS;
 const SKUS: string[] = Object.values(PRODUS);
 
 /** Prețurile din App Store, cât nu răspunde magazinul. */
-export const PRET_IMPLICIT: Record<Pachet, string> = { fulger: "35 lei", pro: "125 lei" };
+export const PRET_IMPLICIT: Record<Pachet, string> = { fulger: "99 lei", pro: "249 lei" };
 
 export const arePlataApple = Platform.OS === "ios";
 

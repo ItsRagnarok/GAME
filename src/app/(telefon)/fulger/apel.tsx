@@ -121,6 +121,14 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
       void vibreaza("apelDa");
       started.current = Date.now();
       setPhase("listen");
+      // Minutele de apel ale lunii: apelul se închide singur când se termină.
+      if (limita.current != null)
+        ceas.current = setTimeout(() => {
+          gataMinute.current = true;
+          try {
+            convRef.current.endSession();
+          } catch {}
+        }, limita.current * 1000);
     },
     onMessage: ({ message, role }) => {
       if (!message.trim()) return;
@@ -177,7 +185,11 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
       }
     },
     onDisconnect: (d) => {
-      if (d.reason === "error") {
+      if (gataMinute.current) {
+        setError("S-au terminat minutele de apel ale lunii. În chat vorbim în continuare.");
+        setPhase("error");
+        if (!ended.current) setTimeout(finish, 2600);
+      } else if (d.reason === "error") {
         setError("S-a întrerupt legătura.");
         setPhase("error");
         ended.current || setTimeout(finish, 1800);
@@ -190,6 +202,9 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
   });
   const convRef = useRef(conv);
   convRef.current = conv;
+  const limita = useRef<number | null>(null);
+  const ceas = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gataMinute = useRef(false);
 
   // Pornirea: întâi microfonul, apoi biletul de la server, apoi apelul.
   useEffect(() => {
@@ -216,9 +231,11 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
         const data = await res.json().catch(() => ({ error: res.status === 401 ? "Intră din nou în cont." : "Nu pot porni apelul acum." }));
         if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");
         if (off) return;
+        limita.current = typeof data.secunde === "number" ? data.secunde : null;
         convRef.current.startSession({
           conversationToken: data.token,
           connectionType: "webrtc",
+          ...(typeof data.userId === "string" ? { userId: data.userId } : {}),
           overrides: {
             agent: { prompt: { prompt: data.prompt, ...(typeof data.llm === "string" ? { llm: data.llm } : {}) }, firstMessage: data.firstMessage, language: data.limba === "en" ? "en" : "ro" },
             ...(typeof data.voce === "string" ? { tts: { voiceId: data.voce } } : {}),
@@ -232,6 +249,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
     })();
     return () => {
       off = true;
+      if (ceas.current) clearTimeout(ceas.current);
       try {
         convRef.current.endSession();
       } catch {}

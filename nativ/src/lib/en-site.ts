@@ -2,6 +2,8 @@
 // Ce are doar aplicația AN stă în en.ts. Când se schimbă pe site, se copiază din nou.
 
 export const EXACT: Record<string, string> = {
+ "S-au terminat minutele de apel ale lunii. În chat vorbim în continuare.": "Your call minutes for this month are used up. We can keep talking in chat.",
+ "Vorbești deja cu Fulger în alt apel. Închide-l și sună din nou.": "You're already on another call with Fulger. Hang up that one and call again.",
  "Limbă": "Language",
  "Vibrații": "Vibrations",
  "Împreună cu sunetele, la mesaje și la apel.": "Together with sounds, for messages and calls.",
@@ -542,6 +544,102 @@ export const EXACT: Record<string, string> = {
 
 export const TIPARE: [string, string][] = [
  [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) ianuarie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on January $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) ianuarie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on January $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) februarie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on February $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) februarie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on February $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) martie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on March $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) martie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on March $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) aprilie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on April $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) aprilie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on April $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) mai\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on May $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) mai\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on May $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) iunie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on June $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) iunie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on June $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) iulie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on July $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) iulie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on July $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) august\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on August $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) august\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on August $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) septembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on September $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) septembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on September $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) octombrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on October $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) octombrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on October $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) noiembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on November $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) noiembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on November $3. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) decembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. You can call again on December $2. We can keep talking in chat."
+ ],
+ [
+  "^Ai vorbit cele (\\d+) minute de apel ale lunii\\. Cu Fulger Pro ai (\\d+) de minute, altfel poți suna iar pe (\\d+) decembrie\\. În chat vorbim în continuare\\.$",
+  "You've used all $1 call minutes for this month. Fulger Pro gives you $2 minutes; otherwise you can call again on December $3. We can keep talking in chat."
+ ],
+ [
   "^(.+) nu are acces la Fulger\\.$",
   "$1 doesn't have access to Fulger."
  ],
@@ -610,8 +708,8 @@ export const TIPARE: [string, string][] = [
   "You've sent all $1 photos for today. With Fulger Pro you can send $2 a day; otherwise you can send more after midnight."
  ],
  [
-  "^Ai vorbit azi de (\\d+) ori cu Fulger la telefon\\. Cu Fulger Pro poți suna oricând; altfel, de mâine poți iar\\.$",
-  "You've called Fulger $1 times today. With Fulger Pro you can call anytime; otherwise, you can call again tomorrow."
+  "^Ai vorbit azi de (\\d+) ori cu Fulger la telefon\\. Cu Fulger Pro poți suna de oricâte ori pe zi; altfel, de mâine poți iar\\.$",
+  "You've called Fulger $1 times today. With Fulger Pro you can call as many times a day as you like; otherwise, you can call again tomorrow."
  ],
  [
   "^Apelul n-a mers \\((\\d+)\\)\\. Mai încearcă\\.$",
