@@ -97,7 +97,7 @@ export const ARTICOLE = [
     cuvant: "ai gratis",
     data: "2026-12-16T12:15",
     minute: 4,
-    pescurt: "Cei mai mulți oameni n-au nevoie să dea mai mult de 100 de lei pe lună pe AI, iar mulți nici atât. Întrebarea bună nu e „cât costă”, ci „câte ore îmi scutește”. Dacă e măcar una pe lună, un abonament mic se plătește singur.",
+    pescurt: "Cei mai mulți oameni n-au nevoie să dea mai mult de 100 de lei pe lună pe AI, iar mulți nici atât. Întrebarea bună nu e „cât costă”, ci „câte ore îmi scutește”. Dacă sunt măcar câteva pe lună, abonamentul se plătește singur.",
     corp: `
 <h2>De ce nu e totul gratis</h2>
 <p>Fiecare răspuns pe care îl primești e calculat atunci, pe niște calculatoare foarte scumpe care consumă mult curent. Deci un AI bun costă pe cineva la fiecare mesaj. Când nu plătești tu, plătesc limitele, reclamele sau datele tale. Nu e o tragedie, doar e bine să știi.</p>
@@ -108,8 +108,8 @@ export const ARTICOLE = [
 
 <h2>În ce categorie ești</h2>
 <p><strong>Îl folosești din când în când.</strong> Varianta gratuită a unui AI cunoscut îți ajunge. Nu da bani degeaba.</p>
-<p><strong>Îl folosești zilnic</strong>, pentru mesaje, organizare și sfaturi. Aici contează să te țină minte și să vorbească natural, altfel îi explici aceleași lucruri în fiecare zi. Un buget de 25–50 de lei e rezonabil.</p>
-<p><strong>Muncești cu el</strong>: texte lungi, analize, documente. Ia cel mai puternic model pe care ți-l permiți. 75–125 de lei pe lună.</p>
+<p><strong>Îl folosești zilnic</strong>, pentru mesaje, organizare și sfaturi. Aici contează să te țină minte și să vorbească natural, altfel îi explici aceleași lucruri în fiecare zi. Un buget de până la 100 de lei pe lună e rezonabil.</p>
+<p><strong>Muncești cu el</strong>: texte lungi, analize, documente. Ia cel mai puternic model pe care ți-l permiți. 100–250 de lei pe lună.</p>
 
 <h2>Patru întrebări înainte să-ți bagi cardul</h2>
 <ol>
@@ -124,7 +124,7 @@ export const ARTICOLE = [
   {
     slug: "asistent-ai-personal",
     titlu: "Asistent virtual sau asistent AI? O zi întreagă cu unul în buzunar",
-    descriere: "Diferența dintre un asistent virtual și un asistent AI, o zi obișnuită cu unul alături și ce primești concret pentru 25 de lei pe lună.",
+    descriere: "Diferența dintre un asistent virtual și un asistent AI, o zi obișnuită cu unul alături și ce primești concret pentru 99 de lei pe lună.",
     cuvant: "asistent ai",
     data: "2026-12-17T08:30",
     minute: 5,
@@ -145,7 +145,7 @@ export const ARTICOLE = [
 <p><strong>Mementouri adevărate, mail și calendar.</strong> „Amintește-mi mâine la 9” chiar înseamnă mâine la 9. Iar dacă vrei, se leagă de Gmail și Google Calendar.</p>
 
 <h2>Cât costă și ce primești</h2>
-<p>Fulger costă 25 de lei pe lună acum, la lansare, iar prețul rămâne al tău cât timp ești abonat. După 1 februarie, 35 de lei. Pentru munca grea există Fulger Pro, cel mai puternic, la 75 de lei. Te oprești oricând, dintr-un clic.</p>
+<p>Fulger costă 99 de lei pe lună și are 10 minute de apeluri vocale pe lună. Pentru munca grea există Fulger Pro, la 249 de lei pe lună, cu 30 de minute de apeluri. Dacă te-ai abonat la prețul de lansare, îl păstrezi cât timp rămâi abonat. Te oprești oricând, dintr-un clic.</p>
 <p>De ce aici? Pentru că plătești un asistent care te cunoaște, nu doar un chat mai rapid. Și pentru că e făcut aici, pentru cum vorbim noi. <a href="/">Încearcă-l</a> și zi-ne cum ți se pare.</p>
 `,
   },

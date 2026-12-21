@@ -57,7 +57,7 @@ export async function setPaid(email: string, customer: string | null, sub: strin
   );
 }
 
-/** Fulger Pro (75 lei, Opus 5.5): pornit sau oprit pentru cont. */
+/** Fulger Pro (249 lei, Opus 5.5): pornit sau oprit pentru cont. */
 export async function setPro(email: string, on: boolean) {
   await q("UPDATE users SET pro = ? WHERE email = ?", [on ? 1 : 0, email]);
 }

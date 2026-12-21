@@ -100,7 +100,7 @@ export async function GET(request: Request) {
     const ap = apple.get(u.email.toLowerCase()) ?? null;
     const s = stare(u, sub, ap);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
-    const bani = sub?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.lansare : PRET.fulger.lansare);
+    const bani = sub?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.nou : PRET.fulger.nou);
     const inv = invs.get(u.email) ?? [];
     const cont = isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase();
     return {
@@ -117,7 +117,7 @@ export async function GET(request: Request) {
       stare: s,
       platesteStripe: !!u.stripe_sub && (s.ton === "on" || s.label === "Se oprește"),
       platesteApple: !!ap && ap.pana > Date.now(),
-      bani: ap && ap.pana > Date.now() ? (ap.produs === "fulger_pro_lunar" ? 12500 : 3500) : bani,
+      bani: ap && ap.pana > Date.now() ? (ap.produs === "fulger_pro_lunar" ? PRET.pro.nou : PRET.fulger.nou) : bani,
       cadouPana: u.gift_until || 0,
       stripeClient: u.stripe_customer,
       buget: isOwnerEmail(u.email) ? null : { luna: luna.get(cont) ?? 0, max: u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger },

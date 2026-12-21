@@ -61,6 +61,8 @@ export const EXACT: Record<string, string> = {
  "Te înțelege mai adânc, din mai puține cuvinte": "Understands you more deeply, from fewer words",
  "Sfaturi mai bune când contează: decizii, bani, muncă, oameni": "Better advice when it matters: decisions, money, work, people",
  "Se gândește înainte să răspundă, greșește mai rar": "Thinks before it answers, gets things wrong less often",
+ "10 minute de apel pe lună": "10 minutes of calls a month",
+ "30 de minute de apel pe lună": "30 minutes of calls a month",
  "Plata a fost anulată. Poți încerca oricând.": "Payment was canceled. You can try again anytime.",
  "Nu am putut confirma plata. Dacă ți s-au luat banii, scrie-ne și rezolvăm.": "We couldn't confirm the payment. If you were charged, write to us and we'll sort it out.",
  "Nu am putut deschide plata. Mai încearcă.": "Couldn't open the payment. Try again.",
@@ -666,14 +668,6 @@ export const TIPARE: [string, string][] = [
  [
   "^(.+) lei / lună$",
   "$1 lei / month"
- ],
- [
-  "^Prețuri de lansare până la 1 februarie, apoi (.+) lei și (.+) lei\\. Dacă intri acum, le păstrezi\\.$",
-  "Launch prices until February 1, then $1 lei and $2 lei. Join now and you keep them."
- ],
- [
-  "^Preț de lansare până la 1 februarie, apoi (.+) lei\\. Dacă intri acum, îl păstrezi\\.$",
-  "Launch price until February 1, then $1 lei. Join now and you keep it."
  ],
  [
   "^Pasul 1 · 1 mesaj rămas$",

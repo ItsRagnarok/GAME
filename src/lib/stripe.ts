@@ -1,37 +1,40 @@
 import "server-only";
 
 // Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
-// Prețuri de lansare până la 1 februarie 2027 (ora României): Fulger 25 lei, Fulger Pro 75 lei.
-// De atunci: 35 lei și 125 lei. Cine s-a abonat înainte își păstrează prețul (Stripe ține prețul abonamentului).
+// Prețuri (din 21 decembrie 2026, la fel ca în App Store): Fulger 99 lei, Fulger Pro 249 lei pe lună.
+// Cine s-a abonat înainte, la prețul de lansare (25 / 75 lei), își păstrează prețul (Stripe ține prețul abonamentului).
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
-export const LANSARE_PANA = Date.parse("2027-02-01T00:00:00+02:00");
-export const lansare = (now = Date.now()) => now < LANSARE_PANA;
-export const PRET = { fulger: { lansare: 2500, nou: 3500 }, pro: { lansare: 7500, nou: 12500 } } as const;
+/** Perioada prețurilor de lansare s-a încheiat: abonamentele noi sunt la prețul întreg. */
+export const lansare = (_now = Date.now()) => false;
+/** „lansare”: prețul vechi, ținut de cine s-a abonat până acum; „nou”: prețul de acum. În bani. */
+export const PRET = { fulger: { lansare: 2500, nou: 9900 }, pro: { lansare: 7500, nou: 24900 } } as const;
 /** Cât plătește acum cine se abonează la Fulger (în bani). */
-export const priceBani = () => Number(process.env.FULGER_PRET_BANI) || (lansare() ? PRET.fulger.lansare : PRET.fulger.nou);
+export const priceBani = () => PRET.fulger.nou;
 /** Cât plătește acum cine se abonează la Fulger Pro (în bani). */
-export const proBani = () => (lansare() ? PRET.pro.lansare : PRET.pro.nou);
+export const proBani = () => PRET.pro.nou;
 const lei = (bani: number) => `${(bani / 100).toLocaleString("ro-RO")} lei`;
-/** Pe pagina de plată, pentru ambele abonamente; goală după 1 februarie. */
+/** Pe pagina de plată, pentru ambele abonamente (gol: fără preț de lansare acum). */
 export const lansareNotaAmbele = () =>
-  lansare() ? `Prețuri de lansare până la 1 februarie, apoi ${lei(PRET.fulger.nou)} și ${lei(PRET.pro.nou)}. Dacă intri acum, le păstrezi.` : "";
-/** Fraza despre prețul de lansare; goală după 1 februarie. */
+  lansare() ? `Prețuri de lansare, apoi ${lei(PRET.fulger.nou)} și ${lei(PRET.pro.nou)}. Dacă intri acum, le păstrezi.` : "";
+/** Fraza despre prețul de lansare (goală acum). */
 export const lansareNota = (pro = false) =>
-  lansare() ? `Preț de lansare până la 1 februarie, apoi ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, îl păstrezi.` : "";
-/** Prețul Pro în Stripe: unul pentru lansare (75 lei), altul după 1 februarie (125 lei). */
-const proKey = () => (lansare() ? "fulger_pro_lunar" : "fulger_pro_lunar_125");
+  lansare() ? `Preț de lansare, apoi ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, îl păstrezi.` : "";
 
-/** Prețul Pro: STRIPE_PRO_PRICE_ID din Vercel (cel făcut de tine în Stripe, cu poza); altfel îl facem noi o dată. */
-export async function proPrice(): Promise<string> {
-  const own = (lansare() ? process.env.STRIPE_PRO_PRICE_ID : process.env.STRIPE_PRO_PRICE_ID_NOU)?.trim();
-  if (own) return own;
-  const key = proKey();
+/**
+ * Prețul din Stripe pentru un abonament, găsit după cheie; dacă nu există, îl facem o dată.
+ * (Prețurile vechi din Vercel, STRIPE_PRICE_ID și celelalte, sunt de 25/35 și 75/125 lei: nu le mai folosim.)
+ */
+async function pretStripe(key: string, bani: number, nume: string, descriere: string): Promise<string> {
   const found = await stripe<{ data: { id: string }[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
   if (found.data[0]) return found.data[0].id;
-  const product = await stripe<{ id: string }>("POST", "products", { name: "Fulger Pro", description: "Abonament lunar, cu modelul cel mai puternic" });
-  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: proBani(), recurring: { interval: "month" }, lookup_key: key })).id;
+  const product = await stripe<{ id: string }>("POST", "products", { name: nume, description: descriere });
+  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: bani, recurring: { interval: "month" }, lookup_key: key })).id;
 }
+/** Prețul Pro (249 lei pe lună). */
+export const proPrice = () => pretStripe("fulger_pro_lunar_249", PRET.pro.nou, "Fulger Pro", "Abonament lunar, cu modelul mai puternic");
+/** Prețul Fulger (99 lei pe lună). */
+export const fulgerPrice = () => pretStripe("fulger_lunar_99", PRET.fulger.nou, "Fulger", "Abonament lunar");
 
 /** Trece abonamentul existent pe Pro; diferența se plătește acum, proporțional cu ce a mai rămas din lună. */
 export async function upgradeToPro(subId: string) {
@@ -138,29 +141,13 @@ export async function checkout(
   promo: string | null = null,
   pro = false,
 ) {
-  const proId = pro ? await proPrice() : null;
-  // prețul normal din Stripe: STRIPE_PRICE_ID la lansare, STRIPE_PRICE_ID_NOU după 1 februarie; altfel îl dăm de aici
-  const normalId = (lansare() ? process.env.STRIPE_PRICE_ID : process.env.STRIPE_PRICE_ID_NOU)?.trim();
+  const priceId = pro ? await proPrice() : await fulgerPrice();
   return stripe<{ url: string }>("POST", "checkout/sessions", {
     mode: "subscription",
     ...(pro ? { metadata: { plan: "pro" }, subscription_data: { metadata: { plan: "pro" } } } : {}),
     client_reference_id: email,
     ...(customer ? { customer } : { customer_email: email }),
-    line_items: [
-      proId
-        ? { quantity: 1, price: proId }
-        : normalId
-        ? { quantity: 1, price: normalId }
-        : {
-            quantity: 1,
-            price_data: {
-              currency: "ron",
-              unit_amount: priceBani(),
-              recurring: { interval: "month" },
-              product_data: { name: "Fulger", description: "Abonament lunar" },
-            },
-          },
-    ],
+    line_items: [{ quantity: 1, price: priceId }],
     locale: "ro",
     // cu reducere din email: codul e pus deja; altfel omul își poate scrie singur codul
     ...(promo ? { discounts: [{ promotion_code: promo }] } : { allow_promotion_codes: true }),

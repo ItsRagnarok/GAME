@@ -129,8 +129,8 @@ async function Content() {
   const rows = users.map((u) => {
     const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
-    // cât plătește de fapt: prețul din abonamentul lui (cine a intrat la lansare îl păstrează)
-    const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.lansare : PRET.fulger.lansare);
+    // cât plătește de fapt: prețul din abonamentul lui (cine a intrat la lansare îl păstrează; altfel, prețul de acum)
+    const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.nou : PRET.fulger.nou);
     return { u, s, a, bani, sub: subs.get(u.email) ?? null, inv: invs.get(u.email) ?? [] };
   });
   // online = a dat semn de viață în ultimele 2 minute; cei online apar primii

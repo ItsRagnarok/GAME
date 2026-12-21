@@ -468,10 +468,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [billing, setBilling] = useState(false);
   /** Are doar acces de probă (sau a expirat): poate alege abonamentul din Setări. */
   const [canBuy, setCanBuy] = useState(false);
-  /** E pe Fulger Pro (75 lei). */
+  /** E pe Fulger Pro (249 lei). */
   const [pro, setPro] = useState(false);
-  /** Prețul Pro de acum și fraza despre lansare (până la 1 februarie). */
-  const [proPret, setProPret] = useState({ pret: "75 lei", nota: "" });
+  /** Prețul Pro de acum (din server) și, dacă e, o notă scurtă sub el. */
+  const [proPret, setProPret] = useState({ pret: "249 lei", nota: "" });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
@@ -3301,7 +3301,7 @@ function StergeCont() {
   );
 }
 
-/** Fulger Pro: 75 lei pe lună, cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
+/** Fulger Pro: 249 lei pe lună, cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
 function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota: string }; onPro: () => void }) {
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
