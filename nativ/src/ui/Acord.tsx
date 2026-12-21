@@ -1,11 +1,10 @@
 // Ecranul de acord de dinaintea primului mesaj: ce pleacă la furnizorii externi de inteligență artificială și de ce.
 // Fără nume de furnizori. „Nu acum” lasă aplicația deschisă, dar fără trimis mesaje până nu ești de acord.
-import * as WebBrowser from "expo-web-browser";
-import { useEffect, useRef } from "react";
+import { FoaieLegala, type Pagina } from "@/ui/Legal";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { amanaAcord, cereDinNouAcord, daAcord } from "@/lib/acord";
-import { PAGINA_CONFIDENTIALITATE } from "@/lib/cont";
 import { vibreaza } from "@/lib/vibratii";
 import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { Bolt, CHAT_ICONS, Icon } from "./Bolt";
@@ -30,6 +29,7 @@ function Pe({ i, still, children }: { i: number; still: boolean; children: React
 
 export function EcranAcord({ visible }: { visible: boolean }) {
   const acc = useAccent();
+  const [legal, setLegal] = useState<Pagina | null>(null);
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
   const glow = useRef(new Animated.Value(0)).current;
@@ -98,7 +98,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
           <Pe i={7} still={still}>
             <Pressable
               accessibilityRole="link"
-              onPress={() => void WebBrowser.openBrowserAsync(PAGINA_CONFIDENTIALITATE, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {})}
+              onPress={() => setLegal("confidentialitate")}
               style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", marginTop: 6 }}
             >
               <T weight="semibold" style={{ fontSize: 14.5, color: acc }}>
@@ -133,6 +133,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
           </View>
         </Pe>
       </View>
+      <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
     </Modal>
   );
 }

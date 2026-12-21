@@ -3,13 +3,13 @@
 // Prețurile vin din App Store. Nimic despre alte locuri de plată (regula Apple).
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { cere, logout, tineSesiune } from "@/lib/api";
 import { stop } from "@/lib/brain";
-import { PAGINA_CONFIDENTIALITATE } from "@/lib/cont";
 import { opresteCitirea } from "@/lib/media";
 import { PRET_IMPLICIT, cumpara, preturi, restaureaza, type Pachet } from "@/lib/plata";
 import { set } from "@/lib/store";
@@ -185,6 +185,7 @@ export default function Plata() {
     nav.reset({ index: 0, routes: [{ name: "login" as never }] });
   }
 
+  const [legal, setLegal] = useState<Pagina | null>(null);
   const deschide = (url: string) => void WebBrowser.openBrowserAsync(url, { controlsColor: LIME, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {});
 
   return (
@@ -230,7 +231,7 @@ export default function Plata() {
           <T style={{ color: "#4A4A46" }}>·</T>
           <Link onPress={() => deschide(TERMENI)}>Termeni</Link>
           <T style={{ color: "#4A4A46" }}>·</T>
-          <Link onPress={() => deschide(PAGINA_CONFIDENTIALITATE)}>Confidențialitate</Link>
+          <Link onPress={() => setLegal("confidentialitate")}>Confidențialitate</Link>
         </View>
 
         {!dinSetari ? (
@@ -270,6 +271,7 @@ export default function Plata() {
           <T style={{ fontSize: 14, color: C.dim }}>{dinSetari ? "Înapoi" : "Ieși din cont"}</T>
         </Pressable>
       </ScrollView>
+      <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
     </View>
   );
 }

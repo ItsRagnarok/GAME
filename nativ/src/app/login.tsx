@@ -1,12 +1,12 @@
 // Intrarea, ca pe site (A.O.): aceleași conturi. Cu Apple sau Google pornite, doar butoanele lor
 // (parola e după un clic, pentru conturile vechi); altfel „Am cont / Cont nou” cu email și parolă.
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { API, anuleazaLogin, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
+import { anuleazaLogin, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
 import { set, useStore } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { BOLT } from "@/ui/Bolt";
@@ -109,13 +109,11 @@ function Tine({ on, onChange }: { on: boolean; onChange: (v: boolean) => void })
   );
 }
 
-const deschideLegal = (cale: string) =>
-  void WebBrowser.openBrowserAsync(`${API}${cale}`, { controlsColor: LIME, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {});
-
 export default function Login() {
   const insets = useSafeAreaInsets();
   const metode = useStore((a) => a.metode);
   /** Încă nu știm ce metode sunt (prima pornire, serverul n-a răspuns încă). */
+  const [legal, setLegal] = useState<Pagina | null>(null);
   const [aflu, setAflu] = useState(!metode);
   /** Cu Apple/Google pornite: formularul cu parolă e deschis (pentru conturile vechi). */
   const [cuParola, setCuParola] = useState(false);
@@ -282,11 +280,11 @@ export default function Login() {
               {apple ? <T style={{ fontSize: 12.5, lineHeight: 17, color: "#77776F", textAlign: "center" }}>Cu Apple poți ascunde emailul tău real.</T> : null}
               <T style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textAlign: "center" }}>
                 {tr("Continuând, ești de acord cu")}{" "}
-                <T accessibilityRole="link" onPress={() => deschideLegal("/termeni")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
+                <T accessibilityRole="link" onPress={() => setLegal("termeni")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
                   Termenii
                 </T>{" "}
                 {tr("și")}{" "}
-                <T accessibilityRole="link" onPress={() => deschideLegal("/confidentialitate")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
+                <T accessibilityRole="link" onPress={() => setLegal("confidentialitate")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
                   Confidențialitatea
                 </T>
                 .
@@ -385,6 +383,7 @@ export default function Login() {
           </>
         )}
       </ScrollView>
+      <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
     </KeyboardAvoidingView>
   );
 }
