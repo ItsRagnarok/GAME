@@ -14,6 +14,7 @@ import {
   invita,
   invitaStiut,
   limba,
+  linkAdmin,
   linkInvitatie,
   planul,
   schimbaLimba,
@@ -49,6 +50,8 @@ const I = {
   invata: "M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z",
   scut: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
   bifa: "M20 6 9 17l-5-5",
+  /** Panoul admin (ca pe site): bare. */
+  admin: "M4 20V10M10 20V4M16 20v-7M22 20H2",
 };
 
 const LINIE = "#1F1F1E";
@@ -442,6 +445,7 @@ export default function Setari() {
   const [confirmOut, setConfirmOut] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planErr, setPlanErr] = useState(false);
+  const [adminErr, setAdminErr] = useState(false);
 
   useEffect(() => {
     const look = () => void exactAlarmsOk().then(setExact);
@@ -555,6 +559,24 @@ export default function Setari() {
           />
         </Grup>
       </Bloc>
+
+      {plan?.admin ? (
+        <Grup lineColor={LINIE}>
+          <Rand
+            icon={I.admin}
+            on
+            title="Panou admin"
+            sub={adminErr ? "Nu s-a deschis. Mai încearcă." : "Doar pentru tine"}
+            chevron
+            onPress={async () => {
+              setAdminErr(false);
+              const url = await linkAdmin();
+              if (!url) return setAdminErr(true);
+              void WebBrowser.openBrowserAsync(url, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => setAdminErr(true));
+            }}
+          />
+        </Grup>
+      ) : null}
 
       <Pressable
         accessibilityRole="button"

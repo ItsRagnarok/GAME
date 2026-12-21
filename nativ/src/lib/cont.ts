@@ -36,6 +36,12 @@ export async function planul(): Promise<Plan | null> {
 }
 
 const LUNI = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
+/** Panoul de admin (doar proprietarul): un link semnat, valabil un minut, care îl deschide deja conectat. */
+export async function linkAdmin(): Promise<string | null> {
+  const r = await json<{ url?: unknown }>("/api/auth/admin", { method: "POST" });
+  return r.ok && typeof r.d.url === "string" ? r.d.url : null;
+}
+
 export const dataLunga = (ms: number) => {
   const d = new Date(ms);
   return `${d.getDate()} ${LUNI[d.getMonth()]} ${d.getFullYear()}`;
