@@ -6,7 +6,6 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { loadSession, sesiuneSalvata } from "@/lib/api";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
@@ -79,7 +78,6 @@ export default function Layout() {
 
   if (!ready || !fonts) return null;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
     <SafeAreaProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: "slide_from_right" }}>
@@ -93,6 +91,5 @@ export default function Layout() {
       </Stack>
       <Siguranta activ={authed} />
     </SafeAreaProvider>
-    </GestureHandlerRootView>
   );
 }
