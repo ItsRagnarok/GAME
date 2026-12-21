@@ -9,10 +9,10 @@ const CHECK = (
   </svg>
 );
 const PLANS = {
-  fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "Bun pentru zi cu zi"] },
+  fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "10 minute de apel pe lună", "Bun pentru zi cu zi"] },
   pro: {
     name: "Fulger Pro",
-    what: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar"],
+    what: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar", "30 de minute de apel pe lună"],
   },
 } as const;
 type Plan = keyof typeof PLANS;

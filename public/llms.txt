@@ -19,8 +19,10 @@ Fulger e făcut în România, de o firmă românească (CUI 55851462). Merge în
 
 ## Prețuri (lei, lunar)
 
-- Fulger: 25 lei/lună, preț de lansare până la 31 ianuarie 2027 (apoi 35 lei). Cine intră acum păstrează prețul.
-- Fulger Pro: 75 lei/lună (apoi 125 lei), varianta cea mai puternică, cu limite mai mari.
+- Fulger: 99 lei/lună, cu 10 minute de apel vocal pe lună.
+- Fulger Pro: 249 lei/lună, cu limite mai mari și 30 de minute de apel vocal pe lună.
+- Cine s-a abonat la prețul de lansare îl păstrează.
+- Același preț pe site (plata cu cardul), pe iPhone (App Store) și pe Android (plata se face pe site).
 - Se poate încerca înainte de abonament, cu un demo scurt.
 
 ## Pentru cine
@@ -46,4 +48,4 @@ Oameni din România care vor un asistent care vorbește natural românește și 
 
 ## In English
 
-Fulger (fulger.app) is a personal AI assistant made in Romania that speaks natural Romanian. You can text it, call it, or let it message you first (Chogni). It remembers what matters, learns how you write, connects to Gmail, Google Calendar and work email, sets real reminders, reads photos of documents, and searches the web when needed. Web, Android and iPhone. Fulger costs 25 RON/month (launch price until 31 January 2027, then 35 RON); Fulger Pro costs 75 RON/month.
+Fulger (fulger.app) is a personal AI assistant made in Romania that speaks natural Romanian. You can text it, call it, or let it message you first (Chogni). It remembers what matters, learns how you write, connects to Gmail, Google Calendar and work email, sets real reminders, reads photos of documents, and searches the web when needed. Web, Android and iPhone. Fulger costs 99 lei a month (10 minutes of voice calls a month); Fulger Pro costs 249 lei a month (30 minutes of voice calls a month).
