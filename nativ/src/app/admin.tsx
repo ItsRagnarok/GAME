@@ -252,12 +252,14 @@ function Oameni({ d, onSchimbat }: { d: Panou; onSchimbat: () => void }) {
   const [filtru, setFiltru] = useState<"toti" | "platesc" | "online" | "noi">("toti");
   const [deschis, setDeschis] = useState<string | null>(null);
   const toggle = useCallback((e: string) => setDeschis((x) => (x === e ? null : e)), []);
+  // Ordinea înscrierii, cel mai nou sus (la egalitate după mail), ca pe site; online/„Nou” sunt doar semne, nu mută pe nimeni.
+  const ordonati = useMemo(() => [...d.oameni].sort((a, b) => b.creat - a.creat || (a.email < b.email ? -1 : a.email > b.email ? 1 : 0)), [d.oameni]);
   const lista = useMemo(() => {
     const s = cauta.trim().toLowerCase();
-    return d.oameni.filter(
+    return ordonati.filter(
       (o) => (!s || o.email.toLowerCase().includes(s)) && (filtru === "toti" || (filtru === "platesc" && (o.platesteApple || o.platesteStripe)) || (filtru === "online" && o.online) || (filtru === "noi" && o.nou)),
     );
-  }, [d.oameni, cauta, filtru]);
+  }, [ordonati, cauta, filtru]);
   return (
     <View style={{ gap: 12 }}>
       <Camp value={cauta} onChangeText={setCauta} placeholder="Caută după mail" label="Caută după mail" />
