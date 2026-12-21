@@ -7,7 +7,7 @@ import { q } from "@/lib/d1";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
 import { LLM_APEL } from "@/lib/apel";
-import { PRET, stripe, stripeOn } from "@/lib/stripe";
+import { PRET, PRET_APP_STORE, stripe, stripeOn } from "@/lib/stripe";
 
 // Panoul admin pentru aplicația nativă (AN): aceleași cifre ca pagina /admin, ca date.
 // Doar conturile de admin.
@@ -117,7 +117,7 @@ export async function GET(request: Request) {
       stare: s,
       platesteStripe: !!u.stripe_sub && (s.ton === "on" || s.label === "Se oprește"),
       platesteApple: !!ap && ap.pana > Date.now(),
-      bani: ap && ap.pana > Date.now() ? (ap.produs === "fulger_pro_lunar" ? PRET.pro.nou : PRET.fulger.nou) : bani,
+      bani: ap && ap.pana > Date.now() ? (ap.produs === "fulger_pro_lunar" ? PRET_APP_STORE.pro : PRET_APP_STORE.fulger) : bani,
       cadouPana: u.gift_until || 0,
       stripeClient: u.stripe_customer,
       buget: isOwnerEmail(u.email) ? null : { luna: luna.get(cont) ?? 0, max: u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger },
