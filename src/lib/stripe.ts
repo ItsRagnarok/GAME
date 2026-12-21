@@ -109,8 +109,28 @@ export type Sub = {
   status: string;
   customer: string;
   current_period_end?: number;
-  items?: { data?: { current_period_end?: number }[] };
+  metadata?: Record<string, string> | null;
+  items?: { data?: { current_period_end?: number; price?: { id?: string; unit_amount?: number | null; lookup_key?: string | null } | null }[] };
 };
+
+/** Sumele (în bani) ale prețurilor știute: de acum, de lansare, cele vechi din Vercel (35 și 125 lei) și primul Fulger (15 lei, dinainte de Pro). */
+const BANI_PRO: number[] = [PRET.pro.nou, PRET.pro.lansare, 12500];
+const BANI_FULGER: number[] = [PRET.fulger.nou, PRET.fulger.lansare, 3500, 1500];
+const iduri = (...chei: string[]) => chei.map((k) => process.env[k]?.trim()).filter(Boolean);
+
+/**
+ * Pe ce e abonamentul: „pro”, „fulger” sau null dacă nu se poate ști.
+ * Prețul hotărăște (se poate schimba după ce a fost pus plan=pro); metadata doar când prețul nu spune nimic.
+ */
+export function planulSub(sub: Sub | null): "pro" | "fulger" | null {
+  const p = sub?.items?.data?.[0]?.price;
+  if (p) {
+    const bani = p.unit_amount ?? -1;
+    if (p.lookup_key === "fulger_pro_lunar_249" || (p.id && iduri("STRIPE_PRO_PRICE_ID", "STRIPE_PRO_PRICE_ID_NOU").includes(p.id)) || BANI_PRO.includes(bani)) return "pro";
+    if (p.lookup_key === "fulger_lunar_99" || (p.id && iduri("STRIPE_PRICE_ID", "STRIPE_PRICE_ID_NOU").includes(p.id)) || BANI_FULGER.includes(bani)) return "fulger";
+  }
+  return sub?.metadata?.plan === "pro" ? "pro" : null;
+}
 
 /** Până când e plătit abonamentul (ms), sau 0 dacă nu mai e activ. */
 export function paidUntilOf(sub: Sub | null): number {

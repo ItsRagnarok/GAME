@@ -1,7 +1,8 @@
 import "server-only";
 import { Environment, SignedDataVerifier, type JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
 import { q } from "./d1";
-import { findUser, setPaid, setPro } from "./conturi";
+import { findUser, isPro, setPaid } from "./conturi";
+import { potrivestePro } from "./pro";
 
 // Abonamentele cumpărate din aplicația de iPhone (App Store).
 // Aplicația ne trimite tranzacția semnată de Apple; o verificăm (lanțul până la rădăcina Apple) și deschidem contul.
@@ -69,14 +70,17 @@ export async function stareaApple(email: string): Promise<StareApple | null> {
 async function aplica(email: string, t: JWSTransactionDecodedPayload) {
   const pana = t.revocationDate ? Math.min(t.revocationDate, Date.now()) : (t.expiresDate ?? 0);
   const inainte = await stareaApple(email);
-  // nu dăm înapoi o stare mai nouă cu una mai veche (notificările pot veni în altă ordine)
-  if (inainte && inainte.otid === t.originalTransactionId && inainte.pana > pana && !t.revocationDate) return;
+  // nu dăm înapoi o stare mai nouă cu una mai veche (notificările pot veni în altă ordine);
+  // bani dați înapoi pentru o lună trecută nu opresc luna plătită acum (nici Pro-ul ei)
+  const sfarsit = t.revocationDate ? (t.expiresDate ?? Infinity) : pana;
+  if (inainte && inainte.otid === t.originalTransactionId && inainte.pana > sfarsit) return;
   await tineStarea(email, { produs: t.productId ?? "", pana, otid: t.originalTransactionId ?? "", mediu: String(t.environment ?? "") });
   const u = await findUser(email);
   // plata de pe site (Stripe) poate ține mai mult: nu o scurtăm
   const platitPeSite = u?.stripe_sub && u.paid_until > pana ? u.paid_until : 0;
   await setPaid(email, null, null, Math.max(pana, platitPeSite));
-  if (pana > Date.now()) await setPro(email, t.productId === PRODUS.pro);
+  // Pro după toate abonamentele de acum: și când tranzacția a expirat sau a fost anulată (ex. sandbox-ul verificării Apple)
+  await potrivestePro(email, { u }).catch((err) => console.error("Fulger Pro (App Store):", err));
 }
 
 export type Rezultat = { ok: true; pana: number; pro: boolean } | { ok: false; error: string; status: number };
@@ -90,7 +94,7 @@ export async function dinAplicatie(email: string, jws: string): Promise<Rezultat
   if (!al) await leaga(t.originalTransactionId, email);
   await aplica(email, t);
   const pana = t.revocationDate ? 0 : (t.expiresDate ?? 0);
-  return { ok: true, pana, pro: t.productId === PRODUS.pro && pana > Date.now() };
+  return { ok: true, pana, pro: await isPro(email) };
 }
 
 /** De la Apple: reînnoire, oprire, bani dați înapoi, schimbare între Fulger și Pro. */
