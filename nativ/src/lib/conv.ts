@@ -63,25 +63,29 @@ export function newConv(): boolean {
   return true;
 }
 
-/** Șterge conversația de tot: din telefon și din memoria de pe server. */
+/** Șterge conversația de tot: dispare pe loc din ecran, iar serverul o uită în spate (fără să aștepți internetul). */
 export async function removeConv(c: ConvId) {
   const a = get();
   if (a.streaming) return;
   if (isBusy()) stop();
-  const sters = await deleteServerConv(c);
-  // Fără internet: o ștergem măcar aici (și nu o mai aducem înapoi de pe server).
-  void writeWiped({ ...(await readWiped()), [c]: sters ?? Date.now() });
-  void AsyncStorage.removeItem(chatKey(c)).catch(() => {});
-  const b = get();
-  const rest = b.convs.filter((x) => x !== c);
-  const others = { ...b.others };
+  const acum = Date.now();
+  const rest = a.convs.filter((x) => x !== c);
+  const others = { ...a.others };
   delete others[c];
-  if (c !== b.conv && rest.length) return set({ convs: rest, others, unread: b.unread === c ? null : b.unread });
-  resetAhead();
-  const next: ConvId = rest[0] ?? "main";
-  const chat = rest.length ? (others[next] ?? EMPTY) : EMPTY;
-  delete others[next];
-  set({ conv: next, chat, others, convs: rest.length ? rest : ["main"], unread: b.unread === c || b.unread === next ? null : b.unread });
+  if (c !== a.conv && rest.length) set({ convs: rest, others, unread: a.unread === c ? null : a.unread });
+  else {
+    resetAhead();
+    const next: ConvId = rest[0] ?? "main";
+    const chat = rest.length ? (others[next] ?? EMPTY) : EMPTY;
+    delete others[next];
+    set({ conv: next, chat, others, convs: rest.length ? rest : ["main"], unread: a.unread === c || a.unread === next ? null : a.unread });
+  }
+  // Din telefon: imediat, și nu o mai aducem înapoi de pe server (nici fără internet).
+  void AsyncStorage.removeItem(chatKey(c)).catch(() => {});
+  await writeWiped({ ...(await readWiped()), [c]: acum });
+  // De pe server, în spate; ora lui de ștergere o păstrăm dacă e mai târzie.
+  const sters = await deleteServerConv(c);
+  if (sters && sters > acum) void writeWiped({ ...(await readWiped()), [c]: sters });
 }
 
 // Același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele.
