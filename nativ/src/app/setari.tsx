@@ -496,7 +496,8 @@ export default function Setari() {
         ) : (
           <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare ? stare.titlu : planErr ? "Nu am putut încărca abonamentul." : "Se încarcă…"} />
         )}
-        {arePlataApple && plan && !stare?.activ ? (
+        {/* Pe iPhone: alegi abonamentul oricând nu plătești unul (și cu acces cadou sau contul demo pentru verificarea Apple). */}
+        {arePlataApple && plan && !plan.platit ? (
           <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 2 }}>
             <Button onPress={() => router.push("/plata?din=setari")}>
               <T weight="bold" style={{ fontSize: 16, color: C.onLime }}>
