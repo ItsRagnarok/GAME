@@ -4,8 +4,8 @@
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { cere, logout, tineSesiune } from "@/lib/api";
@@ -14,11 +14,13 @@ import { opresteCitirea } from "@/lib/media";
 import { doarEcranul } from "@/lib/navigare";
 import { PRET_IMPLICIT, cumpara, preturi, restaureaza, type Pachet } from "@/lib/plata";
 import { set } from "@/lib/store";
-import { C } from "@/lib/theme";
+import { C, alfa, amesteca, useAccent } from "@/lib/theme";
+import { ICONS, Icon } from "@/ui/Bolt";
+import { useReduceMotion } from "@/ui/Grup";
 import { T } from "@/ui/kit";
+import { Scanteie } from "@/ui/Scanteie";
 import { vibreaza } from "@/lib/vibratii";
 
-const LIME = "#C6FF4A";
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 /** Termenii standard Apple pentru aplicații (EULA). */
 const TERMENI = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
@@ -36,11 +38,29 @@ function Bifa({ c }: { c: string }) {
   );
 }
 
-function Card({ id, on, pret, onPress }: { id: Pachet; on: boolean; pret: string; onPress: () => void }) {
+/** Intrarea cardurilor de pe site („fg-up”): apar și urcă 12 px în 0,5 s. Fără, dacă telefonul cere mai puțină mișcare. */
+function useUrca() {
+  const still = useReduceMotion();
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) {
+      v.setValue(1);
+      return;
+    }
+    const a = Animated.timing(v, { toValue: 1, duration: 500, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [still, v]);
+  return useMemo(() => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }), [v]);
+}
+
+// Cardul Pro e în culoarea temei alese (accentul), ca tot restul aplicației.
+function Card({ id, on, pret, acc, onPress }: { id: Pachet; on: boolean; pret: string; acc: string; onPress: () => void }) {
   const pro = id === "pro";
-  const chenar = pro ? (on ? LIME : "rgba(198,255,74,0.4)") : on ? C.text : C.edge;
+  const chenar = pro ? (on ? acc : alfa(acc, 0.4)) : on ? C.text : C.edge;
+  const urca = useUrca();
   return (
-    <View style={{ marginTop: pro ? 12 : 0 }}>
+    <Animated.View style={[{ marginTop: pro ? 12 : 0 }, urca]}>
       <Pressable
         accessibilityRole="radio"
         accessibilityState={{ checked: on }}
@@ -48,23 +68,24 @@ function Card({ id, on, pret, onPress }: { id: Pachet; on: boolean; pret: string
         style={{
           borderWidth: 2,
           borderColor: chenar,
-          backgroundColor: pro ? (on ? "#1A2208" : "#151A0A") : on ? "#171716" : "#141413",
+          backgroundColor: pro ? amesteca(acc, on ? 0.08 : 0.045) : on ? "#171716" : "#141413",
           borderRadius: 28,
           padding: 20,
           gap: 12,
-          ...(pro && on ? { shadowColor: LIME, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 0 } } : null),
+          ...(pro && on ? { shadowColor: acc, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 0 } } : null),
         }}
       >
+        {pro ? <Scanteie on={on} /> : null}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? (pro ? LIME : C.text) : "#4A4A46", alignItems: "center", justifyContent: "center" }}>
-            {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pro ? LIME : C.text }} /> : null}
+          <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? (pro ? acc : C.text) : "#4A4A46", alignItems: "center", justifyContent: "center" }}>
+            {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pro ? acc : C.text }} /> : null}
           </View>
           <T weight="bold" style={{ fontSize: 17 }}>
             Fulger
           </T>
           {pro ? (
-            <View style={{ borderWidth: 1, borderColor: LIME, borderRadius: 6, paddingHorizontal: 6 }}>
-              <T weight="bold" style={{ fontSize: 11, lineHeight: 18, color: LIME, letterSpacing: 0.5 }}>
+            <View style={{ borderWidth: 1, borderColor: acc, borderRadius: 6, paddingHorizontal: 6 }}>
+              <T weight="bold" style={{ fontSize: 11, lineHeight: 18, color: acc, letterSpacing: 0.5 }}>
                 PRO
               </T>
             </View>
@@ -77,14 +98,14 @@ function Card({ id, on, pret, onPress }: { id: Pachet; on: boolean; pret: string
           </T>
         </T>
         {pro ? (
-          <T weight="semibold" style={{ fontSize: 13, color: LIME }}>
+          <T weight="semibold" style={{ fontSize: 13, color: acc }}>
             Tot ce are Fulger, plus:
           </T>
         ) : null}
         <View style={{ gap: 6 }}>
           {PLANURI[id].map((w) => (
             <View key={w} style={{ flexDirection: "row", gap: 8 }}>
-              <Bifa c={pro ? LIME : "#8C8C85"} />
+              <Bifa c={pro ? acc : "#8C8C85"} />
               <T weight="medium" style={{ flex: 1, fontSize: 14, lineHeight: 19, color: pro ? C.text : C.soft }}>
                 {w}
               </T>
@@ -93,13 +114,13 @@ function Card({ id, on, pret, onPress }: { id: Pachet; on: boolean; pret: string
         </View>
       </Pressable>
       {pro ? (
-        <View pointerEvents="none" style={{ position: "absolute", top: -11, left: 20, backgroundColor: LIME, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2 }}>
-          <T weight="bold" style={{ fontSize: 12, color: "#0E0E0D" }}>
+        <View pointerEvents="none" style={{ position: "absolute", top: -11, left: 20, backgroundColor: acc, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2 }}>
+          <T weight="bold" style={{ fontSize: 12, color: C.onLime }}>
             Cel mai puternic
           </T>
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -113,6 +134,7 @@ function Link({ children, onPress, disabled }: { children: string; onPress: () =
 
 export default function Plata() {
   const insets = useSafeAreaInsets();
+  const acc = useAccent();
   const nav = useNavigation();
   // „din=setari”: se deschide din Setări (cu „Înapoi”); altfel e ecranul de după intrare (cu „Ieși din cont”).
   const { din } = useLocalSearchParams<{ din?: string }>();
@@ -187,7 +209,7 @@ export default function Plata() {
   }
 
   const [legal, setLegal] = useState<Pagina | null>(null);
-  const deschide = (url: string) => void WebBrowser.openBrowserAsync(url, { controlsColor: LIME, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {});
+  const deschide = (url: string) => void WebBrowser.openBrowserAsync(url, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -200,8 +222,8 @@ export default function Plata() {
         </View>
 
         <View accessibilityRole="radiogroup" accessibilityLabel="Abonamentul" style={{ gap: 14 }}>
-          <Card id="pro" on={plan === "pro"} pret={pret.pro} onPress={() => setPlan("pro")} />
-          <Card id="fulger" on={plan === "fulger"} pret={pret.fulger} onPress={() => setPlan("fulger")} />
+          <Card id="pro" on={plan === "pro"} pret={pret.pro} acc={acc} onPress={() => setPlan("pro")} />
+          <Card id="fulger" on={plan === "fulger"} pret={pret.fulger} acc={acc} onPress={() => setPlan("fulger")} />
         </View>
 
         {msg ? (
@@ -214,10 +236,10 @@ export default function Plata() {
           accessibilityRole="button"
           onPress={() => void plateste()}
           disabled={!!busy}
-          style={({ pressed }) => ({ minHeight: 56, borderRadius: 999, backgroundColor: LIME, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, opacity: busy && busy !== "plata" ? 0.5 : pressed ? 0.85 : 1 })}
+          style={({ pressed }) => ({ minHeight: 56, borderRadius: 999, backgroundColor: acc, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, opacity: busy && busy !== "plata" ? 0.5 : pressed ? 0.85 : 1 })}
         >
-          {busy === "plata" ? <ActivityIndicator color="#0E0E0D" /> : null}
-          <T weight="bold" style={{ fontSize: 17, color: "#0E0E0D" }}>
+          {busy === "plata" ? <ActivityIndicator color={C.onLime} /> : null}
+          <T weight="bold" style={{ fontSize: 17, color: C.onLime }}>
             {busy === "plata" ? "Se deschide plata…" : plan === "pro" ? `Ia Fulger Pro · ${pret.pro} / lună` : `Ia Fulger · ${pret.fulger} / lună`}
           </T>
         </Pressable>
@@ -252,7 +274,7 @@ export default function Plata() {
                 <ActivityIndicator color={C.text} />
               ) : (
                 <Svg width={16} height={16} viewBox="0 0 24 24">
-                  <Path d={BOLT} fill={LIME} />
+                  <Path d={BOLT} fill={acc} />
                 </Svg>
               )}
               <T weight="semibold" style={{ fontSize: 15 }}>
@@ -263,13 +285,33 @@ export default function Plata() {
           </>
         ) : null}
 
+        {/* Înapoi / Ieși din cont: o pastilă cu chenar, la vedere, dar mai discretă decât butoanele de deasupra. */}
         <Pressable
           accessibilityRole="button"
           onPress={() => (dinSetari ? router.back() : void iesi())}
           disabled={!!busy}
-          style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+          hitSlop={4}
+          style={({ pressed }) => ({
+            alignSelf: "center",
+            minWidth: 160,
+            minHeight: 48,
+            paddingLeft: dinSetari ? 16 : 22,
+            paddingRight: 22,
+            borderRadius: 999,
+            borderWidth: 1.5,
+            borderColor: "#3A3A37",
+            backgroundColor: pressed ? "#1C1C1B" : "transparent",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            opacity: busy ? 0.5 : 1,
+          })}
         >
-          <T style={{ fontSize: 14, color: C.dim }}>{dinSetari ? "Înapoi" : "Ieși din cont"}</T>
+          {dinSetari ? <Icon d={ICONS.back} size={18} color={C.soft} width={2.4} /> : null}
+          <T weight="semibold" style={{ fontSize: 15, color: C.soft }}>
+            {dinSetari ? "Înapoi" : "Ieși din cont"}
+          </T>
         </Pressable>
       </ScrollView>
       <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
