@@ -3,6 +3,11 @@ import { isSecure } from "@/lib/abonament";
 import { setPaid, setPro } from "@/lib/conturi";
 import { getCheckout, paidUntilOf, type Sub } from "@/lib/stripe";
 import { laPlata } from "@/lib/invita";
+import { potrivestePro } from "@/lib/pro";
+
+/** Pro după abonamentul tocmai plătit: Fulger simplu nu lasă pornit un Pro rămas de la un abonament terminat. */
+const proDupaPlata = (email: string, sub: Sub | null) =>
+  sub && paidUntilOf(sub) > Date.now() ? potrivestePro(email, { sub }).catch((err) => console.error("Fulger Pro:", err)) : undefined;
 
 /** Stripe se întoarce aici după plată: verificăm la Stripe și deschidem contul. */
 export async function GET(request: Request) {
@@ -22,6 +27,7 @@ export async function GET(request: Request) {
       const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
       await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
       if (c.metadata?.plan === "pro") await setPro(email, true);
+      await proDupaPlata(email, sub);
       await laPlata(email).catch((err) => console.error("Invitație răsplătită:", err));
       return to("/chat?bun-venit=1", await sessionCookie({ email, paidUntil: until, remember: true }, isSecure(request)));
     } catch (err) {
@@ -37,6 +43,7 @@ export async function GET(request: Request) {
     const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
     await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
     if (c.metadata?.plan === "pro") await setPro(email, true);
+    await proDupaPlata(email, sub);
     await laPlata(email).catch((err) => console.error("Invitație răsplătită:", err));
     return to("/chat?bun-venit=1", await sessionCookie({ ...s, email, paidUntil: until }, isSecure(request)));
   } catch (err) {

@@ -1,6 +1,7 @@
 import { giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
-import { accountsOn, isPro } from "@/lib/conturi";
+import { accountsOn } from "@/lib/conturi";
+import { proAcum } from "@/lib/pro";
 import { proLabel, stripeOn } from "@/lib/stripe";
 import { DEMO, demoAl } from "@/lib/demo";
 import { stareaApple } from "@/lib/apple-plati";
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     giftUntil,
     plata: stripeOn(),
     admin: !!s?.email && isOwnerEmail(s.email),
-    pro: accountsOn() ? await isPro(s?.email) : false,
+    // Pro rămas după un abonament terminat se potrivește aici, înainte să-l arătăm
+    pro: accountsOn() ? await proAcum(s?.email) : false,
     proPret: proLabel(),
     demo: d ? { ...d.stare, max: DEMO } : null,
     /** Abonamentul activ e luat din App Store (se gestionează din iPhone). */

@@ -1,7 +1,8 @@
 import "server-only";
 import { session, sessionCookie, type Session } from "./auth";
 import { findUser, setPaid } from "./conturi";
-import { getSub, paidUntilOf, stripeOn } from "./stripe";
+import { potrivestePro } from "./pro";
+import { getSub, paidUntilOf, planulSub, stripeOn } from "./stripe";
 
 /** Până când e plătit contul: din baza de date și, dacă a trecut luna, întrebăm din nou Stripe. */
 export async function paidUntilFor(email: string): Promise<number> {
@@ -9,9 +10,16 @@ export async function paidUntilFor(email: string): Promise<number> {
   if (!u) return 0;
   // accesul cadou (30 de minute din admin) deschide contul ca o plată, până expiră
   const gift = u.gift_until > Date.now() ? u.gift_until : 0;
-  if (u.paid_until > Date.now() || !u.stripe_sub || !stripeOn()) return Math.max(u.paid_until, gift);
-  const until = paidUntilOf(await getSub(u.stripe_sub).catch(() => null));
+  if (u.paid_until > Date.now() || !u.stripe_sub || !stripeOn()) {
+    // Pro rămas după un abonament terminat (ex. App Store, fără notificări): îl potrivim din ce știm
+    if (u.pro === 1) await potrivestePro(email, { u }).catch((err) => console.error("Fulger Pro:", err));
+    return Math.max(u.paid_until, gift);
+  }
+  const sub = await getSub(u.stripe_sub).catch(() => null);
+  const until = paidUntilOf(sub);
   if (until !== u.paid_until) await setPaid(email, u.stripe_customer, u.stripe_sub, until);
+  // abonamentul s-a terminat sau și-a schimbat planul: Pro după el (fără răspuns de la Stripe nu schimbăm nimic)
+  if (sub && (u.pro === 1 || (until > Date.now() && planulSub(sub) === "pro"))) await potrivestePro(email, { u, sub }).catch((err) => console.error("Fulger Pro:", err));
   return Math.max(until, gift);
 }
 
