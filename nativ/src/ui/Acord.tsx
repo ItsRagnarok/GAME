@@ -1,10 +1,13 @@
 // Ecranul de acord de dinaintea primului mesaj: ce pleacă la furnizorii externi de inteligență artificială și de ce.
 // Fără nume de furnizori. „Nu acum” lasă aplicația deschisă, dar fără trimis mesaje până nu ești de acord.
+// E un strat peste chat, nu o fereastră separată (Modal): iOS ține sus o singură fereastră o dată, iar dacă era deja
+// una (meniul, blocarea, acoperirea, un anunț), ecranul nu mai apărea deloc și „Vezi din nou” nu mai avea ce redeschide.
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Pressable, ScrollView, View } from "react-native";
+import { Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { amanaAcord, cereDinNouAcord, daAcord } from "@/lib/acord";
+import { useBlocat } from "@/lib/lacat";
 import { vibreaza } from "@/lib/vibratii";
 import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { Bolt, CHAT_ICONS, Icon } from "./Bolt";
@@ -27,21 +30,70 @@ function Pe({ i, still, children }: { i: number; still: boolean; children: React
   return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>{children}</Animated.View>;
 }
 
+/** Peste tot ecranul chatului (pus ultimul, în afara tastaturii). Apare și se stinge ca înainte (300 ms), pe firul nativ. */
 export function EcranAcord({ visible }: { visible: boolean }) {
   const acc = useAccent();
   const [legal, setLegal] = useState<Pagina | null>(null);
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
   const glow = useRef(new Animated.Value(0)).current;
+  // Rămâne pe ecran cât se stinge, apoi dispare de tot, și când stingerea e întreruptă: nu rămâne nimic invizibil peste chat.
+  const [montat, setMontat] = useState(visible);
+  if (visible && !montat) setMontat(true);
+  const vizibil = useRef(visible);
+  vizibil.current = visible;
+  const fost = useRef(false);
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (visible) {
+      fost.current = true;
+      if (still) return fade.setValue(1);
+      const a = Animated.timing(fade, { toValue: 1, duration: 300, easing: Easing.inOut(Easing.ease), useNativeDriver: true });
+      a.start();
+      return () => a.stop();
+    }
+    setLegal(null);
+    if (!fost.current) return;
+    const scoate = () => {
+      if (!vizibil.current) setMontat(false);
+    };
+    if (still) {
+      fade.setValue(0);
+      return scoate();
+    }
+    const a = Animated.timing(fade, { toValue: 0, duration: 300, easing: Easing.inOut(Easing.ease), useNativeDriver: true });
+    a.start(scoate);
+    // plasă de siguranță, dacă stingerea nu anunță că s-a terminat
+    const t = setTimeout(scoate, 500);
+    return () => {
+      a.stop();
+      clearTimeout(t);
+    };
+  }, [visible, still, fade]);
   useEffect(() => {
     if (!visible || still) return;
     const l = Animated.loop(Animated.timing(glow, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
     l.start();
     return () => l.stop();
   }, [visible, still, glow]);
+  // Stratul rămâne și sub blocare, dar foaia cu politica e o fereastră separată: se închide, altfel iOS n-ar deschide blocarea.
+  const blocat = useBlocat();
+  useEffect(() => {
+    if (blocat) setLegal(null);
+  }, [blocat]);
+  // Pe Android, „înapoi” face ce făcea fereastra: „Nu acum”.
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      amanaAcord();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible]);
 
+  if (!montat) return null;
   return (
-    <Modal visible={visible} animationType={still ? "none" : "fade"} transparent={false} presentationStyle="fullScreen" statusBarTranslucent onRequestClose={() => amanaAcord()}>
+    <Animated.View accessibilityViewIsModal pointerEvents={visible ? "auto" : "none"} style={[StyleSheet.absoluteFill, { zIndex: 50, backgroundColor: C.bg, opacity: fade }]}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: Math.max(40, insets.top + 28), paddingBottom: 16 }}>
           <Pe i={0} still={still}>
@@ -134,7 +186,7 @@ export function EcranAcord({ visible }: { visible: boolean }) {
         </Pe>
       </View>
       <FoaieLegala pag={legal} onClose={() => setLegal(null)} />
-    </Modal>
+    </Animated.View>
   );
 }
 

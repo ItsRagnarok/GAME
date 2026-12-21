@@ -135,7 +135,7 @@ function Luciu({ acc, latime, still }: { acc: string; latime: number; still: boo
  * Anunțul de început, nota din ultimul minut și ecranul de final. Stă peste chat.
  * Pozițiile sunt ca pe site (sus: max(12, zona sigură) + 64; jos: max(12, zona sigură) + 76); „sus” și „jos” au rămas pentru compatibilitate.
  */
-export function AnunturiCadou({ s }: { s: StareCadou; sus?: number; jos?: number }) {
+export function AnunturiCadou({ s, ascuns = false }: { s: StareCadou; ascuns?: boolean; sus?: number; jos?: number }) {
   const acc = useAccent();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
@@ -233,7 +233,8 @@ export function AnunturiCadou({ s }: { s: StareCadou; sus?: number; jos?: number
           </View>
         </View>
       )}
-      <Modal visible={final} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setInchis(s.pana)}>
+      {/* „ascuns” = e blocat cu Face ID (sau abia s-a deblocat): finalul se dă la o parte, ca iOS să poată deschide blocarea, și revine după */}
+      <Modal visible={final && !ascuns} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setInchis(s.pana)}>
         <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: "rgba(14,14,13,.95)", alignItems: "center", justifyContent: "center", paddingHorizontal: 28 }}>
           <Animated.View
             style={{

@@ -357,20 +357,29 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
     // prima dată (mai ales din Setări › Refă turul) lăsăm ecranul chatului să termine de intrat
     const wait = primul.current ? 600 : pas === 3 ? 450 : pas >= 4 && pas < N ? 300 : pas === N ? 250 : 60;
     primul.current = false;
+    // Răspunsul măsurării vine o singură dată și doar pentru pasul ăsta (unul întârziat de la pasul trecut nu mai contează).
+    let viu = true;
+    let raspuns = false;
+    /** Fără țintă: pasul se sare; întrebarea și finalul apar oricum, jos, ca turul să aibă mereu butoane. */
+    const faraTinta = () => {
+      if (pas >= 0 && pas < N) return setPas((x) => x + 1);
+      setRect(null);
+      setGata(true);
+    };
     later(() => {
       const t = pas === -1 ? ([tinte.fulger, "fulger"] as const) : tintaPas(pas);
       const el = t?.[0].current;
-      if (!t || !el) {
-        if (pas >= 0 && pas < N) return setPas((x) => x + 1);
-        setRect(null);
-        return setGata(true);
-      }
+      if (!t || !el) return faraTinta();
+      // Ținta tocmai a dispărut și măsurarea nu mai răspunde: nu rămânem cu ecranul întunecat, fără butoane.
+      later(() => {
+        if (!viu || raspuns) return;
+        raspuns = true;
+        faraTinta();
+      }, 500);
       el.measureInWindow((x, y, w, h) => {
-        if (!w || !h) {
-          if (pas >= 0 && pas < N) return setPas((k) => k + 1);
-          setRect(null);
-          return setGata(true);
-        }
+        if (!viu || raspuns) return;
+        raspuns = true;
+        if (!w || !h) return faraTinta();
         const r: R = { x: x - 4, y: y - 4, w: w + 8, h: h + 8, r: Math.min(RAZA[t[1]] ?? 12, Math.min(w, h) / 2) + 4 };
         if (pas === -1 || pas === N) {
           setRect(r);
@@ -378,7 +387,10 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
         } else loveste(r);
       });
     }, wait);
-    return () => timers.current.forEach(clearTimeout);
+    return () => {
+      viu = false;
+      timers.current.forEach(clearTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pas]);
 
