@@ -12,6 +12,8 @@ let acord: Acord = "?";
 /** A ales „Nu acum”: nu mai deschidem singuri ecranul până nu-l cere el. */
 let amanat = false;
 let cont: string | null = null;
+/** Crește la fiecare alegere făcută pe telefon: un răspuns de la server plecat înainte de ea nu o mai schimbă. */
+let alegeri = 0;
 const listeners = new Set<() => void>();
 const anunta = () => listeners.forEach((l) => l());
 const cheie = (email: string | null) => `fulger-acord-ai:${(email ?? "").toLowerCase()}`;
@@ -54,13 +56,15 @@ export async function incarcaAcord(email: string | null) {
     amanat = false;
     anunta();
   }
+  const n = alegeri;
   const local = (await AsyncStorage.getItem(cheie(email)).catch(() => null)) === "1";
+  if (cont !== email || n !== alegeri) return;
   if (local && acord === "?") {
     acord = true;
     anunta();
   }
   const s = await server();
-  if (cont !== email) return;
+  if (cont !== email || n !== alegeri) return;
   if (!s) {
     // Fără internet sau fără răspuns: rămâne ce știe telefonul.
     if (acord === "?") acord = local;
@@ -80,6 +84,7 @@ export async function incarcaAcord(email: string | null) {
 
 /** „Sunt de acord”. */
 export function daAcord() {
+  alegeri++;
   acord = true;
   amanat = false;
   void AsyncStorage.setItem(cheie(cont), "1").catch(() => {});
@@ -93,7 +98,7 @@ export function amanaAcord() {
   anunta();
 }
 
-/** Redeschide ecranul (din rândul de sub chat). */
+/** Redeschide ecranul (din rândul de sub chat). Ecranul e un strat al chatului, așa că apare de fiecare dată. */
 export function cereDinNouAcord() {
   amanat = false;
   anunta();

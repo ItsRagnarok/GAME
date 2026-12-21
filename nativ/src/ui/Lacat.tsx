@@ -1,7 +1,7 @@
 // Ecranul „Fulger e blocat” (ca EcranLacat de pe site) și acoperirea din lista de aplicații.
 // Blocarea: la pornire, dacă e pornită în Setări, și când revii după mai mult de 5 minute plecat.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { BlurMask, Canvas, RoundedRect } from "@shopify/react-native-skia";
@@ -69,7 +69,8 @@ function IconitaLacat({ tip, scan, still }: { tip: TipLacat; scan: boolean; stil
   );
 }
 
-function EcranLacat({ onGata }: { onGata: () => void }) {
+/** „vazut”: fereastra chiar e pe ecran (Face ID pornește abia atunci, nu sub altă fereastră). */
+function EcranLacat({ onGata, vazut }: { onGata: () => void; vazut: boolean }) {
   const acc = useAccent();
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
@@ -114,11 +115,15 @@ function EcranLacat({ onGata }: { onGata: () => void }) {
 
   useEffect(() => {
     void disponibil().then((t) => setTip(t === "nimic" ? "cod" : t));
-    if (pornit.current) return;
-    pornit.current = true;
-    const t = setTimeout(() => void incearca(), 350);
+  }, []);
+  useEffect(() => {
+    if (!vazut || pornit.current) return;
+    const t = setTimeout(() => {
+      pornit.current = true;
+      void incearca();
+    }, 350);
     return () => clearTimeout(t);
-  }, [incearca]);
+  }, [vazut, incearca]);
 
   const nume = numeLacat(tip);
   const scale = respira.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.045, 1] });
@@ -240,17 +245,55 @@ export function Siguranta({ activ }: { activ: boolean }) {
   }, [activ, ascunde]);
 
   const gata = useCallback(() => setBlocat(false), []);
-  const arata = activ && (blocat || acoperit);
+  const vrea = activ && (blocat || acoperit);
+  // iOS ține sus o singură fereastră o dată și nu spune când refuză una. „sus” = iOS a confirmat că a deschis-o.
+  const [sus, setSus] = useState(false);
+  // Cerută și încă neconfirmată: n-o închidem în mijlocul deschiderii (iOS ar lăsa-o sus, goală și invizibilă, peste tot).
+  const [tine, setTine] = useState(false);
+  /** Fereastra lacătului (o cheie nouă = o fereastră nouă) și de câte ori am cerut-o din nou de data asta. */
+  const [cheie, setCheie] = useState(0);
+  const [incercari, setIncercari] = useState(0);
+  useEffect(() => {
+    if (vrea && !sus) setTine(true);
+  }, [vrea, sus]);
+  // Dacă iOS n-a deschis-o deloc (era alta sus), nu mai avem ce aștepta.
+  useEffect(() => {
+    if (!tine || sus) return;
+    const t = setTimeout(() => setTine(false), 1000);
+    return () => clearTimeout(t);
+  }, [tine, sus]);
+  const arata = vrea || (tine && !sus);
+  useEffect(() => {
+    if (!arata) setSus(false);
+  }, [arata]);
+  // Lacătul trebuie să apară: dacă iOS l-a refuzat (meniul sau o poză erau încă sus), îl mai cerem, cu o fereastră nouă.
+  // După 5 încercări, Face ID pornește oricum (ca înainte), ca să poți ieși din blocare chiar dacă fereastra nu se vede.
+  useEffect(() => {
+    if (!blocat) setIncercari(0);
+  }, [blocat]);
+  useEffect(() => {
+    if (Platform.OS !== "ios" || !activ || !blocat || sus || incercari >= 5) return;
+    const t = setTimeout(() => {
+      setIncercari((k) => k + 1);
+      setCheie((k) => k + 1);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [activ, blocat, sus, incercari]);
   useEffect(() => {
     setBlocatAcum(activ && blocat);
   }, [activ, blocat]);
+  const confirmat = () => {
+    setSus(true);
+    setTine(false);
+  };
   return (
     <>
       {/* Până apare fereastra de deasupra, conversația nu se vede nici o clipă. */}
       {activ && blocat ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} /> : null}
-      <Modal visible={arata} transparent animationType="none" statusBarTranslucent supportedOrientations={["portrait"]} onRequestClose={() => {}}>
-      {blocat ? <EcranLacat onGata={gata} /> : null}
-      {acoperit ? <Acoperire /> : null}
+      <Modal key={cheie} visible={arata} transparent animationType="none" statusBarTranslucent supportedOrientations={["portrait"]} onRequestClose={() => {}} onShow={confirmat}>
+      {blocat ? <EcranLacat onGata={gata} vazut={sus || Platform.OS !== "ios" || incercari >= 5} /> : null}
+      {/* cât se mai deschide după ce nu mai e nevoie de ea, rămâne acoperirea, nu o fereastră goală */}
+      {acoperit || (!vrea && arata) ? <Acoperire /> : null}
       </Modal>
     </>
   );
