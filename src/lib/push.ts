@@ -1,4 +1,5 @@
 import { createECDH, createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { apnsOn, sendApns } from "@/lib/apns";
 import { fcmOn, sendFcm } from "@/lib/fcm";
 import webpush from "web-push";
 import type { FulgerTurn } from "./fulger";
@@ -23,8 +24,11 @@ export type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: strin
 /** Aplicația Android: tokenul Firebase în loc de abonamentul web push. */
 /** apel = aplicația are ecranul de apel nativ: apelul vine ca mesaj de date și sună pe tot telefonul. */
 export type FcmSub = { fcm: string; apel?: number };
-export type PushSub = WebPushSub | FcmSub;
+/** Aplicația nativă pe iPhone (AN): tokenul APNs al telefonului. */
+export type ApnsSub = { apns: string };
+export type PushSub = WebPushSub | FcmSub | ApnsSub;
 const isFcm = (s: PushSub): s is FcmSub => typeof (s as FcmSub).fcm === "string";
+const isApns = (s: PushSub): s is ApnsSub => typeof (s as ApnsSub).apns === "string";
 
 /** Ce ține minte o trezire programată. */
 export type WakePlan = {
@@ -69,6 +73,8 @@ export function pushReady(): boolean {
 export function isPushSub(v: unknown): v is PushSub {
   const f = v as FcmSub;
   if (f && typeof f.fcm === "string") return f.fcm.length > 20 && f.fcm.length < 4096 && fcmOn();
+  const a = v as ApnsSub;
+  if (a && typeof a.apns === "string") return /^[0-9a-f]{32,200}$/i.test(a.apns) && apnsOn();
   const s = v as WebPushSub;
   return (
     !!s &&
@@ -154,6 +160,12 @@ export type PushPayload = { title: string; body: string; at: number; content?: s
 
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
+  if (isApns(sub))
+    return sendApns(sub.apns, payload.title, payload.body, {
+      at: String(payload.at),
+      conv: payload.conv ?? "main",
+      ...(payload.apel ? { apel: payload.apel } : {}),
+    });
   if (isFcm(sub))
     return sendFcm(
       sub.fcm,
