@@ -72,12 +72,19 @@ async function identificator() {
     })).data;
   }
   const cap = await toate(`/bundleIds/${b.id}/bundleIdCapabilities`);
-  if (!cap.some((c) => c.attributes.capabilityType === "PUSH_NOTIFICATIONS")) {
-    console.log("Pornesc notificările pe identificator.");
+  // Notificările și „Continuă cu Apple” (fereastra de sistem din iPhone) trebuie să fie pe identificator,
+  // ca profilul de semnare să le cuprindă.
+  const trebuie = [
+    { tip: "PUSH_NOTIFICATIONS", cum: "notificările" },
+    { tip: "APPLE_ID_AUTH", cum: "intrarea cu Apple", settings: [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }] },
+  ];
+  for (const t of trebuie) {
+    if (cap.some((c) => c.attributes.capabilityType === t.tip)) continue;
+    console.log(`Pornesc ${t.cum} pe identificator.`);
     await api("POST", "/bundleIdCapabilities", {
       data: {
         type: "bundleIdCapabilities",
-        attributes: { capabilityType: "PUSH_NOTIFICATIONS" },
+        attributes: { capabilityType: t.tip, ...(t.settings ? { settings: t.settings } : {}) },
         relationships: { bundleId: { data: { type: "bundleIds", id: b.id } } },
       },
     });

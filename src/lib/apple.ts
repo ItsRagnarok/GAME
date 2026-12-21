@@ -60,3 +60,43 @@ export async function appleEmail(origin: string, code: string): Promise<string |
   if (c.iss !== "https://appleid.apple.com" || c.aud !== ID() || !verificat || typeof c.email !== "string") return null;
   return c.email.toLowerCase();
 }
+
+// ---------- „Continuă cu Apple” din aplicația de iPhone (fereastra de sistem, cu Face ID) ----------
+// Aici nu e nevoie de cheile de mai sus: telefonul primește de la Apple un token semnat, iar noi verificăm
+// semnătura cu cheile publice ale lui Apple, că e pentru aplicația noastră și că n-a expirat.
+
+/** Identificatorul aplicației de iPhone: tokenul trebuie să fie emis pentru el. */
+export const APPLE_BUNDLE = () => process.env.APPLE_BUNDLE_ID || "ro.fulger.nativ";
+
+type JwkApple = JsonWebKey & { kid: string };
+let cheiApple: { ts: number; chei: JwkApple[] } | null = null;
+
+async function cheiPublice(forteaza = false): Promise<JwkApple[]> {
+  if (!forteaza && cheiApple && Date.now() - cheiApple.ts < 6 * 3_600_000) return cheiApple.chei;
+  const r = await fetch("https://appleid.apple.com/auth/keys", { cache: "no-store" });
+  if (!r.ok) throw new Error(`Cheile Apple: HTTP ${r.status}`);
+  const d = (await r.json()) as { keys: JwkApple[] };
+  cheiApple = { ts: Date.now(), chei: d.keys };
+  return d.keys;
+}
+
+/** Verifică tokenul primit de telefon de la Apple. Întoarce emailul (null dacă nu e bun). */
+export async function appleNativEmail(token: string): Promise<string | null> {
+  const parti = token.split(".");
+  if (parti.length !== 3) return null;
+  const cap = JSON.parse(Buffer.from(parti[0], "base64url").toString("utf8")) as { kid?: string; alg?: string };
+  if (cap.alg !== "RS256" || !cap.kid) return null;
+  let jwk = (await cheiPublice()).find((k) => k.kid === cap.kid);
+  // Apple își schimbă din când în când cheile: o dată mai cerem lista proaspătă.
+  if (!jwk) jwk = (await cheiPublice(true)).find((k) => k.kid === cap.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const bun = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, Buffer.from(parti[2], "base64url"), new TextEncoder().encode(`${parti[0]}.${parti[1]}`));
+  if (!bun) return null;
+  const c = JSON.parse(Buffer.from(parti[1], "base64url").toString("utf8")) as { iss?: string; aud?: string | string[]; exp?: number; email?: string; email_verified?: boolean | string };
+  const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
+  const verificat = c.email_verified === true || c.email_verified === "true";
+  if (c.iss !== "https://appleid.apple.com" || !aud.includes(APPLE_BUNDLE()) || !c.exp || c.exp * 1000 < Date.now() - 60_000) return null;
+  if (!verificat || typeof c.email !== "string" || !c.email.includes("@")) return null;
+  return c.email.toLowerCase();
+}
