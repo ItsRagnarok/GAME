@@ -38,19 +38,7 @@ export const pagina = (titlu: string, text: string) =>
 
 /** Emailul e confirmat (de Google sau Apple). Facem contul dacă nu există, apoi: chat dacă e plătit, altfel plata. */
 export async function intraCu(request: Request, origin: string, email: string, app: string): Promise<Response> {
-  // Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit.
-  if (!(await findUser(email))) {
-    await q("INSERT OR IGNORE INTO users (email, pass) VALUES (?, '')", [email]);
-    // Venit cu link de invitație: 7 zile pe noi.
-    const cod = readCookie(request.headers, "fulger_inv");
-    const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
-    if (!cadou && emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
-      after(async () => {
-        await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
-        await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
-      });
-    }
-  }
+  await asiguraCont(request, origin, email);
 
   if (app) {
     await appGata(app, email);
@@ -62,4 +50,19 @@ export async function intraCu(request: Request, origin: string, email: string, a
     status: 303,
     headers: { location: `${origin}${next}`, "set-cookie": await sessionCookie({ email, paidUntil, remember: true }, isSecure(request)) },
   });
+}
+
+/** Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit. */
+export async function asiguraCont(request: Request, origin: string, email: string) {
+  if (await findUser(email)) return;
+  await q("INSERT OR IGNORE INTO users (email, pass) VALUES (?, '')", [email]);
+  // Venit cu link de invitație: 7 zile pe noi.
+  const cod = readCookie(request.headers, "fulger_inv");
+  const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
+  if (!cadou && emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
+    after(async () => {
+      await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
+      await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
+    });
+  }
 }

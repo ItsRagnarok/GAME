@@ -1,12 +1,13 @@
 // Intrarea, ca pe site (A.O.): aceleași conturi. Cu Apple sau Google pornite, doar butoanele lor
 // (parola e după un clic, pentru conturile vechi); altfel „Am cont / Cont nou” cu email și parolă.
+import * as AppleAuthentication from "expo-apple-authentication";
 import { router } from "expo-router";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { anuleazaLogin, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
+import { anuleazaLogin, loginAppleNativ, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
 import { set, useStore } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { BOLT } from "@/ui/Bolt";
@@ -115,6 +116,11 @@ export default function Login() {
   /** Încă nu știm ce metode sunt (prima pornire, serverul n-a răspuns încă). */
   const [legal, setLegal] = useState<Pagina | null>(null);
   const [aflu, setAflu] = useState(!metode);
+  /** Telefonul poate face „Continuă cu Apple” cu fereastra de sistem (iOS 13+, nu în simulatoarele fără cont). */
+  const [appleDisponibil, setAppleDisponibil] = useState(Platform.OS === "ios");
+  useEffect(() => {
+    if (Platform.OS === "ios") void AppleAuthentication.isAvailableAsync().then(setAppleDisponibil).catch(() => setAppleDisponibil(false));
+  }, []);
   /** Cu Apple/Google pornite: formularul cu parolă e deschis (pentru conturile vechi). */
   const [cuParola, setCuParola] = useState(false);
   const [tab, setTab] = useState<"intra" | "nou">("intra");
@@ -185,13 +191,16 @@ export default function Login() {
     setBusy(x);
     setError(null);
     try {
-      await gata(await loginCu(x));
+      // Pe iPhone, Apple merge cu fereastra de sistem (Face ID), nu cu pagina web.
+      await gata(await (x === "apple" && appleNativ ? loginAppleNativ() : loginCu(x)));
     } finally {
       setBusy(null);
     }
   }
 
-  const apple = metode?.apple ?? false;
+  // Pe iPhone: fereastra de sistem a lui Apple (merge și fără cheile pentru site).
+  const appleNativ = Platform.OS === "ios" && (metode?.appleNativ ?? false) && appleDisponibil;
+  const apple = appleNativ || (metode?.apple ?? false);
   // Pe iPhone, Google apare doar lângă „Continuă cu Apple” (regula Apple pentru intrările cu alte conturi).
   const google = (metode?.google ?? false) && (Platform.OS !== "ios" || apple);
   const rapid = apple || google;

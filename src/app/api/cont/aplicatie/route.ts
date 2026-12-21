@@ -9,7 +9,8 @@ import { accountsOn } from "@/lib/conturi";
  * (cu plata verificată din nou), ca să nu expire cât timp o folosești.
  */
 export async function GET(request: Request) {
-  const metode = { email: accountsOn(), google: googleOn(), apple: appleOn() };
+  // appleNativ: pe iPhone, „Continuă cu Apple” merge cu fereastra de sistem și fără cheile pentru site.
+  const metode = { email: accountsOn(), google: googleOn(), apple: appleOn(), appleNativ: accountsOn() };
   const s = await session(request.headers);
   if (!s) return Response.json({ intrat: false, metode }, { headers: { "cache-control": "no-store" } });
   const email = s.email.toLowerCase();

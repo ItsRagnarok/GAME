@@ -24,6 +24,8 @@ const config: ExpoConfig = {
   backgroundColor: "#0E0E0D",
   ios: {
     bundleIdentifier: "ro.fulger.nativ",
+    // „Continuă cu Apple” cu fereastra de sistem (Face ID), nu cu pagina web.
+    usesAppleSignIn: true,
     buildNumber: String(build),
     supportsTablet: false,
     infoPlist: {
@@ -78,6 +80,7 @@ const config: ExpoConfig = {
     "expo-iap",
     // Pătratul cu fulgerul, 80 pt, exact cât cel de pe ecranul de intrare (trecerea de la pornire e lină).
     ["expo-splash-screen", { backgroundColor: "#0E0E0D", image: "./assets/splash-icon.png", imageWidth: 180 }],
+    "expo-apple-authentication",
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C6FF4A", defaultChannel: "mesaje" }],
     // Apelul vocal (ElevenLabs prin WebRTC).
     "@livekit/react-native-expo-plugin",

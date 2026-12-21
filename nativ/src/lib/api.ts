@@ -2,6 +2,7 @@
 // Sesiunea (semnată de server) stă în spațiul securizat al telefonului și pleacă în antet la fiecare cerere.
 import Constants from "expo-constants";
 import { fetch as streamFetch } from "expo/fetch";
+import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
@@ -14,7 +15,7 @@ const SESIUNE_KEY = "fulger-sesiune";
 
 export type Turn = { role: "user" | "assistant"; content: string; images?: string[] };
 export type Decision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_minute: number };
-export type Metode = { email: boolean; google: boolean; apple: boolean };
+export type Metode = { email: boolean; google: boolean; apple: boolean; appleNativ?: boolean };
 
 let sesiune: string | null = null;
 /** Sesiunea a fost citită din spațiul securizat (o singură dată, la pornire). */
@@ -115,6 +116,34 @@ export const loginEmail = (email: string, parola: string, minte = true) => cuPar
 export const loginNou = (email: string, parola: string, minte = true) => cuParola("/api/cont/nou", email, parola, minte);
 
 let anulat = false;
+
+/** „Continuă cu Apple” pe iPhone: fereastra de sistem (Face ID), fără pagină web. null = a renunțat. */
+export async function loginAppleNativ(): Promise<Rezultat | null> {
+  let token: string | null = null;
+  try {
+    const c = await AppleAuthentication.signInAsync({
+      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+    });
+    token = c.identityToken;
+  } catch (e) {
+    if ((e as { code?: string })?.code === "ERR_REQUEST_CANCELED") return null;
+    return { ok: false, error: "Apple n-a putut porni intrarea acum. Mai încearcă." };
+  }
+  if (!token) return { ok: false, error: "Apple n-a trimis datele contului. Mai încearcă." };
+  const res = await fetch(`${API}/api/auth/apple/nativ`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...NATIV },
+    body: JSON.stringify({ token }),
+  }).catch(() => null);
+  if (!res) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
+  if (res.status === 403) return { ok: false, error: BLOCKED };
+  const d = (await res.json().catch(() => ({}))) as { sesiune?: string; next?: string; error?: string };
+  if (!res.ok || !d.sesiune) return { ok: false, error: d.error || "Nu am putut intra acum. Mai încearcă." };
+  pastreaza = true;
+  await tine(d.sesiune);
+  return { ok: true, plata: d.next === "/plata" };
+}
+
 
 /** Intrare cu Google sau Apple: pagina lor se deschide în browserul din aplicație, iar noi așteptăm să termini. */
 export async function loginCu(cu: "google" | "apple"): Promise<Rezultat | null> {
