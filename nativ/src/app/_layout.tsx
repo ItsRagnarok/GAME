@@ -6,12 +6,13 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { loadSession, sesiuneSalvata } from "@/lib/api";
+import { loadSession, sesiuneNecitita, sesiuneSalvata } from "@/lib/api";
+import { ascultaApeluri, ascultaApeluriNative, respingeApeluriNative } from "@/lib/apel";
 import { check, setupNotifications, thinkAhead } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
 import { incarcaLacat } from "@/lib/lacat";
 import { limba } from "@/lib/cont";
-import { inregistreazaIphone } from "@/lib/notificari";
+import { ascultaTokenVoip, inregistreazaIphone, uitaInregistrarea } from "@/lib/notificari";
 import { arePlataApple, sincronizeaza } from "@/lib/plata";
 import { incarcaLimbaUi, setLimbaUi, traduceFerestrele } from "@/lib/limba";
 import { C, hexTema, incarcaTema } from "@/lib/theme";
@@ -70,6 +71,21 @@ export default function Layout() {
 
   const authed = useStore((a) => a.authed);
 
+  // Pornită în fundal de un apel cu telefonul blocat de la pornire: sesiunea nu s-a putut citi. Nu înseamnă că ai
+  // ieșit din cont: o citim din nou când vii în aplicație (după deblocare) și intri direct în chat.
+  useEffect(() => {
+    if (!ready || authed || !sesiuneNecitita()) return;
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active" || !sesiuneNecitita()) return;
+      void sesiuneSalvata().then((r) => {
+        if (!r.intrat || get().authed) return;
+        set({ authed: true, ...(r.metode ? { metode: r.metode } : {}) });
+        router.replace("/chat");
+      });
+    });
+    return () => sub.remove();
+  }, [ready, authed]);
+
   // Limba din cont (se poate schimba și de pe site): o luăm de acolo la pornire și după intrare.
   useEffect(() => {
     if (ready && authed) void limba().then((x) => x && setLimbaUi(x));
@@ -90,9 +106,39 @@ export default function Layout() {
   }, [ready, authed]);
 
   // Pe iPhone: adresa pentru notificările de pe server (Chogni, mementouri), ca să vină și cu aplicația închisă.
+  // Și tokenul VoIP (apelul adevărat), care poate veni de la iOS și puțin mai târziu.
+  // La fiecare revenire în aplicație verifică din nou (ex. ai dat voie la microfon între timp): trimite doar ce s-a schimbat.
   useEffect(() => {
-    if (ready && authed) void inregistreazaIphone();
+    if (!ready || !authed) return;
+    void inregistreazaIphone();
+    const opreste = ascultaTokenVoip();
+    const sub = AppState.addEventListener("change", (s) => s === "active" && void inregistreazaIphone());
+    return () => {
+      opreste();
+      sub.remove();
+    };
   }, [ready, authed]);
+
+  // „Fulger te sună”: apelul răspuns din ecranul de apel al iPhone-ului intră direct în apel, cele ratate rămân
+  // în chat „Te-am sunat”; notificarea de apel (construcțiile vechi) deschide ecranul care sună.
+  // Abia după ce ecranele sunt pe loc (și ești în cont), ca deschiderea apelului să nu se piardă.
+  useEffect(() => {
+    if (!ready || !fonts) return;
+    // Ieșit din cont (nu doar sesiunea încă necitită cu telefonul blocat): apelurile native nu mai au unde ajunge.
+    if (!authed) {
+      if (sesiuneNecitita()) return;
+      uitaInregistrarea();
+      return respingeApeluriNative();
+    }
+    let opriri: (() => void)[] = [];
+    const t = setTimeout(() => {
+      opriri = [ascultaApeluri(), ascultaApeluriNative()];
+    }, 300);
+    return () => {
+      clearTimeout(t);
+      opriri.forEach((f) => f());
+    };
+  }, [ready, fonts, authed]);
 
   // Se gândește dinainte (pentru notificări) de fiecare dată când se schimbă conversația.
   const key = useStore((a) => `${a.settings.notif}:${a.streaming}:${a.chat.nextCheckAt}:${a.chat.messages.length}:${a.chat.unanswered}:${a.ahead ? 1 : 0}`);
@@ -110,8 +156,10 @@ export default function Layout() {
         <Stack.Screen name="chat" options={{ animation: "fade" }} />
         {/* iOS 26 dă înapoi trăgând oriunde pe ecran; aici tragi de creier, așa că înapoi merge doar de la marginea din stânga. */}
         <Stack.Screen name="nucleu" options={{ gestureResponseDistance: { end: 44 } }} />
-        <Stack.Screen name="apel" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom", gestureEnabled: false }} />
-        <Stack.Screen name="te-suna" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
+        {/* Ecrane obișnuite, nu ferestre modale: lacătul cu Face ID (o fereastră deasupra) le acoperă mereu, iar ele
+            nu-l închid când se deschid (de ex. apelul răspuns cu aplicația blocată). */}
+        <Stack.Screen name="apel" options={{ animation: "fade_from_bottom", gestureEnabled: false }} />
+        <Stack.Screen name="te-suna" options={{ animation: "fade", gestureEnabled: false }} />
       </Stack>
       <Siguranta activ={authed} />
     </SafeAreaProvider>

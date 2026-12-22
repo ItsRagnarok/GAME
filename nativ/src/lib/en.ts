@@ -7,6 +7,11 @@ export const EXACT: Record<string, string> = {
   "Deschide setările": "Open settings",
   "Stai puțin…": "One moment…",
   "Fulger nu te aude acum. Atinge microfonul ca să vorbești.": "Fulger can't hear you right now. Tap the microphone to talk.",
+  "Pe telefonul tău vine încă doar ca notificare. Ca să sune ca un apel adevărat: ultima versiune a aplicației, deschisă o dată, și voie la microfon pentru Fulger.":
+    "On your phone it still arrives only as a notification. To ring like a real call: the latest version of the app, opened once, and microphone access for Fulger.",
+  "Notificările tale sunt legate acum de alt dispozitiv (site sau Android). Pornește notificările lui Fulger pe acest iPhone și încearcă din nou.":
+    "Your notifications are now tied to another device (website or Android). Turn on Fulger's notifications on this iPhone and try again.",
+  "A plecat ca notificare, nu ca apel. Apple n-a primit apelul:": "It went out as a notification, not as a call. Apple didn't accept the call:",
 
   // pașii lui Fulger în chat
   "Caut pe internet": "Searching the web",

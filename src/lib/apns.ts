@@ -3,6 +3,7 @@ import { createPrivateKey, sign } from "node:crypto";
 import { connect } from "node:http2";
 
 // Notificări pe iPhone (aplicația nativă, AN) direct prin Apple (APNs), cu aplicația închisă.
+// Apelul lui Fulger pleacă prin VoIP (PushKit): telefonul sună ca la un apel adevărat (CallKit).
 // În Vercel: APNS_KEY_ID și APNS_KEY_P8 (cheia .p8 cu „Apple Push Notifications service” bifat).
 // Dacă lipsesc, folosește cheia de la „Continuă cu Apple” (APPLE_KEY_ID / APPLE_PRIVATE_KEY),
 // dacă pe ea e bifat și APNs. Echipa: APPLE_TEAM_ID.
@@ -35,25 +36,60 @@ function token(): string {
 }
 
 type Raspuns = { status: number; motiv?: string };
+/** alert = notificarea obișnuită; voip = apelul (PushKit), pe subiectul „<bundle>.voip”. */
+type Fel = "alert" | "voip";
 
-function trimite(gazda: string, device: string, payload: string, prioritate: string): Promise<Raspuns> {
+/** Apple a răspuns cu o eroare (status și motivul lui, ex. 403 TopicDisallowed). */
+export class EroareApns extends Error {
+  readonly status: number;
+  readonly motiv: string | undefined;
+  constructor(status: number, motiv: string | undefined, fel: Fel) {
+    super(`APNs${fel === "voip" ? " VoIP" : ""} ${status} ${motiv ?? ""}`.trim());
+    this.status = status;
+    this.motiv = motiv;
+  }
+}
+
+/** Apple n-a răspuns la timp. `conectat`: legătura era făcută, deci mesajul poate să fi ajuns. */
+export class TimpDepasit extends Error {
+  readonly conectat: boolean;
+  constructor(conectat: boolean) {
+    super("APNs: timp depășit");
+    this.conectat = conectat;
+  }
+}
+
+function trimite(gazda: string, device: string, payload: string, prioritate: string, fel: Fel = "alert"): Promise<Raspuns> {
   return new Promise((resolve, reject) => {
+    let jeton: string;
+    try {
+      // Înainte de legătură: dacă cheia nu e bună, nu rămâne o legătură deschisă.
+      jeton = token();
+    } catch (err) {
+      return reject(err);
+    }
     const s = connect(`https://${gazda}`);
+    let conectat = false;
+    s.once("connect", () => void (conectat = true));
     const gata = (r: Raspuns | Error) => {
-      s.close();
+      // La timp depășit, legătura agățată se taie (close ar aștepta după ea).
+      if (r instanceof TimpDepasit) s.destroy();
+      else s.close();
       if (r instanceof Error) reject(r);
       else resolve(r);
     };
     s.on("error", gata);
-    s.setTimeout(10_000, () => gata(new Error("APNs: timp depășit")));
+    s.setTimeout(10_000, () => gata(new TimpDepasit(conectat)));
     const req = s.request({
       ":method": "POST",
       ":path": `/3/device/${device}`,
-      authorization: `bearer ${token()}`,
-      "apns-topic": TOPIC,
-      "apns-push-type": "alert",
+      authorization: `bearer ${jeton}`,
+      "apns-topic": fel === "voip" ? `${TOPIC}.voip` : TOPIC,
+      "apns-push-type": fel,
       "apns-priority": prioritate,
-      "apns-expiration": String(Math.floor(Date.now() / 1000) + 6 * 3600),
+      // Un apel ține cel mult 50 de secunde (telefonul fără semnal o clipă îl primește când revine; mai târziu
+      // aplicația nu-l mai sună, îl lasă în chat „Te-am sunat”). Notificările așteaptă 6 ore.
+      "apns-expiration": String(Math.floor(Date.now() / 1000) + (fel === "voip" ? 50 : 6 * 3600)),
       "content-type": "application/json",
     });
     let status = 0;
@@ -88,10 +124,22 @@ export async function sendApns(device: string, title: string, body: string, data
     ...data,
     body: data,
   });
-  let r = await trimite("api.push.apple.com", device, payload, "10");
-  if (r.status === 400 && r.motiv === "BadDeviceToken") r = await trimite("api.sandbox.push.apple.com", device, payload, "10");
+  return livreaza(device, payload, "alert");
+}
+
+/**
+ * Apelul pe iPhone ca un apel adevărat: un mesaj VoIP pe care aplicația îl dă la CallKit (sună tot telefonul,
+ * cu ecranul de apel). Întoarce false dacă tokenul VoIP nu mai e bun.
+ */
+export async function sendVoip(device: string, apel: { apel: string; conv: string; at: number }): Promise<boolean> {
+  return livreaza(device, JSON.stringify(apel), "voip");
+}
+
+async function livreaza(device: string, payload: string, fel: Fel): Promise<boolean> {
+  let r = await trimite("api.push.apple.com", device, payload, "10", fel);
+  if (r.status === 400 && r.motiv === "BadDeviceToken") r = await trimite("api.sandbox.push.apple.com", device, payload, "10", fel);
   if (r.status === 200) return true;
   if (r.status === 410 || r.motiv === "Unregistered" || r.motiv === "BadDeviceToken") return false;
   if (r.status === 403 && r.motiv === "ExpiredProviderToken") jwt = null;
-  throw new Error(`APNs ${r.status} ${r.motiv ?? ""}`);
+  throw new EroareApns(r.status, r.motiv, fel);
 }
