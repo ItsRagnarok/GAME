@@ -2,6 +2,7 @@
 // Aceleași rute ca site-ul; sesiunea pleacă în antet la fiecare cerere.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API, cere } from "./api";
+import { generatiePlan, planDePeDisc, stiut, tinePlan, type PlanBrut } from "./profil";
 
 export type Raspuns<T> = { ok: true; d: T } | { ok: false; error: string };
 
@@ -19,21 +20,74 @@ async function json<T>(path: string, init?: { method: string; body?: unknown }):
 
 // ---------- Abonamentul (doar starea: fără cumpărare în aplicație) ----------
 
-export type Plan = { email: string | null; pro: boolean; pana: number; /** Până când ține accesul cadou de 30 de minute (0 = nu are). */ cadou: number; admin: boolean; /** Are abonament plătit acum (se oprește dacă își șterge contul). */ platit: boolean; /** Abonamentul e luat din App Store. */ apple: boolean };
+export type Plan = {
+  email: string | null;
+  pro: boolean;
+  /** Până când are acces (plătit sau cadou, cel mai târziu dintre ele). */
+  pana: number;
+  /** Până când ține accesul cadou (invitație, cadou din admin, contul demo); 0 = nu are. Serverul îl trimite doar fără plată. */
+  cadou: number;
+  admin: boolean;
+  /** Are abonament plătit acum (App Store sau site), nu doar cadou sau acces fără termen. Abonamentul se oprește dacă își șterge contul. */
+  platit: boolean;
+  /** Abonamentul e luat din App Store. */
+  apple: boolean;
+  /** „Plătit până la” cum îl spune sesiunea (la intrare cuprinde și cadoul). */
+  platitPana: number;
+};
+
+/** Peste 20 de ani: e cont fără termen, nu un abonament. */
+const FARA_TERMEN = 20 * 365 * 86_400_000;
+
+/** Planul judecat acum (datele pot fi de data trecută: ce a expirat între timp nu mai e activ). */
+function dinBrut(b: PlanBrut): Plan {
+  const acum = Date.now();
+  const cadou = b.giftUntil > acum ? b.giftUntil : 0;
+  return {
+    email: b.email,
+    pro: b.pro,
+    pana: Math.max(b.paidUntil, b.giftUntil),
+    cadou,
+    admin: b.admin,
+    // Sesiunea pune și cadoul în „plătit până la”; cu cadou activ, serverul spune că nu e plătit.
+    platit: b.apple || (b.paidUntil > acum && b.paidUntil < acum + FARA_TERMEN && !cadou),
+    apple: b.apple,
+    platitPana: b.paidUntil,
+  };
+}
 
 export async function planul(): Promise<Plan | null> {
+  const gen = generatiePlan();
   const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown; apple?: unknown }>("/api/auth/eu");
-  if (!r.ok) return null;
+  // Între timp a ieșit din cont: răspunsul e al contului de dinainte.
+  if (!r.ok || gen !== generatiePlan()) return null;
   const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0);
-  return {
+  const b: PlanBrut = {
     email: typeof r.d.email === "string" ? r.d.email.toLowerCase() : null,
     pro: !!r.d.pro,
-    pana: Math.max(n(r.d.paidUntil), n(r.d.giftUntil)),
-    cadou: n(r.d.giftUntil),
+    paidUntil: n(r.d.paidUntil),
+    giftUntil: n(r.d.giftUntil),
     admin: !!r.d.admin,
-    platit: n(r.d.paidUntil) > Date.now(),
     apple: !!r.d.apple,
   };
+  // Ținut minte (Setările apar data viitoare direct așa).
+  tinePlan(b, gen);
+  return dinBrut(b);
+}
+
+/** E planul contului intrat acum? (Emailul, când îl știm; la ieșirea din cont planul se uită oricum.) */
+const alLui = (b: PlanBrut | null, email: string | null): b is PlanBrut => !!b && (!email || !b.email || b.email === email.toLowerCase());
+
+/** Planul de data trecută, fără să așteptăm serverul (citit din telefon la pornirea aplicației). */
+export function planStiut(email: string | null): Plan | null {
+  const b = stiut.plan;
+  return alLui(b, email) ? dinBrut(b) : null;
+}
+
+/** La fel, citit de pe disc (doar dacă nu l-am citit deja la pornire). */
+export async function planStiutDePeDisc(email: string | null): Promise<Plan | null> {
+  const b = await planDePeDisc();
+  return alLui(b, email) ? dinBrut(b) : null;
 }
 
 const LUNI = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
@@ -48,14 +102,17 @@ export const dataLunga = (ms: number) => {
   return `${d.getDate()} ${LUNI[d.getMonth()]} ${d.getFullYear()}`;
 };
 
-/** „Fulger Pro, activ până pe 3 ianuarie 2027” sau o frază neutră. */
-export function textPlan(p: Plan): { titlu: string; activ: boolean } {
-  const nume = p.pro ? "Fulger Pro" : "Fulger";
-  // Peste 20 de ani: e cont fără termen.
-  if (p.apple && p.pana > Date.now()) return { titlu: `Se reînnoiește pe ${dataLunga(p.pana)} · App Store`, activ: true };
-  if (p.pana > Date.now() && p.pana < Date.now() + 20 * 365 * 86_400_000) return { titlu: `${nume}, activ până pe ${dataLunga(p.pana)}`, activ: true };
-  if (p.pana > Date.now() || p.pro || p.admin) return { titlu: `${nume}, activ`, activ: true };
-  return { titlu: "Abonamentul nu e activ pe acest cont.", activ: false };
+/** Ce scrie pe rândul abonamentului: titlul e planul („Fulger Pro” / „Fulger”), dedesubt doar ce contează
+ *  (activ, până când, de unde), fără să repete numele planului. „activ” = are acces acum. */
+export function textPlan(p: Plan): { titlu: string; sub: string; activ: boolean } {
+  const titlu = p.pro ? "Fulger Pro" : "Fulger";
+  const acum = Date.now();
+  if (p.apple) return { titlu, sub: p.pana > acum ? `Se reînnoiește pe ${dataLunga(p.pana)} · App Store` : "Activ · App Store", activ: true };
+  if (p.platit) return { titlu, sub: `Activ până pe ${dataLunga(p.platitPana)}`, activ: true };
+  if (p.cadou > acum) return { titlu, sub: p.cadou < acum + FARA_TERMEN ? `Acces cadou până pe ${dataLunga(p.cadou)}` : "Acces cadou, fără termen", activ: true };
+  // Pro dat din admin, contul proprietarului sau acces fără termen: activ, dar nu plătește nimic.
+  if (p.pro || p.admin || p.platitPana > acum) return { titlu, sub: "Activ, fără abonament plătit", activ: true };
+  return { titlu, sub: "Nu ai abonament activ", activ: false };
 }
 
 // ---------- Invită un prieten ----------

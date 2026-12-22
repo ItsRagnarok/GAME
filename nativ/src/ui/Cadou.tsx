@@ -38,7 +38,8 @@ export function useCadou(): StareCadou {
     const ia = () =>
       void planul().then((p) => {
         if (!viu || !p) return;
-        const u = p.platit ? 0 : p.cadou;
+        // Ca până acum: fără pastilă cât sesiunea spune „plătit” (și când a intrat cu cadoul deja pornit, ex. invitația de câteva zile).
+        const u = p.platitPana > Date.now() ? 0 : p.cadou;
         if (u > Date.now()) vazut.current = true;
         setPana(u);
       });

@@ -72,21 +72,77 @@ export function cleanProfile(raw: unknown): Profile {
 
 // ---------- Ce știm deja pentru Setări ----------
 // Citit din telefon o dată, la pornirea aplicației (fișierul ăsta se încarcă odată cu restul), ca Setările să
-// arate din primul cadru invitația, limba și „Ajută-l să învețe” așa cum sunt, fără să sară când vine răspunsul.
-// Aceleași chei ca în lib/cont.ts.
+// arate din primul cadru abonamentul, invitația, limba și „Ajută-l să învețe” așa cum sunt, fără să sară când vine răspunsul.
+// Aceleași chei ca în lib/cont.ts. Abonamentul se uită la ieșirea din cont (lib/api.ts › logout).
 export type InvitaStiut = { cod: string | null; adusi?: number; abonati?: number; zile?: number };
 export const CHEIE_INVITA = "fulger-invita";
 export const CHEIE_LIMBA = "fulger-limba";
 export const CHEIE_ANTRENARE = "fulger-antrenare";
+/** Abonamentul, cum l-a spus serverul ultima dată (valorile brute, ca datele să se judece din nou la citire). */
+export const CHEIE_PLAN = "fulger-plan-v1";
 
-export const stiut: { invita: InvitaStiut | null; limba: "ro" | "en" | null; antrenare: boolean | null } = { invita: null, limba: null, antrenare: null };
+/** Ce trimite /api/auth/eu despre abonament, ținut în telefon pentru contul cu emailul ăsta. */
+export type PlanBrut = { email: string | null; pro: boolean; paidUntil: number; giftUntil: number; admin: boolean; apple: boolean };
 
-void AsyncStorage.multiGet([CHEIE_INVITA, CHEIE_LIMBA, CHEIE_ANTRENARE])
+const planBun = (v: unknown): v is PlanBrut => {
+  const p = v as PlanBrut | null;
+  return !!p && typeof p === "object" && typeof p.paidUntil === "number" && typeof p.giftUntil === "number" && typeof p.pro === "boolean";
+};
+
+export const stiut: { invita: InvitaStiut | null; limba: "ro" | "en" | null; antrenare: boolean | null; plan: PlanBrut | null } = { invita: null, limba: null, antrenare: null, plan: null };
+
+// Crește la fiecare ieșire din cont: un răspuns pornit înainte nu mai are voie să scrie planul (era al altui cont).
+let generatie = 0;
+let planScris = "";
+export const generatiePlan = () => generatie;
+
+/** Planul proaspăt de pe server: în memorie pe loc, pe disc doar dacă s-a schimbat. */
+export function tinePlan(p: PlanBrut, gen: number) {
+  if (gen !== generatie) return;
+  stiut.plan = p;
+  const s = JSON.stringify(p);
+  if (s === planScris) return;
+  planScris = s;
+  void AsyncStorage.setItem(CHEIE_PLAN, s).catch(() => {});
+}
+
+/** La ieșirea din cont (și la intrarea în altul): abonamentul, invitația și „Ajută-l să învețe” ale celui de dinainte
+ *  nu mai apar nicăieri. Limba rămâne: e a telefonului. */
+export function uitaPlanul() {
+  generatie++;
+  stiut.plan = null;
+  stiut.invita = null;
+  stiut.antrenare = null;
+  planScris = "";
+  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE]).catch(() => {});
+}
+
+/** Planul de pe disc, dacă nu l-am citit încă la pornire (citirea de mai jos n-a terminat). */
+export async function planDePeDisc(): Promise<PlanBrut | null> {
+  if (stiut.plan) return stiut.plan;
+  const gen = generatie;
+  try {
+    const p = JSON.parse((await AsyncStorage.getItem(CHEIE_PLAN)) || "null") as unknown;
+    return gen === generatie && planBun(p) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+const genPornire = generatie;
+void AsyncStorage.multiGet([CHEIE_INVITA, CHEIE_LIMBA, CHEIE_ANTRENARE, CHEIE_PLAN])
   .then((kv) => {
     const m = new Map(kv);
     try {
       const inv = JSON.parse(m.get(CHEIE_INVITA) || "null") as InvitaStiut | null;
       if (!stiut.invita && inv && typeof inv === "object") stiut.invita = inv;
+    } catch {}
+    try {
+      const p = JSON.parse(m.get(CHEIE_PLAN) || "null") as unknown;
+      if (!stiut.plan && genPornire === generatie && planBun(p)) {
+        stiut.plan = p;
+        planScris = m.get(CHEIE_PLAN) ?? "";
+      }
     } catch {}
     const l = m.get(CHEIE_LIMBA);
     if (stiut.limba === null && (l === "ro" || l === "en")) stiut.limba = l;

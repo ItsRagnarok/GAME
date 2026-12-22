@@ -94,12 +94,15 @@ export async function cumpara(pachet: Pachet): Promise<Rezultat> {
   });
 }
 
+/** „Restaurează cumpărăturile” n-a găsit nimic (nu e o eroare: contul Apple chiar n-are abonament). */
+export const NIMIC_GASIT = "Nu am găsit niciun abonament pe acest cont Apple.";
+
 /** „Restaurează cumpărăturile”: abonamentul cumpărat cu acest cont Apple, trimis din nou la server. */
 export async function restaureaza(): Promise<Rezultat> {
   if (!(await conecteaza())) return { ok: false, error: "Nu mă pot conecta la App Store acum." };
   try {
     const toate = ((await getAvailablePurchases({ onlyIncludeActiveItemsIOS: true })) ?? []).filter((p) => SKUS.includes(p.productId));
-    if (!toate.length) return { ok: false, error: "Nu am găsit niciun abonament pe acest cont Apple." };
+    if (!toate.length) return { ok: false, error: NIMIC_GASIT };
     // Pro întâi, dacă îl are.
     toate.sort((x, y) => Number(y.productId === PRODUS.pro) - Number(x.productId === PRODUS.pro));
     return await confirma(toate[0]);
