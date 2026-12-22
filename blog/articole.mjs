@@ -145,7 +145,7 @@ export const ARTICOLE = [
 <p><strong>Mementouri adevărate, mail și calendar.</strong> „Amintește-mi mâine la 9” chiar înseamnă mâine la 9. Iar dacă vrei, se leagă de Gmail și Google Calendar.</p>
 
 <h2>Cât costă și ce primești</h2>
-<p>Fulger costă 25 de lei pe lună până pe 31 decembrie 2026 și 99 de lei din 1 ianuarie 2027, cu 10 minute de apeluri vocale pe lună. Pentru munca grea există Fulger Pro, cu 30 de minute de apeluri: 75 de lei, apoi 249. Dacă te-ai abonat până pe 31 decembrie, păstrezi prețul de atunci cât timp rămâi abonat. Te oprești oricând, dintr-un clic.</p>
+<p>Fulger costă 25 de lei pe lună până pe 31 decembrie 2026 și 99,99 lei din 1 ianuarie 2027, cu 10 minute de apeluri vocale pe lună. Pentru munca grea există Fulger Pro, cu 30 de minute de apeluri: 75 de lei, apoi 249,99 lei. Dacă te-ai abonat până pe 31 decembrie, păstrezi prețul de atunci cât timp rămâi abonat. Te oprești oricând, dintr-un clic.</p>
 <p>De ce aici? Pentru că plătești un asistent care te cunoaște, nu doar un chat mai rapid. Și pentru că e făcut aici, pentru cum vorbim noi. <a href="/">Încearcă-l</a> și zi-ne cum ți se pare.</p>
 `,
   },

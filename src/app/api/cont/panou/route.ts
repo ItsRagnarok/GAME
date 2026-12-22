@@ -1,7 +1,7 @@
 import { emailAllowed, isOwnerEmail, sessionEmail } from "@/lib/auth";
 import type { StareApple } from "@/lib/apple-plati";
 import { statistici } from "@/lib/antrenare";
-import { BUGET_USD, cheltuitLuna } from "@/lib/buget";
+import { cheltuitLuna, cuLimitaMare, limitaLunii } from "@/lib/buget";
 import { stareConsum, stareCredit, stareVoce } from "@/lib/consum";
 import { q } from "@/lib/d1";
 import { MODELE } from "@/lib/fulger";
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
   const me = await sessionEmail(request.headers);
   if (!me || !isOwnerEmail(me)) return Response.json({ error: "Doar adminul vede panoul." }, { status: 403 });
 
-  const [luna, users, activity, invata, credit, voce, consum, pezi, appleRows] = await Promise.all([
+  const [luna, users, activity, invata, credit, voce, consum, pezi, appleRows, mare] = await Promise.all([
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
@@ -54,6 +54,7 @@ export async function GET(request: Request) {
     stareConsum().catch(() => null),
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
     q<{ account: string; value: string }>("SELECT account, value FROM settings WHERE key = 'apple-abonament'", [], 6000).catch(() => []),
+    cuLimitaMare(),
   ]);
 
   const subs = new Map<string, LiveSub | null>();
@@ -122,7 +123,7 @@ export async function GET(request: Request) {
       bani: ap && ap.pana > Date.now() ? (ap.produs === "fulger_pro_lunar" ? PRET_APP_STORE.pro : PRET_APP_STORE.fulger) : bani,
       cadouPana: u.gift_until || 0,
       stripeClient: u.stripe_customer,
-      buget: isOwnerEmail(u.email) ? null : { luna: luna.get(cont) ?? 0, max: u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger },
+      buget: isOwnerEmail(u.email) ? null : { luna: luna.get(cont) ?? 0, max: limitaLunii(u.pro === 1, mare.has(cont)) },
       plati: inv.map((i) => ({ id: i.id, cand: i.created * 1000, motiv: motiv(i), bani: i.status === "paid" ? i.amount_paid : i.total, status: i.status })),
       abon: abonament(u.pro === 1, bani, sub ?? null, inv, ap),
     };

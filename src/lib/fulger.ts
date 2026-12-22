@@ -25,7 +25,7 @@ import { CONV_IDS, nrConv, type ConvId } from "./conversatii";
 
 /** Fulger (normal): Sonnet 5. Fără rezervă automată (fallbacks), ca să nu riscăm o cerere respinsă. */
 const MODEL = "claude-sonnet-5";
-/** Fulger Pro (249 lei): chatul merge pe Opus 5.5, care are și modul rapid. */
+/** Fulger Pro: chatul merge pe Opus 5.5, care are și modul rapid. */
 const MODEL_PRO = "claude-opus-5-5";
 /** Treburile din spate (îți scrie singur, învață stilul, nucleul memoriei, paza mailului): model mic, de ~20 de ori mai ieftin. */
 const MODEL_MIC = "claude-haiku-5-5";

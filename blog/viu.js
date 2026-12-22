@@ -9,7 +9,9 @@ const BOLT = "M13 2 4 14h7l-1 8 9-12h-7z";
 
 // Din 1 ianuarie 2027 (ora României) se termină prețurile de lansare: aceeași dată ca în src/lib/preturi.ts.
 const NOU = Date.now() >= Date.parse("2027-01-01T00:00:00+02:00");
-const P = NOU ? { fulger: 99, pro: 249 } : { fulger: 25, pro: 75 };
+const P = NOU ? { fulger: 99.99, pro: 249.99 } : { fulger: 25, pro: 75 };
+/** „25”, „99,99”. */
+const scris = (n) => String(n).replace(".", ",");
 if (NOU) {
   document.querySelectorAll("[data-apoi]").forEach((e) => (e.textContent = e.dataset.apoi));
   document.querySelectorAll("[data-lat]").forEach((e) => (e.style.width = e.dataset.lat));
@@ -46,12 +48,12 @@ if ($("c-r")) {
     const h = +$("c-h").value, v = +$("c-v").value, castig = Math.round(h * v), rest = castig - plan, max = Math.max(castig, plan, 1), nume = plan === P.fulger ? "Fulger" : "Fulger Pro", ori = Math.floor(castig / plan);
     $("o-h").textContent = String(h).replace(".", ",") + (h === 1 ? " oră" : " ore"); $("o-v").textContent = v + " lei";
     $("c-b1").style.width = (castig / max) * 100 + "%"; $("c-b2").style.width = (plan / max) * 100 + "%";
-    $("c-t1").textContent = castig + " lei"; $("c-t2").textContent = plan + " lei"; $("c-pn").textContent = nume;
+    $("c-t1").textContent = castig + " lei"; $("c-t2").textContent = scris(plan) + " lei"; $("c-pn").textContent = nume;
     $("c-r").className = "res" + (rest >= 0 ? "" : " minus");
-    $("c-tx").textContent = rest >= 0 ? `Timpul scutit valorează ${castig} lei, ${nume} costă ${plan}. Ieși pe plus.${ori >= 2 ? ` Primești de ${ori}${ori >= 20 ? " de" : ""} ori cât dai.` : ""}` : plan === P.pro && castig >= P.fulger ? `Pentru tine ajunge Fulger simplu, la ${P.fulger} de lei. Pro merită dacă îl folosești mult.` : `Timpul scutit valorează ${castig} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.`;
+    $("c-tx").textContent = rest >= 0 ? `Timpul scutit valorează ${castig} lei, ${nume} costă ${scris(plan)}. Ieși pe plus.${ori >= 2 ? ` Primești de ${ori}${ori >= 20 ? " de" : ""} ori cât dai.` : ""}` : plan === P.pro && castig >= P.fulger ? `Pentru tine ajunge Fulger simplu, la ${NOU ? scris(P.fulger) : `${P.fulger} de`} lei. Pro merită dacă îl folosești mult.` : `Timpul scutit valorează ${castig} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.`;
     tinta = rest; cancelAnimationFrame(anim); numar();
   };
-  document.querySelectorAll("[data-pl]").forEach((b, i) => { const [n, p] = i ? ["Fulger Pro", P.pro] : ["Fulger", P.fulger]; b.dataset.pl = p; b.textContent = `${n} · ${p} lei`; });
+  document.querySelectorAll("[data-pl]").forEach((b, i) => { const [n, p] = i ? ["Fulger Pro", P.pro] : ["Fulger", P.fulger]; b.dataset.pl = p; b.textContent = `${n} · ${scris(p)} lei`; });
   document.querySelectorAll("[data-pl]").forEach((b) => (b.onclick = () => { plan = +b.dataset.pl; document.querySelectorAll("[data-pl]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); f(); }));
   $("c-h").oninput = f; $("c-v").oninput = f; afis = tinta = 120 - plan; if (NOU) f();
 }

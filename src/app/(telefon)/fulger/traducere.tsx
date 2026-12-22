@@ -26,13 +26,15 @@ export function Traducere() {
       const noduri = new WeakMap<Text, Scris>();
       const atribute = new WeakMap<Element, Map<string, Scris>>();
 
+      // sumele cu bani, cum se scriu în engleză: „99,99 lei” → „99.99 lei”
+      const sume = (s: string) => s.replace(/(\d),(\d\d) lei/g, "$1.$2 lei");
       const tr = (s: string): string | null => {
         const k = s.replace(/\s+/g, " ").trim();
         if (!k || !/\p{L}/u.test(k)) return null;
         const e = exact.get(k);
         if (e !== undefined) return e;
-        for (const [re, r] of tipare) if (re.test(k)) return k.replace(re, r);
-        return null;
+        for (const [re, r] of tipare) if (re.test(k)) return sume(k.replace(re, r));
+        return /^\d+,\d\d lei$/.test(k) ? sume(k) : null;
       };
       const pastreazaSpatii = (orig: string, t: string) => (orig.match(/^\s*/)?.[0] ?? "") + t + (orig.match(/\s*$/)?.[0] ?? "");
 

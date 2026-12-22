@@ -16,7 +16,8 @@ const APPLE = "apple-abonament";
 /** PRODUS.pro din apple-plati.ts (scris aici ca să nu se importe unul pe altul). */
 const APPLE_PRO = "fulger_pro_lunar";
 
-type StareStripe = { sub: string; plan: "pro" | "fulger" | null; pana: number };
+/** `bani`: cât plătește pe lună; din el știe buget.ts dacă e la prețul de lansare sau la cel nou. */
+type StareStripe = { sub: string; plan: "pro" | "fulger" | null; pana: number; bani?: number };
 /** pro / fulger: plătit acum; pro-gata / gata: terminat; "?": nu știm acum; null: n-are. */
 type Sursa = "pro" | "fulger" | "pro-gata" | "gata" | "?" | null;
 
@@ -79,7 +80,7 @@ export async function potrivestePro(email: string, o: { u?: User | null; sub?: S
   let brutStripe = d.brut.stripe;
   /** Ține minte pe ce e abonamentul Stripe și până când (scrie doar dacă s-a schimbat). */
   const tine = async (sub: Sub): Promise<StareStripe> => {
-    const s: StareStripe = { sub: sub.id, plan: planulSub(sub), pana: paidUntilOf(sub) };
+    const s: StareStripe = { sub: sub.id, plan: planulSub(sub), pana: paidUntilOf(sub), bani: sub.items?.data?.[0]?.price?.unit_amount ?? undefined };
     const text = JSON.stringify(s);
     if (text !== brutStripe) await pune(email, STRIPE, (brutStripe = text));
     return s;
