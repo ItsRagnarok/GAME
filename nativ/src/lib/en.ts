@@ -143,6 +143,12 @@ export const EXACT: Record<string, string> = {
   ", cu toate mesajele, memoria și setările lui.": ", with all its messages, memory and settings.",
   "Abonamentul se oprește pe loc.": "The subscription stops right away.",
   "Nu se mai poate recupera.": "It can't be recovered.",
+  "Se șterg definitiv conversațiile, memoria și stilul tău. Nu se mai poate recupera.": "Your conversations, memory and style will be permanently deleted. It can't be recovered.",
+  "Se șterg definitiv conversațiile, memoria și stilul tău. Abonamentul se oprește pe loc. Nu se mai poate recupera.": "Your conversations, memory and style will be permanently deleted. The subscription stops right away. It can't be recovered.",
+  "Se șterg definitiv conversațiile, memoria și stilul tău. Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente. Nu se mai poate recupera.": "Your conversations, memory and style will be permanently deleted. Your App Store subscription doesn't stop by itself: cancel it in your iPhone's Settings, under Subscriptions. It can't be recovered.",
+  "Ștergerea scoate definitiv conversațiile, memoria și stilul tău.": "Deleting permanently removes your conversations, memory and style.",
+  "Ștergerea scoate definitiv conversațiile, memoria și stilul tău. Abonamentul se oprește.": "Deleting permanently removes your conversations, memory and style. The subscription stops.",
+  "Ștergerea scoate definitiv conversațiile, memoria și stilul tău. Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente.": "Deleting permanently removes your conversations, memory and style. Your App Store subscription doesn't stop by itself: cancel it in your iPhone's Settings, under Subscriptions.",
   "Se șterge…": "Deleting…",
   "Da, șterge definitiv": "Yes, delete permanently",
   "Îți vin mesajele lui și cu aplicația închisă.": "His messages reach you even with the app closed.",
@@ -266,6 +272,20 @@ export const EXACT: Record<string, string> = {
   "Apasă pe Chogni": "Tap Chogni",
   "Încep": "Let's go",
   "Nu am putut încărca abonamentul.": "Couldn't load your subscription.",
+  // abonamentul din Setări
+  "Activ, fără abonament plătit": "Active, no paid subscription",
+  "Nu ai abonament activ": "No active subscription",
+  "Acces cadou, fără termen": "Gift access, no end date",
+  "Activ · App Store": "Active · App Store",
+  "Restaurează cumpărăturile": "Restore purchases",
+  "Caut abonamentul…": "Looking for your subscription…",
+  "Am găsit abonamentul. E activ.": "Found your subscription. It's active.",
+  "Nu am găsit niciun abonament pe acest cont Apple.": "No subscription found on this Apple account.",
+  "Nu mă pot conecta la App Store acum.": "Can't connect to the App Store right now.",
+  "Nu am putut verifica la App Store. Mai încearcă.": "Couldn't check with the App Store. Try again.",
+  "Nu am primit plata de la Apple.": "Didn't receive the payment from Apple.",
+  "Nu am putut verifica plata. Mai încearcă.": "Couldn't verify the payment. Try again.",
+  "Nu mă pot conecta. Plata e la Apple; o confirm când revine internetul.": "I can't connect. The payment is with Apple; I'll confirm it when the internet is back.",
   "Pe English, toată aplicația, Fulger și apelurile sunt doar în engleză.": "In English, the whole app, Fulger and calls are only in English.",
   "Cu Apple sau Google. Dacă e prima dată, contul se face singur.": "With Apple or Google. If it's your first time, your account is created automatically.",
   "Cu contul tău Apple. Dacă e prima dată, contul se face singur.": "With your Apple account. If it's your first time, your account is created automatically.",
@@ -276,7 +296,18 @@ export const EXACT: Record<string, string> = {
   "Tot de aici îi dai voie să <b>te sune.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi.": "This is also where you let him <b>call you.</b> Only when it matters, between 9 and 21, at most once a day.",
 };
 
+// Datele din Setări („3 ianuarie 2027” → „January 3, 2027”), câte un tipar pe lună. „@” = data.
+const LUNI_EN: [string, string][] = [
+  ["ianuarie", "January"], ["februarie", "February"], ["martie", "March"], ["aprilie", "April"], ["mai", "May"], ["iunie", "June"],
+  ["iulie", "July"], ["august", "August"], ["septembrie", "September"], ["octombrie", "October"], ["noiembrie", "November"], ["decembrie", "December"],
+];
+const cuData = (ro: string, en: string): [string, string][] => LUNI_EN.map(([r, e]) => [`^${ro.replace("@", `(\\d+) ${r} (\\d{4})`)}$`, en.replace("@", `${e} $1, $2`)]);
+
 export const TIPARE: [string, string][] = [
+  // ștergerea contului (foaia de confirmare)
+  ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. It can't be recovered."],
+  ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Abonamentul se oprește pe loc\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. The subscription stops right away. It can't be recovered."],
+  ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. Your App Store subscription doesn't stop by itself: cancel it in your iPhone's Settings, under Subscriptions. It can't be recovered."],
   ["^Fulger s-a actualizat la v(.+)$", "Fulger just updated to v$1"],
   ["^AN v(.*) · Model Fulger v(\\S*)$", "AN v$1 · Fulger model v$2"],
   // chat
@@ -323,18 +354,9 @@ export const TIPARE: [string, string][] = [
   ["^Cere fața ta când deschizi Fulger sau te întorci după 5 minute\\.$", "Asks for your face when you open Fulger or come back after 5 minutes."],
   ["^Cere (.+) când deschizi Fulger sau te întorci după 5 minute\\.$", "Asks for $1 when you open Fulger or come back after 5 minutes."],
   ["^Deschide cu (.+)$", "Unlock with $1"],
-  ["^(.+), activ până pe (\\d+) ianuarie (\\d{4})$", "$1, active until January $2, $3"],
-  ["^(.+), activ până pe (\\d+) februarie (\\d{4})$", "$1, active until February $2, $3"],
-  ["^(.+), activ până pe (\\d+) martie (\\d{4})$", "$1, active until March $2, $3"],
-  ["^(.+), activ până pe (\\d+) aprilie (\\d{4})$", "$1, active until April $2, $3"],
-  ["^(.+), activ până pe (\\d+) mai (\\d{4})$", "$1, active until May $2, $3"],
-  ["^(.+), activ până pe (\\d+) iunie (\\d{4})$", "$1, active until June $2, $3"],
-  ["^(.+), activ până pe (\\d+) iulie (\\d{4})$", "$1, active until July $2, $3"],
-  ["^(.+), activ până pe (\\d+) august (\\d{4})$", "$1, active until August $2, $3"],
-  ["^(.+), activ până pe (\\d+) septembrie (\\d{4})$", "$1, active until September $2, $3"],
-  ["^(.+), activ până pe (\\d+) octombrie (\\d{4})$", "$1, active until October $2, $3"],
-  ["^(.+), activ până pe (\\d+) noiembrie (\\d{4})$", "$1, active until November $2, $3"],
-  ["^(.+), activ până pe (\\d+) decembrie (\\d{4})$", "$1, active until December $2, $3"],
+  ...cuData("Se reînnoiește pe @ · App Store", "Renews on @ · App Store"),
+  ...cuData("Activ până pe @", "Active until @"),
+  ...cuData("Acces cadou până pe @", "Gift access until @"),
   // legătura
   ["^Răspunde și te știe cu (\\d+)% mai bine$", "Answer and he'll know you $1% better"],
   ["^Răspunde și te știe cu (\\d+)% mai bine · ține seria de 1 zi$", "Answer and he'll know you $1% better · keep your 1-day streak"],

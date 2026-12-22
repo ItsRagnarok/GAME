@@ -2,14 +2,14 @@
 // Pe iPhone nu se cumpără nimic de aici: nici prețuri, nici linkuri de plată.
 import * as Application from "expo-application";
 import Constants from "expo-constants";
-import { router, useNavigation } from "expo-router";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
-import { useEffect, useState, type ReactNode } from "react";
-import { Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logout } from "@/lib/api";
 import { doarEcranul } from "@/lib/navigare";
-import { arePlataApple, gestioneaza } from "@/lib/plata";
+import { NIMIC_GASIT, arePlataApple, gestioneaza, restaureaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
 import {
   antrenare,
@@ -17,6 +17,8 @@ import {
   invitaStiut,
   limba,
   linkInvitatie,
+  planStiut,
+  planStiutDePeDisc,
   planul,
   schimbaLimba,
   setAntrenare,
@@ -37,7 +39,7 @@ import { Grup, Rand, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
-import { limbaUi, setLimbaUi } from "@/lib/limba";
+import { limbaUi, setLimbaUi, tr } from "@/lib/limba";
 import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 
 const I = {
@@ -349,7 +351,10 @@ function useLaIntrare() {
 
 /** Contul (varianta B): un card cu „Ieși din cont” și „Șterge contul”, ca restul Setărilor.
  *  Ieșirea se confirmă cu fereastra iPhone-ului; ștergerea (cerută de Apple) cu o foaie de jos, unde scrii ȘTERGE. */
-function ContSectiune({ email, platit }: { email: string | null; platit: boolean }) {
+// Abonamentul din App Store nu-l putem opri noi: îl oprește omul din iPhone (Apple cere să-i spunem).
+const NU_SE_OPRESTE_APPLE = "Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente.";
+
+function ContSectiune({ email, platit, apple }: { email: string | null; platit: boolean; apple: boolean }) {
   const laIntrare = useLaIntrare();
   const [foaie, setFoaie] = useState(false);
   const [gata, setGata] = useState(false);
@@ -387,15 +392,15 @@ function ContSectiune({ email, platit }: { email: string | null; platit: boolean
         <Rand key="sterge" icon={I.cos} danger title={gata ? "Cont șters" : "Șterge contul"} sub={gata ? "Te scoatem din aplicație…" : null} chevron={!gata} onPress={gata ? undefined : () => setFoaie(true)} />
       </Grup>
       <T style={{ marginTop: 8, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: C.dim }}>
-        Ștergerea scoate definitiv conversațiile, memoria și stilul tău.{platit ? " Abonamentul se oprește." : ""}
+        Ștergerea scoate definitiv conversațiile, memoria și stilul tău.{platit ? (apple ? ` ${NU_SE_OPRESTE_APPLE}` : " Abonamentul se oprește.") : ""}
       </T>
-      <FoaieSterge visible={foaie} email={email} platit={platit} onClose={() => setFoaie(false)} onSters={() => { setFoaie(false); void sters(); }} />
+      <FoaieSterge visible={foaie} email={email} platit={platit} apple={apple} onClose={() => setFoaie(false)} onSters={() => { setFoaie(false); void sters(); }} />
     </Bloc>
   );
 }
 
 /** Confirmarea ștergerii: foaie de jos, cu ȘTERGE de scris (merge și fără diacritice). */
-function FoaieSterge({ visible, email, platit, onClose, onSters }: { visible: boolean; email: string | null; platit: boolean; onClose: () => void; onSters: () => void }) {
+function FoaieSterge({ visible, email, platit, apple, onClose, onSters }: { visible: boolean; email: string | null; platit: boolean; apple: boolean; onClose: () => void; onSters: () => void }) {
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
   const [text, setText] = useState("");
@@ -435,7 +440,7 @@ function FoaieSterge({ visible, email, platit, onClose, onSters }: { visible: bo
           </T>
           <T style={{ textAlign: "center", fontSize: 15, lineHeight: 22, color: C.muted }}>
             {email ? `Se șterge ${email}, cu conversațiile, memoria și stilul tău.` : "Se șterg definitiv conversațiile, memoria și stilul tău."}
-            {platit ? " Abonamentul se oprește pe loc." : ""} Nu se mai poate recupera.
+            {platit ? (apple ? ` ${NU_SE_OPRESTE_APPLE}` : " Abonamentul se oprește pe loc.") : ""} Nu se mai poate recupera.
           </T>
           <View style={{ gap: 6 }}>
             <T style={{ fontSize: 13, color: C.muted }}>Ca să confirmi, scrie ȘTERGE</T>
@@ -480,6 +485,9 @@ function Versiune() {
   );
 }
 
+/** Cum arată cardul abonamentului (dacă se schimbă când vine răspunsul, schimbarea se face lin). */
+const formaPlan = (p: Plan | null) => (p ? `${arePlataApple && !p.platit}|${p.apple}|${p.admin}|${textPlan(p).sub}` : "");
+
 export default function Setari() {
   const acc = useAccent();
   const [legal, setLegal] = useState<Pagina | null>(null);
@@ -489,24 +497,81 @@ export default function Setari() {
   const proStiut = useStore((a) => a.pro);
   const [denied, setDenied] = useState(false);
   const [exact, setExact] = useState(true);
-  const [plan, setPlan] = useState<Plan | null>(null);
+  // Din primul cadru: abonamentul de data trecută (ținut în telefon, doar al contului intrat acum); serverul îl reînnoiește pe urmă.
+  const [plan, setPlan] = useState<Plan | null>(() => planStiut(emailStiut));
   const [planErr, setPlanErr] = useState(false);
+  const planAcum = useRef(plan);
+  planAcum.current = plan;
+  // „Restaurează cumpărăturile”: caută abonamentul în App Store chiar aici.
+  const [caut, setCaut] = useState(false);
+  // Pe loc, fără să aștepte redesenarea: două atingeri repezi pornesc o singură căutare.
+  const cautAcum = useRef(false);
+  const [nota, setNota] = useState<{ text: string; eroare: boolean } | null>(null);
+
+  const ePlan = useCallback((p: Plan) => {
+    if (formaPlan(p) !== formaPlan(planAcum.current)) lin();
+    planAcum.current = p;
+    setPlan(p);
+    setPlanErr(false);
+    set({ pro: p.pro, ...(p.email ? { email: p.email } : {}) });
+  }, []);
+
+  const improspateaza = useCallback(() => {
+    void planul().then((p) => (p ? ePlan(p) : setPlanErr(true)));
+  }, [ePlan]);
 
   useEffect(() => {
     const look = () => void exactAlarmsOk().then(setExact);
     look();
-    void planul().then((p) => {
-      if (!p) return setPlanErr(true);
-      setPlan(p);
-      set({ pro: p.pro, ...(p.email ? { email: p.email } : {}) });
+    // Nu era încă citit din telefon la pornire (rar): îl luăm de pe disc, dacă serverul n-a răspuns între timp.
+    if (!planAcum.current) void planStiutDePeDisc(emailStiut).then((p) => p && !planAcum.current && ePlan(p));
+    // Și la revenirea în aplicație (ex. din abonamentele iPhone-ului, unde l-a oprit sau l-a schimbat).
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") return;
+      look();
+      improspateaza();
     });
-    const sub = AppState.addEventListener("change", (s) => s === "active" && look());
     return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // La intrare și la fiecare revenire pe ecran (ex. după ce a ales abonamentul), în liniște, fără să golească nimic.
+  useFocusEffect(improspateaza);
 
   const toggleNotif = async () => {
     if (settings.notif) return disableNotifications();
     setDenied((await enableNotifications()) === "denied");
+  };
+
+  const spune = (text: string, eroare: boolean) => {
+    lin();
+    setNota({ text, eroare });
+    AccessibilityInfo.announceForAccessibility(tr(text));
+  };
+
+  const restaurare = async () => {
+    if (cautAcum.current) return;
+    cautAcum.current = true;
+    if (nota) lin();
+    setNota(null);
+    setCaut(true);
+    try {
+      const r = await restaureaza();
+      if (r.ok) {
+        void vibreaza("succes");
+        set({ pro: r.pro });
+        // Planul nou (plătit din App Store): rândul arată de unde e și până când, butonul mare pleacă.
+        const p = await planul();
+        if (p) ePlan(p);
+        spune("Am găsit abonamentul. E activ.", false);
+      } else if (!("anulat" in r)) {
+        void vibreaza("eroare");
+        spune(r.error, r.error !== NIMIC_GASIT);
+      }
+    } finally {
+      cautAcum.current = false;
+      setCaut(false);
+    }
   };
 
   const email = plan?.email ?? emailStiut;
@@ -515,6 +580,11 @@ export default function Setari() {
   // Până vine răspunsul (sau dacă nu vine): ce știm deja din telefon.
   const pro = plan ? plan.pro : proStiut;
   const tema = TEME.find((t) => t.c === acc)?.nume ?? "Verde Neon";
+  // Fără nimic știut (prima deschidere, înainte de răspuns): același rând, cu un rând gol de aceeași înălțime în loc de text.
+  const subPlan = stare ? stare.sub : planErr ? "Nu am putut încărca abonamentul." : " ";
+  // Pe iPhone: alegi abonamentul oricând nu plătești unul (și cu acces cadou, Pro dat din admin sau contul demo pentru verificarea Apple).
+  // Cât nu știm încă, butonul e la locul lui: cine n-are nimic știut e de obicei cont nou, fără abonament.
+  const alege = arePlataApple && !plan?.platit;
 
   return (
     <Page title="Setări" setari>
@@ -532,32 +602,47 @@ export default function Setari() {
         </View>
       </View>
 
-      {/* Abonamentul: doar starea (pe iPhone nu se cumpără de aici). Fără etichetă, ca pe site. */}
-      <Grup lineColor={LINIE}>
-        {plan?.apple && stare?.activ ? (
-          // Luat din App Store: se schimbă sau se oprește din pagina de abonamente a iPhone-ului.
-          <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare.titlu} chevron onPress={() => void gestioneaza()} />
-        ) : (
-          <Rand icon={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={stare ? stare.titlu : planErr ? "Nu am putut încărca abonamentul." : "Se încarcă…"} />
-        )}
-        {/* Pe iPhone: alegi abonamentul oricând nu plătești unul (și cu acces cadou sau contul demo pentru verificarea Apple). */}
-        {arePlataApple && plan && !plan.platit ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 2 }}>
-            <Button onPress={() => router.push("/plata?din=setari")}>
-              <T weight="bold" style={{ fontSize: 16, color: C.onLime }}>
-                Alege abonamentul
-              </T>
-            </Button>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push("/plata?din=setari")}
-              style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-            >
-              <T style={{ fontSize: 14, color: C.muted }}>Restaurează cumpărăturile</T>
-            </Pressable>
+      {/* Abonamentul: un singur card, fără etichetă (ca pe site). Rândul și butonul stau împreună, fără linie între ele. */}
+      <View>
+        <Grup>
+          <View key="abonament">
+            {plan?.apple ? (
+              // Luat din App Store: se schimbă sau se oprește din pagina de abonamente a iPhone-ului.
+              <Rand iconPlin={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={subPlan} chevron onPress={() => void gestioneaza()} />
+            ) : (
+              <Rand iconPlin={I.bolt} on title={pro ? "Fulger Pro" : "Fulger"} sub={subPlan} />
+            )}
+            {alege ? (
+              <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
+                {/* 12 sub rând + 4 = 16 până la buton */}
+                <Button onPress={() => !caut && router.push("/plata?din=setari")} style={{ marginTop: 4, minHeight: 50, borderRadius: 25 }}>
+                  <T weight="bold" style={{ fontSize: 16, color: C.onLime }}>
+                    Alege abonamentul
+                  </T>
+                </Button>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: caut, busy: caut }}
+                  disabled={caut}
+                  onPress={() => void restaurare()}
+                  style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+                >
+                  <T style={{ fontSize: 14, color: C.muted }}>{caut ? "Caut abonamentul…" : "Restaurează cumpărăturile"}</T>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
+        </Grup>
+        {nota ? (
+          <T
+            accessibilityLiveRegion="polite"
+            accessibilityRole={nota.eroare ? "alert" : "text"}
+            style={{ marginTop: 8, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: nota.eroare ? "#FF9C8F" : C.dim }}
+          >
+            {nota.text}
+          </T>
         ) : null}
-      </Grup>
+      </View>
 
       <Bloc titlu="Notificări">
         <Grup lineColor={LINIE}>
@@ -640,7 +725,7 @@ export default function Setari() {
         </Grup>
       ) : null}
 
-      <ContSectiune email={email} platit={!!plan?.platit} />
+      <ContSectiune email={email} platit={!!plan?.platit} apple={!!plan?.apple} />
 
       <Versiune />
       <FoaieLegala pag={legal} onClose={() => setLegal(null)} />

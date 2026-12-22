@@ -7,7 +7,7 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Profile } from "./profil";
+import { uitaPlanul, type Profile } from "./profil";
 import { C } from "./theme";
 
 export const API: string = (Constants.expoConfig?.extra?.api as string) ?? "https://www.fulger.app";
@@ -36,6 +36,12 @@ async function tine(v: string) {
 
 /** Sesiune nouă de la server (după plată sau la pornirea demo-ului). */
 export const tineSesiune = (v: string) => tine(v);
+
+/** Intrare nouă (poate alt cont, și când sesiunea de dinainte s-a pierdut fără „Ieși”): abonamentul ținut minte nu mai e al lui. */
+function intra(v: string) {
+  uitaPlanul();
+  return tine(v);
+}
 
 async function citeste() {
   if (citita) return;
@@ -105,7 +111,7 @@ async function cuParola(cale: "/api/cont/intra" | "/api/cont/nou", email: string
   const d = (await res.json().catch(() => ({}))) as { sesiune?: string; next?: string; error?: string };
   if (!res.ok || !d.sesiune) return { ok: false, error: d.error || (cale === "/api/cont/nou" ? "Nu am putut face contul acum. Mai încearcă." : "Nu am putut intra acum. Mai încearcă.") };
   pastreaza = minte;
-  await tine(d.sesiune);
+  await intra(d.sesiune);
   return { ok: true, plata: d.next === "/plata" };
 }
 
@@ -142,7 +148,7 @@ export async function loginAppleNativ(): Promise<Rezultat | null> {
   const d = (await res.json().catch(() => ({}))) as { sesiune?: string; next?: string; error?: string };
   if (!res.ok || !d.sesiune) return { ok: false, error: d.error || "Nu am putut intra acum. Mai încearcă." };
   pastreaza = true;
-  await tine(d.sesiune);
+  await intra(d.sesiune);
   return { ok: true, plata: d.next === "/plata" };
 }
 
@@ -170,7 +176,7 @@ export async function loginCu(cu: "google" | "apple"): Promise<Rezultat | null> 
       .catch(() => null);
     if (a?.gata && a.sesiune) {
       pastreaza = true;
-      await tine(a.sesiune);
+      await intra(a.sesiune);
       WebBrowser.dismissBrowser();
       return { ok: true, plata: a.next === "/plata" };
     }
@@ -192,6 +198,8 @@ export function deschide(cale: string) {
 
 export async function logout() {
   sesiune = null;
+  // Abonamentul ținut minte pentru Setări era al contului ăsta: nu-l mai arătăm altuia.
+  uitaPlanul();
   await SecureStore.deleteItemAsync(SESIUNE_KEY).catch(() => {});
 }
 
