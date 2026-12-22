@@ -4,6 +4,8 @@ import { isPro } from "./conturi";
 import { inceput } from "./consum";
 import { secundeApel } from "./apel";
 import { PRET, lansare } from "./preturi";
+import { potrivestePro } from "./pro";
+import { baniSub, getSub, planulSub, stripeOn } from "./stripe";
 
 // Bugetul lunar de AI al fiecărui cont, invizibil: omul obișnuit nu ajunge la el.
 // Cine trece de el primește un mesaj că Fulger revine luna viitoare (sau trece pe Pro).
@@ -54,12 +56,14 @@ function json<T>(s: string | null): T | null {
   }
 }
 
-/** Plătește prețul nou? În App Store da, mereu; pe site, după suma abonamentului (dacă n-o știm, îi dăm limita mare). */
-function laPretNou(r: Platitor): boolean {
+const ePretNou = (bani: number, pro: boolean) => bani >= PRET[pro ? "pro" : "fulger"].nou;
+
+/** Plătește prețul nou? În App Store da, mereu; pe site, după suma abonamentului (null: n-o știm). */
+function laPretNou(r: Platitor): boolean | null {
   if ((json<{ pana?: number }>(r.apple)?.pana ?? 0) > Date.now()) return true;
   const s = json<{ sub?: string; plan?: string | null; bani?: number }>(r.stripe);
-  if (!s || s.sub !== r.stripe_sub || typeof s.bani !== "number") return true;
-  return s.bani >= PRET[s.plan === "pro" ? "pro" : "fulger"].nou;
+  if (!s || s.sub !== r.stripe_sub || typeof s.bani !== "number") return null;
+  return ePretNou(s.bani, s.plan === "pro");
 }
 
 /** Limita lunii, în dolari. */
@@ -69,15 +73,26 @@ export const limitaLunii = (pro: boolean, mare: boolean) => (mare ? BUGET_USD_NO
 export async function cuLimitaMare(): Promise<Set<string>> {
   if (lansare()) return new Set();
   const rows = await q<Platitor>(PLATITORI, [Date.now()], 6000).catch(() => []);
-  return new Set(rows.filter(laPretNou).map((r) => r.email.toLowerCase()));
+  return new Set(rows.filter((r) => laPretNou(r) !== false).map((r) => r.email.toLowerCase()));
 }
 
-/** Are contul limita mare? Dacă baza de date nu răspunde, da: nu oprim un om care a plătit. */
-const areLimitaMare = (account: string) =>
-  q<Platitor>(`${PLATITORI} AND u.email = ?`, [Date.now(), account]).then(
-    ([r]) => !!r && laPretNou(r),
-    () => true,
-  );
+/** Are contul limita mare? Dacă nu putem afla (baza de date sau Stripe nu răspund), da: nu oprim un om care a plătit. */
+async function areLimitaMare(account: string): Promise<boolean> {
+  try {
+    const [r] = await q<Platitor>(`${PLATITORI} AND u.email = ?`, [Date.now(), account]);
+    if (!r) return false;
+    const stiut = laPretNou(r);
+    if (stiut !== null || !r.stripe_sub || !stripeOn()) return stiut ?? true;
+    // abonat dinainte să ținem minte suma: o cerem o dată de la Stripe și o păstrăm
+    const sub = await getSub(r.stripe_sub);
+    await potrivestePro(account, { sub }).catch((err) => console.error("Fulger Pro:", err));
+    const bani = baniSub(sub);
+    return bani === undefined || ePretNou(bani, planulSub(sub) === "pro");
+  } catch (err) {
+    console.error("Limita lunii:", err);
+    return true;
+  }
+}
 
 export async function stareBuget(account: string, pro?: boolean): Promise<Buget> {
   const isP = pro ?? (account !== "eu" && (await isPro(account)));

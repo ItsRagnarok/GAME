@@ -3,7 +3,7 @@ import { emailAllowed, session, sessionCookie, type Session } from "./auth";
 import { findUser, setPaid } from "./conturi";
 import { limbaDinCerere } from "./limba";
 import { potrivestePro } from "./pro";
-import { getSub, paidUntilOf, planulSub, stripeOn } from "./stripe";
+import { getSub, paidUntilOf, stripeOn } from "./stripe";
 
 /** Până când e plătit contul: din baza de date și, dacă a trecut luna, întrebăm din nou Stripe. */
 export async function paidUntilFor(email: string): Promise<number> {
@@ -20,7 +20,8 @@ export async function paidUntilFor(email: string): Promise<number> {
   const until = paidUntilOf(sub);
   if (until !== u.paid_until) await setPaid(email, u.stripe_customer, u.stripe_sub, until);
   // abonamentul s-a terminat sau și-a schimbat planul: Pro după el (fără răspuns de la Stripe nu schimbăm nimic)
-  if (sub && (u.pro === 1 || (until > Date.now() && planulSub(sub) === "pro"))) await potrivestePro(email, { u, sub }).catch((err) => console.error("Fulger Pro:", err));
+  // la orice abonament activ, și la Fulger simplu: așa ținem minte cât plătește (buget.ts)
+  if (sub && (u.pro === 1 || until > Date.now())) await potrivestePro(email, { u, sub }).catch((err) => console.error("Fulger Pro:", err));
   return Math.max(until, gift);
 }
 

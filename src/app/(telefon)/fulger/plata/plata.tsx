@@ -131,7 +131,8 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           <span className="text-[17px] font-bold">{pro ? "Fulger" : PLANS[id].name}</span>
           {pro && <span className="rounded-md border border-[#C6FF4A] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[#C6FF4A]">PRO</span>}
         </span>
-        <span className="relative mt-3 block text-[38px] leading-none font-bold tracking-tight">
+        {/* „249,99 lei” e lung: pe telefoanele înguste se face mai mic, ca să nu ajungă sub fulger */}
+        <span className={`relative mt-3 block leading-none font-bold tracking-tight whitespace-nowrap ${price.length > 6 ? "text-[clamp(27px,8.6vw,38px)]" : "text-[38px]"}`}>
           {pro ? proPrice : price}
           <span className="text-base font-semibold text-[#A3A39C]"> / lună</span>
         </span>

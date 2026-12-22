@@ -43,14 +43,14 @@ if ($("d-out")) {
 // Calculatorul: merită sau nu, cu Fulger sau Fulger Pro.
 if ($("c-r")) {
   let plan = P.fulger, afis = 0, tinta = 0, anim = 0;
-  const numar = () => { afis += (tinta - afis) * (calm ? 1 : .22); if (Math.abs(tinta - afis) < .5) afis = tinta; const n = Math.round(afis); $("c-num").textContent = (n >= 0 ? "+" : "−") + Math.abs(n) + " lei pe lună"; if (afis !== tinta) anim = requestAnimationFrame(numar); };
+  const numar = () => { afis += (tinta - afis) * (calm ? 1 : .22); if (Math.abs(tinta - afis) < .5) afis = tinta; const n = Math.round(afis); $("c-num").textContent = (n > 0 ? "+" : n ? "−" : "") + Math.abs(n) + " lei pe lună"; if (afis !== tinta) anim = requestAnimationFrame(numar); };
   const f = () => {
-    const h = +$("c-h").value, v = +$("c-v").value, castig = Math.round(h * v), rest = castig - plan, max = Math.max(castig, plan, 1), nume = plan === P.fulger ? "Fulger" : "Fulger Pro", ori = Math.floor(castig / plan);
+    const h = +$("c-h").value, v = +$("c-v").value, castig = Math.round(h * v), dif = castig - plan, rest = Math.abs(dif) < 1 ? 0 : dif, max = Math.max(castig, plan, 1), nume = plan === P.fulger ? "Fulger" : "Fulger Pro", ori = Math.floor(castig / plan);
     $("o-h").textContent = String(h).replace(".", ",") + (h === 1 ? " oră" : " ore"); $("o-v").textContent = v + " lei";
     $("c-b1").style.width = (castig / max) * 100 + "%"; $("c-b2").style.width = (plan / max) * 100 + "%";
     $("c-t1").textContent = castig + " lei"; $("c-t2").textContent = scris(plan) + " lei"; $("c-pn").textContent = nume;
     $("c-r").className = "res" + (rest >= 0 ? "" : " minus");
-    $("c-tx").textContent = rest >= 0 ? `Timpul scutit valorează ${castig} lei, ${nume} costă ${scris(plan)}. Ieși pe plus.${ori >= 2 ? ` Primești de ${ori}${ori >= 20 ? " de" : ""} ori cât dai.` : ""}` : plan === P.pro && castig >= P.fulger ? `Pentru tine ajunge Fulger simplu, la ${NOU ? scris(P.fulger) : `${P.fulger} de`} lei. Pro merită dacă îl folosești mult.` : `Timpul scutit valorează ${castig} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.`;
+    $("c-tx").textContent = !rest ? `Timpul scutit valorează ${castig} lei, cam cât costă ${nume}. Ieși la egalitate.` : rest > 0 ? `Timpul scutit valorează ${castig} lei, ${nume} costă ${scris(plan)}. Ieși pe plus.${ori >= 2 ? ` Primești de ${ori}${ori >= 20 ? " de" : ""} ori cât dai.` : ""}` : plan === P.pro && castig >= P.fulger ? `Pentru tine ajunge Fulger simplu, la ${NOU ? scris(P.fulger) : `${P.fulger} de`} lei. Pro merită dacă îl folosești mult.` : `Timpul scutit valorează ${castig} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.`;
     tinta = rest; cancelAnimationFrame(anim); numar();
   };
   document.querySelectorAll("[data-pl]").forEach((b, i) => { const [n, p] = i ? ["Fulger Pro", P.pro] : ["Fulger", P.fulger]; b.dataset.pl = p; b.textContent = `${n} · ${scris(p)} lei`; });
