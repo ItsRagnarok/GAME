@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ENGLEZA } from "./limba";
 import { fetchCuConsum, noteazaCost } from "./consum";
 import { profileText, type Profile } from "./fulger-profil";
@@ -31,8 +32,11 @@ const MODEL_PRO = "claude-opus-5-5";
 const MODEL_MIC = "claude-haiku-5-5";
 /** Pentru admin: ce model rulează unde. */
 export const MODELE = { fulger: MODEL, pro: MODEL_PRO, fundal: MODEL_MIC } as const;
-/** Cache de o oră: dacă omul revine în aceeași oră, conversația deja trimisă se plătește de ~10-20 de ori mai puțin. */
-const CACHE = { type: "ephemeral" as const, ttl: "1h" as const };
+/** Cache de o oră, doar pe instrucțiunile de bază (la fel pentru toți): cald.ts le ține pregătite între mesaje. */
+const CACHE_FIX = { type: "ephemeral" as const, ttl: "1h" as const };
+/** Cache de 5 minute pe partea omului (instrucțiunile lui și conversația): cât vorbește, se citește de ~10-20 de ori mai ieftin; după pauză se scrie din nou, la 1.25x, nu la 2x.
+ * Cui revine la 5–60 de minute i s-ar scrie din nou de fiecare dată: lui i se pune tot o oră (oOra, hotărât în ruta de chat). */
+const CACHE = { type: "ephemeral" as const };
 // Dacă modelul refuză o cerere, serverul o reia pe un model de rezervă potrivit.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
@@ -143,23 +147,20 @@ function toParam(t: FulgerTurn): BetaMessageParam {
 const eEngleza = (memory: string) => memory.includes(ENGLEZA);
 const NOTA_EN = "\n\n[LANGUAGE: this person uses Fulger in English. Write your reply ONLY in English, even if they or the history wrote in Romanian.]";
 
-function cuOra(msgs: BetaMessageParam[], en = false): BetaMessageParam[] {
+/** Ce a prins nou despre om cât conversația e încă în cache: stă lângă oră, ca instrucțiunile (și cache-ul lor) să rămână neschimbate. */
+const notaStil = (noi: string[]) =>
+  noi.length ? `\n\n(Tot notă de sistem. Ce ai mai prins de curând despre cum vorbește și se poartă omul; ține cont ca de lista din instrucțiuni, nu pomeni:\n${noi.map((m) => `- ${m}`).join("\n")})` : "";
+
+function cuOra(msgs: BetaMessageParam[], en = false, stilNou: string[] = [], cache: typeof CACHE | typeof CACHE_FIX = CACHE): BetaMessageParam[] {
   const last = msgs.at(-1);
   if (!last || last.role !== "user") return msgs;
   const when = new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
-  const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)${en ? NOTA_EN : ""}` };
+  const nota = { type: "text" as const, text: `(Notă de sistem, nu de la om: acum e ${when}, ora României. Nu o pomeni decât dacă ajută.)${notaStil(stilNou)}${en ? NOTA_EN : ""}` };
   const base: BetaContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...last.content];
   // Punctul de cache stă înaintea notei cu ora: la mesajul următor tot ce e până aici se citește din cache.
-  base[base.length - 1] = { ...base[base.length - 1], cache_control: CACHE } as BetaContentBlockParam;
+  base[base.length - 1] = { ...base[base.length - 1], cache_control: cache } as BetaContentBlockParam;
   const content: BetaContentBlockParam[] = [...base, nota];
   return [...msgs.slice(0, -1), { role: "user", content }];
-}
-
-/** Istoricul cu punct de cache (o oră) pe ultimul mesaj, pentru treburile care adaugă la final o notă ce se schimbă. */
-function cuCache(history: FulgerTurn[]): BetaMessageParam[] {
-  return history.map((t, i) =>
-    i === history.length - 1 ? { role: t.role, content: [{ type: "text" as const, text: t.content || "…", cache_control: CACHE }] } : { role: t.role, content: t.content },
-  );
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
@@ -168,50 +169,104 @@ function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?
   return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
 }
 
+// ── Ce e la fel în toate cererile de chat ale unui plan: le folosesc și răspunsul, și pregătirea (incalzeste), ca să nu difere niciodată. ──
+
+type Viteza = "fast" | "standard";
+
+/** Modelul, viteza, efortul și rezerva. */
+const cerereComuna = (pro: boolean, speed: Viteza, max_tokens: number, mic = false) => ({
+  // Doar Pro (Opus 5.5) are rezervă automată dacă modelul refuză.
+  ...(pro && !mic ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+  model: mic ? MODEL_MIC : pro ? MODEL_PRO : MODEL,
+  max_tokens,
+  // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
+  ...(speed === "fast" ? { speed } : {}),
+  // Fulger normal: efort mic (răspunsuri scurte de chat, mult mai ieftin); Pro gândește mai mult.
+  output_config: { effort: pro ? ("medium" as const) : ("low" as const) },
+});
+
+/** Uneltele: conexiunile omului, pozele și internetul. */
+// Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
+// web_fetch: deschide pagina găsită, ca prețurile și cifrele să fie cele de pe pagină, nu din fragmentele căutării.
+const unelteComune = (pro: boolean, ctx?: ToolCtx) => [
+  ...connTools(ctx),
+  IMAGINE_TOOL,
+  { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 10 : 5 },
+  { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 10 : 3, max_content_tokens: 8000 },
+];
+const ALEGE_SINGUR = { type: "auto" as const };
+
+/** Ce hotărăște partea comună a unui om: planul și ce are conectat (de aici ies uneltele). Nimic personal. */
+export type Comun = { pro: boolean; gmail: boolean; calendar: boolean; imap: boolean };
+const vitezaComuna = (v: Comun): Viteza => (v.pro ? "fast" : "standard");
+const unelteDin = (v: Comun) => unelteComune(v.pro, { account: "", conv: "main", origin: "", gmail: v.gmail, calendar: v.calendar, imap: v.imap });
+
+/** Amprenta părții comune: se schimbă dacă se schimbă orice din ce ține de ea (model, unelte, instrucțiuni). */
+export function amprentaComun(v: Comun): string {
+  const c = cerereComuna(v.pro, vitezaComuna(v), 0);
+  return createHash("sha256")
+    .update(JSON.stringify([c.model, vitezaComuna(v), c.output_config.effort, [c.betas ?? null, c.fallbacks ?? null], unelteDin(v), SYSTEM]))
+    .digest("hex")
+    .slice(0, 16);
+}
+
+/** Citește partea comună din cache fără să ceară un răspuns, ca să mai rămână acolo o oră. Fără nimic despre vreun om. */
+export async function incalzeste(v: Comun) {
+  const cere = (max_tokens: number) =>
+    anthropic().beta.messages.create(
+      {
+        ...cerereComuna(v.pro, vitezaComuna(v), max_tokens),
+        system: [{ type: "text", text: SYSTEM, cache_control: CACHE_FIX }],
+        messages: [{ role: "user", content: "warmup" }],
+        tools: unelteDin(v),
+        tool_choice: ALEGE_SINGUR,
+      },
+      { timeout: 20_000, maxRetries: 1 },
+    );
+  try {
+    return (await cere(0)).usage;
+  } catch (err) {
+    if (!(err instanceof Anthropic.BadRequestError)) throw err;
+    // Dacă nu se poate fără răspuns, cerem unul de un singur cuvânt.
+    return (await cere(1)).usage;
+  }
+}
+
 const MAX_TOOL_ROUNDS = 6;
+
+/** stilNou: ce a prins nou despre om, pus lângă oră. oOra: partea omului stă în cache o oră, nu 5 minute.
+ * laCache: după prima rundă, dacă partea comună a fost scrisă acum în cache și cu ce viteză a mers. */
+export type ExtraRaspuns = { stilNou?: string[]; oOra?: boolean; laCache?: (x: { scris: boolean; speed: string }) => void };
 
 /**
  * Răspunsul, ca flux de bucăți de text. Mod rapid (speed: "fast") dacă e cerut;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void): AsyncGenerator<string> {
-  const tools = connTools(ctx);
-  const sys = systemFor(profile, tools.length > 0, memory, ctx, pro);
-  // Al doilea punct de cache, la finalul instrucțiunilor: rămân în cache chiar când se schimbă conversația.
-  // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, așa că
-  // și primul mesaj al cuiva după o pauză găsește partea asta deja în cache, de la ceilalți.
-  const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === 0 || i === a.length - 1 ? { ...b, cache_control: CACHE } : b));
-  // Internetul: Fulger caută singur când are nevoie de ceva actual (știri, prețuri, program, vreme).
-  // web_fetch: deschide pagina găsită, ca prețurile și cifrele să fie cele de pe pagină, nu din fragmentele căutării.
-  let allTools = [
-    ...tools,
-    IMAGINE_TOOL,
-    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: pro ? 10 : 5 },
-    { type: "web_fetch_20260318" as const, name: "web_fetch" as const, max_uses: pro ? 10 : 3, max_content_tokens: 8000 },
-  ];
-  const messages: BetaMessageParam[] = cuOra(history.map(toParam), eEngleza(memory));
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void, extra: ExtraRaspuns = {}): AsyncGenerator<string> {
+  const sys = systemFor(profile, connTools(ctx).length > 0, memory, ctx, pro);
+  // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, de o oră, ținut
+  // pregătit de cald.ts, așa că și primul mesaj al cuiva după o pauză găsește partea asta deja în cache.
+  // Al doilea punct, la finalul instrucțiunilor (5 minute sau, cu oOra, o oră): rămân în cache chiar când se schimbă conversația.
+  const cache = extra.oOra ? CACHE_FIX : CACHE;
+  const system = (typeof sys === "string" ? [{ type: "text" as const, text: sys }] : sys).map((b, i, a) => (i === 0 ? { ...b, cache_control: CACHE_FIX } : i === a.length - 1 ? { ...b, cache_control: cache } : b));
+  const unelte = unelteComune(pro, ctx);
+  let allTools = unelte;
+  const messages: BetaMessageParam[] = cuOra(history.map(toParam), eEngleza(memory), extra.stilNou, cache);
   // Modelul mic răspunde fără unelte: dispecerul îl alege doar pentru mesaje care nu cer nimic de căutat sau de făcut.
-  const run = (speed: "fast" | "standard") =>
+  const run = (speed: Viteza) =>
     anthropic().beta.messages.stream(
       {
-        // Doar Pro (Opus 5.5) are rezervă automată dacă modelul refuză.
-        ...(pro && !mic ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
-        model: mic ? MODEL_MIC : pro ? MODEL_PRO : MODEL,
-        max_tokens: 16000,
-        // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
-        ...(speed === "fast" ? { speed } : {}),
-        // Fulger normal: efort mic (răspunsuri scurte de chat, mult mai ieftin); Pro gândește mai mult.
-        output_config: { effort: pro ? "medium" : "low" },
+        ...cerereComuna(pro, speed, 16000, mic),
         system,
         messages,
-        ...(mic ? {} : { tools: allTools, tool_choice: { type: "auto" as const } }),
+        ...(mic ? {} : { tools: allTools, tool_choice: ALEGE_SINGUR }),
       },
       // În modul rapid nu mai așteptăm reîncercări: dacă e refuzat, trecem direct la viteză normală.
       { maxRetries: speed === "fast" ? 0 : 2 },
     );
 
-  let speed: "fast" | "standard" = fast && pro ? "fast" : "standard";
+  let speed: Viteza = fast && pro ? "fast" : "standard";
   let sent = false;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
     const t0 = Date.now();
@@ -235,14 +290,17 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
         }
       }
       final = await stream.finalMessage();
-      const unelte = final.content.filter((b) => b.type === "tool_use" || b.type === "server_tool_use").map((b) => (b as { name: string }).name);
+      // Doar când a plecat chiar partea comună (nu modelul mic, nu fără web_fetch).
+      // Cu oOra se scrie pe o oră și partea omului: atunci cea comună e scrisă acum doar dacă n-a citit nimic din cache.
+      if (round === 0 && !mic && allTools === unelte) extra.laCache?.({ scris: (final.usage.cache_creation?.ephemeral_1h_input_tokens ?? 0) > 0 && !(extra.oOra && final.usage.cache_read_input_tokens), speed });
+      const folosite = final.content.filter((b) => b.type === "tool_use" || b.type === "server_tool_use").map((b) => (b as { name: string }).name);
       await noteazaCost(final.model, final.usage, {
         ms: Date.now() - t0,
         stop: final.stop_reason,
         runda: round,
         primul_cuvant_ms: ttft || null,
         mesaje_trimise: messages.length,
-        ...(unelte.length ? { unelte } : {}),
+        ...(folosite.length ? { unelte: folosite } : {}),
         ...(speed !== "standard" || fast ? { viteza: speed } : {}),
       });
     } catch (err) {
@@ -396,8 +454,8 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     system: systemFor(profile, false, memory),
-    // Cache de o oră pe conversație: la trezirile repetate fără mesaje noi, conversația se citește din cache.
-    messages: [...cuCache(history), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
+    // Fără cache: între două treziri trece prea mult, deci s-ar scrie (mai scump) fără să fie citit.
+    messages: [...history.map((t) => ({ role: t.role, content: t.content || "…" })), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
 
   const d = res.parsed_output;
@@ -482,7 +540,7 @@ Reguli: nu repeta ce i-ai mai zis (inclusiv mesajele tale de mai sus). Uită-te 
     max_tokens: 6000,
     output_config: { effort: "low", format: betaZodOutputFormat(ChogniOut) },
     system: systemFor(profile, false, memory),
-    // Fără cache: Chogni rulează la cel puțin o oră distanță, deci cache-ul (scris la preț dublu) expira înainte să fie citit.
+    // Fără cache: Chogni rulează la cel puțin o oră distanță, deci cache-ul (scris mai scump) ar expira înainte să fie citit.
     messages: [...history.map((t) => ({ role: t.role, content: t.content || "…" })), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
   const d = res.parsed_output;

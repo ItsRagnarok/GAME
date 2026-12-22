@@ -23,6 +23,55 @@ export async function memories(account: string, limit = 80): Promise<string[]> {
   }
 }
 
+/** Cât ține cache-ul pe partea omului (CACHE din fulger.ts); o oră când omul revine la 5–60 de minute (oOra). */
+const CALD_MS = 5 * 60_000;
+const CALD_ORA_MS = 60 * 60_000;
+/** Citim câteva rânduri peste limită: unul împins afară de unul nou e tot al omului, nu a fost scos. */
+const PESTE = 30;
+
+/**
+ * Stilul pentru chat. Cât conversația e încă în cache, instrucțiunile păstrează exact rândurile de data trecută („fix”),
+ * iar ce a prins între timp („noi”) stă lângă oră, ca să nu se plătească iar toată conversația. După o pauză, sau dacă
+ * un rând a fost scos, intră toate în instrucțiuni, ca de obicei. „id” = rândurile din „fix”, de ținut minte cu tineStil.
+ */
+export async function stilPentruChat(account: string, limit = 80): Promise<{ toate: string[]; fix: string[]; noi: string[]; id: number[] }> {
+  if (!memoryOn()) return { toate: [], fix: [], noi: [], id: [] };
+  try {
+    const rows = await q<{ id: number; text: string; cald: string | null }>(
+      "SELECT id, text, (SELECT value FROM settings WHERE account = ? AND key = 'stil-cald') AS cald FROM memories WHERE account = ? ORDER BY updated_at DESC LIMIT ?",
+      [account, account, limit + PESTE],
+      1500,
+    );
+    const primele = rows.slice(0, limit);
+    const toate = primele.map((r) => r.text);
+    const dupaId = new Map(rows.map((r) => [Number(r.id), r.text]));
+    const cald = stilCald(rows[0]?.cald);
+    if (cald && Date.now() - cald.la < (cald.ora ? CALD_ORA_MS : CALD_MS) && cald.id.every((i) => dupaId.has(i))) {
+      const vechi = new Set(cald.id);
+      return { toate, fix: cald.id.map((i) => dupaId.get(i)!), noi: primele.filter((r) => !vechi.has(Number(r.id))).map((r) => r.text), id: cald.id };
+    }
+    return { toate, fix: toate, noi: [], id: primele.map((r) => Number(r.id)) };
+  } catch (err) {
+    console.error(err);
+    return { toate: [], fix: [], noi: [], id: [] };
+  }
+}
+
+function stilCald(v: string | null | undefined): { id: number[]; la: number; ora: boolean } | null {
+  try {
+    const c = JSON.parse(v ?? "null") as { id?: unknown; la?: unknown; ora?: unknown } | null;
+    return c && Array.isArray(c.id) && c.id.length && typeof c.la === "number" ? { id: c.id.map(Number), la: c.la, ora: c.ora === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ține minte ce rânduri de stil au plecat în instrucțiuni și când (doar numerele lor, nu textul). ora = au plecat cu cache de o oră. */
+export async function tineStil(account: string, id: number[], la: number, ora = false) {
+  if (!memoryOn() || !id.length) return;
+  await q("INSERT INTO settings (account, key, value) VALUES (?, 'stil-cald', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value", [account, JSON.stringify({ id, la, ...(ora ? { ora } : {}) })]);
+}
+
 /** Blocul pentru instrucțiuni: ce ții minte despre om. */
 export function memoryText(list: string[]) {
   if (!list.length) return "";

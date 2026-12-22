@@ -1,5 +1,5 @@
 import { isOwnerEmail } from "@/lib/auth";
-import type { Consum } from "@/lib/consum";
+import { NUME_SISTEM, SISTEM, type Consum } from "@/lib/consum";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
 import { LLM_APEL } from "@/lib/apel";
@@ -8,7 +8,7 @@ import { LLM_APEL } from "@/lib/apel";
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n > 0 && n < 0.01 ? 4 : 2, maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2 })}`;
 const tok = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
-const cine = (c: string) => (c === "eu" || isOwnerEmail(c) ? "Tu (admin)" : c === "necunoscut" ? "Fără detalii (mai vechi)" : c);
+const cine = (c: string) => (c === "eu" || isOwnerEmail(c) ? "Tu (admin)" : c === "necunoscut" ? "Fără detalii (mai vechi)" : c === SISTEM ? NUME_SISTEM : c);
 const ora = (ms: number) =>
   new Date(ms).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

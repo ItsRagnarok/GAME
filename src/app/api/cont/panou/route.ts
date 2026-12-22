@@ -2,7 +2,7 @@ import { emailAllowed, isOwnerEmail, sessionEmail } from "@/lib/auth";
 import type { StareApple } from "@/lib/apple-plati";
 import { statistici } from "@/lib/antrenare";
 import { cheltuitLuna, cuLimitaMare, limitaLunii } from "@/lib/buget";
-import { stareConsum, stareCredit, stareVoce } from "@/lib/consum";
+import { NUME_SISTEM, SISTEM, stareConsum, stareCredit, stareVoce, type Consum } from "@/lib/consum";
 import { q } from "@/lib/d1";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
@@ -40,6 +40,12 @@ function stare(u: Row, sub: LiveSub | null | undefined, apple: { pana: number; p
   return { label: "Neplătit", ton: "off", detaliu: "Și-a făcut cont, n-a plătit" };
 }
 
+/** Partea comună ținută pregătită nu e un om: aplicația îi arată numele, nu cheia. */
+function cuNume(c: Consum): Consum {
+  const g = <T extends { cheie: string }>(l: T[]) => l.map((x) => (x.cheie === SISTEM ? { ...x, cheie: NUME_SISTEM } : x));
+  return { ...c, perCine: g(c.perCine), perCineCe: g(c.perCineCe), perCineModel: g(c.perCineModel) };
+}
+
 export async function GET(request: Request) {
   const me = await sessionEmail(request.headers);
   if (!me || !isOwnerEmail(me)) return Response.json({ error: "Doar adminul vede panoul." }, { status: 403 });
@@ -51,7 +57,7 @@ export async function GET(request: Request) {
     statistici().catch(() => ({ bune: 0, slabe: 0, cuText: 0 })),
     stareCredit().catch(() => null),
     stareVoce(),
-    stareConsum().catch(() => null),
+    stareConsum().then(cuNume).catch(() => null),
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
     q<{ account: string; value: string }>("SELECT account, value FROM settings WHERE key = 'apple-abonament'", [], 6000).catch(() => []),
     cuLimitaMare(),

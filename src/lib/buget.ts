@@ -33,7 +33,8 @@ export async function apeluriAzi(account: string): Promise<number> {
   return Number(r?.n ?? 0);
 }
 
-export type Buget = { cheltuit: number; buget: number; peste: boolean; revine: number; pro: boolean };
+/** ultim: când a plecat ultima cerere de chat a contului, luna asta (0: niciuna sau nu știm); ultimOra: partea omului a plecat atunci cu cache de o oră. */
+export type Buget = { cheltuit: number; buget: number; peste: boolean; revine: number; pro: boolean; ultim: number; ultimOra: boolean };
 
 /** Prima zi a lunii viitoare, ora României (ms). */
 function lunaViitoare(): number {
@@ -95,13 +96,18 @@ async function areLimitaMare(account: string): Promise<boolean> {
 
 export async function stareBuget(account: string, pro?: boolean): Promise<Buget> {
   const isP = pro ?? (account !== "eu" && (await isPro(account)));
-  if (account === "eu") return { cheltuit: 0, buget: Infinity, peste: false, revine: 0, pro: isP };
-  const [r] = await q<{ s: number }>("SELECT COALESCE(SUM(usd), 0) AS s FROM consum_ai WHERE cine = ? AND ts >= ?", [account, inceput(true)]).catch(() => [{ s: 0 }]);
+  if (account === "eu") return { cheltuit: 0, buget: Infinity, peste: false, revine: 0, pro: isP, ultim: 0, ultimOra: false };
+  const [r] = await q<{ s: number; u: number | null; o: number | null }>(
+    `SELECT COALESCE(SUM(usd), 0) AS s, MAX(CASE WHEN ce IN ('Chat','Chat Pro') THEN ts - COALESCE(ms, 0) END) AS u,
+      MAX(CASE WHEN ce IN ('Chat','Chat Pro') AND det LIKE '%"cache_ora":true%' THEN ts - COALESCE(ms, 0) END) AS o
+     FROM consum_ai WHERE cine = ? AND ts >= ?`,
+    [account, inceput(true)],
+  ).catch(() => [{ s: 0, u: null, o: null }]);
   const cheltuit = Number(r?.s ?? 0);
   // ce preț plătește contează abia după limita mică: până acolo nu mai întrebăm nimic la fiecare mesaj
   const mare = cheltuit >= limitaLunii(isP, false) && (await areLimitaMare(account));
   const buget = limitaLunii(isP, mare);
-  return { cheltuit, buget, peste: cheltuit >= buget, revine: lunaViitoare(), pro: isP };
+  return { cheltuit, buget, peste: cheltuit >= buget, revine: lunaViitoare(), pro: isP, ultim: Number(r?.u ?? 0), ultimOra: r?.o != null && r.o === r.u };
 }
 
 /** Bugetul tuturor conturilor, luna asta (pentru admin). */
