@@ -60,6 +60,9 @@ const rand = `STARE ${parti.join("; ")}`;
 console.log(rand);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${rand}\n`);
 
+// Cum se lansează după aprobare: MANUAL (apasă omul „Release”) sau AFTER_APPROVAL (devine publică singură).
+if (ultima) console.log(`LANSARE ${ultima.versionString}: ${ultima.releaseType ?? "?"}${ultima.earliestReleaseDate ? ` din ${ultima.earliestReleaseDate}` : ""}`);
+
 // Prețurile puse în App Store Connect, în România și în SUA (pe rândul lor; o eroare aici nu oprește verificarea).
 for (const a of abonamente) {
   const produs = a.attributes?.productId ?? a.id;
