@@ -2074,9 +2074,9 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             </button>
           </div>
         )}
-        {acordAI.inApp && acordAI.acord === false && !demo && <FaraAcordAI onDinNou={acordAI.dinNou} />}
+        {acordAI.cere && acordAI.acord === false && !demo && <FaraAcordAI onDinNou={acordAI.dinNou} />}
         <form
-          hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.inApp && acordAI.acord === false && !demo)}
+          hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.cere && acordAI.acord === false && !demo)}
           className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D] px-3 pt-2.5 lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();

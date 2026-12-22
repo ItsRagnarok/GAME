@@ -3,6 +3,8 @@
 // Acordul pentru furnizorii externi de inteligență artificială (Apple, regula 5.1.2(i)), ca în aplicația nativă.
 // Pe site apare doar în aplicația de telefon (cea care deschide site-ul în ea, „FulgerApp/” în user agent):
 // înainte de primul mesaj, omul află că mesajele, pozele și mesajele vocale pleacă la ei ca să-i poată răspunde.
+// În browser apare doar dacă și-a retras acordul din aplicația nativă (Setări › Datele tale): până nu îl dă din nou,
+// nu pleacă nimic nici de aici.
 // Alegerea se ține pe cont (/api/fulger/acord), deci se cere o singură dată, pe orice telefon.
 
 import { useCallback, useEffect, useState } from "react";
@@ -11,19 +13,36 @@ import { useCallback, useEffect, useState } from "react";
 export type AcordAI = "?" | boolean;
 const cheie = (cont: string) => `fulger-acord-ai:${cont.toLowerCase()}`;
 
-/** Doar în aplicația de telefon; altfel acordul nu se cere (întoarce mereu true). */
+/** În aplicația de telefon, sau oriunde dacă și-a retras acordul; altfel nu se cere (întoarce mereu true). */
 export function useAcordAI(cont: string | null) {
   const [inApp, setInApp] = useState(false);
   const [acord, setAcord] = useState<AcordAI>("?");
   const [amanat, setAmanat] = useState(false);
+  const [retras, setRetras] = useState(false);
 
   useEffect(() => {
     setInApp(/FulgerApp\//.test(navigator.userAgent));
   }, []);
 
   useEffect(() => {
-    if (!inApp || !cont) return;
+    if (!cont) return;
     let viu = true;
+    if (!inApp) {
+      setRetras(false);
+      fetch("/api/fulger/acord", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { acord?: boolean | null } | null) => {
+          if (!viu || d?.acord !== false) return;
+          // Doar rândul de sub chat; ecranul se deschide din el.
+          setRetras(true);
+          setAcord(false);
+          setAmanat(true);
+        })
+        .catch(() => {});
+      return () => {
+        viu = false;
+      };
+    }
     let local = false;
     try {
       local = localStorage.getItem(cheie(cont)) === "1";
@@ -66,14 +85,15 @@ export function useAcordAI(cont: string | null) {
     void fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: true }) }).catch(() => {});
   }, [cont]);
 
+  const cere = inApp || retras;
   return {
-    /** Se cere acordul aici (aplicația de telefon). */
-    inApp,
-    /** Poate trimite: pe site mereu; în aplicație doar după „Sunt de acord”. */
-    poate: !inApp || acord === true,
-    acord: inApp ? acord : true,
+    /** Se cere acordul aici (aplicația de telefon sau un cont care și l-a retras). */
+    cere,
+    /** Poate trimite: pe site mereu, cât nu și-a retras acordul; în aplicație doar după „Sunt de acord”. */
+    poate: !cere || acord === true,
+    acord: cere ? acord : true,
     /** Ecranul e deschis acum. */
-    deschis: inApp && !!cont && acord === false && !amanat,
+    deschis: cere && !!cont && acord === false && !amanat,
     da,
     nuAcum: () => setAmanat(true),
     dinNou: () => setAmanat(false),

@@ -1,4 +1,5 @@
 import "server-only";
+import { acordRetras } from "./acord";
 import { limbaCont, pentruModel } from "./limba";
 import { cuScop } from "./consum";
 import { secundeRamase, stareBuget } from "./buget";
@@ -225,6 +226,8 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
+  // Și-a retras acordul pentru date: conversația nu mai pleacă nicăieri. Trezirile rămân, ca să meargă singur dacă îl dă din nou.
+  if (await acordRetras(account)) return { scrie: false, titlu: "", mesaj: "", motiv: "fără acord" as const, conv: s.conv || s.scrieIn };
   // Trezirea programată: dacă nu s-a scris nimic de la ultima trezire (nici omul, nici Fulger), nu mai gândește
   // degeaba (ar costa și ar ieși la fel). O dată pe zi tot se uită, ca să poată reveni cu ceva.
   if (opts.push && !opts.force) {

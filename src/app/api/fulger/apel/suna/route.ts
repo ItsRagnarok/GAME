@@ -1,3 +1,4 @@
+import { acordRetras } from "@/lib/acord";
 import { loadChogni, oreDeApel, trimiteApel } from "@/lib/chogni";
 import { cleanConv } from "@/lib/memorie";
 import { originOf, verifyQstash } from "@/lib/push";
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   const s = await loadChogni(account);
   if (!s.on || !s.suna) return new Response("oprit");
   if (!oreDeApel()) return new Response("noapte");
+  if (await acordRetras(account)) return new Response("fără acord");
   await trimiteApel(account, s, motiv, cleanConv(b.conv), originOf(request));
   return new Response("sunat");
 }

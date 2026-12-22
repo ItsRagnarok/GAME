@@ -7,6 +7,7 @@ export const EXACT: Record<string, string> = {
  "Se încarcă": "Loading",
  "Retrageți-vă din contract aici": "Withdraw from contract here",
  "Retragere din contract": "Withdraw from contract",
+ "Nu-ți pot răspunde fără acordul tău pentru trimiterea mesajelor.": "I can't answer without your consent to send your messages.",
  "Ai 14 zile de la prima plată să te retragi. Nu trebuie să spui de ce.": "You have 14 days from your first payment to withdraw. You don't need to say why.",
  "Numele tău": "Your name",
  "Prenume și nume": "First and last name",

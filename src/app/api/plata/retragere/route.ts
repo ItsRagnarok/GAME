@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
-import { session, sessionCookie } from "@/lib/auth";
+import { session, sessionCookie, sessionValue } from "@/lib/auth";
 import { cleanEmail, emailOk } from "@/lib/conturi";
 import { limbaCont } from "@/lib/limba";
 import { originOf } from "@/lib/push";
@@ -53,8 +53,10 @@ export async function POST(request: Request) {
     after(() => anunta(r));
     // accesul de acum (poate mai are zile pe noi sau abonament din App Store)
     const h = new Headers(fara);
-    if (r.inchis) h.set("set-cookie", await sessionCookie({ ...s, demo: false, paidUntil: await paidUntilFor(cont).catch(() => 0) }, isSecure(request)));
-    return Response.json({ ok: true, ...vazut(r) }, { headers: h });
+    const noua = r.inchis ? { ...s, demo: false, paidUntil: await paidUntilFor(cont).catch(() => 0) } : null;
+    if (noua && !s.nativ) h.set("set-cookie", await sessionCookie(noua, isSecure(request)));
+    // aplicația nativă ține sesiunea în telefon, nu în cookie
+    return Response.json({ ok: true, ...vazut(r), ...(noua && s.nativ ? { sesiune: await sessionValue(noua) } : {}) }, { headers: h });
   } catch (err) {
     console.error("Retragere:", err);
     return Response.json({ error: "Nu am putut trimite retragerea acum. Mai încearcă sau scrie-ne la contact@fulger.app." }, { status: 502, headers: fara });

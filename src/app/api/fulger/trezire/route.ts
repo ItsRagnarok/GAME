@@ -1,3 +1,4 @@
+import { acordRetras } from "@/lib/acord";
 import { decideNudge } from "@/lib/fulger";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
   if (!isPushSub(plan.sub) || !Array.isArray(plan.history) || !plan.history.length) return new Response("ok");
 
   if ((await stareBuget(plan.account ?? "eu")).peste) return new Response("ok");
+  if (await acordRetras(plan.account ?? "eu")) return new Response("fără acord");
   const now = Date.now();
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);

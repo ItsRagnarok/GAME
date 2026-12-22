@@ -1,4 +1,5 @@
 import "server-only";
+import { acordRetras } from "./acord";
 import { cuScop } from "./consum";
 import { paidUntilFor } from "./abonament";
 import { emailAllowed } from "./auth";
@@ -34,6 +35,7 @@ const platit = async (account: string) => account === "eu" || emailAllowed(accou
 
 async function unul(account: string, since: number, origin: string): Promise<string> {
   if (!(await platit(account))) return "neplătit";
+  if (await acordRetras(account)) return "fără acord";
   const now = Date.now();
   await q("UPDATE google SET last_check = ? WHERE account = ?", [now, account]);
   let noi;
@@ -52,6 +54,7 @@ async function unul(account: string, since: number, origin: string): Promise<str
 
 async function unulImap(account: string, origin: string): Promise<string> {
   if (!(await platit(account))) return "neplătit";
+  if (await acordRetras(account)) return "fără acord";
   return anunta(account, await imapNoi(account), origin);
 }
 

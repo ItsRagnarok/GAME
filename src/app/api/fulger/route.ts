@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
+import { refuzAcord } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
@@ -29,21 +30,26 @@ export async function POST(request: Request) {
   const profile = cleanProfile(body?.profile);
   const account = await accountOf(request.headers);
   const conv = cleanConv(body?.conv);
+  // Întrebat odată cu restul, ca răspunsul să nu întârzie.
+  const acord = refuzAcord(account);
   // Demo-ul gratuit: 3 mesaje, numărate aici. Fără poze.
   const demo = await demoAl(request);
   if (demo) {
+    const nu = await acord;
+    if (nu) return nu;
     if (history.at(-1)!.images?.length) return new Response("În demo nu poți trimite poze. Cu abonament poți.", { status: 402 });
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [known, pro, ctx, preturi, inchis] = await Promise.all([
+  const [known, pro, ctx, preturi, inchis, faraAcord] = await Promise.all([
     profile.invata ? memories(account) : Promise.resolve([]),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
     preturiPentru(request.headers),
     accesInchis(request),
+    acord,
   ]);
-  if (inchis) return inchis;
+  if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const limba = await limbaCont(account);
   // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
   const buget = await stareBuget(account, pro);
