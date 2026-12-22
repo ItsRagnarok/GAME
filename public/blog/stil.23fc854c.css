@@ -157,11 +157,11 @@ input[type=range]{width:100%;accent-color:#C6FF4A;height:32px}
 .cmp i{display:block;height:12px;border-radius:6px;background:var(--s2);overflow:hidden}
 .cmp i b{display:block;height:100%;width:0;border-radius:6px;background:var(--acc);transition:width .45s cubic-bezier(.2,.8,.2,1)}
 .cmp i b.p{background:#6E6E68}
-.cmp em{font-style:normal;text-align:right;color:var(--ink);font-weight:600}
+.cmp em{font-style:normal;text-align:right;color:var(--ink);font-weight:600;white-space:nowrap}
 .res.minus{background:var(--s2);border-color:var(--ln)}
 .res.minus b{color:var(--ink)}
 .res span{display:block;color:var(--mut);font-size:16px;line-height:1.5}
-@media(max-width:520px){.cmp>div{grid-template-columns:84px 1fr 60px;gap:8px}}
+@media(max-width:520px){.cmp>div{grid-template-columns:78px 1fr minmax(60px,auto);gap:8px}}
 /* căutare */
 .cs{position:fixed;inset:0;z-index:50;display:none;align-items:flex-start;justify-content:center;padding:clamp(12px,9vh,110px) 14px 14px;background:rgba(8,8,7,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .cs.on{display:flex;animation:csin .18s ease-out}

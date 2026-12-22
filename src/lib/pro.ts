@@ -2,7 +2,7 @@ import "server-only";
 import { isOwnerEmail } from "./auth";
 import { q } from "./d1";
 import { findUser, isPro, setPro, type User } from "./conturi";
-import { getSub, paidUntilOf, planulSub, stripeOn, type Sub } from "./stripe";
+import { baniSub, getSub, paidUntilOf, planulSub, stripeOn, type Sub } from "./stripe";
 
 // Fulger Pro ține cât ține un abonament Pro plătit (App Store sau site).
 // Îl oprim doar cu dovadă: abonamentul Pro s-a terminat sau abonamentul plătit acum e Fulger simplu.
@@ -73,23 +73,25 @@ export async function potrivestePro(email: string, o: { u?: User | null; sub?: S
   // proprietarul: un Pro plătit (ex. din TestFlight) îl pornește, dar nimic de aici nu-l oprește
   if (u.pro === 1 && isOwnerEmail(email)) return;
   const d = await dovezi(email);
-  if (d.admin) return;
   const now = Date.now();
-  const ap = d.apple;
-  const apple: Sursa = !ap?.produs ? null : (ap.pana ?? 0) > now ? (ap.produs === APPLE_PRO ? "pro" : "fulger") : ap.produs === APPLE_PRO ? "pro-gata" : "gata";
   let brutStripe = d.brut.stripe;
   /** Ține minte pe ce e abonamentul Stripe și până când (scrie doar dacă s-a schimbat). */
   const tine = async (sub: Sub): Promise<StareStripe> => {
-    const s: StareStripe = { sub: sub.id, plan: planulSub(sub), pana: paidUntilOf(sub), bani: sub.items?.data?.[0]?.price?.unit_amount ?? undefined };
+    const s: StareStripe = { sub: sub.id, plan: planulSub(sub), pana: paidUntilOf(sub), bani: baniSub(sub) };
     const text = JSON.stringify(s);
     if (text !== brutStripe) await pune(email, STRIPE, (brutStripe = text));
     return s;
   };
+  // ținem minte abonamentul și la Pro pornit din admin (buget.ts are nevoie de preț); doar pornirea și oprirea nu-l privesc
+  const adus = o.sub && o.sub.id === u.stripe_sub ? await tine(o.sub) : null;
+  if (d.admin) return;
+  const ap = d.apple;
+  const apple: Sursa = !ap?.produs ? null : (ap.pana ?? 0) > now ? (ap.produs === APPLE_PRO ? "pro" : "fulger") : ap.produs === APPLE_PRO ? "pro-gata" : "gata";
   let stripe: Sursa = null;
   if (u.stripe_sub) {
     // ținut minte și încă valabil: activ, sau terminat când l-am văzut (dacă luna știută a trecut, poate s-a reînnoit)
     const stiut = d.stripe?.sub === u.stripe_sub && (d.stripe.pana > now || d.stripe.pana === 0) ? d.stripe : null;
-    if (o.sub?.id === u.stripe_sub) stripe = dinSub(await tine(o.sub), now);
+    if (adus) stripe = dinSub(adus, now);
     else if (stiut) stripe = dinSub(stiut, now);
     // App Store spune să-l oprim, dar nu știm ce e pe site: întrebăm Stripe o dată (apoi ținem minte)
     else if (o.laStripe !== false && u.pro === 1 && (apple === "fulger" || apple === "pro-gata") && stripeOn()) {
@@ -107,6 +109,20 @@ export async function potrivestePro(email: string, o: { u?: User | null; sub?: S
     await opreste(email, u.stripe_sub ?? "", d.brut.apple, brutStripe);
     console.log(`Fulger Pro: ${email} nu mai e pe Pro (App Store: ${apple ?? "-"}, site: ${stripe ?? "-"}).`);
     return false;
+  }
+}
+
+/**
+ * După trecerea pe Pro (cardul e deja taxat): ține minte abonamentul nou. Dacă nu se poate scrie, nici a doua oară,
+ * ștergem ce știam despre cel vechi: altfel „Fulger simplu” rămas acolo ar opri Pro la următoarea deschidere.
+ */
+export async function tineAbonamentul(email: string, sub: Sub) {
+  const o = () => potrivestePro(email, { sub });
+  try {
+    await o().catch(() => new Promise((r) => setTimeout(r, 400)).then(o));
+  } catch (err) {
+    console.error("Fulger Pro:", err);
+    await q("DELETE FROM settings WHERE account = ? AND key = ?", [email, STRIPE]).catch((e) => console.error("Fulger Pro:", e));
   }
 }
 

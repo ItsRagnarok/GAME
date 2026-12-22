@@ -155,6 +155,9 @@ export function paidUntilOf(sub: Sub | null): number {
   return end ? end * 1000 + 86_400_000 : 0;
 }
 
+/** Cât plătește pe lună abonamentul, în bani (undefined: nu știm). */
+export const baniSub = (sub: Sub | null) => sub?.items?.data?.[0]?.price?.unit_amount ?? undefined;
+
 export const getSub = (id: string) => stripe<Sub>("GET", `subscriptions/${id}`);
 
 /** Codul de reducere din Stripe (ex. FULGER-NOW, 20% la prima lună). Dacă nu există, îl facem. */

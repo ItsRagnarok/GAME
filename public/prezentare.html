@@ -114,6 +114,9 @@ html.lenis,html.lenis body{height:auto}
 .pl-e{margin:4px 0 0;font-size:15px;color:#A3A39C}
 .pl-p{margin:22px 0 0;font-size:clamp(52px,6vw,72px);font-weight:700;line-height:1;letter-spacing:-.045em}
 .pl-p span+span{font-size:18px;font-weight:600;letter-spacing:0;color:#A3A39C;margin-left:2px}
+.pl-p span{white-space:nowrap}
+/* prețurile de după sunt mai lungi (html.apoi) */
+@media(max-width:430px){.apoi .pl-p{font-size:clamp(34px,11.2vw,46px)}}
 .pl-d{margin:10px 0 0;font-size:15px;font-weight:600;color:#C6FF4A}
 .pl-plus{margin:24px 0 -8px;font-size:15px;font-weight:600;color:#C6FF4A}
 .pl ul{list-style:none;margin:24px 0 30px;padding:0;display:grid;gap:13px;font-size:16.5px;line-height:1.42;color:#CFCFC8}
@@ -165,8 +168,10 @@ html.lenis,html.lenis body{height:auto}
   .sbar{font-family:Geist,system-ui,sans-serif;display:flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,20,19,.88);border:1px solid #2A2A28;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.85,.2,1)}
   .sbar.on{transform:none}
   .sbar span{flex:1;font-size:14px;color:#CFCFC8}
+  .apoi .sbar span{font-size:clamp(12.5px,3.7vw,14px);white-space:nowrap}
   .sbar b{color:#F4F4F1;font-weight:600}
   .sbar a{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;background:#C6FF4A;color:#0E0E0D;text-decoration:none;font-size:16px;font-weight:600}
+  .apoi .sbar a{padding:0 clamp(14px,5vw,20px);font-size:clamp(14px,4.2vw,16px);white-space:nowrap}
   .foot-legal{flex-direction:row;justify-content:center;gap:2px 12px}
 }
 </style>
@@ -626,7 +631,10 @@ html.lenis,html.lenis body{height:auto}
 <div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span data-apoi="99,99 lei">25 lei</span>/lună</span><a href="/login?cont=nou" tabindex="-1">Pornește <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <script>
   // Din 1 ianuarie 2027 (ora României) se termină prețurile de lansare: aceeași dată ca în src/lib/preturi.ts.
-  if (Date.now() >= Date.parse("2027-01-01T00:00:00+02:00")) document.querySelectorAll("[data-apoi]").forEach(function (e) { if (e.dataset.apoi) e.textContent = e.dataset.apoi; else e.hidden = true; });
+  if (Date.now() >= Date.parse("2027-01-01T00:00:00+02:00")) {
+    document.documentElement.classList.add("apoi");
+    document.querySelectorAll("[data-apoi]").forEach(function (e) { if (e.dataset.apoi) e.textContent = e.dataset.apoi; else e.hidden = true; });
+  }
 </script>
 <script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);var pret=document.getElementById('pret'),laPret=false,laFinal=false;if(pret)new IntersectionObserver(function(e){laPret=e[0].isIntersecting;end=laPret||laFinal;upd()}).observe(pret);if(cta)new IntersectionObserver(function(e){laFinal=e[0].isIntersecting;end=laPret||laFinal;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
 
