@@ -22,6 +22,8 @@ import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart,
 import { CONV_IDS, convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 import { lacat, lacatPornit, numeLacat, setLacat } from "@/lib/lacat";
 import { EcranLacat, useLacat } from "./lacat-ecran";
+import { Retragere } from "./retragere";
+import { dataText } from "@/lib/retragere-text";
 import { EcranAcordAI, FaraAcordAI, useAcordAI } from "./acord-ai";
 
 type Msg = {
@@ -467,6 +469,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   poateAI.current = acordAI.poate;
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
+  /** Până în ce zi se mai poate retrage din contract (primele 14 zile, abonament de pe site); 0 = nu e cazul. */
+  const [retragere, setRetragere] = useState(0);
   /** Are doar acces de probă (sau a expirat): poate alege abonamentul din Setări. */
   const [canBuy, setCanBuy] = useState(false);
   /** E pe Fulger Pro. */
@@ -651,6 +655,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setCanBuy(!!d.plata && typeof d.email === "string" && !(d.paidUntil > 0) && !d.admin && !d.pro);
         setAdmin(!!d.admin);
         setPro(!!d.pro);
+        setRetragere(Number(d.retragere) || 0);
         if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "", bani: Number(d.proBani) || 0 });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
         if (d.demo && typeof d.demo.pas === "number") setDemo(d.demo);
@@ -2425,6 +2430,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             onExact={() => void native.current?.changeExactNotificationSetting?.().then((r) => setExactOff(r.exact_alarm !== "granted")).catch(() => {})}
             account={account}
             billing={billing}
+            retragere={retragere}
             canBuy={canBuy}
             pro={pro}
             proPret={proPret}
@@ -3073,6 +3079,8 @@ function Settings(props: {
   onExact: () => void;
   account: string | null;
   billing: boolean;
+  /** Ultima zi în care se poate retrage din contract (o clipă din ea); 0 = rândul nu apare. */
+  retragere: number;
   canBuy: boolean;
   pro: boolean;
   proPret: ProPret;
@@ -3085,6 +3093,7 @@ function Settings(props: {
   const { onClose } = props;
   const [confirmOut, setConfirmOut] = useState(false);
   const [teme, setTeme] = useState(false);
+  const [retrag, setRetrag] = useState(false);
   const [tema, setTema] = useState<string>("Verde Neon");
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -3094,10 +3103,10 @@ function Settings(props: {
 
   useEffect(() => {
     panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && !retrag && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, teme]);
+  }, [onClose, teme, retrag]);
 
   const notifText = {
     off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
@@ -3141,7 +3150,7 @@ function Settings(props: {
           </span>
         </div>
 
-        {(props.billing || props.canBuy || (!props.pro && props.billing)) && (
+        {(props.billing || props.canBuy || props.retragere > 0) && (
           <div className={GRP}>
             {props.canBuy && (
               <a href="/plata?alege=1" className={ROW}>
@@ -3152,6 +3161,17 @@ function Settings(props: {
             )}
             {props.billing && !props.pro && <ProRow pro={false} pret={props.proPret} onPret={props.onProPret} onPro={props.onPro} />}
             {props.billing && <Billing />}
+            {props.retragere > 0 && (
+              // Butonul cerut de lege în primele 14 zile: cuvintele lui sunt cele din OUG 34/2014, articolul 11^1.
+              <button onClick={() => setRetrag(true)} className={`${ROW} w-full bg-[color:color-mix(in_srgb,var(--fg-acc)_6%,transparent)] text-left`}>
+                <RowIcon lime d={<><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>} />
+                <RowText
+                  title="Retrageți-vă din contract aici"
+                  sub={<span data-en={`Only until ${dataText(props.retragere, true, false)}`}>Doar până pe {dataText(props.retragere, false, false)}</span>}
+                />
+                <Chev />
+              </button>
+            )}
           </div>
         )}
 
@@ -3242,6 +3262,7 @@ function Settings(props: {
       </div>
     </section>
     {teme && <Teme onBack={() => setTeme(false)} />}
+    {retrag && <Retragere onBack={() => setRetrag(false)} />}
     </>
   );
 }

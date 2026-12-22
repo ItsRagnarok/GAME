@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Retragere din contract · Fulger</title>
+<meta name="description" content="Te retragi din contractul pentru abonamentul Fulger în primele 14 zile de la prima plată.">
+<link rel="icon" href="/fulger.svg">
+<script>try{var t=localStorage.getItem("fulger-tema");if(t&&t!=="verde")document.documentElement.dataset.tema=t}catch(e){}</script>
+<style>
+:root{--acc:#C6FF4A}html[data-tema="albastru"]{--acc:#00D2FF}html[data-tema="mov"]{--acc:#A35CF0}html[data-tema="alb"]{--acc:#F4F4F1}html[data-tema="portocaliu"]{--acc:#FF6B00}html[data-tema="roz"]{--acc:#FF2E93}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0E0E0D;color:#F4F4F1;font:400 16px/1.5 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.pg{min-height:100dvh;max-width:480px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:20px}
+.sus{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sus a{display:flex;align-items:center;gap:8px;min-height:44px;color:#F4F4F1;text-decoration:none;font-size:18px;font-weight:700}
+.sus a+a{font-size:14.5px;font-weight:500;color:#CFCFC8}
+.sus svg{color:var(--acc)}
+h1{margin:0;font-size:34px;line-height:1.06;font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+h1:focus{outline:none}
+p{margin:0;font-size:15.5px;color:#CFCFC8}
+p a,.mic a{color:var(--acc)}
+.mic{font-size:14px;color:#A3A39C}
+form,.gata{display:flex;flex-direction:column;gap:20px}
+.card{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid #1F1F1E;border-radius:20px;background:#141413}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#A3A39C}
+input,select{width:100%;min-height:48px;padding:0 14px;border:1px solid #3A3A37;border-radius:14px;background:#0E0E0D;color:#F4F4F1;font:inherit;font-size:16px}
+select{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23A3A39C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+input::placeholder{color:#8A8A83}
+input:focus,select:focus{outline:none;border-color:var(--acc)}
+input[aria-invalid="true"]{border-color:#FF9C8F}
+.err{min-height:0;text-align:center;font-size:14px;color:#FF9C8F}
+.err:empty{display:none}
+.btn{display:grid;place-items:center;min-height:54px;width:100%;padding:0 20px;border:0;border-radius:27px;background:#F4F4F1;color:#0E0E0D;font:inherit;font-size:16.5px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:disabled{opacity:.6}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.bifa{display:grid;place-items:center;width:72px;height:72px;border-radius:36px;background:#24300F;background:color-mix(in srgb,var(--acc) 17%,#0E0E0D);color:var(--acc)}
+.gata b{color:#F4F4F1;font-weight:600;overflow-wrap:anywhere}
+.kv{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:#A3A39C}
+.kv span+span{text-align:right;color:#F4F4F1;font-weight:500;overflow-wrap:anywhere}
+footer{margin-top:auto;padding-top:14px;border-top:1px solid #262624;display:flex;flex-wrap:wrap;gap:0 18px;font-size:14px}
+footer a{display:inline-flex;align-items:center;min-height:40px;color:#A3A39C;text-decoration:none}
+footer a[aria-current]{color:var(--acc)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="pg">
+<nav class="sus"><a href="/"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg>Fulger</a><a href="/login" data-en="Log in">Intră în cont</a></nav>
+
+<main>
+<form id="f" novalidate>
+<h1 data-en="Withdraw from contract">Retragere din contract</h1>
+<p><span data-en="You have 14 days from your first payment to withdraw, and you don't need to say why. If you can log in, it's easier from">Ai 14 zile de la prima plată să te retragi, fără să spui de ce. Dacă poți intra în cont, e mai simplu din</span> <a href="/setari" data-en="Settings">Setări</a>.</p>
+<div class="card">
+<label><span data-en="Your name">Numele tău</span><input id="nume" name="name" autocomplete="name" maxlength="80" placeholder="Prenume și nume" data-ph="First and last name" aria-describedby="err"></label>
+<label><span data-en="Account email">Emailul contului</span><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="200" placeholder="nume@exemplu.ro" data-ph="name@example.com" aria-describedby="err"></label>
+<label><span data-en="Subscription">Abonamentul</span><select id="abonament"><option value="pro">Fulger Pro</option><option value="fulger">Fulger</option></select></label>
+</div>
+<p class="mic" data-en="You'll get an email right away with your statement, the date and the time. The money goes back to the same card within 14 days, minus the days used.">Primești imediat un email cu declarația ta, data și ora. Banii se întorc pe același card în cel mult 14 zile, mai puțin zilele folosite.</p>
+<p id="err" class="err" role="alert"></p>
+<button class="btn" id="ok" type="submit" data-en="Confirm withdrawal">Confirmați retragerea</button>
+<p class="mic"><span data-en="Is your subscription from the App Store? Refunds are handled by Apple, at">Ai abonamentul din App Store? Banii îi dă Apple, la</span> <a href="https://reportaproblem.apple.com" target="_blank" rel="noopener">reportaproblem.apple.com</a>.</p>
+</form>
+
+<div class="gata" id="g" hidden>
+<span class="bifa"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+<h1 id="gt" tabindex="-1" data-en="We've received your withdrawal">Am primit retragerea ta</h1>
+<p id="gp"></p>
+<div class="card"><div class="kv"><span data-en="Sent on">Trimisă pe</span><span id="gc"></span></div><div class="kv"><span data-en="Subscription">Abonamentul</span><span id="ga"></span></div></div>
+<p class="mic" data-en="We check the details and write back. If you're within the 14 days, the subscription stops and the money goes back to the same card, minus the days used.">Verificăm datele și îți scriem. Dacă ești în cele 14 zile, abonamentul se oprește și banii se întorc pe același card, mai puțin zilele folosite.</p>
+</div>
+</main>
+
+<footer><a href="/termeni" data-en="Terms">Termeni</a><a href="/confidentialitate" data-en="Privacy">Confidențialitate</a><a href="/suport" data-en="Support">Suport</a><a href="/retragere" aria-current="page" data-en="Withdraw from contract here">Retrageți-vă din contract aici</a></footer>
+</div>
+<script>
+(function(){
+  var en=/(?:^|;\s*)fulger-limba=en/.test(document.cookie),$=function(i){return document.getElementById(i)};
+  if(en){
+    document.documentElement.lang="en";document.title="Withdraw from contract · Fulger";
+    document.querySelectorAll("[data-en]").forEach(function(e){e.textContent=e.getAttribute("data-en")});
+    document.querySelectorAll("[data-ph]").forEach(function(e){e.placeholder=e.getAttribute("data-ph")});
+  }
+  var t=function(ro,e){return en?e:ro},ok=$("ok"),scris=ok.textContent;
+  function rau(text,camp){
+    $("err").textContent=text||"";
+    ["nume","email"].forEach(function(i){if(i===camp)$(i).setAttribute("aria-invalid","true");else $(i).removeAttribute("aria-invalid")});
+    if(camp&&$(camp))$(camp).focus();
+  }
+  $("f").addEventListener("submit",function(e){
+    e.preventDefault();
+    if(ok.disabled)return;
+    rau("");
+    if($("nume").value.trim().length<2)return rau(t("Scrie-ți numele, doar cu litere.","Write your name, letters only."),"nume");
+    if(!/^\S+@\S+\.\S{2,}$/.test($("email").value.trim()))return rau(t("Emailul nu e scris bine.","That email doesn't look right."),"email");
+    ok.disabled=true;ok.textContent=t("Se trimite…","Sending…");
+    fetch("/api/plata/retragere/cerere",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({nume:$("nume").value,email:$("email").value,abonament:$("abonament").value,en:en})})
+      .then(function(r){return r.json()})
+      .then(function(d){
+        if(!d.ok)return rau(d.error,d.camp);
+        var c=new Date(d.cand),l=en?"en-US":"ro-RO",z={timeZone:"Europe/Bucharest"};
+        $("gc").textContent=c.toLocaleDateString(l,{timeZone:z.timeZone,day:"numeric",month:"long",year:"numeric"})+", "+c.toLocaleTimeString(l,{timeZone:z.timeZone,hour:"2-digit",minute:"2-digit",hour12:false});
+        $("ga").textContent=$("abonament").selectedOptions[0].textContent;
+        var p=d.trimis?t(["Ți-am trimis confirmarea pe ",". Păstreaz-o."],["We've sent the confirmation to ",". Keep it."]):t(["Confirmarea ajunge puțin mai târziu pe ","."],["The confirmation will arrive a little later at ","."]);
+        var b=document.createElement("b");b.textContent=d.email;
+        $("gp").replaceChildren(p[0],b,p[1]);
+        $("f").hidden=true;$("g").hidden=false;$("gt").focus();scrollTo(0,0);
+      })
+      .catch(function(){rau(t("Nu m-am putut conecta. Mai încearcă.","I couldn't connect. Try again."))})
+      .then(function(){ok.disabled=false;ok.textContent=scris});
+  });
+})();
+</script>
+</body>
+</html>

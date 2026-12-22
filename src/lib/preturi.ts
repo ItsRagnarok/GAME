@@ -14,7 +14,7 @@ export const PRET_APP_STORE = { fulger: 9999, pro: 24999 } as const;
 const OPRIRE = {
   "app-store":
     "Abonamentul din App Store se oprește oricând din Setările iPhone-ului › numele lui › Abonamente, iar accesul rămâne până la sfârșitul lunii plătite. Banii înapoi se cer la Apple (reportaproblem.apple.com).",
-  site: "Abonamentul luat de pe site se oprește oricând din contul lui de pe fulger.app, la Setări › Abonament, iar accesul rămâne până la sfârșitul lunii plătite. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege (scrie în Termeni).",
+  site: "Abonamentul luat de pe site se oprește oricând din contul lui de pe fulger.app, la Setări › Abonament, iar accesul rămâne până la sfârșitul lunii plătite. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege: în primele 14 zile de la prima plată se poate retrage din contract din Setări, lângă Abonament, sau de pe fulger.app/retragere, și plătește doar zilele folosite.",
 } as const;
 
 /**

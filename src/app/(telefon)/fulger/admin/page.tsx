@@ -22,6 +22,9 @@ import { PRET, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
+import { Retrageri } from "./retrageri";
+import { deRezolvat } from "@/lib/retragere";
+import { baniText, dataText, numeAbonament, oraText, termenBani, zileText } from "@/lib/retragere-text";
 import { MasurarePanou } from "./masurare-panou";
 import { ExamenPanou } from "./examen-panou";
 import { rezumat } from "@/lib/masurare";
@@ -215,6 +218,11 @@ async function Content() {
           </a>
         </header>
         <Reimprospatare />
+
+        {/* are termen (14 zile), așa că stă sus, orice filă ai deschide */}
+        <Suspense fallback={null}>
+          <DeRetras />
+        </Suspense>
 
         <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
         <section className="rounded-[22px] border border-[#222220] bg-[radial-gradient(130%_120%_at_100%_0%,rgba(198,255,74,.14),transparent_60%),#141413] p-4">
@@ -637,5 +645,42 @@ function Incarcare() {
         ))}
       </div>
     </div>
+  );
+}
+
+const DE_CE = {
+  fara: "Nu am găsit un abonament pe site la emailul ăsta. Poate a scris altă adresă: întreabă-l pe email.",
+  apple: "Abonamentul lui e din App Store. Banii îi dă Apple.",
+  oprit: "Abonamentul lui e deja oprit. Verifică în Stripe dacă are ceva de primit.",
+  trecut: "A trimis cererea după cele 14 zile.",
+} as const;
+
+/** Cererile de pe fulger.app/retragere, de verificat, și retragerile la care ceva n-a mers. */
+async function DeRetras() {
+  const lista = await deRezolvat().catch(() => []);
+  // o retragere pornită chiar acum își face pașii singură
+  const deAratat = lista.filter(({ r }) => r.stare === "verificare" || r.eroare);
+  if (!deAratat.length) return null;
+  return (
+    <Retrageri
+      lista={deAratat.map(({ r, c }) => ({
+        id: r.id,
+        cont: r.cont,
+        nume: r.nume,
+        abonament: numeAbonament(r.abonament),
+        trimisa: `${dataText(r.cand)}, ${oraText(r.cand)}`,
+        termen: dataText(termenBani(r.cand)),
+        blocata: r.stare === "lucru",
+        gasit: !!c && !("motiv" in c),
+        stare:
+          r.stare === "lucru"
+            ? `Nu a mers: ${r.eroare}`
+            : !c
+              ? "Nu am putut întreba Stripe acum. Reîncarcă pagina."
+              : "motiv" in c
+                ? DE_CE[c.motiv]
+                : `${numeAbonament(c.abonament)}, pornit pe ${dataText(c.pornit)}. A plătit ${baniText(c.platit, c.moneda)}, ${zileText(c.zile, c.din)}. Primește înapoi ${baniText(c.inapoi, c.moneda)}.`,
+      }))}
+    />
   );
 }

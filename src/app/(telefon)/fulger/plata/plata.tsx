@@ -205,7 +205,12 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-[#0E0E0D]/30 border-t-[#0E0E0D]" />}
           {busy ? "Deschid plata…" : plan === "pro" ? `Ia Fulger Pro · ${proPrice}` : `Ia Fulger · ${price}`}
         </button>
-        <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări, și ai acces până la sfârșitul lunii plătite. Plata e prin Stripe; noi nu vedem cardul.</p>
+        {/* unde e butonul de retragere: legea cere să o spunem înainte de plată */}
+        <p className="-mt-2 text-center text-[13px] leading-snug text-[#8A8A83]">
+          <span>Te oprești oricând, din Setări, și ai acces până la sfârșitul lunii plătite. În primele 14 zile te poți retrage din contract, din Setări sau de pe</span>{" "}
+          <a href="/retragere" target="_blank" rel="noopener" className="underline underline-offset-2">fulger.app/retragere</a>
+          <span>, și plătești doar zilele folosite. Plata e prin Stripe; noi nu vedem cardul.</span>
+        </p>
 
         {!dinApp && email && (
           <>

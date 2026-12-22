@@ -87,6 +87,8 @@ export async function stripe<T = Record<string, unknown>>(
   method: "GET" | "POST" | "DELETE",
   path: string,
   params: Params = {},
+  /** Aceeași cheie = aceeași operație: o cerere repetată (ex. după o pană de rețea) nu se face de două ori. */
+  cheie?: string,
 ): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) throw new Error("Lipsește STRIPE_SECRET_KEY.");
@@ -100,6 +102,7 @@ export async function stripe<T = Record<string, unknown>>(
       ...(method === "POST"
         ? { "content-type": "application/x-www-form-urlencoded" }
         : {}),
+      ...(cheie ? { "idempotency-key": cheie } : {}),
     },
     body: method === "POST" ? query : undefined,
     signal: AbortSignal.timeout(10_000),
@@ -117,6 +120,8 @@ export type Sub = {
   id: string;
   status: string;
   customer: string;
+  created?: number;
+  start_date?: number;
   current_period_end?: number;
   metadata?: Record<string, string> | null;
   items?: { data?: { current_period_end?: number; price?: { id?: string; unit_amount?: number | null; lookup_key?: string | null } | null }[] };
@@ -166,11 +171,14 @@ export async function promoCode(code: string, percent = 20): Promise<string | nu
   }
 }
 
-/** Lângă butonul de plată din Stripe: începerea imediată și luna care nu se rambursează (Termeni, punctul 4). */
+/**
+ * Lângă butonul de plată din Stripe: începerea imediată, luna care nu se rambursează și unde e butonul de retragere (Termeni, punctul 4).
+ * Legea cere fraza despre retragere înainte de plată: fără ea și fără cererea de pornire imediată, nu putem păstra banii pe zilele folosite.
+ */
 export const ACORD_PLATA =
-  "Prin plată ești de acord cu Termenii Fulger (https://www.fulger.app/termeni) și ceri ca abonamentul să pornească imediat. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege. Oprești abonamentul oricând, din Setări.";
+  "Prin plată ești de acord cu Termenii Fulger (https://www.fulger.app/termeni) și ceri ca abonamentul să pornească imediat. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege: în primele 14 zile te poți retrage din contract, din Setări sau de pe https://www.fulger.app/retragere, și plătești doar zilele folosite. Oprești abonamentul oricând, din Setări.";
 const ACORD_PLATA_EN =
-  "By paying, you agree to the Fulger Terms (https://www.fulger.app/termeni) and ask for your subscription to start right away. A paid month isn't refunded, except where the law requires it. Cancel anytime, from Settings.";
+  "By paying, you agree to the Fulger Terms (https://www.fulger.app/termeni) and ask for your subscription to start right away. A paid month isn't refunded, except where the law requires it: in the first 14 days you can withdraw from the contract, in Settings or at https://www.fulger.app/retragere, and you pay only for the days used. Cancel anytime, from Settings.";
 
 /** Pagina de plată deschisă la prețul de lansare nu ține peste 31 decembrie (Stripe cere cel puțin 30 de minute; altfel ține 24 de ore). */
 const expira = (now = Date.now()) => (lansare(now) ? { expires_at: Math.floor(Math.min(now + 24 * 3600_000 - 60_000, Math.max(LANSARE_PANA, now + 31 * 60_000)) / 1000) } : {});
