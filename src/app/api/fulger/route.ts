@@ -7,7 +7,8 @@ import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
-import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
+import { cleanConv, memoryText, saveExchange, stilPentruChat, tineStil, updateMemories } from "@/lib/memorie";
+import { noteazaCald } from "@/lib/cald";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
@@ -41,8 +42,8 @@ export async function POST(request: Request) {
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [known, pro, ctx, preturi, inchis, faraAcord] = await Promise.all([
-    profile.invata ? memories(account) : Promise.resolve([]),
+  const [stil, pro, ctx, preturi, inchis, faraAcord] = await Promise.all([
+    profile.invata ? stilPentruChat(account) : Promise.resolve({ toate: [], fix: [], noi: [], id: [] }),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
     preturiPentru(request.headers),
@@ -50,10 +51,15 @@ export async function POST(request: Request) {
     acord,
   ]);
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
+  const known = stil.toate;
   const limba = await limbaCont(account);
   // Bugetul lunar (invizibil până ajungi la el): sumele sunt în buget.ts; proprietarul fără limită.
   const buget = await stareBuget(account, pro);
   if (buget.peste) return new Response(mesajBuget(buget), { status: 429 });
+  // A revenit după 5–60 de minute: probabil va mai face așa, deci partea lui stă în cache o oră (altfel s-ar plăti din nou de fiecare dată),
+  // până la prima pauză mai lungă de o oră.
+  const pauza = Date.now() - buget.ultim;
+  const oOra = pauza < 60 * 60_000 && (pauza > 5 * 60_000 || buget.ultimOra);
   // Pozele: Fulger 5 pe zi, Fulger Pro 30 pe zi (proprietarul fără limită).
   const images = history.at(-1)!.images ?? [];
   if (images.length && account !== "eu" && !(await iaPoze(account, images.length, pro).catch(() => false))) {
@@ -68,6 +74,9 @@ export async function POST(request: Request) {
   const said = (t: { content: string; images?: string[] }) =>
     t.images?.length ? `[a trimis ${t.images.length === 1 ? "o poză" : `${t.images.length} poze`}]${t.content.trim() ? ` ${t.content}` : ""}` : t.content;
   let reply = "";
+  // Când a plecat cererea către model și ce a zis cache-ul despre partea comună tuturor (null: n-a răspuns din ea).
+  let t0 = 0;
+  let comun: { scris: boolean; speed: string } | null = null;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -76,8 +85,9 @@ export async function POST(request: Request) {
         // Test pe contul de admin: mesajele simple le ia modelul mic, restul cel obișnuit.
         const ruta = account === "eu" && !pro;
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
+        t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(known), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)))) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
@@ -90,8 +100,10 @@ export async function POST(request: Request) {
           stil_invatat: known.length,
           conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => !!v && typeof v !== "string").map(([k]) => k),
           ...(ruta ? { ruta: mic ? "mic" : "mare" } : {}),
+          ...(oOra ? { cache_ora: true } : {}),
         });
       } catch (err) {
+        comun = null;
         console.error(err);
         // Marcaj pe care clientul îl recunoaște ca eroare.
         controller.enqueue(encoder.encode(`\u0000${explain(err)}`));
@@ -100,6 +112,16 @@ export async function POST(request: Request) {
       }
       controller.close();
     },
+  });
+  // După răspuns: ține minte ce e acum în cache (partea comună, de ținut pregătită, și rândurile de stil ale omului).
+  after(async () => {
+    const c = comun as { scris: boolean; speed: string } | null;
+    await Promise.all([
+      c && (!pro || c.speed === "fast")
+        ? noteazaCald({ pro, gmail: ctx.gmail, calendar: ctx.calendar, imap: !!ctx.imap }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
+        : null,
+      t0 && stil.id.length ? tineStil(account, stil.id, t0, oOra).catch((err) => console.error("Stil cald:", err)) : null,
+    ]);
   });
   // După răspuns: îl salvează în memorie și, din când în când, învață ceva nou despre om.
   after(async () => {

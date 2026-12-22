@@ -1,6 +1,6 @@
 import "server-only";
 import { q } from "./d1";
-import { costUsd, stareCredit, stareVoce } from "./consum";
+import { costUsd, NUME_SISTEM, SISTEM, stareCredit, stareVoce } from "./consum";
 import { BUGET_USD, BUGET_USD_NOU, cuLimitaMare, limitaLunii } from "./buget";
 import { MODELE } from "./fulger";
 import { LLM_APEL } from "./apel";
@@ -123,7 +123,10 @@ export async function raport(start: number): Promise<string> {
   const ore = Math.max(1 / 60, (end - start) / 3_600_000);
   const tot = gol();
   for (const r of rows) adauga(tot, r);
-  const ai = rows.filter((r) => r.usd > 0);
+  // Citirile care țin pregătită partea comună intră la cost, dar nu la apeluri și nici la procentul de cache: nu sunt mesaje.
+  const oameni = gol();
+  for (const r of rows) if (r.cine !== SISTEM) adauga(oameni, r);
+  const ai = rows.filter((r) => r.usd > 0 && r.cine !== SISTEM);
   const chat = rows.filter((r) => r.ce === "Chat" || r.ce === "Chat Pro");
   const apeluri = rows.filter((r) => (r.ce ?? "").startsWith("Apel vocal"));
   const proSet = new Set(conturi.filter((c) => c.pro === 1).map((c) => c.email.toLowerCase()));
@@ -139,7 +142,7 @@ export async function raport(start: number): Promise<string> {
   p(`- Versiune: aplicația ${process.env.NEXT_PUBLIC_FULGER_VER ?? "?"} · model Fulger ${process.env.NEXT_PUBLIC_FULGER_MODEL ?? "?"} · commit ${process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "?"}`);
   p(`- Modele: chat Fulger = ${MODELE.fulger} · chat Pro = ${MODELE.pro} (rapid când merge) · fundal (îți scrie singur, învață stilul, nucleu, paza mail) = ${MODELE.fundal} · Chogni = ${MODELE.fulger} · apel vocal = ElevenLabs + ${LLM_APEL.fulger} / Pro ${LLM_APEL.pro}`);
   p(`- Bugete lunare pe cont: Fulger $${BUGET_USD.fulger}, Pro $${BUGET_USD.pro}; la prețul de 99,99 / 249,99 lei, $${BUGET_USD_NOU.fulger} și $${BUGET_USD_NOU.pro}; admin fără limită`);
-  p(`- Cache: 1 oră, puncte de cache la instrucțiunile de bază (comune tuturor), la finalul instrucțiunilor și înaintea notei cu ora din ultimul mesaj; istoricul trimis e 30–50 de mesaje, în trepte de 20`);
+  p(`- Cache: 1 oră la instrucțiunile de bază (comune tuturor, ținute pregătite: „${NUME_SISTEM}”), 5 minute (1 oră dacă omul revine la 5–60 de minute) la finalul instrucțiunilor și înaintea notei cu ora din ultimul mesaj; istoricul trimis e 30–50 de mesaje, în trepte de 20`);
   p(`- Prețuri folosite ($/milion tokeni, intrare/ieșire): Sonnet 5 2/10 (cache citit 0.1x), Opus 5.5 4/20 (rapid 8/40, cache 0.05x), Haiku 5.5 0.10/0.50 (cache 0.1x); scris în cache 1.25x (5 min) sau 2x (1 oră); căutare web $0.01`);
   p();
 
@@ -147,12 +150,12 @@ export async function raport(start: number): Promise<string> {
   p();
   p(`| | |\n|---|---|`);
   p(`| Cost AI total (Anthropic) | ${$(tot.usd)} |`);
-  p(`| Apeluri AI | ${ai.length} |`);
+  p(`| Apeluri AI | ${ai.length}${tot.n > oameni.n ? ` (plus ${tot.n - oameni.n} pentru „${NUME_SISTEM}”)` : ""} |`);
   p(`| Cost pe oră | ${$(tot.usd / ore)} |`);
   p(`| Proiecție pe zi (24 h în ritmul ăsta) | ${$((tot.usd / ore) * 24, 2)} |`);
   p(`| Proiecție pe 30 de zile | ${$((tot.usd / ore) * 720, 2)} |`);
   p(`| Tokeni noi (preț întreg) | ${nr(tot.nou)} |`);
-  p(`| Tokeni citiți din cache | ${nr(tot.cit)} (${pct(tot.cit, tot.nou + tot.cit + tot.scris)} din intrare) |`);
+  p(`| Tokeni citiți din cache | ${nr(tot.cit)} (${pct(oameni.cit, oameni.nou + oameni.cit + oameni.scris)} din intrare, fără „${NUME_SISTEM}”) |`);
   p(`| Tokeni scriși în cache | ${nr(tot.scris)} |`);
   p(`| Tokeni ieșire | ${nr(tot.out)} |`);
   p(`| Căutări web | ${tot.web} |`);
@@ -200,7 +203,7 @@ export async function raport(start: number): Promise<string> {
   p(`| plan | conturi | cost | apeluri AI | mesaje chat ale omului | cost / mesaj al omului | cost / cont | proiecție 30 zile | apeluri vocale | mesaje vocale | răspunsuri citite | Chogni |\n|---|---|---|---|---|---|---|---|---|---|---|---|`);
   for (const [k, a] of grupeaza(rows, (r) => numePlan(r.plan))) {
     const rp = rows.filter((r) => numePlan(r.plan) === k);
-    const cont = new Set(rp.map((r) => r.cine)).size;
+    const cont = new Set(rp.map((r) => r.cine).filter((c) => c !== SISTEM)).size;
     const om = rp.filter((r) => (r.ce === "Chat" || r.ce === "Chat Pro") && (detOf(r).runda ?? 0) === 0);
     const cu = (f: (c: string) => boolean) => rp.filter((r) => f(r.ce ?? "")).length;
     p(`| ${k} | ${cont} | ${$(a.usd)} | ${rp.filter((r) => r.usd > 0).length} | ${om.length} | ${om.length ? $(rp.filter((r) => r.ce === "Chat" || r.ce === "Chat Pro").reduce((x, r) => x + r.usd, 0) / om.length, 5) : "-"} | ${cont ? $(a.usd / cont) : "-"} | ${$((a.usd / ore) * 720, 2)} | ${cu((c) => c.startsWith("Apel vocal"))} | ${cu((c) => c === "Mesaj vocal")} | ${cu((c) => c === "Răspuns citit")} | ${cu((c) => c.startsWith("Chogni"))} |`);
@@ -219,6 +222,10 @@ export async function raport(start: number): Promise<string> {
   const perCine = grupeaza(rows, (r) => r.cine ?? "necunoscut");
   p(`| cont | plan | cost | apeluri AI | mesaje chat ale omului | cost / mesaj al omului | proiecție 30 zile | buget lunar | apeluri vocale |\n|---|---|---|---|---|---|---|---|---|`);
   for (const [cine, a] of perCine) {
+    if (cine === SISTEM) {
+      p(`| ${NUME_SISTEM} | - | ${$(a.usd)} | ${a.n} | - | - | ${$((a.usd / ore) * 720, 2)} | - | - |`);
+      continue;
+    }
     const pro = cine === "eu" ? "admin" : proSet.has(cine) ? "Pro" : "Fulger";
     const om = chat.filter((r) => r.cine === cine && (detOf(r).runda ?? 0) === 0).length;
     const buget = cine === "eu" ? "fără limită" : `$${limitaLunii(pro === "Pro", mare.has(cine))}`;
@@ -226,7 +233,7 @@ export async function raport(start: number): Promise<string> {
   }
   p();
   for (const [cine] of perCine) {
-    p(`### ${esc(cine === "eu" ? "eu (admin)" : cine)} · pe funcții`);
+    p(`### ${esc(cine === "eu" ? "eu (admin)" : cine === SISTEM ? NUME_SISTEM : cine)} · pe funcții`);
     p();
     p(capTabel);
     for (const [k, a] of grupeaza(rows.filter((r) => (r.cine ?? "necunoscut") === cine), (r) => `${r.ce ?? "?"} · ${r.model ?? "?"}`)) p(rand(k, a));
@@ -264,7 +271,7 @@ export async function raport(start: number): Promise<string> {
     const cit = r.tcache ?? 0;
     const scris = r.tscris ?? 0;
     p(
-      `| ${ora(r.ts)} | ${esc(r.cine)} | ${esc(r.ce)} | ${esc(r.model)} | ${$(r.usd, 5)} | ${nr(Math.max(0, (r.tin ?? 0) - cit - scris))} | ${nr(cit)} | ${nr(scris)} (${nr(r.t1h ?? 0)}) | ${nr(r.tout ?? 0)} | ${r.web ?? 0} | ${r.ms ? `${(r.ms / 1000).toFixed(1)} s` : "-"} | ${esc(r.stop ?? "")} | ${esc(r.det ?? "")} |`,
+      `| ${ora(r.ts)} | ${esc(r.cine === SISTEM ? NUME_SISTEM : r.cine)} | ${esc(r.ce)} | ${esc(r.model)} | ${$(r.usd, 5)} | ${nr(Math.max(0, (r.tin ?? 0) - cit - scris))} | ${nr(cit)} | ${nr(scris)} (${nr(r.t1h ?? 0)}) | ${nr(r.tout ?? 0)} | ${r.web ?? 0} | ${r.ms ? `${(r.ms / 1000).toFixed(1)} s` : "-"} | ${esc(r.stop ?? "")} | ${esc(r.det ?? "")} |`,
     );
   }
   p();
@@ -294,10 +301,10 @@ export async function rezumat(): Promise<Rezumat | null> {
   const end = s.stop ?? Date.now();
   const [[t], perCine, perCe, voce, planCe, planTot] = await Promise.all([
     q<{ usd: number; n: number; m: number; mu: number; cit: number; tin: number; v: number }>(
-      `SELECT COALESCE(SUM(usd),0) AS usd, SUM(CASE WHEN usd > 0 THEN 1 ELSE 0 END) AS n,
+      `SELECT COALESCE(SUM(usd),0) AS usd, SUM(CASE WHEN usd > 0 AND COALESCE(cine,'') <> '${SISTEM}' THEN 1 ELSE 0 END) AS n,
         SUM(CASE WHEN ce IN ('Chat','Chat Pro') AND COALESCE(json_extract(det,'$.runda'),0) = 0 THEN 1 ELSE 0 END) AS m,
         COALESCE(SUM(CASE WHEN ce IN ('Chat','Chat Pro') THEN usd ELSE 0 END),0) AS mu,
-        COALESCE(SUM(tcache),0) AS cit, COALESCE(SUM(tin),0) AS tin,
+        COALESCE(SUM(CASE WHEN COALESCE(cine,'') <> '${SISTEM}' THEN tcache END),0) AS cit, COALESCE(SUM(CASE WHEN COALESCE(cine,'') <> '${SISTEM}' THEN tin END),0) AS tin,
         SUM(CASE WHEN ce LIKE 'Apel vocal%' THEN 1 ELSE 0 END) AS v
        FROM consum_ai WHERE ts >= ? AND ts <= ?`,
       [s.start, end],
@@ -310,7 +317,7 @@ export async function rezumat(): Promise<Rezumat | null> {
       [s.start, end],
     ).catch(() => []),
     q<{ plan: string; usd: number; n: number; conturi: number; m: number; mu: number }>(
-      `SELECT COALESCE(plan,'altul') AS plan, COALESCE(SUM(usd),0) AS usd, COUNT(*) AS n, COUNT(DISTINCT cine) AS conturi,
+      `SELECT COALESCE(plan,'altul') AS plan, COALESCE(SUM(usd),0) AS usd, COUNT(*) AS n, COUNT(DISTINCT CASE WHEN cine <> '${SISTEM}' THEN cine END) AS conturi,
         SUM(CASE WHEN ce IN ('Chat','Chat Pro') AND COALESCE(json_extract(det,'$.runda'),0) = 0 THEN 1 ELSE 0 END) AS m,
         COALESCE(SUM(CASE WHEN ce IN ('Chat','Chat Pro') THEN usd ELSE 0 END),0) AS mu
        FROM consum_ai WHERE ts >= ? AND ts <= ? GROUP BY 1 ORDER BY usd DESC`,
@@ -326,7 +333,7 @@ export async function rezumat(): Promise<Rezumat | null> {
     cache: t?.tin ? Number(t.cit) / Number(t.tin) : 0,
     vocale: Number(t?.v ?? 0),
     voce: voce && "folosit" in voce && s.voce_start != null ? voce.folosit - s.voce_start : null,
-    perCine,
+    perCine: perCine.map((x) => (x.k === SISTEM ? { ...x, k: NUME_SISTEM } : x)),
     perCe,
     perPlan: planTot.map((x) => ({
       plan: x.plan,

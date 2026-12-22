@@ -43,6 +43,10 @@ export function costUsd(model: string, u: Usage | null | undefined): number {
   return tok / 1_000_000 + (u.server_tool_use?.web_search_requests ?? 0) * 0.01;
 }
 
+/** Costul părții comune ținute pregătită (cald.ts): nu e al niciunui om, deci nu se numără la conturi. */
+export const SISTEM = "sistem";
+export const NUME_SISTEM = "Comun, pentru toți";
+
 /** Cine cere și pentru ce: pus o dată în jurul apelului, citit când se notează costul. */
 type Scop = { cine: string; ce: string; det: Record<string, unknown> };
 const scop = new AsyncLocalStorage<Scop>();
@@ -191,7 +195,7 @@ export type Grup = { cheie: string; usd: number; azi: number; n: number; tin: nu
 export type Apel = { ts: number; cine: string; ce: string; model: string; tin: number; tout: number; usd: number };
 export type Consum = { perCine: Grup[]; perCe: Grup[]; perModel: Grup[]; perCineCe: (Grup & { ce: string })[]; perCineModel: (Grup & { ce: string })[]; ultimele: Apel[] };
 
-/** Pe ce s-au dus banii în ultimele 30 de zile: pe oameni, pe funcții, pe modele, plus ultimele apeluri. */
+/** Pe ce s-au dus banii în ultimele 30 de zile: pe oameni, pe funcții, pe modele, plus ultimele apeluri (ale oamenilor, fără partea comună). */
 export async function stareConsum(): Promise<Consum> {
   const de = Date.now() - 30 * 86_400_000;
   const azi = inceput(false);
@@ -209,7 +213,7 @@ export async function stareConsum(): Promise<Consum> {
     grup("model"),
     grup("cine", "ce") as Promise<(Grup & { ce: string })[]>,
     grup("cine", "model") as Promise<(Grup & { ce: string })[]>,
-    q<Apel>("SELECT ts, COALESCE(cine, 'necunoscut') AS cine, COALESCE(ce, 'Altceva') AS ce, COALESCE(model, '?') AS model, COALESCE(tin, 0) AS tin, COALESCE(tout, 0) AS tout, usd FROM consum_ai ORDER BY ts DESC LIMIT 25", [], 6000),
+    q<Apel>("SELECT ts, COALESCE(cine, 'necunoscut') AS cine, COALESCE(ce, 'Altceva') AS ce, COALESCE(model, '?') AS model, COALESCE(tin, 0) AS tin, COALESCE(tout, 0) AS tout, usd FROM consum_ai WHERE COALESCE(cine, '') <> ? ORDER BY ts DESC LIMIT 25", [SISTEM], 6000),
   ]);
   return { perCine, perCe, perModel, perCineCe, perCineModel, ultimele };
 }
