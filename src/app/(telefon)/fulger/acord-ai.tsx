@@ -35,9 +35,13 @@ export function useAcordAI(cont: string | null) {
   const [retras, setRetras] = useState(false);
   /** Ce a ales contul; null = n-a fost întrebat (sau încă nu știm). */
   const [raspuns, setRaspuns] = useState<boolean | null>(null);
+  /** Retras aici, dar serverul n-a putut salva încă. */
+  const [nesalvat, setNesalvat] = useState(false);
   /** Crește la fiecare alegere făcută aici: un răspuns mai vechi al serverului nu o mai schimbă. */
   const alegeri = useRef(0);
   const sir = useRef<Promise<unknown>>(Promise.resolve());
+  /** Câte alegeri sunt pe drum. */
+  const peDrum = useRef(0);
 
   useEffect(() => {
     setInApp(/FulgerApp\//.test(navigator.userAgent));
@@ -47,13 +51,26 @@ export function useAcordAI(cont: string | null) {
   const trimite = useCallback(
     (da: boolean) => {
       if (!cont) return;
+      peDrum.current++;
       sir.current = sir.current
-        .then(() => fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: da }), keepalive: true }))
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { salvat?: boolean } | null) => {
-          if (!da && d?.salvat && citeste(cont) === "0") scrie(cont, null);
+        .then(async () => {
+          // Fără răspuns în 15 secunde: o cerere moartă nu le ține pe loc pe celelalte.
+          const stop = new AbortController();
+          const t = setTimeout(() => stop.abort(), 15_000);
+          try {
+            const r = await fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: da }), keepalive: true, signal: stop.signal });
+            return r.ok ? ((await r.json()) as { salvat?: boolean }) : null;
+          } finally {
+            clearTimeout(t);
+          }
         })
-        .catch(() => {});
+        .catch(() => null)
+        .then((d) => {
+          peDrum.current--;
+          if (da || citeste(cont) !== "0") return setNesalvat(false);
+          if (d?.salvat) scrie(cont, null);
+          setNesalvat(!d?.salvat);
+        });
     },
     [cont],
   );
@@ -104,13 +121,26 @@ export function useAcordAI(cont: string | null) {
     };
   }, [inApp, cont, opreste, trimite]);
 
-  // Retragerea făcută fără internet pleacă imediat ce revine.
+  // Retragerea care n-a ajuns pe server (fără internet sau cu serverul căzut) se trimite din nou până ajunge.
   useEffect(() => {
     if (!cont) return;
-    const iar = () => citeste(cont) === "0" && trimite(false);
+    const iar = () => {
+      if (!peDrum.current && document.visibilityState === "visible" && citeste(cont) === "0") trimite(false);
+    };
     window.addEventListener("online", iar);
-    return () => window.removeEventListener("online", iar);
+    document.addEventListener("visibilitychange", iar);
+    const t = setInterval(iar, 15_000);
+    return () => {
+      window.removeEventListener("online", iar);
+      document.removeEventListener("visibilitychange", iar);
+      clearInterval(t);
+    };
   }, [cont, trimite]);
+
+  /** Acordul abia dat mai are puțin până ajunge pe server: mesajul îl așteaptă (cel mult 5 secunde), altfel ar fi refuzat. */
+  const ajuns = useCallback(async () => {
+    if (peDrum.current) await Promise.race([sir.current, new Promise((r) => setTimeout(r, 5000))]);
+  }, []);
 
   const da = useCallback(() => {
     alegeri.current++;
@@ -141,6 +171,9 @@ export function useAcordAI(cont: string | null) {
     da,
     /** Din Setări: de acum nu mai pleacă nimic. */
     retrage,
+    /** Retragerea încă nu s-a salvat pe server (se mai încearcă). */
+    nesalvat,
+    ajuns,
     /** Serverul a refuzat: și l-a retras de pe alt telefon. */
     refuzat: opreste,
     nuAcum: () => setAmanat(true),
