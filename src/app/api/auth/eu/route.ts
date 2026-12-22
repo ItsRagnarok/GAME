@@ -16,7 +16,11 @@ export async function GET(request: Request) {
     s?.email && accountsOn()
       ? await Promise.all([
           stareaApple(s.email.toLowerCase()).catch(() => null),
-          retragerePana(s.email.toLowerCase()).catch((err) => (console.error("Retragere, termen:", err), 0)),
+          // prima dată întreabă Stripe; dacă răspunde greu, rândul apare la următoarea deschidere
+          Promise.race([
+            retragerePana(s.email.toLowerCase()).catch((err) => (console.error("Retragere, termen:", err), 0)),
+            new Promise<number>((r) => setTimeout(r, 2000, 0)),
+          ]),
         ])
       : [null, 0];
   return Response.json({

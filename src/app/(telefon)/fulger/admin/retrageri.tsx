@@ -39,6 +39,13 @@ function Una({ r }: { r: DeRezolvat }) {
       </p>
       <p className={`mt-1.5 ${r.blocata || !r.gasit ? "text-[#FFB39A]" : "text-[#F4F4F1]"}`}>{r.stare}</p>
       <p className="mt-1 text-[#A3A39C]">Banii trebuie să ajungă până pe {r.termen}.</p>
+      {r.gasit && !r.blocata && (
+        <p className="mt-1 text-[#A3A39C]">
+          Oricine poate scrie emailul altcuiva. Înainte să confirmi, scrie-i la{" "}
+          <a href={`mailto:${r.cont}?subject=${encodeURIComponent("Retragerea ta din contractul Fulger")}`} className="break-all text-[#F4F4F1] underline underline-offset-2">{r.cont}</a>{" "}
+          și așteaptă să-ți răspundă că el a cerut.
+        </p>
+      )}
       {err && <p role="alert" className="mt-2 text-[#FFB39A]">{err}</p>}
       {gata ? (
         <p role="status" className="mt-3 text-[#C6FF4A]">{gata}</p>
@@ -49,17 +56,15 @@ function Una({ r }: { r: DeRezolvat }) {
               {busy === "reia" ? "Se face…" : "Încearcă din nou"}
             </button>
           ) : (
-            <>
-              {r.gasit && (
-                <button disabled={!!busy} onClick={() => fa("confirma")} className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-[14px] font-semibold text-[#0E0E0D] disabled:opacity-50">
-                  {busy === "confirma" ? "Se face…" : "Confirmă și dă banii"}
-                </button>
-              )}
-              <button disabled={!!busy} onClick={() => fa("inchide")} className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-[14px] font-semibold disabled:opacity-50">
-                {busy === "inchide" ? "Se închide…" : "Am rezolvat altfel"}
+            r.gasit && (
+              <button disabled={!!busy} onClick={() => fa("confirma")} className="min-h-11 rounded-full bg-[#C6FF4A] px-4 text-[14px] font-semibold text-[#0E0E0D] disabled:opacity-50">
+                {busy === "confirma" ? "Se face…" : "Confirmă și dă banii"}
               </button>
-            </>
+            )
           )}
+          <button disabled={!!busy} onClick={() => fa("inchide")} className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-[14px] font-semibold disabled:opacity-50">
+            {busy === "inchide" ? "Se închide…" : r.blocata || r.gasit ? "Am rezolvat altfel" : "I-am scris, închide"}
+          </button>
         </div>
       )}
     </div>

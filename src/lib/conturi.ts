@@ -32,7 +32,8 @@ export async function passwordMatches(password: string, stored: string): Promise
 }
 
 export const cleanEmail = (e: unknown) => (typeof e === "string" ? e.trim().toLowerCase() : "");
-export const emailOk = (e: string) => e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+/** O singură adresă, fără semne de listă sau de link („a@x.ro,b@y.ro” ar trimite la doi). */
+export const emailOk = (e: string) => e.length <= 200 && /^[^\s@,;:<>()[\]\\"/]+@[^\s@,;:<>()[\]\\"/]+\.[^\s@,;:<>()[\]\\"/]{2,}$/.test(e);
 
 export async function findUser(email: string): Promise<User | null> {
   const [u] = await q<User>("SELECT id, email, pass, stripe_customer, stripe_sub, paid_until, gift_until, pro FROM users WHERE email = ?", [email]);

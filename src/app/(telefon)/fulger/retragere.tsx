@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { baniText, dataText, numeAbonament, oraText, zileText, type Abonament } from "@/lib/retragere-text";
 
 // Setări › „Retrageți-vă din contract aici”: retragerea în primele 14 zile de la prima plată (abonamentele de pe site).
@@ -35,8 +35,11 @@ const Inapoi = ({ bani, moneda }: { bani: number; moneda: string }) => (
   </div>
 );
 
+/** Unde a ajuns retragerea, pentru butonul Înapoi al telefonului: cât se trimite nu pleacă de aici, iar după aceea reîncarcă aplicația. */
+export type PasRetragere = "" | "trimite" | "gata";
+
 /** `onBack` duce înapoi în Setări. După retragere, „Gata” reîncarcă aplicația: accesul s-a schimbat. */
-export function Retragere({ onBack }: { onBack: () => void }) {
+export function Retragere({ onBack, pas }: { onBack: () => void; pas: RefObject<PasRetragere> }) {
   const [bani, setBani] = useState<Bani | null>(null);
   const [nu, setNu] = useState<Nu | null>(null);
   const [facut, setFacut] = useState<Facut | null>(null);
@@ -71,8 +74,10 @@ export function Retragere({ onBack }: { onBack: () => void }) {
     if (nume.trim().length < 2) return setErr({ text: "Scrie-ți numele, doar cu litere.", camp: "nume" });
     setBusy(true);
     setErr(null);
+    pas.current = "trimite";
     const r = await fetch("/api/plata/retragere", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nume, email }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
+    pas.current = r?.ok && d?.ok ? "gata" : "";
     if (r?.ok && d?.ok) setFacut(d);
     else if (d?.motiv) setNu(d);
     // fără răspuns nu știm dacă a ajuns: a doua apăsare nu face nimic de două ori
@@ -97,7 +102,7 @@ export function Retragere({ onBack }: { onBack: () => void }) {
             </svg>
           </span>
           <h2 className="text-[27px] leading-[1.12] font-bold tracking-tight">Te-ai retras din contract</h2>
-          <p className="text-[15.5px] leading-[1.45] break-words text-[#CFCFC8]">
+          <p className="w-full text-[15.5px] leading-[1.45] break-words text-[#CFCFC8]">
             {facut.trimis ? (
               <T ro={`Ți-am trimis confirmarea pe ${facut.email}. Păstreaz-o.`} en={`We've sent the confirmation to ${facut.email}. Keep it.`} />
             ) : (

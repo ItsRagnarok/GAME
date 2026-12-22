@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
+import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
@@ -35,12 +36,14 @@ export async function POST(request: Request) {
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [known, pro, ctx, preturi] = await Promise.all([
+  const [known, pro, ctx, preturi, inchis] = await Promise.all([
     profile.invata ? memories(account) : Promise.resolve([]),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
     preturiPentru(request.headers),
+    accesInchis(request),
   ]);
+  if (inchis) return inchis;
   const limba = await limbaCont(account);
   // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
   const buget = await stareBuget(account, pro);

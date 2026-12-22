@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
+import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting, idApel } from "@/lib/apel";
 import { toolCtx } from "@/lib/conexiuni";
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi, min, preturi] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
       // Minutele de apel ale lunii (demo-ul are apelurile lui, scurte).
       eu || demo ? { ramas: Infinity, deschis: false } : proP.then((p) => secundeRamase(account, p)),
       preturiPentru(request.headers),
+      accesInchis(request, true),
     ]);
+    if (inchis) return inchis;
     const ramas = min.ramas;
     // Fulger: 5 apeluri pe zi; Pro oricâte. Toți au minutele lunii; proprietarul fără limită. Peste bugetul lunii, nici apeluri.
     if (!eu && b) {

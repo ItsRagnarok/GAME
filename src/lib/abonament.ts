@@ -1,5 +1,5 @@
 import "server-only";
-import { session, sessionCookie, type Session } from "./auth";
+import { emailAllowed, session, sessionCookie, type Session } from "./auth";
 import { findUser, setPaid } from "./conturi";
 import { potrivestePro } from "./pro";
 import { getSub, paidUntilOf, planulSub, stripeOn } from "./stripe";
@@ -21,6 +21,19 @@ export async function paidUntilFor(email: string): Promise<number> {
   // abonamentul s-a terminat sau și-a schimbat planul: Pro după el (fără răspuns de la Stripe nu schimbăm nimic)
   if (sub && (u.pro === 1 || (until > Date.now() && planulSub(sub) === "pro"))) await potrivestePro(email, { u, sub }).catch((err) => console.error("Fulger Pro:", err));
   return Math.max(until, gift);
+}
+
+/**
+ * Accesul s-a închis între timp (s-a retras din contract, și-a șters contul), deși sesiunea de pe telefon spune că e plătit?
+ * Doar pentru cererile care costă; dacă baza de date nu răspunde, îl lăsăm.
+ */
+export async function accesInchis(request: { headers: Headers }, json = false): Promise<Response | null> {
+  const s = await session(request.headers);
+  if (!s || s.demo || s.paidUntil <= Date.now() || emailAllowed(s.email)) return null;
+  const u = await findUser(s.email.toLowerCase()).catch(() => undefined);
+  if (u === undefined || (u && Math.max(Number(u.paid_until), Number(u.gift_until)) > Date.now())) return null;
+  const m = "Abonamentul tău nu e activ acum.";
+  return json ? Response.json({ error: m }, { status: 402 }) : new Response(m, { status: 402 });
 }
 
 /** Până când ține accesul cadou al contului (0 = nu are), și dacă are abonament plătit separat. */
