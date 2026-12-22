@@ -15,7 +15,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "upd",
    "s": [
     {
-     "text": "Ultima actualizare: 21 decembrie 2026"
+     "text": "Ultima actualizare: 22 decembrie 2026"
     }
    ]
   },
@@ -30,7 +30,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
      "href": "https://www.fulger.app"
     },
     {
-     "text": " sau în aplicațiile Fulger pentru Android și iPhone. Dacă îți faci cont, înseamnă că ești de acord cu ei."
+     "text": " sau în aplicațiile Fulger pentru Android și iPhone. Când îți faci cont, ești de acord cu ei, inclusiv cu regulile despre plată de la punctul 4."
     }
    ]
   },
@@ -125,7 +125,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Poți opri abonamentul oricând: pe cel de pe site din Setări, iar pe cel din App Store din Setările iPhone-ului (numele tău, Abonamente). Rămâi cu acces până la sfârșitul lunii plătite."
+     "text": "Poți opri abonamentul oricând: pe cel de pe site din Setări, iar pe cel din App Store din Setările iPhone-ului (numele tău, Abonamente). De atunci nu se mai ia nicio plată, iar tu rămâi cu acces până la sfârșitul lunii plătite."
     }
    ]
   },
@@ -133,7 +133,11 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Pentru abonamentele din App Store, rambursările le face Apple, după regulile App Store (reportaproblem.apple.com)."
+     "text": "Luna plătită nu se rambursează.",
+     "b": true
+    },
+    {
+     "text": " După ce ai plătit o lună, ai acces la abonament până se termină, chiar dacă îl oprești mai devreme. Nu dăm bani înapoi pentru zile, minute de apel sau mesaje nefolosite și nici dacă ai uitat să oprești abonamentul la timp."
     }
    ]
   },
@@ -141,7 +145,54 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Dreptul de retragere: ai 14 zile să renunți. Dacă începi să folosești Fulger în acest timp, ești de acord să primești serviciul imediat; dacă renunți, plătești doar partea folosită."
+     "text": "Dacă prețul de pe site crește, abonamentul tău de pe site rămâne la prețul la care l-ai pornit, cât timp nu îl oprești. Dacă îl oprești și revii sau dacă treci la alt abonament, plătești prețul afișat atunci."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Pentru abonamentele din App Store, plățile și rambursările le face Apple, după regulile App Store (reportaproblem.apple.com)."
+    }
+   ]
+  },
+  {
+   "fel": "p",
+   "s": [
+    {
+     "text": "Rămân drepturile pe care ți le dă legea:"
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Dreptul de retragere: dacă ești consumator, ai 14 zile de la încheierea contractului să te retragi, fără să spui de ce. Când plătești, ne ceri să pornim abonamentul imediat; dacă te retragi în cele 14 zile, îți dăm banii înapoi, mai puțin partea pentru zilele în care ai avut acces. Ne scrii la "
+    },
+    {
+     "text": "contact@fulger.app",
+     "href": "mailto:contact@fulger.app"
+    },
+    {
+     "text": ", de pe adresa contului."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Îți dăm banii înapoi și dacă s-a luat o plată din greșeală sau dacă Fulger nu a mers din cauza noastră și nu am reparat problema."
+    }
+   ]
+  },
+  {
+   "fel": "p",
+   "s": [
+    {
+     "text": "Confirmi că ești de acord cu punctele astea când îți faci contul și încă o dată înainte de plată."
     }
    ]
   },
