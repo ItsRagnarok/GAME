@@ -137,7 +137,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
      "b": true
     },
     {
-     "text": " După ce ai plătit o lună, ai acces la abonament până se termină, chiar dacă îl oprești mai devreme. Nu dăm bani înapoi pentru zile, minute de apel sau mesaje nefolosite și nici dacă ai uitat să oprești abonamentul la timp. Dacă îți ștergi contul, abonamentul se oprește pe loc și pierzi zilele rămase din luna plătită."
+     "text": " După ce ai plătit o lună, ai acces la abonament până se termină, chiar dacă îl oprești mai devreme. Nu dăm bani înapoi pentru zile, minute de apel sau mesaje nefolosite și nici dacă ai uitat să oprești abonamentul la timp. Dacă îți ștergi contul, abonamentul se oprește pe loc și pierzi zilele rămase din luna plătită (în primele 14 zile, retrage-te întâi din contract, ca mai jos)."
     }
    ]
   },
@@ -177,7 +177,22 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Dreptul de retragere: dacă ești consumator, ai 14 zile de la data la care ai pornit abonamentul (prima plată) să te retragi, fără să spui de ce. Când plătești, ne ceri să pornim abonamentul imediat; dacă te retragi în cele 14 zile, îți dăm banii înapoi, mai puțin partea pentru zilele în care ai avut acces. E de ajuns orice mesaj clar trimis la "
+     "text": "Dreptul de retragere: dacă ești consumator, ai 14 zile de la data la care ai pornit abonamentul (prima plată) să te retragi, fără să spui de ce. Dacă ultima zi e liberă, termenul trece la următoarea zi lucrătoare."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Cum te retragi: apeși pe „Retrageți-vă din contract aici”, în Setări, lângă Abonament, în aplicație sau pe fulger.app, sau intri pe "
+    },
+    {
+     "text": "fulger.app/retragere",
+     "href": "https://www.fulger.app/retragere"
+    },
+    {
+     "text": ", dacă nu poți intra în cont. Îți trimitem imediat pe email confirmarea, cu data și ora. E la fel de bun orice mesaj clar trimis la "
     },
     {
      "text": "contact@fulger.app",
@@ -185,6 +200,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
     },
     {
      "text": ", în care ne spui emailul contului sau al plății. Poți folosi și modelul de mai jos, dar nu e obligatoriu."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Ce primești înapoi: când plătești, ne ceri să pornim abonamentul imediat, așa că plătești zilele folosite. Împărțim prețul plătit la zilele lunii plătite și păstrăm partea pentru zilele de la plată până la retragere, cu tot cu ziua în care te retragi. Restul îl primești pe același card, în cel mult 14 zile. Abonamentul se oprește când te retragi."
     }
    ]
   },
@@ -379,7 +402,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "upd",
    "s": [
     {
-     "text": "Ultima actualizare: 21 decembrie 2026"
+     "text": "Ultima actualizare: 22 decembrie 2026"
     }
    ]
   },
@@ -485,7 +508,19 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
      "b": true
     },
     {
-     "text": " Pe site plata se face prin Stripe, iar în aplicația pentru iPhone prin App Store (Apple). Noi nu vedem și nu păstrăm datele cardului; păstrăm doar ce abonament ai, dacă e activ și până când."
+     "text": " Pe site plata se face prin Stripe, iar în aplicația pentru iPhone prin App Store (Apple). Noi nu vedem și nu păstrăm datele cardului; păstrăm ce abonament ai, dacă e activ și până când."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Retragerea din contract.",
+     "b": true
+    },
+    {
+     "text": " Dacă te retragi, păstrăm numele, emailul, abonamentul, data și ora, sumele și numerele plăților din Stripe. Pe pagina pentru cine nu poate intra în cont folosim, pentru scurt timp, și o amprentă a adresei IP, ca să oprim abuzurile."
     }
    ]
   },
@@ -624,7 +659,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "cu acordul tău: memoria, notificările, conectarea Google și păstrarea textului la note;"
+     "text": "cu acordul tău: memoria, notificările, conectarea Google, păstrarea textului la note și, în aplicațiile de telefon, trimiterea mesajelor, pozelor și vocii la furnizorii externi de inteligență artificială (punctul 5);"
     }
    ]
   },
@@ -656,7 +691,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "p",
    "s": [
     {
-     "text": "Ca să-ți poată răspunde, Fulger trimite mesajele tale, conversația de până atunci, pozele și mesajele vocale (și ce spui în apeluri) unor furnizori externi de inteligență artificială. Ei le folosesc doar ca să înțeleagă ce ai scris sau ai spus și să formuleze răspunsul, plus pentru funcțiile pe care le pornești tu (Chogni, memoria, conexiunile), nu în alt scop. În aplicația de telefon te întrebăm înainte de primul mesaj dacă ești de acord și, până nu ești, nu le trimitem nimic."
+     "text": "Ca să-ți poată răspunde, Fulger trimite mesajele tale, conversația de până atunci, pozele și mesajele vocale (și ce spui în apeluri) unor furnizori externi de inteligență artificială. Ei le folosesc doar ca să înțeleagă ce ai scris sau ai spus și să formuleze răspunsul, plus pentru funcțiile pe care le pornești tu (Chogni, memoria, conexiunile), nu în alt scop. În aplicația de telefon te întrebăm înainte de primul mesaj dacă ești de acord și, până nu ești, nu le trimitem nimic. Îți retragi acordul oricând din Setări, la Datele tale, în aplicație sau pe fulger.app; de atunci nu le mai trimitem nimic."
     }
    ]
   },
@@ -688,6 +723,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
+     "text": "Retragerile din contract (cele de la punctul 2): cel mult 3 ani, ca dovadă, și dacă îți ștergi contul."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
      "text": "Accesul la Gmail și Calendar: până îl deconectezi."
     }
    ]
@@ -704,7 +747,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "p",
    "s": [
     {
-     "text": "Ai dreptul să vezi ce date avem despre tine, să le corectezi, să le ștergi, să le primești într-un fișier, să restrângi folosirea lor, să te opui și să-ți retragi oricând acordul. Scrie-ne la "
+     "text": "Ai dreptul să vezi ce date avem despre tine, să le corectezi, să le ștergi, să le primești într-un fișier, să restrângi folosirea lor, să te opui și să-ți retragi oricând acordul. Acordul pentru furnizorii de inteligență artificială îl retragi direct din Setări, la Datele tale, în aplicație sau pe fulger.app. Pentru restul, scrie-ne la "
     },
     {
      "text": "contact@fulger.app",

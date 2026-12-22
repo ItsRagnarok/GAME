@@ -81,8 +81,9 @@ export const CHEIE_ANTRENARE = "fulger-antrenare";
 /** Abonamentul, cum l-a spus serverul ultima dată (valorile brute, ca datele să se judece din nou la citire). */
 export const CHEIE_PLAN = "fulger-plan-v1";
 
-/** Emailul contului de acum, ca acordurile lui (lib/acord.ts) să se știe și la o pornire fără internet. */
-export const CHEIE_CONT = "fulger-cont";
+/** Emailul contului de acum, ca acordurile lui (lib/acord.ts) să se știe și la o pornire fără internet.
+ *  Altă cheie decât „fulger-cont” (lib/conv.ts), care rămâne și după ieșire: după ea se șterg conversațiile când intră alt cont. */
+export const CHEIE_ACORD_CONT = "fulger-acord-cont";
 
 /** Ce trimite /api/auth/eu despre abonament, ținut în telefon pentru contul cu emailul ăsta. */
 export type PlanBrut = { email: string | null; pro: boolean; paidUntil: number; giftUntil: number; admin: boolean; apple: boolean; /** Ultima zi în care se poate retrage din contract (abonament de pe site); lipsește la cele ținute minte de o aplicație mai veche. */ retragere?: number };
@@ -117,7 +118,7 @@ export function uitaPlanul() {
   stiut.invita = null;
   stiut.antrenare = null;
   planScris = "";
-  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_CONT]).catch(() => {});
+  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_ACORD_CONT]).catch(() => {});
 }
 
 /** Planul de pe disc, dacă nu l-am citit încă la pornire (citirea de mai jos n-a terminat). */

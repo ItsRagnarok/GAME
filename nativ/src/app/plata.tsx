@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { trimiteInainteDeIesire } from "@/lib/acord";
 import { cere, logout, tineSesiune } from "@/lib/api";
 import { stop } from "@/lib/brain";
 import { opresteCitirea } from "@/lib/media";
@@ -203,6 +204,7 @@ export default function Plata() {
   async function iesi() {
     stop();
     opresteCitirea();
+    await trimiteInainteDeIesire();
     await logout();
     set({ authed: false });
     doarEcranul(nav, "login");

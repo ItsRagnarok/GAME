@@ -2,6 +2,7 @@
 // Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
+import { trimiteAcordul } from "./acord";
 import { chogniServer, deleteServerConv, eu, pozeAzi, serverConvs } from "./api";
 import { primesteChogni } from "./chogni";
 import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
@@ -99,6 +100,19 @@ const cheie = (role: string, t: string) =>
     .trim()
     .slice(0, 120)}`;
 
+/** Alt cont pe același telefon: conversațiile celui de dinainte dispar (și mesajele lui care așteptau internetul nu mai pleacă). */
+export async function aleContului(email: string) {
+  const fost = await AsyncStorage.getItem(CONT_KEY).catch(() => null);
+  if (fost && fost !== email) {
+    stop();
+    resetAhead();
+    await wipeConvs();
+    await AsyncStorage.removeItem(WIPED_KEY).catch(() => {});
+    set({ conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null });
+  }
+  if (fost !== email) await AsyncStorage.setItem(CONT_KEY, email).catch(() => {});
+}
+
 let lastSync = 0;
 let syncing = false;
 
@@ -111,18 +125,7 @@ export async function syncServer(force = false) {
     const cine = await eu();
     if (cine) {
       set({ pro: cine.pro });
-      // Alt cont pe același telefon: conversațiile celui de dinainte dispar.
-      if (cine.email) {
-        const fost = await AsyncStorage.getItem(CONT_KEY).catch(() => null);
-        if (fost && fost !== cine.email) {
-          stop();
-          resetAhead();
-          await wipeConvs();
-          await AsyncStorage.removeItem(WIPED_KEY).catch(() => {});
-          set({ conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null });
-        }
-        if (fost !== cine.email) await AsyncStorage.setItem(CONT_KEY, cine.email).catch(() => {});
-      }
+      if (cine.email) await aleContului(cine.email);
     }
     void pozeAzi().then((p) => p && set({ pozeInfo: p }));
     const [srv, ch] = await Promise.all([serverConvs(), chogniServer()]);
@@ -199,16 +202,20 @@ export async function loadPozeInfo() {
   return get().pozeInfo;
 }
 
-/** Urmărește internetul: când revine, pleacă ce ai scris. Reîncearcă și din 8 în 8 secunde. */
+/** Urmărește internetul: când revine, pleacă ce ai scris și ce ai ales despre datele tale. Reîncearcă și din 8 în 8 secunde. */
 export function watchNetwork(): () => void {
+  const trimiteRamase = () => {
+    trimiteCoada();
+    if (get().online) void trimiteAcordul();
+  };
   const unsub = NetInfo.addEventListener((s) => {
     // Doar „are rețea”: verificarea de internet a telefonului poate greși. Dacă rețeaua nu duce nicăieri,
     // cererea cade și mesajul intră oricum la „Așteaptă internetul”.
     const online = s.isConnected !== false;
     if (online !== get().online) set({ online });
-    if (online) trimiteCoada();
+    if (online) trimiteRamase();
   });
-  const id = setInterval(trimiteCoada, 8000);
+  const id = setInterval(trimiteRamase, 8000);
   return () => {
     unsub();
     clearInterval(id);

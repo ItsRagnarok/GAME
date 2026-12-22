@@ -203,6 +203,7 @@ export const EXACT: Record<string, string> = {
 
   // acordul
   "Termeni": "Terms",
+  "Confidențialitate": "Privacy",
   "La contul nou îți cerem acordul pentru": "When you create an account, we ask you to agree to the",
   "și pentru": "and to how we use",
   "datele tale": "your data",
@@ -210,18 +211,19 @@ export const EXACT: Record<string, string> = {
   "Contul tău e făcut. Mai avem nevoie de acordul tău.": "Your account is ready. We just need your consent.",
   "Sunt de acord cu Termenii": "I agree to the Terms",
   "Oprești abonamentul oricând. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege.": "Cancel your subscription anytime. The paid month isn't refunded, except where the law requires it.",
-  "Citește Termenii": "Read the Terms",
+  "Citește Termenii": "Read the Terms (in Romanian)",
   "Sunt de acord ca ce îi trimit lui Fulger să ajungă la furnizori externi de inteligență artificială": "I agree that what I send Fulger is shared with external artificial intelligence providers",
   "Mesajele": "Messages",
   "Pozele": "Photos",
   "Vocea": "Voice",
   "Doar ca să-ți poată răspunde și pentru funcțiile pornite de tine. Fără acord nu-ți poate răspunde. Îl retragi oricând din Setări.":
     "Only so he can answer you, and for the features you turn on. Without your consent he can't answer. You can withdraw it anytime in Settings.",
-  "Citește Confidențialitatea": "Read the Privacy Policy",
+  "Citește Confidențialitatea": "Read the Privacy Policy (in Romanian)",
   "Continuă": "Continue",
   "Acordul pentru răspunsuri": "Consent for answers",
   "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă": "Messages, photos and voice reach the providers who help him answer",
   "Oprit. Fără acord nu-ți poate răspunde.": "Off. Without your consent he can't answer.",
+  "Oprit pe telefon. Se salvează când revine internetul.": "Off on this phone. It's saved when the internet is back.",
   "Ca să-i scrii lui Fulger, e nevoie de acordul tău pentru trimiterea mesajelor.": "To write to Fulger, we need your consent to send your messages.",
   "Vezi din nou": "See it again",
 
@@ -237,6 +239,11 @@ export const EXACT: Record<string, string> = {
   "Ca să confirmi, scrie ȘTERGE": "To confirm, type ȘTERGE",
   "Scrie ȘTERGE ca să confirmi": "Type ȘTERGE to confirm",
   "Șterge definitiv": "Delete permanently",
+  "Ești în primele 14 zile. Ca să primești banii pe zilele nefolosite, retrage-te întâi din contract, din rândul de sub Abonament, apoi șterge contul de aici.":
+    "You're in the first 14 days. To get money back for the unused days, withdraw from the contract first, from the row under Subscription, then delete the account here.",
+
+  // retragerea din contract
+  "Nu știm dacă a ajuns. Apasă din nou, nu se face de două ori.": "We don't know if it got through. Tap again, it won't be done twice.",
 
   // actualizarea
   "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne.": "Get it and install it over this one. Your chat stays.",

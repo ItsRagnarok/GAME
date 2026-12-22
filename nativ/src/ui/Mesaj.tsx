@@ -1,7 +1,7 @@
 // Textul unui mesaj, ca pe site: **îngroșat**, liste, titluri, linkuri [text](url), adrese simple și poze ![descriere](url).
 import * as WebBrowser from "expo-web-browser";
 import { memo, useState, type ReactNode } from "react";
-import { Image, Pressable, View, type TextStyle } from "react-native";
+import { Image, Pressable, useWindowDimensions, View, type TextStyle } from "react-native";
 import { viaServer } from "@/lib/api";
 import { C, useAccent } from "@/lib/theme";
 import { T } from "@/ui/kit";
@@ -114,6 +114,8 @@ type Bloc = { k: "p"; text: string; h: boolean } | { k: "l"; items: Punct[] };
 /** Ca pe site: paragrafele la 8 una de alta, listele cu buline (pl-5) sau cu numerele lui (pl-6), 2 între rânduri, 4 sus și jos. */
 function Paragrafe({ text, color, maxW, onLongPress }: { text: string; color: string; maxW: number; onLongPress?: () => void }) {
   const o: Opt = { color, maxW, onLongPress };
+  // Mărimea textului aleasă în telefon: coloana numerelor crește odată cu ele.
+  const { fontScale } = useWindowDimensions();
   const blocuri: Bloc[] = [];
   let list: Punct[] = [];
   const flush = () => {
@@ -159,7 +161,7 @@ function Paragrafe({ text, color, maxW, onLongPress }: { text: string; color: st
                     <View style={{ width: 5, height: 5, borderRadius: 2.5, marginLeft: 10, marginTop: 8.5, backgroundColor: color }} />
                   </View>
                 ) : (
-                  <T brut style={{ width: 15 + 9 * cifre, paddingRight: 5, textAlign: "right", fontSize: FS, lineHeight: LH, color, fontVariant: ["tabular-nums"] }}>
+                  <T brut style={{ width: (10 + 9 * cifre) * fontScale + 5, paddingRight: 5, textAlign: "right", fontSize: FS, lineHeight: LH, color, fontVariant: ["tabular-nums"] }}>
                     {`${li.nr}.`}
                   </T>
                 )}

@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, BackHandler, Easing, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { accepta, amanaAcord, cereDinNouAcord, daAcord, type EcranAcordului } from "@/lib/acord";
+import { accepta, amanaAcord, cereDinNouAcord, daAcord, trimiteInainteDeIesire, type EcranAcordului } from "@/lib/acord";
 import { logout } from "@/lib/api";
 import { stop } from "@/lib/brain";
 import { useBlocat } from "@/lib/lacat";
@@ -89,6 +89,7 @@ function Continut({ mod, termeni, still, onLegal }: { mod: Exclude<EcranAcordulu
     iesind.current = true;
     stop();
     opresteCitirea();
+    await trimiteInainteDeIesire();
     await logout();
     set({ authed: false, email: null });
     if (router.canDismiss()) router.dismissAll();
@@ -120,7 +121,7 @@ function Continut({ mod, termeni, still, onLegal }: { mod: Exclude<EcranAcordulu
               {PLEACA.map((p) => (
                 <View key={p.titlu} style={{ flex: 1, alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, backgroundColor: "#1B1B1A" }}>
                   <Icon d={p.icon} size={19} width={2} color={acc} />
-                  <T weight="medium" style={{ fontSize: 13, color: C.soft, textAlign: "center" }}>
+                  <T weight="medium" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 13, color: C.soft, textAlign: "center" }}>
                     {p.titlu}
                   </T>
                 </View>

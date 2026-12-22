@@ -29,9 +29,9 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { acordDat, cereDinNouAcord, useAcord } from "@/lib/acord";
+import { acordDat, acordRefuzat, cereDinNouAcord, useAcord } from "@/lib/acord";
 import { useBlocat } from "@/lib/lacat";
-import { transcrie } from "@/lib/api";
+import { FARA_ACORD, transcrie } from "@/lib/api";
 import { isBusy, retry, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
 import { chogniEticheta } from "@/lib/chogni";
 import { antrenareCerut, setAntrenare } from "@/lib/cont";
@@ -1201,7 +1201,8 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
         if (uri) new File(uri).delete();
       } catch {}
     };
-    if (anuleaza) return sterge();
+    // Acordul retras cât înregistra: vocea nu mai pleacă nicăieri.
+    if (anuleaza || !acordDat()) return sterge();
     const sec = Math.max(1, Math.round((Date.now() - start) / 1000));
     if (Date.now() - start < 700 || !uri) {
       sterge();
@@ -1220,6 +1221,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
     } catch (e) {
       setAscult(false);
       sterge();
+      if (e instanceof Error && e.message === FARA_ACORD) acordRefuzat();
       setPozeNote(e instanceof Error ? e.message : "Nu a mers. Mai încearcă.");
     }
   };
@@ -1254,6 +1256,10 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
     const t = setTimeout(() => void opresteRef.current(false), Math.max(0, VOCAL_MAX_SEC * 1000 - (Date.now() - rec)));
     return () => clearTimeout(t);
   }, [rec, onRec]);
+  // Acordul retras (din Setări, cu chatul dedesubt): microfonul se oprește pe loc, iar înregistrarea se șterge.
+  useEffect(() => {
+    if (acord === false && recStart.current != null) void opresteRef.current(true);
+  }, [acord]);
   // Aplicația pleacă în fundal: înregistrarea se anulează. La ieșirea din ecran se oprește.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {

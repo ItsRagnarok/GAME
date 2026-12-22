@@ -10,16 +10,24 @@ export type Nu = { motiv: "fara" | "apple" | "oprit" | "trecut"; pana: number };
 export type Raspuns<T> = { fel: "ok"; d: T } | { fel: "nu"; nu: Nu } | { fel: "eroare"; text: string; camp?: "nume" | "email" };
 
 const FARA_NET = "Nu m-am putut conecta. Mai încearcă.";
+/** Trimisă, dar fără răspuns: poate a ajuns. A doua apăsare e sigură (serverul întoarce aceeași retragere). */
+const FARA_RASPUNS = "Nu știm dacă a ajuns. Apasă din nou, nu se face de două ori.";
 
 async function intreaba<T>(init?: { method: string; headers: Record<string, string>; body: string }): Promise<Raspuns<T>> {
+  // Fără termen, o conexiune moartă ar ține omul blocat pe „Se trimite…”. Trimiterea are timp cât lucrează serverul cu plata.
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), init ? 60_000 : 15_000);
+  const fara = init ? FARA_RASPUNS : FARA_NET;
   try {
-    const r = await cere("/api/plata/retragere", init ?? {});
+    const r = await cere("/api/plata/retragere", { ...init, signal: stop.signal });
     const d = (await r.json().catch(() => null)) as (T & { motiv?: Nu["motiv"]; pana?: number; error?: string; camp?: string }) | null;
     if (r.ok && d) return { fel: "ok", d };
     if (d?.motiv) return { fel: "nu", nu: { motiv: d.motiv, pana: d.pana ?? 0 } };
-    return { fel: "eroare", text: d?.error ?? FARA_NET, ...(d?.camp === "nume" || d?.camp === "email" ? { camp: d.camp } : {}) };
+    return { fel: "eroare", text: d?.error ?? fara, ...(d?.camp === "nume" || d?.camp === "email" ? { camp: d.camp } : {}) };
   } catch {
-    return { fel: "eroare", text: FARA_NET };
+    return { fel: "eroare", text: fara };
+  } finally {
+    clearTimeout(t);
   }
 }
 

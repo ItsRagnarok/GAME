@@ -10,7 +10,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, AppState, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cere, startCall } from "@/lib/api";
+import { acordRefuzat, asteaptaAcord } from "@/lib/acord";
+import { cere, FARA_ACORD, startCall } from "@/lib/api";
 import { ecranDeApel, lasaNota } from "@/lib/apel";
 import * as Nativ from "../../modules/fulger-apel";
 import { addCall, toHistory } from "@/lib/brain";
@@ -376,6 +377,14 @@ function CallScreen() {
   useEffect(() => {
     let off = false;
     (async () => {
+      // Fără acordul pentru date nu pleacă nimic, nici când răspunzi la „Fulger te sună”: rămâne nota în chat, iar acolo e ecranul
+      // de acord. Pornită chiar de apel, aplicația abia citește ce ai ales.
+      if (!(await asteaptaAcord(3000))) {
+        if (off || done.current) return;
+        if (motiv) lasaNota(convId, `Te-am sunat: ${motiv}`);
+        return close();
+      }
+      if (off || done.current) return;
       if (Platform.OS === "android") {
         const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).catch(() => "denied");
         if (r !== PermissionsAndroid.RESULTS.GRANTED) {
@@ -413,6 +422,7 @@ function CallScreen() {
         // N-a pornit vocea: nici ecranul de apel al telefonului nu rămâne deschis.
         if (off) return void inchideNativ();
         const m = e instanceof Error ? e.message : "";
+        if (m === FARA_ACORD) acordRefuzat();
         nuAPornit(/microphone|permission|NotAllowed/i.test(m) ? "nomic" : "error", m || "Nu pot porni apelul acum.");
       }
     })();

@@ -32,6 +32,14 @@ export async function incarcaLimbaUi() {
   lb = v === "en" ? "en" : "ro";
 }
 
+/** Limba aleasă în cont, când telefonul n-are încă una (aplicația abia instalată): primul ecran apare deja în ea. */
+export async function limbaDinCont(l: LimbaUi) {
+  const v = await AsyncStorage.getItem(CHEIE).catch(() => null);
+  if (v === "ro" || v === "en") return;
+  setLimbaUi(l);
+  void AsyncStorage.setItem(CHEIE, l).catch(() => {});
+}
+
 export function useLimbaUi(): LimbaUi {
   return useSyncExternalStore(
     (f) => {

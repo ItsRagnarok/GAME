@@ -1,14 +1,14 @@
 // Setări › „Retrageți-vă din contract aici”: retragerea în primele 14 zile de la prima plată (abonamentele luate de pe site).
 // Cuvintele de pe rând și de pe butonul de confirmare sunt cele din lege (OUG 34/2014, articolul 11^1): nu se schimbă.
-import { router, Stack, useNavigation } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { stop } from "@/lib/brain";
-import { planul, textPlan, type Plan } from "@/lib/cont";
-import { useLimbaUi } from "@/lib/limba";
+import { planul } from "@/lib/cont";
+import { tr, useLimbaUi } from "@/lib/limba";
 import { opresteCitirea } from "@/lib/media";
-import { doarEcranul } from "@/lib/navigare";
+import { generatiePlan, stiut, tinePlan } from "@/lib/profil";
 import { baniText, citesteRetragerea, dataText, numeAbonament, oraText, trimiteRetragerea, zileText, type Bani, type Facut, type Nu } from "@/lib/retragere";
 import { set, useStore } from "@/lib/store";
 import { amesteca, C, F, useAccent } from "@/lib/theme";
@@ -83,10 +83,22 @@ function Buton({ children, onPress, fel, disabled, busy, brut }: { children: str
   );
 }
 
+/** Cititorul de ecran al iPhone-ului nu spune singur o eroare apărută; pe Android o spune zona „live” a textului. */
+const spune = (text: string) => {
+  if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(tr(text), { queue: true });
+};
+
+/** Ce ținea minte telefonul despre abonament, după retragere: Setările arată din prima clipă că nu mai e, și fără internet. */
+function planRetras(oprit: boolean) {
+  const p = stiut.plan;
+  if (!p) return;
+  const gata = oprit && !p.apple;
+  tinePlan({ ...p, retragere: 0, ...(gata ? { paidUntil: 0, pro: p.pro && (p.admin || p.giftUntil > Date.now()) } : {}) }, generatiePlan());
+}
+
 export default function Retragere() {
   const acc = useAccent();
   const insets = useSafeAreaInsets();
-  const nav = useNavigation();
   const en = useLimbaUi() === "en";
   const [bani, setBani] = useState<Bani | null>(null);
   const [nu, setNu] = useState<Nu | null>(null);
@@ -97,8 +109,6 @@ export default function Retragere() {
   const [busy, setBusy] = useState(false);
   const busyAcum = useRef(false);
   const campEmail = useRef<ComponentRef<typeof TextInput>>(null);
-  /** Planul de după retragere (citit cât omul vede confirmarea): spune unde duce „Gata”. */
-  const dupa = useRef<Plan | null>(null);
 
   const ia = useCallback(async () => {
     setErr(null);
@@ -107,17 +117,19 @@ export default function Retragere() {
       setBani(r.d);
       setEmail((e) => e || r.d.email);
     } else if (r.fel === "nu") setNu(r.nu);
-    else setErr({ text: r.text });
+    else {
+      setErr({ text: r.text });
+      spune(r.text);
+    }
   }, []);
   useEffect(() => void ia(), [ia]);
 
   const inchide = useCallback(() => {
     // Cât se trimite nu se pleacă de aici: omul trebuie să vadă dacă a ajuns.
     if (busyAcum.current) return;
-    // Fără acces: alegerea abonamentului (pe iPhone) sau chatul, fără nimic dedesubt. Altfel înapoi în Setări, care citesc planul din nou.
-    if (facut?.oprit && dupa.current && !textPlan(dupa.current).activ) return doarEcranul(nav, Platform.OS === "ios" ? "plata" : "chat");
+    // Mereu înapoi în Setări, și fără acces: de acolo își alege abonamentul sau își șterge contul.
     router.back();
-  }, [facut, nav]);
+  }, []);
 
   // Butonul „înapoi” al telefoanelor Android.
   useEffect(() => {
@@ -130,10 +142,12 @@ export default function Retragere() {
 
   async function confirma() {
     if (busyAcum.current) return;
-    if (nume.trim().length < 2) {
+    const eroare = (text: string, camp?: "nume" | "email") => {
       void vibreaza("eroare");
-      return setErr({ text: "Scrie-ți numele, doar cu litere.", camp: "nume" });
-    }
+      setErr({ text, camp });
+      spune(text);
+    };
+    if (nume.trim().length < 2) return eroare("Scrie-ți numele, doar cu litere.", "nume");
     busyAcum.current = true;
     setBusy(true);
     setErr(null);
@@ -141,19 +155,15 @@ export default function Retragere() {
     busyAcum.current = false;
     setBusy(false);
     if (r.fel === "nu") return setNu(r.nu);
-    if (r.fel === "eroare") {
-      void vibreaza("eroare");
-      return setErr({ text: r.text, camp: r.camp });
-    }
+    if (r.fel === "eroare") return eroare(r.text, r.camp);
     void vibreaza("succes");
     stop();
     opresteCitirea();
+    planRetras(r.d.oprit);
     setFacut(r.d);
     AccessibilityInfo.announceForAccessibility(en ? "You've withdrawn from the contract" : "Te-ai retras din contract");
     const p = await planul();
-    if (!p) return;
-    dupa.current = p;
-    set({ pro: p.pro });
+    if (p) set({ pro: p.pro });
   }
 
   const campStil = (c: "nume" | "email") => ({
@@ -216,7 +226,8 @@ export default function Retragere() {
 
   const plan = bani ? numeAbonament(bani.abonament) : "";
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    // Pe Android tastatura stă peste ecran: îi facem loc aici. Pe iPhone o face lista singură.
+    <KeyboardAvoidingView behavior={Platform.OS === "android" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{ gestureEnabled: !busy }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: Math.max(14, insets.top), paddingBottom: 8, paddingHorizontal: 12 }}>
         <Pressable
@@ -234,7 +245,7 @@ export default function Retragere() {
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ flexGrow: 1, gap: 18, width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: 16, paddingTop: 4, paddingBottom: Math.max(28, insets.bottom) }}
       >
@@ -266,7 +277,7 @@ export default function Retragere() {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingBottom: 96 }}>
             {err ? (
               <>
-                <T accessibilityRole="alert" style={{ fontSize: 15, lineHeight: 22, color: C.soft, textAlign: "center" }}>
+                <T accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontSize: 15, lineHeight: 22, color: C.soft, textAlign: "center" }}>
                   {err.text}
                 </T>
                 <Pressable accessibilityRole="button" onPress={() => void ia()} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 20, borderRadius: 22, borderWidth: 1, borderColor: "#3A3A37", opacity: pressed ? 0.7 : 1 })}>
@@ -349,6 +360,6 @@ export default function Retragere() {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

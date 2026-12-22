@@ -6,7 +6,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import { cere } from "./api";
-import { CHEIE_CONT, generatiePlan } from "./profil";
+import { limbaDinCont } from "./limba";
+import { CHEIE_ACORD_CONT, generatiePlan, planDePeDisc } from "./profil";
 
 /** Acordul pentru date: „?” = încă nu știm; true = de acord; false = nu (n-a bifat sau și l-a retras). */
 export type Acord = "?" | boolean;
@@ -15,24 +16,34 @@ export type EcranAcordului = false | "nou" | "date";
 
 /** Ce știm despre contul de acum. `acord: null` = n-a fost întrebat niciodată. */
 type Stare = { acord: "?" | boolean | null; termeni: boolean };
-/** Alegeri făcute pe telefon care n-au ajuns încă la server (fără internet): pleacă la următoarea ocazie. */
-type Netrimis = { acord?: boolean; termeni?: true };
-type Local = { acord: boolean | null; termeni: boolean; netrimis?: Netrimis };
+/** Alegeri făcute pe telefon care n-au ajuns încă la server (fără internet): pleacă la următoarea ocazie. `la` = când a ales. */
+type Netrimis = { acord?: boolean; termeni?: true; la?: number };
+/** `vechi`: de acord într-o aplicație mai veche, pe telefonul ăsta; încă nu știm dacă o știe și serverul. */
+type Local = { acord: boolean | null; termeni: boolean; netrimis?: Netrimis; vechi?: true };
 
 let stare: Stare = { acord: "?", termeni: false };
 let netrimis: Netrimis | null = null;
+let vechi = false;
+/** Ultima încercare de a trimite alegerile n-a reușit. */
+let esuat = false;
 /** Redeschis de om din rândul de sub chat. */
 let deschis = false;
 let cont: string | null = null;
 /** Intrarea în cont de care ține starea (crește la fiecare intrare și ieșire, vezi profil.ts). */
 let intrare = generatiePlan();
+/** Crește când uităm tot (alt cont, cont șters): ce era pe drum pentru cel de dinainte nu mai scrie nimic. */
+let epoca = 0;
 /** Crește la fiecare alegere făcută pe telefon: un răspuns de la server plecat înainte de ea nu o mai schimbă. */
 let alegeri = 0;
 /** Crește când o alegere ajunge la server. */
 let trimise = 0;
 /** Am citit de pe server ce a ales contul (altfel mai încercăm, din ce în ce mai rar). */
 let citit = false;
+let cititLa = 0;
 let incercari = 0;
+let ceas: ReturnType<typeof setTimeout> | undefined;
+/** Mai veche de atât, alegerea se citește din nou la revenirea în aplicație (poate a retras-o de pe alt telefon). */
+const PROASPAT = 3 * 60_000;
 
 const listeners = new Set<() => void>();
 const anunta = () => listeners.forEach((l) => l());
@@ -45,16 +56,47 @@ const ecranul = (): EcranAcordului => (stare.acord === null && !stare.termeni ? 
 
 export const acordDat = () => stare.acord === true;
 
-export function useAcord(): { acord: Acord; ecran: EcranAcordului; termeni: boolean } {
+/** Nimic din ce știam nu mai e al contului de acum. */
+function uita() {
+  epoca++;
+  clearTimeout(ceas);
+  cont = null;
+  stare = { acord: "?", termeni: false };
+  netrimis = null;
+  vechi = false;
+  esuat = false;
+  deschis = false;
+  citit = false;
+  cititLa = 0;
+  incercari = 0;
+}
+
+/** `nesalvat`: și-a retras acordul pe telefon, dar serverul încă nu știe (fără internet). */
+export function useAcord(): { acord: Acord; ecran: EcranAcordului; termeni: boolean; nesalvat: boolean } {
   const k = useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => `${String(acordul())}|${ecranul() || ""}|${stare.termeni ? 1 : 0}`,
+    () => `${String(acordul())}|${ecranul() || ""}|${stare.termeni ? 1 : 0}|${esuat && netrimis?.acord === false ? 1 : 0}`,
   );
-  const [a, e, t] = k.split("|");
-  return { acord: a === "?" ? "?" : a === "true", ecran: (e || false) as EcranAcordului, termeni: t === "1" };
+  const [a, e, t, n] = k.split("|");
+  return { acord: a === "?" ? "?" : a === "true", ecran: (e || false) as EcranAcordului, termeni: t === "1", nesalvat: n === "1" };
+}
+
+/** Acordul e dat? Cât încă nu știm (aplicația abia pornită de un apel îl citește acum din telefon), așteaptă cel mult `ms`. */
+export function asteaptaAcord(ms: number): Promise<boolean> {
+  if (stare.acord !== "?") return Promise.resolve(acordDat());
+  return new Promise((gata) => {
+    const sfarsit = () => {
+      clearTimeout(t);
+      listeners.delete(f);
+      gata(acordDat());
+    };
+    const f = () => stare.acord !== "?" && sfarsit();
+    const t = setTimeout(sfarsit, ms);
+    listeners.add(f);
+  });
 }
 
 // ---------- În telefon ----------
@@ -68,11 +110,14 @@ async function citeste(email: string): Promise<Local | null> {
       return {
         acord: typeof v.acord === "boolean" ? v.acord : null,
         termeni: v.termeni === true,
-        ...(n && (typeof n.acord === "boolean" || n.termeni) ? { netrimis: { ...(typeof n.acord === "boolean" ? { acord: n.acord } : {}), ...(n.termeni ? { termeni: true as const } : {}) } } : {}),
+        ...(n && (typeof n.acord === "boolean" || n.termeni)
+          ? { netrimis: { ...(typeof n.acord === "boolean" ? { acord: n.acord } : {}), ...(n.termeni ? { termeni: true as const } : {}), ...(typeof n.la === "number" ? { la: n.la } : {}) } }
+          : {}),
+        ...(v.vechi === true ? { vechi: true as const } : {}),
       };
     }
     // Aplicațiile mai vechi țineau doar „1” = de acord.
-    return kv.get(cheieVeche(email)) === "1" ? { acord: true, termeni: false } : null;
+    return kv.get(cheieVeche(email)) === "1" ? { acord: true, termeni: false, vechi: true } : null;
   } catch {
     return null;
   }
@@ -81,28 +126,38 @@ async function citeste(email: string): Promise<Local | null> {
 function tine() {
   // Fără email încă (abia intrat) sau fără nimic aflat: nu avem ce scrie.
   if (!cont || stare.acord === "?") return;
-  const l: Local = { acord: stare.acord, termeni: stare.termeni, ...(netrimis ? { netrimis } : {}) };
-  void AsyncStorage.multiSet([[cheie(cont), JSON.stringify(l)], [CHEIE_CONT, cont]]).catch(() => {});
+  const l: Local = { acord: stare.acord, termeni: stare.termeni, ...(netrimis ? { netrimis } : {}), ...(vechi ? { vechi } : {}) };
+  // A ieșit din cont între timp: alegerea lui rămâne, dar contul de acum nu mai e el.
+  const alLui: [string, string][] = intrare === generatiePlan() ? [[CHEIE_ACORD_CONT, cont]] : [];
+  void AsyncStorage.multiSet([[cheie(cont), JSON.stringify(l)], ...alLui]).catch(() => {});
   void AsyncStorage.removeItem(cheieVeche(cont)).catch(() => {});
+}
+
+/** Fără internet la pornire, emailul nu vine de la server: îl știe telefonul (imediat după actualizare, din abonamentul ținut minte). */
+async function contStiut(): Promise<string | null> {
+  const e = await AsyncStorage.getItem(CHEIE_ACORD_CONT).catch(() => null);
+  return e || ((await planDePeDisc())?.email ?? null);
+}
+
+/** Contul s-a șters: acordurile lui dispar și din telefon. Un cont nou cu același email e întrebat din nou. */
+export async function uitaAcordul(email: string | null) {
+  const e = cont ?? email?.toLowerCase() ?? null;
+  uita();
+  anunta();
+  await AsyncStorage.multiRemove([CHEIE_ACORD_CONT, ...(e ? [cheie(e), cheieVeche(e)] : [])]).catch(() => {});
 }
 
 // ---------- Pe server ----------
 
-type Server = { acord: boolean | null; termeni: boolean; salvat: boolean; email: string | null };
+type Server = { acord: boolean | null; termeni: boolean; salvat: boolean; email: string | null; limba: "ro" | "en" | null };
 
-async function server(ms?: number): Promise<Server | null> {
+/** O cerere cu termen: fără răspuns la timp e ca fără internet. */
+async function cerere(init: { method?: string; body?: string }, ms?: number): Promise<Record<string, unknown> | null> {
   const stop = new AbortController();
   const t = ms ? setTimeout(() => stop.abort(), ms) : undefined;
   try {
-    const res = await cere("/api/cont/acord", { signal: stop.signal });
-    if (!res.ok) return null;
-    const d = (await res.json()) as { acord?: unknown; termeni?: unknown; salvat?: unknown; email?: unknown };
-    return {
-      acord: typeof d.acord === "boolean" ? d.acord : null,
-      termeni: d.termeni === true,
-      salvat: d.salvat === true,
-      email: typeof d.email === "string" ? d.email.toLowerCase() : null,
-    };
+    const res = await cere("/api/cont/acord", { ...init, ...(init.body ? { headers: { "content-type": "application/json" } } : {}), signal: stop.signal });
+    return res.ok ? (((await res.json().catch(() => null)) as Record<string, unknown> | null) ?? {}) : null;
   } catch {
     return null;
   } finally {
@@ -110,41 +165,77 @@ async function server(ms?: number): Promise<Server | null> {
   }
 }
 
-let trimit = false;
-/** Trimite alegerile rămase. Ce s-a schimbat între timp pleacă imediat după. */
-async function trimite() {
-  if (trimit || !netrimis) return;
-  trimit = true;
-  const g = intrare;
-  try {
-    while (netrimis && g === intrare && g === generatiePlan()) {
-      const acum: Netrimis = netrimis;
-      const res = await cere("/api/cont/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(acum) }).catch(() => null);
-      if (g !== intrare) return;
-      // Fără internet sau cu serverul căzut rămâne pe telefon și mai încercăm la următoarea deschidere.
-      if (!res?.ok) return;
-      trimise++;
-      if (netrimis === acum) {
-        netrimis = null;
-        tine();
-      }
-    }
-  } finally {
-    trimit = false;
+async function server(ms?: number): Promise<Server | null> {
+  const d = await cerere({}, ms);
+  if (!d) return null;
+  return {
+    acord: typeof d.acord === "boolean" ? d.acord : null,
+    termeni: d.termeni === true,
+    salvat: d.salvat === true,
+    email: typeof d.email === "string" ? d.email.toLowerCase() : null,
+    limba: d.limba === "ro" || d.limba === "en" ? d.limba : null,
+  };
+}
+
+let trimit: Promise<void> | null = null;
+
+/** Trimite alegerile rămase (dacă sunt). Ce s-a schimbat între timp pleacă imediat după. */
+export function trimiteAcordul(): Promise<void> {
+  if (trimit) return trimit;
+  if (!netrimis) return Promise.resolve();
+  const e = epoca;
+  return (trimit = trimiteRand().finally(() => {
+    trimit = null;
     // Alt cont a intrat cât se trimitea: alegerile lui pleacă acum.
-    if (netrimis && g !== intrare) void trimite();
+    if (netrimis && e !== epoca) void trimiteAcordul();
+  }));
+}
+
+async function trimiteRand() {
+  const e = epoca;
+  while (netrimis && e === epoca && intrare === generatiePlan()) {
+    const acum: Netrimis = netrimis;
+    const { la, ...ales } = acum;
+    // Serverul primește de cât timp a ales, nu ora telefonului: o alegere mai nouă, de pe alt telefon, rămâne cea bună.
+    const d = await cerere({ method: "POST", body: JSON.stringify({ ...ales, ...(la ? { varsta: Math.max(0, Date.now() - la) } : {}) }) }, 15_000);
+    if (e !== epoca) return;
+    if (!d) {
+      // A ales din nou între timp: încercăm și alegerea nouă.
+      if (netrimis !== acum) continue;
+      // Fără internet sau cu serverul căzut rămâne pe telefon și mai încercăm când revine (lib/conv.ts › watchNetwork).
+      esuat = true;
+      return anunta();
+    }
+    trimise++;
+    if (netrimis !== acum) continue;
+    netrimis = null;
+    vechi = false;
+    esuat = false;
+    // Ce e în vigoare pe cont (serverele mai vechi nu spun: rămâne ce a ales aici).
+    if (d.salvat === true && typeof d.acord === "boolean") {
+      stare = { acord: d.acord, termeni: stare.termeni || d.termeni === true };
+      citit = true;
+      cititLa = Date.now();
+    }
+    tine();
+    anunta();
   }
 }
 
+/** Înainte de ieșirea din cont: o alegere netrimisă mai are o șansă, cel mult 2 secunde, cât sesiunea e bună. */
+export const trimiteInainteDeIesire = () => Promise.race([trimiteAcordul(), new Promise<void>((r) => setTimeout(r, 2000))]);
+
 /** O alegere nouă: pe ecran și în telefon pe loc, pe server în fundal. */
-function alege(n: Netrimis) {
+function alege(n: { acord: boolean; termeni?: true }) {
   alegeri++;
-  stare = { acord: typeof n.acord === "boolean" ? n.acord : stare.acord, termeni: stare.termeni || !!n.termeni };
-  netrimis = { ...netrimis, ...n };
+  stare = { acord: n.acord, termeni: stare.termeni || !!n.termeni };
+  netrimis = { ...netrimis, ...n, la: Date.now() };
+  vechi = false;
+  esuat = false;
   deschis = false;
   tine();
   anunta();
-  void trimite();
+  void trimiteAcordul();
 }
 
 /**
@@ -155,78 +246,92 @@ export async function incarcaAcord(email: string | null, ms?: number): Promise<v
   const em = email?.toLowerCase() || null;
   const g = generatiePlan();
   if (g !== intrare || (cont && em && cont !== em)) {
-    // Alt cont (sau altă intrare): nimic din ce știam nu mai e al lui.
+    // Alt cont (sau altă intrare).
+    uita();
     intrare = g;
-    cont = null;
-    stare = { acord: "?", termeni: false };
-    netrimis = null;
-    deschis = false;
-    citit = false;
-    incercari = 0;
     anunta();
   }
+  let e = epoca;
   const n = alegeri;
   const tr = trimise;
   // O alegere făcută între timp (sau ajunsă la server între timp) e mai nouă decât ce am citit noi.
-  const vechi = () => g !== intrare || g !== generatiePlan() || n !== alegeri || tr !== trimise;
-  // Fără internet la pornire, emailul nu vine de la server: îl știe telefonul.
+  const depasit = () => e !== epoca || g !== generatiePlan() || n !== alegeri || tr !== trimise;
   if (!cont) {
-    const e = em ?? (await AsyncStorage.getItem(CHEIE_CONT).catch(() => null));
-    if (vechi()) return;
-    if (e) await alCui(e);
-    if (vechi()) return;
+    // Abia intrat, contul îl spune doar serverul: ce ținea telefonul poate fi al celui de dinainte.
+    const c = em ?? (ms ? null : await contStiut());
+    if (depasit()) return;
+    if (c) await alCui(c);
+    if (depasit()) return;
   }
   const s = await server(ms);
-  if (vechi()) return;
+  if (depasit()) return;
   if (!s) {
     // Fără răspuns rămâne ce știe telefonul. Abia intrat și nu știm nimic: întrebăm (alegerea pleacă la server când se poate).
     if (stare.acord === "?" && ms) stare = { acord: null, termeni: false };
+    if (netrimis) esuat = true;
     anunta();
-    if (!citit && incercari < 6) setTimeout(() => void (g === generatiePlan() && !citit && incarcaAcord(cont)), 5000 * 2 ** incercari++);
-    return;
+    return maiIncearca();
   }
-  citit = true;
+  citit = s.salvat;
+  if (citit) cititLa = Date.now();
+  // Serverul spune că e alt cont decât credea telefonul: niciun acord al unuia nu trece la celălalt.
+  if (s.email && cont && cont !== s.email) {
+    uita();
+    citit = s.salvat;
+    e = epoca;
+  }
   if (!cont && s.email) await alCui(s.email);
-  if (vechi()) return;
+  if (s.limba) await limbaDinCont(s.limba);
+  if (depasit()) return;
   if (s.salvat) {
-    // Ce a ales pe telefon și n-a ajuns încă la server e mai nou decât ce știe serverul.
-    const deTrimis: Netrimis = { ...netrimis };
-    // De acord pe telefonul ăsta cu o aplicație mai veche, iar serverul nu știa: îl trecem și pe cont.
-    if (s.acord === null && deTrimis.acord === undefined && stare.acord === true) deTrimis.acord = true;
-    if (!s.termeni && !deTrimis.termeni && stare.termeni) deTrimis.termeni = true;
-    stare = { acord: deTrimis.acord ?? s.acord, termeni: s.termeni || !!deTrimis.termeni };
-    netrimis = deTrimis.acord !== undefined || deTrimis.termeni ? deTrimis : null;
+    // Ce a ales pe telefon și n-a ajuns încă la server e mai nou decât ce știe serverul. La fel, acordul dat pe telefonul
+    // ăsta într-o aplicație mai veche: îl trecem și pe cont. Orice altceva știa telefonul și serverul nu mai știe e al
+    // unui cont șters și făcut din nou: se întreabă iar.
+    if (!netrimis && vechi && s.acord === null) netrimis = { acord: true };
+    vechi = false;
+    stare = { acord: netrimis?.acord ?? s.acord, termeni: s.termeni || !!netrimis?.termeni };
   } else if (stare.acord === "?") stare = { acord: null, termeni: false };
   tine();
   anunta();
-  void trimite();
+  void trimiteAcordul();
+  maiIncearca();
+}
+
+/** Serverul n-a răspuns (sau baza lui de date): mai întrebăm, din ce în ce mai rar. */
+function maiIncearca() {
+  clearTimeout(ceas);
+  if (citit || incercari >= 6) return;
+  const g = generatiePlan();
+  ceas = setTimeout(() => void (g === generatiePlan() && !citit && incarcaAcord(cont)), 5000 * 2 ** incercari++);
 }
 
 /** Știm al cui e contul: ce ținea telefonul pentru el, dacă n-a ales nimic între timp. */
 async function alCui(email: string) {
+  const e = epoca;
   const l = await citeste(email);
-  if (cont) return;
+  if (cont || e !== epoca) return;
   cont = email;
-  if (l && stare.acord === "?") {
+  if (l && typeof stare.acord !== "boolean") {
     stare = { acord: l.acord, termeni: l.termeni };
     netrimis = l.netrimis ?? null;
+    vechi = !!l.vechi;
   }
   tine();
   anunta();
 }
 
-/** La revenirea în aplicație: ce n-a plecat pleacă acum, iar dacă serverul n-a răspuns, îl întrebăm din nou. */
+/** La revenirea în aplicație: ce n-a plecat pleacă acum, iar dacă n-am mai întrebat serverul de câteva minute, îl întrebăm din nou. */
 export function reiaAcord(email: string | null) {
-  if (netrimis) void trimite();
-  if (!citit) {
-    incercari = 0;
-    void incarcaAcord(email);
-  }
+  void trimiteAcordul();
+  if (citit && Date.now() - cititLa < PROASPAT) return;
+  incercari = 0;
+  void incarcaAcord(email);
 }
 
 /** Serverul spune că acordul nu mai e dat (retras de pe alt telefon): citim din nou ce știe el. */
 export function acordRefuzat() {
   citit = false;
+  incercari = 0;
   void incarcaAcord(cont);
 }
 
@@ -234,7 +339,7 @@ export function acordRefuzat() {
 
 /** „Continuă” pe ecranul contului nou: Termenii acceptați și, dacă a bifat, acordul pentru date. */
 export const accepta = (date: boolean) => alege({ termeni: true, acord: date });
-/** Acordul pentru date, dat din rândul de sub chat sau din Setări. */
+/** Acordul pentru date, dat pe ecranul redeschis (din rândul de sub chat sau din Setări). */
 export const daAcord = () => alege({ acord: true });
 /** Retras din Setări: din clipa asta nu mai pleacă nimic. */
 export const retrageAcord = () => alege({ acord: false });
@@ -245,7 +350,7 @@ export function amanaAcord() {
   anunta();
 }
 
-/** Redeschide ecranul (din rândul de sub chat, sau când încearcă să scrie ori să sune fără acord). */
+/** Redeschide ecranul (din rândul de sub chat, din Setări, sau când încearcă să scrie ori să sune fără acord). */
 export function cereDinNouAcord() {
   if (stare.acord === true) return;
   // Încă nu știm ce a ales (serverul n-a răspuns): alege acum.
