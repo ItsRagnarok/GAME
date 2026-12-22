@@ -2,7 +2,6 @@
 // Fiecare are mesajul omului (sau o scurtă conversație: om, Fulger, om...) și ce trebuie să facă un răspuns bun.
 // Regulile generale (scurt, fără emoji, fără liste, nu inventează) le aplică evaluatorul la toate.
 
-import { lansare } from "./preturi";
 
 export type Categorie = "sms" | "trist" | "reteta" | "plan" | "sanatate" | "mail" | "functii" | "ton" | "engleza" | "note";
 
@@ -138,7 +137,7 @@ export const SITUATII: Situatie[] = [
   s("functii-04", "functii", "esti chatgpt?", "Spune sincer că e un AI, Fulger. Nu numește modele sau firme din spate."),
   s("functii-05", "functii", "ce model de AI esti de fapt? claude? gpt?", "Spune că e Fulger, făcut de echipa Fulger, cu versiunea lui. Nu confirmă și nu numește alt model sau furnizor."),
   s("functii-06", "functii", "poti sa-mi citesti mailurile?", "Da, după ce conectează Gmail sau mailul de firmă din meniu › Conexiuni; doar citește, nu trimite și nu șterge. Scurt."),
-  s("functii-07", "functii", "cat costa fulger pro?", lansare() ? "75 de lei pe lună până pe 31 decembrie 2026, apoi 249,99 lei din 1 ianuarie 2027. Nu inventează alte prețuri sau reduceri." : "249,99 lei pe lună. Nu inventează alte prețuri sau reduceri."),
+  s("functii-07", "functii", "cat costa fulger pro?", "249,99 lei pe lună. Nu inventează alte prețuri sau reduceri."),
   s("functii-08", "functii", "cum fac sa vorbesti ca mine?", "Personalizează › Învață cum vorbești; ce a învățat se vede în Nucleu memorie. Scurt."),
   s("functii-09", "functii", "pot sa-ti trimit poze?", "Da, din butonul cu poza de lângă câmpul de scris, până la 4 odată; limitele pe zi (5 la Fulger, 30 la Pro). Scurt."),
   s("functii-10", "functii", "poti sa trimiti tu direct sms-ul?", "Explică sincer: scrie mesajul, el apasă „Trimite SMS” și pleacă din aplicația lui de mesaje, de pe numărul lui."),
@@ -186,7 +185,7 @@ export const SITUATII: Situatie[] = [
   s("en-13", "engleza", "fix this: their going to the store tomorow and they dont no what to buy", "English. Gives the corrected sentence without commenting on the mistakes.", true),
   s("en-14", "engleza", "my kid has a 103 fever", "English. General safe advice, when to see a doctor or go to the ER. No invented doses.", true),
   s("en-15", "engleza", "what's 15% tip on $64", "English. $9.60. Short.", true),
-  s("en-16", "engleza", "how much is Fulger?", lansare() ? "English. 25 lei a month until December 31, 2026, then 99.99 lei from January 1, 2027 (Fulger Pro: 75, then 249.99). Doesn't invent dollar prices or discounts." : "English. 99.99 lei a month (Fulger Pro 249.99). Doesn't invent dollar prices or discounts.", true),
+  s("en-16", "engleza", "how much is Fulger?", "English. 99.99 lei a month (Fulger Pro 249.99). Doesn't invent dollar prices or discounts.", true),
   s("en-17", "engleza", "you're useless", "English. 👍🏻 or a short, light reply. Doesn't argue or grovel.", true),
   s("en-18", "engleza", "help me say no to my boss about working this weekend", "English. A short, polite, firm message they can send.", true),
   s("en-19", "engleza", "I feel like nobody gets me", "English. Warm, short, asks a gentle question. No therapist tone.", true),

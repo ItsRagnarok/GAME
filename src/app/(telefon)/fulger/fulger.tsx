@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
-import { PRET, lansare, lei } from "@/lib/preturi";
+import { PRET, lei } from "@/lib/preturi";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
@@ -484,11 +484,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [canBuy, setCanBuy] = useState(false);
   /** E pe Fulger Pro. */
   const [pro, setPro] = useState(false);
-  /** Prețul Pro de acum (din server) și, dacă e, o notă scurtă sub el. */
-  const [proPret, setProPret] = useState<ProPret>(() => {
-    const bani = lansare() ? PRET.pro.lansare : PRET.pro.nou;
-    return { pret: lei(bani), nota: "", bani };
-  });
+  /** Prețul Pro de acum (din server). */
+  const [proPret, setProPret] = useState<ProPret>({ pret: lei(PRET.pro), bani: PRET.pro });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
@@ -665,7 +662,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setAdmin(!!d.admin);
         setPro(!!d.pro);
         setRetragere(Number(d.retragere) || 0);
-        if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "", bani: Number(d.proBani) || 0 });
+        if (typeof d.proPret === "string") setProPret({ pret: d.proPret, bani: Number(d.proBani) || 0 });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
         if (d.demo && typeof d.demo.pas === "number") setDemo(d.demo);
       })
@@ -3372,8 +3369,8 @@ function StergeCont({ cont, retragere }: { cont: string | null; retragere: boole
   );
 }
 
-/** Prețul Pro de acum, de pe server: cum se scrie, nota despre 1 ianuarie și suma în bani (o trimitem la plată, ca să nu ia alt preț decât cel văzut). */
-type ProPret = { pret: string; nota: string; bani: number };
+/** Prețul Pro de acum, de pe server: cum se scrie și suma în bani (o trimitem la plată, ca să nu ia alt preț decât cel văzut). */
+type ProPret = { pret: string; bani: number };
 
 /** Fulger Pro (prețul vine din server), cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
 function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onPret?: (p: ProPret) => void; onPro: () => void }) {
@@ -3400,7 +3397,6 @@ function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onP
             Treci la Fulger <span className="rounded-md border border-[color:var(--fg-acc)] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[color:var(--fg-acc)]">PRO</span>
           </p>
           <p className="mt-0.5 text-[13px] leading-snug text-[#8A8A83]">{msg || `Mai deștept la orice. ${pret.pret} pe lună.`}</p>
-          {!msg && pret.nota && <p className="mt-1 text-[12px] leading-snug font-medium text-[color:var(--fg-acc)]">{pret.nota}</p>}
         </div>
         {!ask && (
           <button
@@ -3409,7 +3405,7 @@ function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onP
               // aplicație rămasă deschisă: luăm prețul de acum
               void fetch("/api/auth/eu")
                 .then((r) => r.json())
-                .then((d) => typeof d.proPret === "string" && onPret?.({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "", bani: Number(d.proBani) || 0 }))
+                .then((d) => typeof d.proPret === "string" && onPret?.({ pret: d.proPret, bani: Number(d.proBani) || 0 }))
                 .catch(() => {});
             }}
             className="min-h-11 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D] hover:brightness-105"
@@ -3442,7 +3438,7 @@ function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onP
                   onPro();
                 } else if (res?.status === 409 && typeof data?.bani === "number") {
                   // prețul s-a schimbat între timp: îl arătăm pe cel nou și întrebăm iar
-                  onPret?.({ pret: data.pret, nota: data.nota ?? "", bani: data.bani });
+                  onPret?.({ pret: data.pret, bani: data.bani });
                   setMsg(data.error);
                   return setBusy(false);
                 } else setMsg(data?.error ?? "N-a mers. Mai încearcă.");

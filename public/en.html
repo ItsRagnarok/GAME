@@ -9,7 +9,7 @@
 <link rel="icon" href="/fulger.svg">
 <link rel="apple-touch-icon" href="/fulger-192.png">
 <link rel="canonical" href="https://www.fulger.app/en">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.fulger.app/#org", "name": "Fulger", "url": "https://www.fulger.app/", "logo": "https://www.fulger.app/fulger-512.png"}, {"@type": "WebSite", "@id": "https://www.fulger.app/#site", "name": "Fulger", "url": "https://www.fulger.app/", "inLanguage": "en", "publisher": {"@id": "https://www.fulger.app/#org"}}, {"@type": "SoftwareApplication", "name": "Fulger", "applicationCategory": "LifestyleApplication", "operatingSystem": "Web, iOS, Android", "url": "https://www.fulger.app/en", "inLanguage": "en", "description": "AI assistant that talks like you: chat, voice calls, memory, reminders and messages it sends on its own.", "offers": [{"@type": "Offer", "name": "Fulger", "price": "25", "priceCurrency": "RON", "priceValidUntil": "2026-12-31"}, {"@type": "Offer", "name": "Fulger", "price": "99.99", "priceCurrency": "RON", "validFrom": "2027-01-01"}, {"@type": "Offer", "name": "Fulger Pro", "price": "75", "priceCurrency": "RON", "priceValidUntil": "2026-12-31"}, {"@type": "Offer", "name": "Fulger Pro", "price": "249.99", "priceCurrency": "RON", "validFrom": "2027-01-01"}], "publisher": {"@id": "https://www.fulger.app/#org"}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.fulger.app/#org", "name": "Fulger", "url": "https://www.fulger.app/", "logo": "https://www.fulger.app/fulger-512.png"}, {"@type": "WebSite", "@id": "https://www.fulger.app/#site", "name": "Fulger", "url": "https://www.fulger.app/", "inLanguage": "en", "publisher": {"@id": "https://www.fulger.app/#org"}}, {"@type": "SoftwareApplication", "name": "Fulger", "applicationCategory": "LifestyleApplication", "operatingSystem": "Web, iOS, Android", "url": "https://www.fulger.app/en", "inLanguage": "en", "description": "AI assistant that talks like you: chat, voice calls, memory, reminders and messages it sends on its own.", "offers": [{"@type": "Offer", "name": "Fulger", "price": "99.99", "priceCurrency": "RON"}, {"@type": "Offer", "name": "Fulger Pro", "price": "249.99", "priceCurrency": "RON"}], "publisher": {"@id": "https://www.fulger.app/#org"}}]}</script>
 
 <link rel="alternate" hreflang="ro" href="https://www.fulger.app/">
 <link rel="alternate" hreflang="en" href="https://www.fulger.app/en">
@@ -104,7 +104,7 @@ html.lenis,html.lenis body{height:auto}
 .shadow3{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.4),0 18px 40px -12px rgba(0,0,0,.75),0 60px 120px -40px rgba(0,0,0,.9)}
 @media (max-width:760px){.stagewrap{height:480px!important}.stage{transform:scale(.62);transform-origin:top center}.hide-s{display:none!important}}
 @media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
-/* Prețul și ce primești. [data-apoi]: textul de după 31 decembrie 2026. */
+/* Prețul și ce primești. */
 .pl-in{margin:26px 0 0;max-width:620px;font-size:19px;line-height:1.55;color:#A3A39C}
 .pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px;margin-top:44px;align-items:stretch}
 .pl{position:relative;display:flex;flex-direction:column;padding:clamp(26px,3.4vw,40px);border-radius:32px;background:#161615;border:1px solid #2A2A28;color:#F4F4F1}
@@ -115,9 +115,7 @@ html.lenis,html.lenis body{height:auto}
 .pl-p{margin:22px 0 0;font-size:clamp(52px,6vw,72px);font-weight:700;line-height:1;letter-spacing:-.045em}
 .pl-p span+span{font-size:18px;font-weight:600;letter-spacing:0;color:#A3A39C;margin-left:2px}
 .pl-p span{white-space:nowrap}
-/* prețurile de după sunt mai lungi (html.apoi) */
-@media(max-width:430px){.apoi .pl-p{font-size:clamp(34px,11.2vw,46px)}}
-.pl-d{margin:10px 0 0;font-size:15px;font-weight:600;color:#C6FF4A}
+@media(max-width:430px){.pl-p{font-size:clamp(34px,11.2vw,46px)}}
 .pl-plus{margin:24px 0 -8px;font-size:15px;font-weight:600;color:#C6FF4A}
 .pl ul{list-style:none;margin:24px 0 30px;padding:0;display:grid;gap:13px;font-size:16.5px;line-height:1.42;color:#CFCFC8}
 .pl li{display:grid;grid-template-columns:18px 1fr;gap:12px}
@@ -126,8 +124,6 @@ html.lenis,html.lenis body{height:auto}
 .pl-b{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:9px;height:58px;border-radius:999px;font-size:17px;font-weight:700;text-decoration:none;border:1.5px solid #4A4A46;color:#F4F4F1;transition:transform .15s,background .2s,border-color .2s}
 .pl-b:hover{transform:translateY(-2px);border-color:#C6FF4A;color:#F4F4F1}
 .pl.pro .pl-b{background:#C6FF4A;border-color:#C6FF4A;color:#0E0E0D}.pl.pro .pl-b:hover{background:#D8FF85}
-.pl-t{display:flex;gap:14px;align-items:flex-start;margin:22px 0 0;padding:20px 24px;border-radius:24px;border:1px solid #3a4a14;background:#171A12;font-size:17px;line-height:1.5;color:#CFCFC8}
-.pl-t svg{flex:none;margin-top:2px;color:#C6FF4A}.pl-t b{color:#F4F4F1;font-weight:600}
 .pl-m{margin:18px 0 0;max-width:760px;font-size:14px;line-height:1.55;color:#8C8C85}.pl-m a{color:#CFCFC8}
 /* titlurile animate: masca lasă loc literelor care coboară sub rând (ț, y, g) */
 .ln-in{padding-bottom:.16em;margin-bottom:-.16em}
@@ -168,10 +164,10 @@ html.lenis,html.lenis body{height:auto}
   .sbar{font-family:Geist,system-ui,sans-serif;display:flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,20,19,.88);border:1px solid #2A2A28;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.85,.2,1)}
   .sbar.on{transform:none}
   .sbar span{flex:1;font-size:14px;color:#CFCFC8}
-  .apoi .sbar span{font-size:clamp(12.5px,3.7vw,14px);white-space:nowrap}
+  .sbar span{font-size:clamp(12.5px,3.7vw,14px);white-space:nowrap}
   .sbar b{color:#F4F4F1;font-weight:600}
   .sbar a{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;background:#C6FF4A;color:#0E0E0D;text-decoration:none;font-size:16px;font-weight:600}
-  .apoi .sbar a{padding:0 clamp(14px,5vw,20px);font-size:clamp(14px,4.2vw,16px);white-space:nowrap}
+  .sbar a{padding:0 clamp(14px,5vw,20px);font-size:clamp(14px,4.2vw,16px);white-space:nowrap}
   .foot-legal{flex-direction:row;justify-content:center;gap:2px 12px}
 }
 </style>
@@ -204,7 +200,7 @@ html.lenis,html.lenis body{height:auto}
 
   <section id="sus" style="position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; display: flex; flex-wrap: wrap; align-items: center; gap: 40px">
     <div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
-      <p class="h1" style="margin: 0; font-size: 15px; font-weight: 500; color: #A3A39C">Fulger Model <span class="fv">v0.2.8</span><span class="sep"> · </span><span class="pr-sus" data-apoi="99.99 lei a month">25 lei a month, 99.99 lei from January 1</span></p>
+      <p class="h1" style="margin: 0; font-size: 15px; font-weight: 500; color: #A3A39C">Fulger Model <span class="fv">v0.2.8</span><span class="sep"> · </span><span class="pr-sus">99.99 lei a month</span></p>
       <h1 class="h1" style="margin: 0; font-size: clamp(50px, 7vw, 96px); font-weight: 700; line-height: .98; letter-spacing: -0.045em; animation-delay: .08s">Talks<br>like you.<br><span style="color: #C6FF4A">Texts first.</span></h1>
       <p class="h1" style="margin: 0; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.55; color: #A3A39C; max-width: 470px; animation-delay: .16s">Text it, call it, or let it get back to you. It remembers what you talked about and learns how you talk.</p>
       <div class="h1" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; animation-delay: .24s">
@@ -428,14 +424,13 @@ html.lenis,html.lenis body{height:auto}
   </section>
 
   <section id="pret" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 24px">
-    <h2 class="rv" style="margin: 0; font-size: clamp(40px, 5.6vw, 76px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; max-width: 900px"><span data-apoi="About 3 lei a day.">Less than 1 leu a day.</span><br><span style="color: #55554F">For an assistant that remembers you.</span></h2>
+    <h2 class="rv" style="margin: 0; font-size: clamp(40px, 5.6vw, 76px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; max-width: 900px"><span>About 3 lei a day.</span><br><span style="color: #55554F">For an assistant that remembers you.</span></h2>
     <p class="pl-in">It answers at any hour, reminds you on time, and texts first when it has something to say. Here’s what you get.</p>
     <div class="pl-g">
       <article class="pl">
         <h3 class="pl-n">Fulger</h3>
         <p class="pl-e">For every day</p>
-        <p class="pl-p"><span data-apoi="99.99 lei">25 lei</span> <span>a month</span></p>
-        <p class="pl-d" data-apoi="">From January 1: 99.99 lei</p>
+        <p class="pl-p"><span>99.99 lei</span> <span>a month</span></p>
         <ul>
           <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Remembers you</b> and learns how you talk</span></li>
           <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Call it</b> and talk, 10 minutes a month</span></li>
@@ -451,8 +446,7 @@ html.lenis,html.lenis body{height:auto}
       <article class="pl pro">
         <h3 class="pl-n">Fulger <i>PRO</i></h3>
         <p class="pl-e">When it matters more</p>
-        <p class="pl-p"><span data-apoi="249.99 lei">75 lei</span> <span>a month</span></p>
-        <p class="pl-d" data-apoi="">From January 1: 249.99 lei</p>
+        <p class="pl-p"><span>249.99 lei</span> <span>a month</span></p>
         <p class="pl-plus">Everything in Fulger, plus:</p>
         <ul>
           <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Understands you better</b>, from fewer words</span></li>
@@ -465,7 +459,6 @@ html.lenis,html.lenis body{height:auto}
         <a class="pl-b" href="/login?cont=nou" data-plan="pro">Get Fulger Pro <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       </article>
     </div>
-    <p class="pl-t" data-apoi=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Today’s prices last until December 31.</b> From January 1, Fulger is 99.99 lei and Fulger Pro 249.99 lei a month. Join now and you keep today’s price for as long as you stay subscribed.</span></p>
     <p class="pl-m">You pay month by month, by card, and stop anytime from Settings. A paid month isn’t refunded, except where the law requires it; you keep access until it ends. Very heavy use has a monthly limit, higher on Pro. <a href="/termeni">See the terms</a></p>
   </section>
 
@@ -473,8 +466,8 @@ html.lenis,html.lenis body{height:auto}
     <div class="rv shadow3" style="position: relative; border-radius: 40px; background: #C6FF4A; color: #0E0E0D; padding: clamp(36px, 7vw, 96px) clamp(28px, 6vw, 80px); overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 22px">
       <span aria-hidden="true" style="position: absolute; right: -60px; bottom: -120px; color: rgba(14,14,13,.08); transform: rotate(12deg)"><svg width="420" height="420" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>
       <h2 style="position: relative; margin: 0; font-size: clamp(42px, 6vw, 84px); font-weight: 700; line-height: .98; letter-spacing: -0.045em">Ready?<br>Switch it on.</h2>
-      <p style="position: relative; margin: 0; font-size: 19px; line-height: 1.5; max-width: 460px; color: #2B3A05">Works on your phone and your computer. Create an account, pay <span data-apoi="99.99 lei">25 lei</span> a month and you’re in. Cancel anytime, in one click.</p>
-      <p data-apoi="Fulger Pro, with higher limits: 249.99 lei a month." style="position: relative; margin: -6px 0 0; font-size: 15px; line-height: 1.5; max-width: 520px; color: #2B3A05; font-weight: 600">From January 1: 99.99 lei a month. Join now and you keep today’s price.</p>
+      <p style="position: relative; margin: 0; font-size: 19px; line-height: 1.5; max-width: 460px; color: #2B3A05">Works on your phone and your computer. Create an account, pay 99.99 lei a month and you’re in. Cancel anytime, in one click.</p>
+      <p style="position: relative; margin: -6px 0 0; font-size: 15px; line-height: 1.5; max-width: 520px; color: #2B3A05; font-weight: 600">Fulger Pro, with higher limits: 249.99 lei a month.</p>
       <a href="/login?cont=nou" class="go" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Get started <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
         <a href="/descarca/android" id="apk" class="store" aria-label="Download the Fulger app for Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Download for</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
@@ -628,14 +621,7 @@ html.lenis,html.lenis body{height:auto}
   (function loop(){if(!document.hidden){strike();if(Math.random()<.35)setTimeout(strike,120+Math.random()*260);}setTimeout(loop,900+Math.random()*1900);})();
 })();
 </script>
-<div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span data-apoi="99.99 lei">25 lei</span>/month</span><a href="/login?cont=nou" tabindex="-1">Get started <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-<script>
-  // Din 1 ianuarie 2027 (ora României) se termină prețurile de lansare: aceeași dată ca în src/lib/preturi.ts.
-  if (Date.now() >= Date.parse("2027-01-01T00:00:00+02:00")) {
-    document.documentElement.classList.add("apoi");
-    document.querySelectorAll("[data-apoi]").forEach(function (e) { if (e.dataset.apoi) e.textContent = e.dataset.apoi; else e.hidden = true; });
-  }
-</script>
+<div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span>99.99 lei</span>/month</span><a href="/login?cont=nou" tabindex="-1">Get started <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);var pret=document.getElementById('pret'),laPret=false,laFinal=false;if(pret)new IntersectionObserver(function(e){laPret=e[0].isIntersecting;end=laPret||laFinal;upd()}).observe(pret);if(cta)new IntersectionObserver(function(e){laFinal=e[0].isIntersecting;end=laPret||laFinal;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>

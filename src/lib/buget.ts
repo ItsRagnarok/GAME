@@ -3,7 +3,7 @@ import { q } from "./d1";
 import { isPro } from "./conturi";
 import { inceput } from "./consum";
 import { secundeApel } from "./apel";
-import { PRET, lansare } from "./preturi";
+import { PRET } from "./preturi";
 import { potrivestePro } from "./pro";
 import { baniSub, getSub, planulSub, stripeOn } from "./stripe";
 
@@ -12,7 +12,7 @@ import { baniSub, getSub, planulSub, stripeOn } from "./stripe";
 // Proprietarul („eu”) n-are limită.
 
 export const BUGET_USD = { fulger: 3, pro: 10 } as const;
-/** Din 1 ianuarie 2027, pentru cine plătește prețul nou (site sau App Store). Prețul de lansare și accesul cadou rămân la BUGET_USD. */
+/** Pentru cine plătește prețul de acum (site sau App Store). Prețul de lansare și accesul cadou rămân la BUGET_USD. */
 export const BUGET_USD_NOU = { fulger: 8, pro: 25 } as const;
 /** Câte apeluri vocale pe zi (Pro: oricâte, în limita minutelor lunii; proprietarul: fără limită). */
 export const APELURI_PE_ZI = { fulger: 5 } as const;
@@ -56,7 +56,7 @@ function json<T>(s: string | null): T | null {
   }
 }
 
-const ePretNou = (bani: number, pro: boolean) => bani >= PRET[pro ? "pro" : "fulger"].nou;
+const ePretNou = (bani: number, pro: boolean) => bani >= PRET[pro ? "pro" : "fulger"];
 
 /** Plătește prețul nou? În App Store da, mereu; pe site, după suma abonamentului (null: n-o știm). */
 function laPretNou(r: Platitor): boolean | null {
@@ -69,9 +69,8 @@ function laPretNou(r: Platitor): boolean | null {
 /** Limita lunii, în dolari. */
 export const limitaLunii = (pro: boolean, mare: boolean) => (mare ? BUGET_USD_NOU : BUGET_USD)[pro ? "pro" : "fulger"];
 
-/** Conturile cu limita mare (pentru admin); niciunul până la 1 ianuarie 2027. */
+/** Conturile cu limita mare (pentru admin). */
 export async function cuLimitaMare(): Promise<Set<string>> {
-  if (lansare()) return new Set();
   const rows = await q<Platitor>(PLATITORI, [Date.now()], 6000).catch(() => []);
   return new Set(rows.filter((r) => laPretNou(r) !== false).map((r) => r.email.toLowerCase()));
 }
@@ -100,7 +99,7 @@ export async function stareBuget(account: string, pro?: boolean): Promise<Buget>
   const [r] = await q<{ s: number }>("SELECT COALESCE(SUM(usd), 0) AS s FROM consum_ai WHERE cine = ? AND ts >= ?", [account, inceput(true)]).catch(() => [{ s: 0 }]);
   const cheltuit = Number(r?.s ?? 0);
   // ce preț plătește contează abia după limita mică: până acolo nu mai întrebăm nimic la fiecare mesaj
-  const mare = cheltuit >= limitaLunii(isP, false) && !lansare() && (await areLimitaMare(account));
+  const mare = cheltuit >= limitaLunii(isP, false) && (await areLimitaMare(account));
   const buget = limitaLunii(isP, mare);
   return { cheltuit, buget, peste: cheltuit >= buget, revine: lunaViitoare(), pro: isP };
 }

@@ -633,14 +633,6 @@ export const TIPARE: [string, string][] = [
   "The price has changed: $1 is now $2 lei a month. Nothing was charged."
  ],
  [
-  "^Din 1 ianuarie, prețurile urcă la (.+) lei și (.+) lei\\. Dacă intri acum, prețul de azi rămâne al tău\\.$",
-  "From January 1, prices go up to $1 lei and $2 lei. Join now and you keep today's price."
- ],
- [
-  "^Din 1 ianuarie, prețul urcă la (.+) lei\\. Dacă intri acum, prețul de azi rămâne al tău\\.$",
-  "From January 1, the price goes up to $1 lei. Join now and you keep today's price."
- ],
- [
   "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) ianuarie\\. În chat vorbim în continuare\\.$",
   "You've used all $1 call minutes for this month. You can call again on January $2. We can keep talking in chat."
  ],

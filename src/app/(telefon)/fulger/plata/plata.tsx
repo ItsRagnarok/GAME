@@ -17,7 +17,7 @@ const PLANS = {
 } as const;
 type Plan = keyof typeof PLANS;
 
-export function Plata({ email, price, proPrice, note, ready }: { email: string | null; price: string; proPrice: string; note?: string; ready: boolean }) {
+export function Plata({ email, price, proPrice, ready }: { email: string | null; price: string; proPrice: string; ready: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [plan, setPlan] = useState<Plan>("pro");
@@ -170,7 +170,6 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           {card("pro")}
           {card("fulger")}
         </div>
-        {note && <p className="-mt-2 text-center text-[13px] leading-snug text-[#A3A39C]">{note}</p>}
 
         <p role="alert" className="min-h-5 text-center text-sm text-[#FF9C8F]">
           {ready ? msg : "Plata nu e pornită încă. Revino puțin mai târziu."}
