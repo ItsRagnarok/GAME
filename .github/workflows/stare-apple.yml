@@ -1,0 +1,31 @@
+# Citește starea verificării la Apple (versiunea iOS, trimiterea, abonamentele). Doar citire.
+name: Stare Apple
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/hopeful-ride-tgekka]
+    paths:
+      - ".github/workflows/stare-apple.yml"
+      - "nativ/scripts/stare-apple.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  stare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: nativ/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Starea la Apple
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node nativ/scripts/stare-apple.mjs
