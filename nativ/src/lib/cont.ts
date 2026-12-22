@@ -2,6 +2,7 @@
 // Aceleași rute ca site-ul; sesiunea pleacă în antet la fiecare cerere.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API, cere } from "./api";
+import { ziua } from "./retragere";
 import { generatiePlan, planDePeDisc, stiut, tinePlan, type PlanBrut } from "./profil";
 
 export type Raspuns<T> = { ok: true; d: T } | { ok: false; error: string };
@@ -34,6 +35,8 @@ export type Plan = {
   apple: boolean;
   /** „Plătit până la” cum îl spune sesiunea (la intrare cuprinde și cadoul). */
   platitPana: number;
+  /** Primele 14 zile ale abonamentului luat de pe site: o clipă din ultima zi în care se poate retrage din contract; 0 = nu e cazul. */
+  retragere: number;
 };
 
 /** Peste 20 de ani: e cont fără termen, nu un abonament. */
@@ -53,12 +56,13 @@ function dinBrut(b: PlanBrut): Plan {
     platit: b.apple || (b.paidUntil > acum && b.paidUntil < acum + FARA_TERMEN && !cadou),
     apple: b.apple,
     platitPana: b.paidUntil,
+    retragere: b.retragere && !b.apple && ziua(acum) <= ziua(b.retragere) ? b.retragere : 0,
   };
 }
 
 export async function planul(): Promise<Plan | null> {
   const gen = generatiePlan();
-  const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown; apple?: unknown }>("/api/auth/eu");
+  const r = await json<{ email?: unknown; pro?: unknown; paidUntil?: unknown; giftUntil?: unknown; admin?: unknown; apple?: unknown; retragere?: unknown }>("/api/auth/eu");
   // Între timp a ieșit din cont: răspunsul e al contului de dinainte.
   if (!r.ok || gen !== generatiePlan()) return null;
   const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0);
@@ -69,6 +73,7 @@ export async function planul(): Promise<Plan | null> {
     giftUntil: n(r.d.giftUntil),
     admin: !!r.d.admin,
     apple: !!r.d.apple,
+    retragere: n(r.d.retragere),
   };
   // Ținut minte (Setările apar data viitoare direct așa).
   tinePlan(b, gen);

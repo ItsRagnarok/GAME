@@ -81,6 +81,8 @@ async function metodeSalvate(): Promise<Metode | null> {
 /** Serverul a refuzat cererea (protecția de boți). */
 export const BLOCKED = "Serverul a refuzat cererea. Mai încearcă puțin mai târziu.";
 export const FARA_ABONAMENT = "Abonamentul tău nu e activ acum.";
+/** Textul serverului când acordul pentru date nu e dat (src/lib/acord.ts). */
+export const FARA_ACORD = "Nu-ți pot răspunde fără acordul tău pentru trimiterea mesajelor.";
 export const EXPIRAT = "Sesiunea a expirat. Ieși și intră din nou.";
 
 /** La pornire, fără internet: e salvată o sesiune? Plus metodele de intrare de data trecută. Nu așteaptă serverul. */

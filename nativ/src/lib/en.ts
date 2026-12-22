@@ -202,18 +202,41 @@ export const EXACT: Record<string, string> = {
   "Ca să faci o poză, lasă-mă să folosesc camera, din setările telefonului.": "To take a photo, let me use the camera in your phone's settings.",
 
   // acordul
-  "Ce îi scrii și conversația de până acum, ca să înțeleagă despre ce vorbiți.": "What you write and the conversation so far, so he understands what you're talking about.",
-  "Pozele pe care i le trimiți, ca să le poată vedea și explica.": "The photos you send him, so he can see and explain them.",
-  "Mesajele vocale și ce spui în apeluri, ca să fie transformate în text și să-ți răspundă.": "Voice messages and what you say on calls, so they're turned into text and he can answer you.",
-  "Înainte să vorbim": "Before we talk",
-  "Ca să-ți poată răspunde, Fulger trimite mesajele, pozele și mesajele vocale unor furnizori externi de inteligență artificială. Ei îl ajută să înțeleagă și să scrie răspunsul.":
-    "To answer you, Fulger sends your messages, photos and voice messages to outside artificial intelligence providers. They help him understand and write the reply.",
-  "Le folosim doar ca să-ți răspundem și pentru funcțiile pe care le pornești tu, cum sunt Chogni, memoria sau conexiunile. Furnizorii le primesc doar pentru asta, nu în alt scop.":
-    "We use them only to answer you and for the features you turn on, like Chogni, memory or connections. The providers receive them only for that, for no other purpose.",
-  "Citește politica de confidențialitate": "Read the privacy policy",
-  "Sunt de acord": "I agree",
+  "Termeni": "Terms",
+  "La contul nou îți cerem acordul pentru": "When you create an account, we ask you to agree to the",
+  "și pentru": "and to how we use",
+  "datele tale": "your data",
+  "Înainte să începem": "Before we start",
+  "Contul tău e făcut. Mai avem nevoie de acordul tău.": "Your account is ready. We just need your consent.",
+  "Sunt de acord cu Termenii": "I agree to the Terms",
+  "Oprești abonamentul oricând. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege.": "Cancel your subscription anytime. The paid month isn't refunded, except where the law requires it.",
+  "Citește Termenii": "Read the Terms",
+  "Sunt de acord ca ce îi trimit lui Fulger să ajungă la furnizori externi de inteligență artificială": "I agree that what I send Fulger is shared with external artificial intelligence providers",
+  "Mesajele": "Messages",
+  "Pozele": "Photos",
+  "Vocea": "Voice",
+  "Doar ca să-ți poată răspunde și pentru funcțiile pornite de tine. Fără acord nu-ți poate răspunde. Îl retragi oricând din Setări.":
+    "Only so he can answer you, and for the features you turn on. Without your consent he can't answer. You can withdraw it anytime in Settings.",
+  "Citește Confidențialitatea": "Read the Privacy Policy",
+  "Continuă": "Continue",
+  "Acordul pentru răspunsuri": "Consent for answers",
+  "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă": "Messages, photos and voice reach the providers who help him answer",
+  "Oprit. Fără acord nu-ți poate răspunde.": "Off. Without your consent he can't answer.",
   "Ca să-i scrii lui Fulger, e nevoie de acordul tău pentru trimiterea mesajelor.": "To write to Fulger, we need your consent to send your messages.",
   "Vezi din nou": "See it again",
+
+  "Apple n-a putut porni intrarea acum. Mai încearcă.": "Apple couldn't start the sign-in right now. Try again.",
+  "Apple n-a trimis datele contului. Mai încearcă.": "Apple didn't send the account details. Try again.",
+
+  // ieșirea din cont și ștergerea contului (cuvântul de scris rămâne ȘTERGE, și în engleză)
+  "Ieși din cont?": "Log out?",
+  "Conversațiile rămân în cont.": "Your conversations stay in your account.",
+  "Ieși": "Log out",
+  "Cont șters": "Account deleted",
+  "Ștergi contul?": "Delete your account?",
+  "Ca să confirmi, scrie ȘTERGE": "To confirm, type ȘTERGE",
+  "Scrie ȘTERGE ca să confirmi": "Type ȘTERGE to confirm",
+  "Șterge definitiv": "Delete permanently",
 
   // actualizarea
   "Descarc-o și instaleaz-o peste cea de acum. Chatul rămâne.": "Get it and install it over this one. Your chat stays.",
@@ -313,6 +336,8 @@ export const TIPARE: [string, string][] = [
   ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. It can't be recovered."],
   ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Abonamentul se oprește pe loc\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. The subscription stops right away. It can't be recovered."],
   ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. Your App Store subscription doesn't stop by itself: cancel it in your iPhone's Settings, under Subscriptions. It can't be recovered."],
+  ["^Ieși din (\\S+@\\S+)\\. Conversațiile rămân în cont\\.$", "You're logging out of $1. Your conversations stay in your account."],
+  ["^Ieși din cont, (\\S+@\\S+)$", "Log out, $1"],
   ["^Fulger s-a actualizat la v(.+)$", "Fulger just updated to v$1"],
   ["^AN v(.*) · Model Fulger v(\\S*)$", "AN v$1 · Fulger model v$2"],
   // chat
