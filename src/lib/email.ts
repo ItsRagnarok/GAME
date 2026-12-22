@@ -186,11 +186,16 @@ export function cerereEmail(r: Retragere) {
 /** Pentru proprietar: o retragere făcută, o cerere de verificat sau una la care ceva nu merge. */
 export function anuntRetragere(r: Retragere, renunt: boolean, invitatDe: string) {
   const pana = dataText(termenBani(r.cand));
+  const facut = !r.inapoi
+    ? "Abonamentul s-a oprit. Nu era nimic de dat înapoi."
+    : r.plati.some((p) => p.refund === "manual")
+      ? "Abonamentul s-a oprit. Banii dați de tine din Stripe au fost socotiți, nu s-au trimis încă o dată."
+      : "Abonamentul s-a oprit și banii au plecat automat.";
   const [subiect, ce] = r.eroare
     ? ["Retragere: ceva nu merge", renunt ? "Am încercat de mai multe ori și nu mai încerc singur. Intră în admin și apasă „Încearcă din nou” sau rezolvă de mână din Stripe, apoi apasă „Am rezolvat altfel”." : "Mai încerc singur. Dacă nu reușesc, îți scriu din nou."]
     : r.stare === "verificare"
       ? ["Cerere de retragere de verificat", `A venit de pe pagina fără cont, unde oricine poate scrie emailul altcuiva. Scrie-i la ${r.cont} și, după ce îți răspunde că el a cerut, confirm-o din admin: banii se calculează și pleacă singuri.`]
-      : ["Retragere din contract", `Abonamentul s-a oprit și banii au plecat automat. ${invitatDe ? `Un singur lucru de văzut: ${invitatDe} a primit o lună pe noi pentru că l-a invitat. Dacă vrei să o iei înapoi, o scoți din Stripe, la soldul clientului, sau din admin, la accesul cadou.` : "Nu ai nimic de făcut."}`];
+      : ["Retragere din contract", `${facut} ${invitatDe ? `Un singur lucru de văzut: ${invitatDe} a primit o lună pe noi pentru că l-a invitat. Dacă vrei să o iei înapoi, o scoți din Stripe, la soldul clientului, sau din admin, la accesul cadou.` : "Nu ai nimic de făcut."}`];
   const randuri: [string, string][] = [
     ["Contul", r.cont],
     ["Nume", r.nume],

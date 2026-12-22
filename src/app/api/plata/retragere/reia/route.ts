@@ -1,5 +1,5 @@
 import { originOf, verifyQstash } from "@/lib/push";
-import { anunta, continua } from "@/lib/retragere";
+import { anunta, continua, rezervata } from "@/lib/retragere";
 
 /**
  * Chemat de QStash când un pas al unei retrageri n-a mers din prima (Stripe, emailul): face doar ce a rămas.
@@ -14,5 +14,7 @@ export async function POST(request: Request) {
   } catch {}
   const r = typeof b?.id === "string" ? await continua(b.id, originOf(request), b.plasa === true) : null;
   if (r) await anunta(r);
+  // altcineva lucrează la ea (sau a căzut la jumătate) ori reluarea n-a putut fi programată: QStash mai încearcă singur
+  if (r && (rezervata(r) || r.nereluata)) return new Response("Mai încearcă", { status: 503 });
   return new Response("ok");
 }

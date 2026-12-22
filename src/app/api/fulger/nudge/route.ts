@@ -1,3 +1,4 @@
+import { accesInchis } from "@/lib/abonament";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { stareBuget } from "@/lib/buget";
@@ -12,6 +13,8 @@ export const maxDuration = 60;
 /** Omul n-a mai scris: Fulger decide dacă îi scrie și când se mai uită. */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const inchis = await accesInchis(request);
+  if (inchis) return inchis;
   const account = await accountOf(request.headers);
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);

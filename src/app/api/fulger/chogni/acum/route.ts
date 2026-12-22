@@ -1,3 +1,4 @@
+import { accesInchis } from "@/lib/abonament";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanSetari, runChogni } from "@/lib/chogni";
 import { originOf } from "@/lib/push";
@@ -7,6 +8,8 @@ export const maxDuration = 120;
 /** „Încearcă acum”: Chogni se uită pe loc, cu setările din ecran, și răspunde direct (fără notificare). */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  const inchis = await accesInchis(request);
+  if (inchis) return inchis;
   const body = await request.json().catch(() => null);
   const s = cleanSetari(body);
   try {

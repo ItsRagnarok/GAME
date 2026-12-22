@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     if (c.metadata?.plan === "pro") await setPro(email, true);
     await proDupaPlata(email, sub);
     await laPlata(email).catch((err) => console.error("Invitație răsplătită:", err));
-    return to("/chat?bun-venit=1", await sessionCookie({ ...s, email, paidUntil: until }, isSecure(request)));
+    return to("/chat?bun-venit=1", await sessionCookie({ ...s, demo: false, email, paidUntil: until }, isSecure(request)));
   } catch (err) {
     console.error("După plată:", err);
     return to("/plata?eroare=1");
