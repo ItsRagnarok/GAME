@@ -30,12 +30,13 @@ function token() {
 
 const JWT = token();
 
-async function citeste(cale) {
+async function citesteTot(cale) {
   const r = await fetch(API + cale, { headers: { Authorization: `Bearer ${JWT}` } });
   const date = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`GET ${cale}: ${r.status} ${(date.errors ?? []).map((x) => x.detail || x.title).join(" / ")}`);
-  return date.data ?? [];
+  return date;
 }
+const citeste = async (cale) => (await citesteTot(cale)).data ?? [];
 
 const parti = [];
 
@@ -52,10 +53,26 @@ const ultimaTrimitere = trimiteri
   .sort((a, b) => String(b.submittedDate).localeCompare(String(a.submittedDate)))[0];
 if (ultimaTrimitere) parti.push(`trimiterea=${ultimaTrimitere.state}`);
 
-for (const a of await citeste(`/subscriptionGroups/${GRUP_ID}/subscriptions?limit=20`)) {
-  parti.push(`${a.attributes?.productId ?? a.id}=${a.attributes?.state ?? "?"}`);
-}
+const abonamente = await citeste(`/subscriptionGroups/${GRUP_ID}/subscriptions?limit=20`);
+for (const a of abonamente) parti.push(`${a.attributes?.productId ?? a.id}=${a.attributes?.state ?? "?"}`);
 
 const rand = `STARE ${parti.join("; ")}`;
 console.log(rand);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${rand}\n`);
+
+// Prețurile puse în App Store Connect, în România și în SUA (pe rândul lor; o eroare aici nu oprește verificarea).
+for (const a of abonamente) {
+  const produs = a.attributes?.productId ?? a.id;
+  try {
+    const d = await citesteTot(`/subscriptions/${a.id}/prices?filter[territory]=USA,ROU&include=territory,subscriptionPricePoint&limit=50`);
+    const inclus = (tip, id) => (d.included ?? []).find((x) => x.type === tip && x.id === id)?.attributes ?? {};
+    const preturi = (d.data ?? []).map((x) => {
+      const t = x.relationships?.territory?.data?.id;
+      const pct = inclus("subscriptionPricePoints", x.relationships?.subscriptionPricePoint?.data?.id);
+      return `${t} ${pct.customerPrice} ${inclus("territories", t).currency ?? ""}${x.attributes?.startDate ? ` din ${x.attributes.startDate}` : ""}`.trim();
+    });
+    console.log(`PRET ${produs}: ${preturi.join("; ")}`);
+  } catch (e) {
+    console.log(`PRET ${produs}: necitit (${e.message})`);
+  }
+}
