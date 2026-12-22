@@ -99,6 +99,8 @@ async function rute(request: NextRequest) {
     if (path === "/termeni") return serve("/termeni.html");
     if (path === "/confidentialitate") return serve("/confidentialitate.html");
     if (path === "/suport") return serve("/suport.html");
+    // Retragerea din contract fără cont: legea cere să fie la îndemână tot timpul (în Setări e doar pentru cine e intrat).
+    if (path === "/retragere") return serve("/retragere.html");
     // Blogul: pagini gata făcute în public/blog (scripts/blog.mjs), cu adrese curate.
     if (path === "/blog") return serve("/blog/index.html");
     if (path === "/blog/" || path === "/blog/index.html") return go("/blog", false);
@@ -154,5 +156,5 @@ async function rute(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|6e49ad01d060460d93fbbb5b107837a0.txt|prezentare.html|termeni.html|confidentialitate.html|suport.html|en.html|vibratii.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|6e49ad01d060460d93fbbb5b107837a0.txt|prezentare.html|termeni.html|confidentialitate.html|suport.html|retragere.html|en.html|vibratii.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };

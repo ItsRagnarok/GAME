@@ -1,5 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import type { Retragere } from "./retragere";
+import { baniText, dataText, declaratia, numeAbonament, oraText, termenBani, zileText } from "./retragere-text";
 
 // Emailuri automate, trimise prin serverul de mail din cPanel (noreply@fulger.app, prin mail.fulger.app).
 // În Vercel: SMTP_PASS (parola adresei). Opțional: SMTP_HOST (implicit mail.fulger.app),
@@ -39,7 +41,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const BOLT = (size: number) =>
   `<img src="https://www.fulger.app/fulger-192.png" width="${size}" height="${size}" alt="" style="display:block;border-radius:8px">`;
 
-/** Cadrul comun: card închis, verde lime, ca aplicația. */
+/** Cadrul comun: card închis, verde lime, ca aplicația. `email` gol: fără rândul „Ai primit emailul pentru că…”. */
 function frame(inner: string, email: string) {
   return `<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
 <body style="margin:0;padding:0;background:#f1f1ee">
@@ -47,8 +49,8 @@ function frame(inner: string, email: string) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#0E0E0D;border-radius:18px">
 <tr><td style="padding:28px 24px;font-family:Geist,Arial,Helvetica,sans-serif;color:#F2F2EE;font-size:15px;line-height:1.5">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:22px"><tr><td>${BOLT(28)}</td><td style="padding-left:10px;font-weight:700;font-size:18px;color:#F2F2EE">Fulger</td></tr></table>
-${inner}
-<p style="margin:18px 0 0;font-size:12px;line-height:1.45;color:#77776f">Ai primit emailul pentru că ți-ai făcut cont pe fulger.app cu ${esc(email)}.</p>
+${inner}${email ? `
+<p style="margin:18px 0 0;font-size:12px;line-height:1.45;color:#77776f">Ai primit emailul pentru că ți-ai făcut cont pe fulger.app cu ${esc(email)}.</p>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -109,4 +111,102 @@ ${button(link, "Intră acum")}
   );
   const text = `Ți-am deschis Fulger.\n\nAi acces complet, gratis, ${minute} de minute, până la ${ora}.\n\nIntră acum: ${link}\n\nTe loghezi cu ${email} și parola ta.`;
   return send(email, `Ai ${minute} de minute de Fulger, din partea noastră`, html, text);
+}
+
+// ---------- Retragerea din contract ----------
+
+const CONTACT = "contact@fulger.app";
+const rand = (k: string, v: string, verde = false) =>
+  `<tr><td style="padding:10px 0;border-top:1px solid #262624;color:#a3a39c;font-size:14.5px">${esc(k)}</td><td align="right" style="padding:10px 0 10px 16px;border-top:1px solid #262624;font-size:14.5px;font-weight:${verde ? 700 : 500};color:${verde ? "#C6FF4A" : "#F2F2EE"}">${esc(v)}</td></tr>`;
+
+/** Confirmarea cerută de lege: ce a declarat, data și ora la care am primit. Rândurile și încheierea se schimbă după caz. */
+async function confirmare(r: Retragere, randuri: [string, string, boolean?][], incheiere: string) {
+  const t = r.en
+    ? {
+        subiect: "We've received your withdrawal from the contract",
+        salut: `Hi ${r.nume.split(" ")[0]}. We received your statement on `,
+        cand: `${dataText(r.cand, true)}, at ${oraText(r.cand, true)}`,
+        nu: "You didn't ask for this? Write to us at ",
+      }
+    : {
+        subiect: "Am primit retragerea ta din contract",
+        salut: `Salut, ${r.nume.split(" ")[0]}. Am primit declarația ta pe `,
+        cand: `${dataText(r.cand)}, la ora ${oraText(r.cand)}`,
+        nu: "Nu ai cerut tu asta? Scrie-ne la ",
+      };
+  const spus = declaratia(r.abonament, r.pornit, r.en);
+  const html = frame(
+    `<p style="margin:0 0 16px">${esc(t.salut)}<b>${esc(t.cand)}</b>:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr><td style="padding:14px 16px;background:#1B1B1A;border-radius:14px">${esc(spus)}</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">${randuri.map(([k, v, g]) => rand(k, v, g)).join("")}</table>
+<p style="margin:0 0 16px;font-size:14.5px;color:#cfcfc8">${esc(incheiere)}</p>
+<p style="margin:0;font-size:13px;color:#a3a39c">${esc(t.nu)}<a href="mailto:${CONTACT}" style="color:#C6FF4A">${CONTACT}</a>.</p>`,
+    "",
+  );
+  const text = `${t.salut}${t.cand}:\n\n${spus}\n\n${randuri.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${incheiere}\n\n${t.nu}${CONTACT}.`;
+  const ok = await send(r.email, t.subiect, html, text);
+  // confirmarea a cerut-o pe altă adresă: o primește și adresa contului, ca omul să afle dacă n-a fost el
+  if (ok && r.stare !== "verificare" && r.cont !== r.email) await send(r.cont, t.subiect, html, text).catch((err) => console.error("Email retragere, adresa contului:", err));
+  return ok;
+}
+
+/** Retragerea făcută din cont: declarația, banii și până când ajung. */
+export function retragereEmail(r: Retragere) {
+  const bani = (n: number) => baniText(n, r.moneda, r.en);
+  const pana = dataText(termenBani(r.cand), r.en);
+  return confirmare(
+    r,
+    r.en
+      ? [["Name", r.nume], ["Account", r.cont], ["You paid", bani(r.platit)], [zileText(r.zile, r.din, true), `− ${bani(r.folosit)}`], ["You get back", bani(r.inapoi), true]]
+      : [["Nume", r.nume], ["Contul", r.cont], ["Ai plătit", bani(r.platit)], [zileText(r.zile, r.din), `− ${bani(r.folosit)}`], ["Primești înapoi", bani(r.inapoi), true]],
+    r.inapoi > 0
+      ? r.en
+        ? `The money reaches the same card by ${pana} at the latest. There's nothing else you need to do.`
+        : `Banii ajung pe același card cel târziu pe ${pana}. Nu mai ai nimic de făcut.`
+      : r.en
+        ? "There's nothing else you need to do."
+        : "Nu mai ai nimic de făcut.",
+  );
+}
+
+/** Cererea de pe pagina fără cont: confirmăm primirea, fără să spunem dacă există contul. */
+export function cerereEmail(r: Retragere) {
+  const pana = dataText(termenBani(r.cand), r.en);
+  return confirmare(
+    r,
+    r.en
+      ? [["Name", r.nume], ["Account email", r.cont], ["Subscription", numeAbonament(r.abonament)]]
+      : [["Nume", r.nume], ["Emailul contului", r.cont], ["Abonamentul", numeAbonament(r.abonament)]],
+    r.en
+      ? `We're checking the details and we'll write back. If you're within 14 days of your first payment, the money reaches the same card by ${pana} at the latest, minus the days used.`
+      : `Verificăm datele și îți scriem. Dacă ești în cele 14 zile de la prima plată, banii ajung pe același card cel târziu pe ${pana}, mai puțin zilele folosite.`,
+  );
+}
+
+/** Pentru proprietar: o retragere făcută, o cerere de verificat sau una la care ceva nu merge. */
+export function anuntRetragere(r: Retragere, renunt: boolean, invitatDe: string) {
+  const pana = dataText(termenBani(r.cand));
+  const [subiect, ce] = r.eroare
+    ? ["Retragere: ceva nu merge", renunt ? "Am încercat de mai multe ori și nu mai încerc singur. Intră în admin și apasă „Încearcă din nou” sau rezolvă din Stripe." : "Mai încerc singur. Dacă nu reușesc, îți scriu din nou."]
+    : r.stare === "verificare"
+      ? ["Cerere de retragere de verificat", "A venit de pe pagina fără cont. Intră în admin, verific-o și confirm-o: banii se calculează și pleacă singuri."]
+      : ["Retragere din contract", "S-a făcut automat. Nu ai nimic de făcut."];
+  const randuri: [string, string][] = [
+    ["Contul", r.cont],
+    ["Nume", r.nume],
+    ["Trimisă pe", `${dataText(r.cand)}, ${oraText(r.cand)}`],
+    ["Abonament", numeAbonament(r.abonament)],
+    ...(r.stare === "verificare" ? [] : ([["A plătit", baniText(r.platit, r.moneda)], ["Primește înapoi", baniText(r.inapoi, r.moneda)]] as [string, string][])),
+    ["Banii trebuie să ajungă până pe", pana],
+    ...(r.eroare ? ([["Ce nu merge", r.eroare]] as [string, string][]) : []),
+    ...(invitatDe ? ([["Invitat de", `${invitatDe} (a primit o lună pe noi pentru el)`]] as [string, string][]) : []),
+  ];
+  const html = frame(
+    `<h1 style="margin:0 0 10px;font-size:22px;line-height:1.2;color:#F2F2EE">${subiect}</h1>
+<p style="margin:0 0 14px;color:#c9c9c1">${ce}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px">${randuri.map(([k, v]) => rand(k, v)).join("")}</table>
+${button("https://www.fulger.app/admin", "Deschide admin")}`,
+    "",
+  );
+  return send(CONTACT, `${subiect}: ${r.cont}`, html, `${subiect}\n\n${ce}\n\n${randuri.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nhttps://www.fulger.app/admin`);
 }

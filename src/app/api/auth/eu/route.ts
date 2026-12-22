@@ -5,13 +5,20 @@ import { proAcum } from "@/lib/pro";
 import { lansareNota, proBani, proLabel, stripeOn } from "@/lib/stripe";
 import { DEMO, demoAl } from "@/lib/demo";
 import { stareaApple } from "@/lib/apple-plati";
+import { retragerePana } from "@/lib/retragere";
 
 /** Cine e conectat (pentru setări): emailul, până când e plătit și, dacă are, accesul cadou. */
 export async function GET(request: Request) {
   const s = await session(request.headers);
   const giftUntil = s?.email && accountsOn() && !isOwnerEmail(s.email) ? await giftFor(s.email.toLowerCase()) : 0;
   const d = s?.demo && accountsOn() ? await demoAl(request).catch(() => null) : null;
-  const apple = s?.email && accountsOn() ? await stareaApple(s.email.toLowerCase()).catch(() => null) : null;
+  const [apple, retragere] =
+    s?.email && accountsOn()
+      ? await Promise.all([
+          stareaApple(s.email.toLowerCase()).catch(() => null),
+          retragerePana(s.email.toLowerCase()).catch((err) => (console.error("Retragere, termen:", err), 0)),
+        ])
+      : [null, 0];
   return Response.json({
     mode: fulgerMode(),
     email: s?.email ?? null,
@@ -27,5 +34,7 @@ export async function GET(request: Request) {
     demo: d ? { ...d.stare, max: DEMO } : null,
     /** Abonamentul activ e luat din App Store (se gestionează din iPhone). */
     apple: !!apple && apple.pana > Date.now(),
+    /** Până în ce zi se mai poate retrage din contract (abonament de pe site, primele 14 zile); 0 = rândul nu apare. */
+    retragere,
   });
 }
