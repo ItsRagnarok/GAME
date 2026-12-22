@@ -1,2 +1,4 @@
-mobile
-nativ
+# Doar folderele de sus (aplicațiile de telefon), nu orice folder cu același nume:
+# fără „/”, „nativ” scotea și ruta src/app/api/auth/apple/nativ (intrarea cu Apple din AN).
+/mobile
+/nativ
