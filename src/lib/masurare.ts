@@ -1,7 +1,7 @@
 import "server-only";
 import { q } from "./d1";
 import { costUsd, stareCredit, stareVoce } from "./consum";
-import { BUGET_USD } from "./buget";
+import { BUGET_USD, BUGET_USD_NOU, cuLimitaMare, limitaLunii } from "./buget";
 import { MODELE } from "./fulger";
 import { LLM_APEL } from "./apel";
 
@@ -109,7 +109,7 @@ const rand = (k: string, a: Agg) =>
 export async function raport(start: number): Promise<string> {
   const [s] = await q<Sesiune>("SELECT start, stop, actualizat, voce_start FROM masurare WHERE start = ?", [start]);
   const end = s?.stop ?? Date.now();
-  const [rows, mesaje, conturi, credit, voce] = await Promise.all([
+  const [rows, mesaje, conturi, credit, voce, mare] = await Promise.all([
     q<Rand>("SELECT ts, usd, cine, ce, model, tin, tout, tcache, tscris, t1h, web, stop, ms, det, plan FROM consum_ai WHERE ts >= ? AND ts <= ? ORDER BY ts LIMIT 50000", [start, end]),
     q<{ account: string; conv: string; role: string; kind: string; n: number; car: number }>(
       "SELECT account, conv, role, kind, COUNT(*) AS n, SUM(LENGTH(content)) AS car FROM messages WHERE created_at >= ? AND created_at <= ? GROUP BY account, conv, role, kind",
@@ -118,6 +118,7 @@ export async function raport(start: number): Promise<string> {
     q<{ email: string; pro: number; gift_until: number | null }>("SELECT email, pro, gift_until FROM users").catch(() => []),
     stareCredit().catch(() => null),
     stareVoce(),
+    cuLimitaMare(),
   ]);
   const ore = Math.max(1 / 60, (end - start) / 3_600_000);
   const tot = gol();
@@ -137,7 +138,7 @@ export async function raport(start: number): Promise<string> {
   p(`- Document generat: ${zi(Date.now())}`);
   p(`- Versiune: aplicația ${process.env.NEXT_PUBLIC_FULGER_VER ?? "?"} · model Fulger ${process.env.NEXT_PUBLIC_FULGER_MODEL ?? "?"} · commit ${process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "?"}`);
   p(`- Modele: chat Fulger = ${MODELE.fulger} · chat Pro = ${MODELE.pro} (rapid când merge) · fundal (îți scrie singur, învață stilul, nucleu, paza mail) = ${MODELE.fundal} · Chogni = ${MODELE.fulger} · apel vocal = ElevenLabs + ${LLM_APEL.fulger} / Pro ${LLM_APEL.pro}`);
-  p(`- Bugete lunare pe cont: Fulger $${BUGET_USD.fulger}, Pro $${BUGET_USD.pro}, admin fără limită`);
+  p(`- Bugete lunare pe cont: Fulger $${BUGET_USD.fulger}, Pro $${BUGET_USD.pro}; din 1 ianuarie 2027, la prețul nou, $${BUGET_USD_NOU.fulger} și $${BUGET_USD_NOU.pro}; admin fără limită`);
   p(`- Cache: 1 oră, puncte de cache la instrucțiunile de bază (comune tuturor), la finalul instrucțiunilor și înaintea notei cu ora din ultimul mesaj; istoricul trimis e 30–50 de mesaje, în trepte de 20`);
   p(`- Prețuri folosite ($/milion tokeni, intrare/ieșire): Sonnet 5 2/10 (cache citit 0.1x), Opus 5.5 4/20 (rapid 8/40, cache 0.05x), Haiku 5.5 0.10/0.50 (cache 0.1x); scris în cache 1.25x (5 min) sau 2x (1 oră); căutare web $0.01`);
   p();
@@ -220,7 +221,7 @@ export async function raport(start: number): Promise<string> {
   for (const [cine, a] of perCine) {
     const pro = cine === "eu" ? "admin" : proSet.has(cine) ? "Pro" : "Fulger";
     const om = chat.filter((r) => r.cine === cine && (detOf(r).runda ?? 0) === 0).length;
-    const buget = cine === "eu" ? "fără limită" : `$${pro === "Pro" ? BUGET_USD.pro : BUGET_USD.fulger}`;
+    const buget = cine === "eu" ? "fără limită" : `$${limitaLunii(pro === "Pro", mare.has(cine))}`;
     p(`| ${esc(cine === "eu" ? "eu (admin)" : cine)} | ${pro} | ${$(a.usd)} | ${a.n} | ${om} | ${om ? $(a.usd / om, 5) : "-"} | ${$((a.usd / ore) * 720, 2)} | ${buget} | ${apeluri.filter((r) => r.cine === cine).length} |`);
   }
   p();

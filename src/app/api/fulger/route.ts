@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   ]);
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const limba = await limbaCont(account);
-  // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
+  // Bugetul lunar (invizibil până ajungi la el): sumele sunt în buget.ts; proprietarul fără limită.
   const buget = await stareBuget(account, pro);
   if (buget.peste) return new Response(mesajBuget(buget), { status: 429 });
   // Pozele: Fulger 5 pe zi, Fulger Pro 30 pe zi (proprietarul fără limită).

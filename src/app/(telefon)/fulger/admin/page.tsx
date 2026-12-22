@@ -28,7 +28,7 @@ import { baniText, dataText, numeAbonament, oraText, termenBani, zileText } from
 import { MasurarePanou } from "./masurare-panou";
 import { ExamenPanou } from "./examen-panou";
 import { rezumat } from "@/lib/masurare";
-import { BUGET_USD, cheltuitLuna } from "@/lib/buget";
+import { cheltuitLuna, cuLimitaMare, limitaLunii } from "@/lib/buget";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
@@ -96,7 +96,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   // totul deodată (nu unul după altul), ca pagina să se deschidă repede
-  const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow] = await Promise.all([
+  const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow, mare] = await Promise.all([
     rezumat().catch(() => null),
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
@@ -107,6 +107,7 @@ async function Content() {
     stareConsum().catch(() => null),
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
     q<{ value: string }>("SELECT value FROM settings WHERE account = 'eu' AND key = 'admin-noi-vazuti'").catch(() => []),
+    cuLimitaMare(),
   ]);
   const subs = new Map<string, LiveSub | null>();
   const invs = new Map<string, Inv[]>();
@@ -385,7 +386,7 @@ async function Content() {
                     </div>
                   </dl>
                   <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
-                  <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={u.pro === 1 ? BUGET_USD.pro : BUGET_USD.fulger} />
+                  <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={limitaLunii(u.pro === 1, mare.has(u.email.toLowerCase()))} />
                   {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}
                   {!emailAllowed(u.email) && s.tone !== "on" && s.label !== "Se oprește" && <CadouButon email={u.email} until={u.gift_until} />}
                   <ProButon email={u.email} pro={u.pro === 1} />

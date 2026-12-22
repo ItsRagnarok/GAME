@@ -3,12 +3,15 @@ import { q } from "./d1";
 import { isPro } from "./conturi";
 import { inceput } from "./consum";
 import { secundeApel } from "./apel";
+import { PRET, lansare } from "./preturi";
 
 // Bugetul lunar de AI al fiecărui cont, invizibil: omul obișnuit nu ajunge la el.
 // Cine trece de el primește un mesaj că Fulger revine luna viitoare (sau trece pe Pro).
 // Proprietarul („eu”) n-are limită.
 
 export const BUGET_USD = { fulger: 3, pro: 10 } as const;
+/** Din 1 ianuarie 2027, pentru cine plătește prețul nou (site sau App Store). Prețul de lansare și accesul cadou rămân la BUGET_USD. */
+export const BUGET_USD_NOU = { fulger: 8, pro: 25 } as const;
 /** Câte apeluri vocale pe zi (Pro: oricâte, în limita minutelor lunii; proprietarul: fără limită). */
 export const APELURI_PE_ZI = { fulger: 5 } as const;
 /** Minute de apel vocal pe lună (proprietarul: fără limită). Apelurile le plătim separat, pe minut. */
@@ -38,12 +41,52 @@ function lunaViitoare(): number {
   return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), 1) - off;
 }
 
+type Platitor = { email: string; stripe_sub: string | null; apple: string | null; stripe: string | null };
+/** Conturile plătite acum, cu ce știm despre abonament: apple-plati.ts și pro.ts îl țin în settings. */
+const PLATITORI =
+  "SELECT u.email, u.stripe_sub, (SELECT value FROM settings WHERE account = u.email AND key = 'apple-abonament') AS apple, (SELECT value FROM settings WHERE account = u.email AND key = 'stripe-abonament') AS stripe FROM users u WHERE u.paid_until > ?";
+
+function json<T>(s: string | null): T | null {
+  try {
+    return JSON.parse(s ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Plătește prețul nou? În App Store da, mereu; pe site, după suma abonamentului (dacă n-o știm, îi dăm limita mare). */
+function laPretNou(r: Platitor): boolean {
+  if ((json<{ pana?: number }>(r.apple)?.pana ?? 0) > Date.now()) return true;
+  const s = json<{ sub?: string; plan?: string | null; bani?: number }>(r.stripe);
+  if (!s || s.sub !== r.stripe_sub || typeof s.bani !== "number") return true;
+  return s.bani >= PRET[s.plan === "pro" ? "pro" : "fulger"].nou;
+}
+
+/** Limita lunii, în dolari. */
+export const limitaLunii = (pro: boolean, mare: boolean) => (mare ? BUGET_USD_NOU : BUGET_USD)[pro ? "pro" : "fulger"];
+
+/** Conturile cu limita mare (pentru admin); niciunul până la 1 ianuarie 2027. */
+export async function cuLimitaMare(): Promise<Set<string>> {
+  if (lansare()) return new Set();
+  const rows = await q<Platitor>(PLATITORI, [Date.now()], 6000).catch(() => []);
+  return new Set(rows.filter(laPretNou).map((r) => r.email.toLowerCase()));
+}
+
+/** Are contul limita mare? Dacă baza de date nu răspunde, da: nu oprim un om care a plătit. */
+const areLimitaMare = (account: string) =>
+  q<Platitor>(`${PLATITORI} AND u.email = ?`, [Date.now(), account]).then(
+    ([r]) => !!r && laPretNou(r),
+    () => true,
+  );
+
 export async function stareBuget(account: string, pro?: boolean): Promise<Buget> {
   const isP = pro ?? (account !== "eu" && (await isPro(account)));
-  const buget = isP ? BUGET_USD.pro : BUGET_USD.fulger;
   if (account === "eu") return { cheltuit: 0, buget: Infinity, peste: false, revine: 0, pro: isP };
   const [r] = await q<{ s: number }>("SELECT COALESCE(SUM(usd), 0) AS s FROM consum_ai WHERE cine = ? AND ts >= ?", [account, inceput(true)]).catch(() => [{ s: 0 }]);
   const cheltuit = Number(r?.s ?? 0);
+  // ce preț plătește contează abia după limita mică: până acolo nu mai întrebăm nimic la fiecare mesaj
+  const mare = cheltuit >= limitaLunii(isP, false) && !lansare() && (await areLimitaMare(account));
+  const buget = limitaLunii(isP, mare);
   return { cheltuit, buget, peste: cheltuit >= buget, revine: lunaViitoare(), pro: isP };
 }
 

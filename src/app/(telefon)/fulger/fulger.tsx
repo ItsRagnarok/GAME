@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
-import { PRET, lansare } from "@/lib/preturi";
+import { PRET, lansare, lei } from "@/lib/preturi";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
@@ -487,7 +487,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   /** Prețul Pro de acum (din server) și, dacă e, o notă scurtă sub el. */
   const [proPret, setProPret] = useState<ProPret>(() => {
     const bani = lansare() ? PRET.pro.lansare : PRET.pro.nou;
-    return { pret: `${bani / 100} lei`, nota: "", bani };
+    return { pret: lei(bani), nota: "", bani };
   });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
