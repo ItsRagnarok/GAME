@@ -60,23 +60,31 @@ function renderMd(text: string, opts: { imageSrc?: (url: string) => string }): R
       return <Fragment key={i}>{part}</Fragment>;
     });
   const blocks: ReactNode[] = [];
-  let list: string[] = [];
+  /** Rândurile listei de acum; `nr` = numărul scris de el (null = bulină). */
+  let list: { nr: number | null; text: string }[] = [];
   const flush = () => {
     if (list.length) {
+      const nr = list[0].nr !== null;
+      const Lista = nr ? "ol" : "ul";
       blocks.push(
-        <ul key={blocks.length} className="my-1 list-disc space-y-0.5 pl-5">
+        <Lista key={blocks.length} className={`my-1 space-y-0.5 ${nr ? "list-decimal pl-6 marker:tabular-nums" : "list-disc pl-5"}`}>
           {list.map((li, i) => (
-            <li key={i}>{inline(li)}</li>
+            <li key={i} {...(li.nr !== null ? { value: li.nr } : {})}>
+              {inline(li.text)}
+            </li>
           ))}
-        </ul>,
+        </Lista>,
       );
       list = [];
     }
   };
   for (const line of text.split("\n")) {
-    const m = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+    const m = line.match(/^\s*(?:[-*•]|(\d{1,3})\.)\s+(.*)$/);
     if (m) {
-      list.push(m[1]);
+      const nr = m[1] ? Number(m[1]) : null;
+      // Buline printre numere: fiecare fel în lista lui, iar numerele merg mai departe.
+      if (list.length && (list[0].nr === null) !== (nr === null)) flush();
+      list.push({ nr, text: m[2] });
       continue;
     }
     flush();

@@ -1,4 +1,5 @@
 import "server-only";
+import { acordRetras } from "./acord";
 import { cuScop } from "./consum";
 
 // Nucleul de memorie: harta a ce știe Fulger despre om, pentru desenul cu particule.
@@ -81,7 +82,8 @@ export async function nucleu(account: string, doarDacaDeschis = false): Promise<
   // Engleză cu rânduri noi din felul lui, încă netraduse: refacem și pentru ele.
   const netradus = limba === "en" && !altaLimba && felul.some((f) => !pEn[`p${f.id}`]);
   const ceva = live.size > 0 || (limba === "en" && felul.length > 0);
-  const needs = (stale || (netradus && now - (cache?.at || 0) > 30 * 60_000)) && ceva && !busy;
+  // Fără acordul pentru date, harta rămâne cum e: ca să o refacă, conversațiile ar pleca la furnizori.
+  const needs = (stale || (netradus && now - (cache?.at || 0) > 30 * 60_000)) && ceva && !busy && !(await acordRetras(account));
   const out: Nucleu = { items, legaturi, lucrez: busy || needs };
   if (!needs) {
     // Nimic de citit în conversații: harta e doar felul lui.

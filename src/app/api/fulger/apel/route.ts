@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
+import { refuzAcord } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting, idApel } from "@/lib/apel";
@@ -25,8 +26,11 @@ export async function POST(request: Request) {
   if (refuz) return refuz;
   const body = await request.json().catch(() => null);
   const history = cleanHistory(body?.history);
+  const acord = accountOf(request.headers).then((a) => refuzAcord(a, "error"));
   // Demo-ul gratuit: două apeluri scurte (îl suni tu, te sună Chogni), cu test de auz la început.
   const demo = await demoAl(request);
+  const nu = demo ? await acord : null;
+  if (nu) return nu;
   if (demo && !(await iaApelDemo(demo.email)))
     return Response.json(
       {
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
@@ -54,8 +58,9 @@ export async function POST(request: Request) {
       eu || demo ? { ramas: Infinity, deschis: false } : proP.then((p) => secundeRamase(account, p)),
       preturiPentru(request.headers),
       accesInchis(request, true),
+      acord,
     ]);
-    if (inchis) return inchis;
+    if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
     const ramas = min.ramas;
     // Fulger: 5 apeluri pe zi; Pro oricâte. Toți au minutele lunii; proprietarul fără limită. Peste bugetul lunii, nici apeluri.
     if (!eu && b) {

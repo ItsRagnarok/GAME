@@ -1,4 +1,5 @@
 import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { refuzAcord } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { noteazaEveniment } from "@/lib/consum";
 import { deCitit, spune, VoceError } from "@/lib/voce";
@@ -25,8 +26,8 @@ async function citeste(request: Request, brut: string) {
     console.error("Voce: neautorizat");
     return new Response("Neautorizat", { status: 401 });
   }
-  const inchis = await accesInchis(request);
-  if (inchis) return inchis;
+  const [inchis, faraAcord] = await Promise.all([accesInchis(request), accountOf(request.headers).then((a) => refuzAcord(a, "eroare"))]);
+  if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const text = deCitit(brut);
   console.log("Voce: citesc", text.length, "caractere");
   if (!text) return Response.json({ eroare: "Nu e nimic de citit." }, { status: 400 });
