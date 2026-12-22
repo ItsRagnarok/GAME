@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { renderText } from "@/components/chat";
 import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger-profil";
+import { PRET, lansare } from "@/lib/preturi";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
@@ -468,10 +469,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [billing, setBilling] = useState(false);
   /** Are doar acces de probă (sau a expirat): poate alege abonamentul din Setări. */
   const [canBuy, setCanBuy] = useState(false);
-  /** E pe Fulger Pro (249 lei). */
+  /** E pe Fulger Pro. */
   const [pro, setPro] = useState(false);
   /** Prețul Pro de acum (din server) și, dacă e, o notă scurtă sub el. */
-  const [proPret, setProPret] = useState({ pret: "249 lei", nota: "" });
+  const [proPret, setProPret] = useState(() => ({ pret: `${(lansare() ? PRET.pro.lansare : PRET.pro.nou) / 100} lei`, nota: "" }));
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
@@ -2627,34 +2628,34 @@ function Welcome() {
   );
 }
 
-type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
-
-/** Îndemn la instalare: pe iPhone duce la ghidul cu poze (/iphone), pe Android deschide fereastra de instalare. */
+/** Îndemn la aplicația adevărată, în browserul telefonului: pe Android o descarcă, pe iPhone duce în App Store (doar după ce e publicată). */
 function Install() {
   const [kind, setKind] = useState<"ios" | "android" | null>(null);
-  const evt = useRef<InstallPrompt | null>(null);
+  const [link, setLink] = useState("/descarca/android");
 
   useEffect(() => {
+    // fără fereastra Chrome de „instalare” a site-ului: aplicația e una adevărată, nu site-ul pus pe ecran
+    const opreste = (e: Event) => e.preventDefault();
+    window.addEventListener("beforeinstallprompt", opreste);
+    const curata = () => window.removeEventListener("beforeinstallprompt", opreste);
     const w = window as Window & { Capacitor?: unknown };
     const installed = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone || !!w.Capacitor;
-    if (installed || localStorage.getItem("fulger-instalare") === "nu") return;
+    if (installed || localStorage.getItem("fulger-instalare") === "nu") return curata;
     const ua = navigator.userAgent;
-    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    if (ios) {
-      const t = setTimeout(() => setKind("ios"), 1500);
-      return () => clearTimeout(t);
-    }
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      evt.current = e as InstallPrompt;
-      setKind("android");
-    };
-    const onInstalled = () => setKind(null);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
+    let viu = true;
+    if (/Android/.test(ua)) setKind("android");
+    else if (/iPhone|iPod/.test(ua))
+      void fetch("/api/fulger/versiune", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((v) => {
+          if (!viu || typeof v?.appStore !== "string") return;
+          setLink(v.appStore);
+          setKind("ios");
+        })
+        .catch(() => {});
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
+      viu = false;
+      curata();
     };
   }, []);
 
@@ -2668,30 +2669,12 @@ function Install() {
     <div className="fg-up relative z-10 mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-[#2A2A28] bg-[#171716] p-3 pr-1.5">
       <img src="/fulger-192.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-[11px]" />
       <div className="min-w-0 flex-1 text-[13px] leading-snug">
-        <p className="text-[15px] font-semibold">Instalează Fulger</p>
-        {kind === "ios" ? (
-          <p className="mt-0.5 text-[#A3A39C]">Pune-l pe ecran, ca pe o aplicație. Durează un minut.</p>
-        ) : (
-          <p className="mt-0.5 text-[#A3A39C]">Ca o aplicație, pe ecranul telefonului.</p>
-        )}
+        <p className="text-[15px] font-semibold">{kind === "ios" ? "Fulger pentru iPhone" : "Fulger pentru Android"}</p>
+        <p className="mt-0.5 text-[#A3A39C]">{kind === "ios" ? "Aplicația e în App Store." : "Descarcă aplicația pe telefon."}</p>
       </div>
-      {kind === "ios" && (
-        <a href="/iphone" className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]">
-          Vezi cum
-        </a>
-      )}
-      {kind === "android" && (
-        <button
-          onClick={async () => {
-            await evt.current?.prompt();
-            const r = await evt.current?.userChoice;
-            if (r?.outcome === "accepted") setKind(null);
-          }}
-          className="min-h-10 shrink-0 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]"
-        >
-          Instalează
-        </button>
-      )}
+      <a href={link} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D]">
+        {kind === "ios" ? "Deschide" : "Descarcă"}
+      </a>
       <button onClick={close} aria-label="Nu acum" className="grid size-10 shrink-0 place-items-center rounded-full text-[#8A8A83] hover:bg-white/5">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
           <path d="M6 6l12 12M18 6L6 18" />
@@ -3116,7 +3099,7 @@ function Settings(props: {
   const notifText = {
     off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
     denied: "Blocate. Le pornești din setările telefonului.",
-    install: "Pe iPhone merg după ce adaugi aplicația pe ecranul principal.",
+    install: "Pe iPhone, notificările vin în aplicația Fulger din App Store.",
     server: "Încă nu sunt pornite pe server.",
     unsupported: "Telefonul nu permite notificări aici.",
     update: "Instalează versiunea nouă a aplicației ca să meargă.",
@@ -3301,7 +3284,7 @@ function StergeCont() {
   );
 }
 
-/** Fulger Pro: 249 lei pe lună, cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
+/** Fulger Pro (prețul vine din server), cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
 function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota: string }; onPro: () => void }) {
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
@@ -3342,6 +3325,7 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
           <p className="text-[14px] leading-snug">
             Abonamentul devine <span className="font-semibold">{pret.pret} pe lună</span>. Acum plătești doar diferența pentru zilele rămase din luna asta.
           </p>
+          <p className="mt-1.5 text-[12.5px] leading-snug text-[#A3A39C]">Trece pe Pro imediat. Suma plătită nu se rambursează, în afară de cazurile prevăzute de lege.</p>
           <div className="mt-3 flex gap-2">
             <button
               disabled={busy}

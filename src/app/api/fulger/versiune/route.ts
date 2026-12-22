@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { appStore } from "@/lib/app-store";
 import { DOWNLOAD, lansari } from "@/lib/lansari";
 
 /**
@@ -10,7 +11,7 @@ const MIN_APP = 8; // mărește doar când o schimbare are nevoie de aplicația 
 
 export async function GET() {
   await connection();
-  const aplicatii = await lansari().catch(() => null);
+  const [aplicatii, iphone] = await Promise.all([lansari().catch(() => null), appStore().catch(() => null)]);
   return Response.json(
     {
       site: process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "local",
@@ -19,6 +20,8 @@ export async function GET() {
       minApp: MIN_APP,
       aplicatii,
       descarca: DOWNLOAD,
+      /** Adresa din App Store; null cât aplicația de iPhone nu e publicată („În curând” pe site). */
+      appStore: iphone,
     },
     { headers: { "cache-control": "no-store" } },
   );

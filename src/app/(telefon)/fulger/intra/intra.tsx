@@ -220,6 +220,7 @@ function AccountForm({ tab }: { tab: "intra" | "nou" }) {
       <p id="cont-eroare" role="alert" className="min-h-5 text-center text-sm text-[#FF9C8F]">
         {msg}
       </p>
+      {nou && <Acord />}
       <button type="submit" disabled={busy} className="flex min-h-12 items-center justify-center gap-2 rounded-3xl bg-[#C6FF4A] text-base font-semibold text-[#0E0E0D] disabled:opacity-60">
         {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-[#0E0E0D]/30 border-t-[#0E0E0D]" />}
         {busy ? "O secundă…" : nou ? "Fă contul" : "Intră"}
@@ -318,12 +319,21 @@ function IntrareRapida({ error, google, apple }: { error: string | null; google:
       )}
       {astept && <p className="fg-in text-center text-[14px] leading-snug text-[#A3A39C]">Alege contul în browser, apoi întoarce-te aici. Intri singur.</p>}
       {apple && <p className="text-center text-[12.5px] leading-snug text-[#77776F]">Cu Apple poți ascunde emailul tău real.</p>}
-      <p className="text-center text-[12.5px] leading-snug text-[#6E6E68]">
-        Continuând, ești de acord cu{" "}
-        <a href="/termeni" className="underline underline-offset-2 hover:text-[#C6FF4A]">Termenii</a> și{" "}
-        <a href="/confidentialitate" className="underline underline-offset-2 hover:text-[#C6FF4A]">Confidențialitatea</a>.
-      </p>
+      <Acord />
     </div>
+  );
+}
+
+/** La ce se angajează omul când își face contul (și de fiecare dată când intră). */
+function Acord() {
+  return (
+    <p className="text-center text-[12.5px] leading-snug text-[#8A8A83]">
+      Continuând, ești de acord cu{" "}
+      <a href="/termeni" className="underline underline-offset-2 hover:text-[#C6FF4A]">Termenii</a> și{" "}
+      <a href="/confidentialitate" className="underline underline-offset-2 hover:text-[#C6FF4A]">Confidențialitatea</a>.
+      {" "}
+      <span>Abonamentul îl oprești oricând; luna deja plătită nu se rambursează, în afară de cazurile prevăzute de lege.</span>
+    </p>
   );
 }
 

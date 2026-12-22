@@ -9,7 +9,7 @@ const CHECK = (
   </svg>
 );
 const PLANS = {
-  fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "10 minute de apel pe lună", "Bun pentru zi cu zi"] },
+  fulger: { name: "Fulger", what: ["Vorbește ca tine și ține minte", "Îl suni, îți scrie primul", "Mementouri, mail și calendar", "10 minute de apel pe lună"] },
   pro: {
     name: "Fulger Pro",
     what: ["Te înțelege mai adânc, din mai puține cuvinte", "Sfaturi mai bune când contează: decizii, bani, muncă, oameni", "Se gândește înainte să răspundă, greșește mai rar", "30 de minute de apel pe lună"],
@@ -22,10 +22,16 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
   const [msg, setMsg] = useState("");
   const [plan, setPlan] = useState<Plan>("pro");
   const [dinApp, setDinApp] = useState(false);
+  /** A bifat acordul (Termeni, pornire imediată, luna nu se rambursează); fără el nu deschidem plata. */
+  const [acord, setAcord] = useState(false);
+  const [cereAcord, setCereAcord] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     setDinApp(q.has("alege"));
+    // abonamentul ales pe pagina de prezentare
+    const ales = localStorage.getItem("fulger-plan");
+    if (ales === "fulger" || ales === "pro") setPlan(ales);
     if (q.get("anulat")) setMsg("Plata a fost anulată. Poți încerca oricând.");
     if (q.get("eroare")) setMsg("Nu am putut confirma plata. Dacă ți s-au luat banii, scrie-ne și rezolvăm.");
   }, []);
@@ -54,6 +60,10 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
   }, []);
 
   async function pay() {
+    if (!acord) {
+      setCereAcord(true);
+      return setMsg("Bifează acordul, apoi deschidem plata.");
+    }
     setBusy(true);
     setMsg("");
     try {
@@ -154,6 +164,28 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           {ready ? msg : "Plata nu e pornită încă. Revino puțin mai târziu."}
         </p>
 
+        <label className={`-mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left text-[13.5px] leading-snug text-[#CFCFC8] transition-colors ${cereAcord && !acord ? "border-[#FF9C8F]" : "border-[#2A2A28]"}`}>
+          <input
+            type="checkbox"
+            checked={acord}
+            onChange={(e) => {
+              setAcord(e.target.checked);
+              if (e.target.checked && cereAcord) setMsg("");
+            }}
+            className="peer sr-only"
+          />
+          <span aria-hidden className={`mt-px grid size-[22px] shrink-0 place-items-center rounded-[7px] border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#C6FF4A] ${acord ? "border-[#C6FF4A] bg-[#C6FF4A] text-[#0E0E0D]" : "border-[#5E5E58] text-transparent"}`}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5 10 17 19 7" />
+            </svg>
+          </span>
+          <span>
+            <span>Sunt de acord cu</span>{" "}
+            <a href="/termeni" className="text-[#F4F4F1] underline underline-offset-2">Termenii</a>
+            <span>. Vreau ca abonamentul să pornească imediat și știu că luna plătită nu se rambursează, în afară de cazurile prevăzute de lege.</span>
+          </span>
+        </label>
+
         <button
           onClick={pay}
           disabled={busy || !ready}
@@ -162,7 +194,7 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-[#0E0E0D]/30 border-t-[#0E0E0D]" />}
           {busy ? "Deschid plata…" : plan === "pro" ? `Ia Fulger Pro · ${proPrice}` : `Ia Fulger · ${price}`}
         </button>
-        <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări. Plata e prin Stripe; noi nu vedem cardul.</p>
+        <p className="-mt-2 text-center text-[13px] text-[#8A8A83]">Te oprești oricând, din Setări, și ai acces până la sfârșitul lunii plătite. Plata e prin Stripe; noi nu vedem cardul.</p>
 
         {!dinApp && email && (
           <>

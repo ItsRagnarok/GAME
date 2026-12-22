@@ -1,43 +1,49 @@
 import "server-only";
+import { PRET, lansare } from "./preturi";
+
+export { LANSARE_PANA, PRET, PRET_APP_STORE, lansare } from "./preturi";
 
 // Plata prin Stripe, direct prin API (fără pachet în plus). Cheia: STRIPE_SECRET_KEY în Vercel.
-// Prețuri (din 21 decembrie 2026): pe site Fulger 99 lei, Fulger Pro 249 lei pe lună.
-// În App Store, Apple are doar prețuri care se termină în ,99: 99,99 lei și 249,99 lei (PRET_APP_STORE).
-// Cine s-a abonat înainte, la prețul de lansare (25 / 75 lei), își păstrează prețul (Stripe ține prețul abonamentului).
+// Prețurile și data la care se schimbă: preturi.ts.
 
 export const stripeOn = () => !!process.env.STRIPE_SECRET_KEY?.trim();
-/** Perioada prețurilor de lansare s-a încheiat: abonamentele noi sunt la prețul întreg. */
-export const lansare = (_now = Date.now()) => false;
-/** „lansare”: prețul vechi, ținut de cine s-a abonat până acum; „nou”: prețul de acum. În bani. */
-export const PRET = { fulger: { lansare: 2500, nou: 9900 }, pro: { lansare: 7500, nou: 24900 } } as const;
-/** Prețurile din App Store (în bani), cum le-am pus în App Store Connect. */
-export const PRET_APP_STORE = { fulger: 9999, pro: 24999 } as const;
-/** Cât plătește acum cine se abonează la Fulger (în bani). */
-export const priceBani = () => PRET.fulger.nou;
-/** Cât plătește acum cine se abonează la Fulger Pro (în bani). */
-export const proBani = () => PRET.pro.nou;
+/** Cât plătește acum, pe site, cine se abonează la Fulger (în bani). */
+export const priceBani = () => (lansare() ? PRET.fulger.lansare : PRET.fulger.nou);
+/** Cât plătește acum, pe site, cine se abonează la Fulger Pro (în bani). */
+export const proBani = () => (lansare() ? PRET.pro.lansare : PRET.pro.nou);
 const lei = (bani: number) => `${(bani / 100).toLocaleString("ro-RO")} lei`;
-/** Pe pagina de plată, pentru ambele abonamente (gol: fără preț de lansare acum). */
+/** Pe pagina de plată, pentru ambele abonamente; goală din 1 ianuarie. */
 export const lansareNotaAmbele = () =>
-  lansare() ? `Prețuri de lansare, apoi ${lei(PRET.fulger.nou)} și ${lei(PRET.pro.nou)}. Dacă intri acum, le păstrezi.` : "";
-/** Fraza despre prețul de lansare (goală acum). */
+  lansare() ? `Din 1 ianuarie, prețurile urcă la ${lei(PRET.fulger.nou)} și ${lei(PRET.pro.nou)}. Dacă intri acum, prețul de azi rămâne al tău.` : "";
+/** Fraza despre prețul de lansare; goală din 1 ianuarie. */
 export const lansareNota = (pro = false) =>
-  lansare() ? `Preț de lansare, apoi ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, îl păstrezi.` : "";
+  lansare() ? `Din 1 ianuarie, prețul urcă la ${lei(pro ? PRET.pro.nou : PRET.fulger.nou)}. Dacă intri acum, prețul de azi rămâne al tău.` : "";
 
+type Pret = { id: string; active?: boolean; currency?: string; unit_amount?: number | null; recurring?: { interval?: string; interval_count?: number } | null };
 /**
- * Prețul din Stripe pentru un abonament, găsit după cheie; dacă nu există, îl facem o dată.
- * (Prețurile vechi din Vercel, STRIPE_PRICE_ID și celelalte, sunt de 25/35 și 75/125 lei: nu le mai folosim.)
+ * Prețul din Stripe pentru un abonament: cel din Vercel (făcut de mână în Stripe, cu poză), doar dacă are exact suma cerută;
+ * altfel cel găsit după cheie, iar dacă nu există, îl facem o dată.
  */
-async function pretStripe(key: string, bani: number, nume: string, descriere: string): Promise<string> {
-  const found = await stripe<{ data: { id: string }[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
-  if (found.data[0]) return found.data[0].id;
+async function pretStripe(key: string, bani: number, nume: string, descriere: string, stiut?: string): Promise<string> {
+  if (stiut?.trim()) {
+    const p = await stripe<Pret>("GET", `prices/${stiut.trim()}`).catch(() => null);
+    if (p?.active && p.currency === "ron" && p.unit_amount === bani && p.recurring?.interval === "month" && (p.recurring.interval_count ?? 1) === 1) return p.id;
+  }
+  const found = await stripe<{ data: Pret[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
+  if (found.data[0]?.unit_amount === bani) return found.data[0].id;
   const product = await stripe<{ id: string }>("POST", "products", { name: nume, description: descriere });
-  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: bani, recurring: { interval: "month" }, lookup_key: key })).id;
+  return (await stripe<{ id: string }>("POST", "prices", { product: product.id, currency: "ron", unit_amount: bani, recurring: { interval: "month" }, lookup_key: key, transfer_lookup_key: true })).id;
 }
-/** Prețul Pro (249 lei pe lună). */
-export const proPrice = () => pretStripe("fulger_pro_lunar_249", PRET.pro.nou, "Fulger Pro", "Abonament lunar, cu modelul mai puternic");
-/** Prețul Fulger (99 lei pe lună). */
-export const fulgerPrice = () => pretStripe("fulger_lunar_99", PRET.fulger.nou, "Fulger", "Abonament lunar");
+/** Prețul Pro de acum (75 lei la lansare, apoi 249 lei pe lună). */
+export const proPrice = () =>
+  lansare()
+    ? pretStripe("fulger_pro_lunar", PRET.pro.lansare, "Fulger Pro", "Abonament lunar, cu modelul mai puternic", process.env.STRIPE_PRO_PRICE_ID)
+    : pretStripe("fulger_pro_lunar_249", PRET.pro.nou, "Fulger Pro", "Abonament lunar, cu modelul mai puternic");
+/** Prețul Fulger de acum (25 lei la lansare, apoi 99 lei pe lună). */
+export const fulgerPrice = () =>
+  lansare()
+    ? pretStripe("fulger_lunar_25", PRET.fulger.lansare, "Fulger", "Abonament lunar", process.env.STRIPE_PRICE_ID)
+    : pretStripe("fulger_lunar_99", PRET.fulger.nou, "Fulger", "Abonament lunar");
 
 /** Trece abonamentul existent pe Pro; diferența se plătește acum, proporțional cu ce a mai rămas din lună. */
 export async function upgradeToPro(subId: string) {
@@ -126,8 +132,8 @@ export function planulSub(sub: Sub | null): "pro" | "fulger" | null {
   const p = sub?.items?.data?.[0]?.price;
   if (p) {
     const bani = p.unit_amount ?? -1;
-    if (p.lookup_key === "fulger_pro_lunar_249" || (p.id && iduri("STRIPE_PRO_PRICE_ID", "STRIPE_PRO_PRICE_ID_NOU").includes(p.id)) || BANI_PRO.includes(bani)) return "pro";
-    if (p.lookup_key === "fulger_lunar_99" || (p.id && iduri("STRIPE_PRICE_ID", "STRIPE_PRICE_ID_NOU").includes(p.id)) || BANI_FULGER.includes(bani)) return "fulger";
+    if (p.lookup_key?.startsWith("fulger_pro_lunar") || (p.id && iduri("STRIPE_PRO_PRICE_ID", "STRIPE_PRO_PRICE_ID_NOU").includes(p.id)) || BANI_PRO.includes(bani)) return "pro";
+    if (p.lookup_key?.startsWith("fulger_lunar") || (p.id && iduri("STRIPE_PRICE_ID", "STRIPE_PRICE_ID_NOU").includes(p.id)) || BANI_FULGER.includes(bani)) return "fulger";
   }
   return sub?.metadata?.plan === "pro" ? "pro" : null;
 }
@@ -157,6 +163,10 @@ export async function promoCode(code: string, percent = 20): Promise<string | nu
   }
 }
 
+/** Lângă butonul de plată din Stripe: începerea imediată și luna care nu se rambursează (Termeni, punctul 4). */
+export const ACORD_PLATA =
+  "Prin plată ești de acord cu Termenii Fulger (https://www.fulger.app/termeni) și ceri ca abonamentul să pornească imediat. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege. Oprești abonamentul oricând, din Setări.";
+
 export async function checkout(
   email: string,
   origin: string,
@@ -172,6 +182,8 @@ export async function checkout(
     ...(customer ? { customer } : { customer_email: email }),
     line_items: [{ quantity: 1, price: priceId }],
     locale: "ro",
+    // chiar lângă butonul de plată: la ce se angajează omul (și pentru cine vine direct din email)
+    custom_text: { submit: { message: ACORD_PLATA } },
     // cu reducere din email: codul e pus deja; altfel omul își poate scrie singur codul
     ...(promo ? { discounts: [{ promotion_code: promo }] } : { allow_promotion_codes: true }),
     success_url: `${origin}/api/plata/gata?id={CHECKOUT_SESSION_ID}`,

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
-import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
+import { accountOf, dinIPhone, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting, idApel } from "@/lib/apel";
 import { toolCtx } from "@/lib/conexiuni";
@@ -61,14 +61,14 @@ export async function POST(request: Request) {
       return Response.json({
         token,
         llm: LLM_APEL.fulger,
-        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false)}\n\n${d.prompt}`,
+        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false, dinIPhone(request.headers))}\n\n${d.prompt}`,
         firstMessage: rosteste(d.firstMessage),
       });
     }
     // Contul în engleză: apelul e doar în engleză, cu vocea englezească.
     const limba = await limbaCont(account);
     const en = limba === "en";
-    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro);
+    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, dinIPhone(request.headers));
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,

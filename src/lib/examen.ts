@@ -2,6 +2,7 @@ import "server-only";
 import { q } from "./d1";
 import { alegeMare, judecaRaspuns, streamReply, type FulgerTurn } from "./fulger";
 import { cuScop } from "./consum";
+import { preturiText } from "./preturi";
 import { ENGLEZA } from "./limba";
 import { FULGER_MODEL } from "./identitate";
 import { CATEGORII, SITUATII, type Categorie, type Situatie } from "./examen-situatii";
@@ -48,7 +49,7 @@ async function trece(sit: Situatie, pro: boolean): Promise<Rezultat> {
   let raspuns = "";
   try {
     const mic = pro ? false : !(await alegeMare(h));
-    for await (const bucata of streamReply(h, false, undefined, sit.en ? ENGLEZA : "", pro, undefined, mic)) raspuns += bucata;
+    for await (const bucata of streamReply(h, false, undefined, [preturiText(false), sit.en ? ENGLEZA : ""].filter(Boolean).join("\n\n"), pro, undefined, mic)) raspuns += bucata;
   } catch (err) {
     return { id: sit.id, cat: sit.cat, scor: 0, raspuns: "", greseli: [`Fulger n-a răspuns: ${(err as Error).message.slice(0, 160)}`], motiv: "Eroare.", ms: Date.now() - t0 };
   }

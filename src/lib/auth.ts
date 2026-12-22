@@ -108,6 +108,9 @@ export async function sessionValue(s: Session): Promise<string> {
 /** Cererea vine din aplicația nativă și vrea sesiunea în răspuns. */
 export const vreaNativ = (headers: Headers) => headers.get("x-fulger-nativ") === "1";
 
+/** Cererea vine din aplicația nativă de iPhone (sesiunea e în antet, iar rețeaua iOS se prezintă cu CFNetwork / Darwin). */
+export const dinIPhone = (headers: Headers) => !!headers.get(SESSION_HEADER) && /CFNetwork|Darwin/i.test(headers.get("user-agent") ?? "");
+
 export const clearSessionCookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 /** Sesiunea din cookie, dacă e semnată de noi și n-a expirat. */

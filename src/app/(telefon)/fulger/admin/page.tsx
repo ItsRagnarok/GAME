@@ -18,7 +18,7 @@ import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
 import { Fisiere } from "./fisiere";
 import { FiltruOameni } from "./filtru-oameni";
-import { PRET, stripe, stripeOn } from "@/lib/stripe";
+import { PRET, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
@@ -130,7 +130,7 @@ async function Content() {
     const s = stare(u, u.stripe_sub ? subs.get(u.email) : undefined);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
     // cât plătește de fapt: prețul din abonamentul lui (cine a intrat la lansare îl păstrează; altfel, prețul de acum)
-    const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.nou : PRET.fulger.nou);
+    const bani = subs.get(u.email)?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? proBani() : priceBani());
     return { u, s, a, bani, sub: subs.get(u.email) ?? null, inv: invs.get(u.email) ?? [] };
   });
   // online = a dat semn de viață în ultimele 2 minute; e doar bulina, nu schimbă ordinea
