@@ -137,7 +137,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
      "b": true
     },
     {
-     "text": " După ce ai plătit o lună, ai acces la abonament până se termină, chiar dacă îl oprești mai devreme. Nu dăm bani înapoi pentru zile, minute de apel sau mesaje nefolosite și nici dacă ai uitat să oprești abonamentul la timp."
+     "text": " După ce ai plătit o lună, ai acces la abonament până se termină, chiar dacă îl oprești mai devreme. Nu dăm bani înapoi pentru zile, minute de apel sau mesaje nefolosite și nici dacă ai uitat să oprești abonamentul la timp. Dacă îți ștergi contul, abonamentul se oprește pe loc și pierzi zilele rămase din luna plătită."
     }
    ]
   },
@@ -146,6 +146,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "s": [
     {
      "text": "Dacă prețul de pe site crește, abonamentul tău de pe site rămâne la prețul la care l-ai pornit, cât timp nu îl oprești. Dacă îl oprești și revii sau dacă treci la alt abonament, plătești prețul afișat atunci."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Minutele de apel, pozele și conversațiile incluse sunt cele scrise la fiecare abonament. La folosire foarte intensă există și o limită lunară, mai mare la Fulger Pro; dacă ajungi la ea, îți spunem și de când poți continua."
     }
    ]
   },
@@ -169,14 +177,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Dreptul de retragere: dacă ești consumator, ai 14 zile de la încheierea contractului să te retragi, fără să spui de ce. Când plătești, ne ceri să pornim abonamentul imediat; dacă te retragi în cele 14 zile, îți dăm banii înapoi, mai puțin partea pentru zilele în care ai avut acces. Ne scrii la "
+     "text": "Dreptul de retragere: dacă ești consumator, ai 14 zile de la data la care ai pornit abonamentul (prima plată) să te retragi, fără să spui de ce. Când plătești, ne ceri să pornim abonamentul imediat; dacă te retragi în cele 14 zile, îți dăm banii înapoi, mai puțin partea pentru zilele în care ai avut acces. E de ajuns orice mesaj clar trimis la "
     },
     {
      "text": "contact@fulger.app",
      "href": "mailto:contact@fulger.app"
     },
     {
-     "text": ", de pe adresa contului."
+     "text": ", în care ne spui emailul contului sau al plății. Poți folosi și modelul de mai jos, dar nu e obligatoriu."
     }
    ]
   },
@@ -185,6 +193,26 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "s": [
     {
      "text": "Îți dăm banii înapoi și dacă s-a luat o plată din greșeală sau dacă Fulger nu a mers din cauza noastră și nu am reparat problema."
+    }
+   ]
+  },
+  {
+   "fel": "p",
+   "s": [
+    {
+     "text": "Model de formular de retragere",
+     "b": true
+    },
+    {
+     "text": " (îl completezi și îl trimiți doar dacă vrei să te retragi din contract):"
+    }
+   ]
+  },
+  {
+   "fel": "p",
+   "s": [
+    {
+     "text": "Către: Fulger (firma cu CUI 55851462), contact@fulger.app. Vă informez prin prezenta cu privire la retragerea mea din contractul referitor la prestarea următorului serviciu: abonamentul Fulger / Fulger Pro. Comandat la data: … Numele consumatorului: … Adresa consumatorului: … Emailul contului: … Data: … Semnătura (doar dacă formularul e trimis pe hârtie)."
     }
    ]
   },
