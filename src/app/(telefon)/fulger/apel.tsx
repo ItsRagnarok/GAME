@@ -42,6 +42,10 @@ export function Call(props: {
   motiv?: string;
   /** Apel din demo-ul gratuit: test de auz, câteva replici, apoi se închide singur. */
   demo?: "om" | "chogni";
+  /** De așteptat înainte să ceară apelul (acordul abia dat, până ajunge pe server). */
+  inainte?: () => Promise<void>;
+  /** Serverul a refuzat: acordul pentru date e retras. */
+  onFaraAcord?: () => void;
   onEnd: (r: CallResult | null) => void;
 }) {
   return (
@@ -51,7 +55,7 @@ export function Call(props: {
   );
 }
 
-function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId = "main" }: Parameters<typeof Call>[0]) {
+function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord, onEnd, conv: convId = "main" }: Parameters<typeof Call>[0]) {
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
@@ -222,6 +226,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
       if (off) return;
       setPhase("connect");
       try {
+        await inainte?.();
         const res = await fetch("/api/fulger/apel", {
           method: "POST",
           credentials: "include",
@@ -229,6 +234,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
           body: JSON.stringify({ history: history.slice(-30), profile, motiv, ...(demo ? { demo } : {}) }),
         });
         const data = await res.json().catch(() => ({ error: res.status === 401 ? "Intră din nou în cont." : "Nu pot porni apelul acum." }));
+        if (res.status === 409) onFaraAcord?.();
         if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");
         if (off) return;
         limita.current = typeof data.secunde === "number" ? data.secunde : null;

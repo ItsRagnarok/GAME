@@ -475,6 +475,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const poateAI = useRef(true);
   poateAI.current = acordAI.poate;
   const acordRefuzat = acordAI.refuzat;
+  const acordAjuns = acordAI.ajuns;
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
   /** Până în ce zi se mai poate retrage din contract (primele 14 zile, abonament de pe site); 0 = nu e cazul. */
@@ -1201,6 +1202,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const controller = new AbortController();
       abort.current = controller;
       try {
+        await acordAjuns();
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -1278,7 +1280,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
-    [patience, acordRefuzat],
+    [patience, acordRefuzat, acordAjuns],
   );
 
   // Revine internetul: trimitem ce a scris omul între timp. Reîncercăm și din 8 în 8 secunde.
@@ -1355,8 +1357,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (Date.now() - r.start < 700 || !blob.size) return setPozeNote("Prea scurt. Apasă pe microfon, vorbește, apoi trimite.");
     setAscult(true);
     try {
+      await acordAjuns();
       const res = await fetch("/api/fulger/vocal", { method: "POST", headers: { "content-type": tip, "x-durata": String(sec) }, body: blob });
       const d = (await res.json().catch(() => null)) as { text?: string; eroare?: string } | null;
+      if (res.status === 409) acordRefuzat();
       if (!res.ok || !d?.text) throw new Error(d?.eroare || "Nu am putut înțelege mesajul vocal. Mai încearcă.");
       setAscult(false);
       void send(d.text, undefined, undefined, sec);
@@ -1564,6 +1568,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     setCalling(true);
   }
   function demoTeSunaAcum() {
+    if (!acordAI.poate) return acordAI.dinNou();
     setDemoVede(null);
     const ultim = [...stateRef.current.messages].reverse().find((m) => m.role === "user" && m.content.trim())?.content.trim() ?? "";
     const scurt = ultim.length > 80 ? `${ultim.slice(0, 80).trim()}…` : ultim;
@@ -2331,6 +2336,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             profile={profile}
             motiv={callMotiv}
             demo={demoCall}
+            inainte={acordAjuns}
+            onFaraAcord={acordRefuzat}
             onEnd={(r) => {
               setCalling(false);
               setCallMotiv(undefined);
@@ -2340,6 +2347,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   pasDemo(3);
                   setDemoVede("chogni");
                 }
+              } else if (demoCall === "chogni" && !r && !acordAI.poate) {
+                // refuzat fără acord: pasul rămâne, îl poate face după ce și-l dă
+                demoTeSuna.current = false;
+                setDemoVede("chogni");
               } else if (demoCall === "chogni") demoGataTot();
               setDemoCall(undefined);
               if (demo) void reloadDemo();
@@ -2461,6 +2472,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               acordAI.inSetari
                 ? {
                     on: acordAI.acord === true,
+                    nesalvat: acordAI.nesalvat,
                     deschis: acordAI.deschis,
                     schimba: () => {
                       if (acordAI.acord === "?") return;
@@ -3125,7 +3137,7 @@ function Settings(props: {
   onPro: () => void;
   admin?: boolean;
   /** Acordul pentru trimiterea datelor la furnizori; null = contul n-a fost întrebat, rândul nu apare. */
-  acord: { on: boolean; deschis: boolean; schimba: () => void } | null;
+  acord: { on: boolean; nesalvat: boolean; deschis: boolean; schimba: () => void } | null;
   /** Pornește din nou turul cu trăsnet. */
   onTur: () => void;
 }) {
@@ -3142,7 +3154,7 @@ function Settings(props: {
   }, [teme]);
 
   useEffect(() => {
-    if (!retrag) panel.current?.focus();
+    if (!retrag && !peste) panel.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && !retrag && !peste && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -3163,7 +3175,7 @@ function Settings(props: {
     <section
       ref={panel}
       tabIndex={-1}
-      inert={retrag}
+      inert={retrag || peste}
       role="dialog"
       aria-modal="true"
       aria-labelledby="fg-setari"
@@ -3269,7 +3281,7 @@ function Settings(props: {
             {props.acord && (
               <div className={ROW}>
                 <RowIcon d={<path d="M4 5h16v11H9l-5 4zM8.5 10.5l2.3 2.3 4.7-4.6" />} />
-                <RowText title="Acordul pentru răspunsuri" sub={props.acord.on ? "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă" : "Oprit. Fără acord nu-ți poate răspunde."} />
+                <RowText title="Acordul pentru răspunsuri" sub={props.acord.on ? "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă" : props.acord.nesalvat ? "Oprit, dar încă nesalvat. Mai încerc singur." : "Oprit. Fără acord nu-ți poate răspunde."} />
                 <Switch on={props.acord.on} label="Acordul pentru răspunsuri" onChange={props.acord.schimba} />
               </div>
             )}

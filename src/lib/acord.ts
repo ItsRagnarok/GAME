@@ -49,14 +49,24 @@ export async function acorduri(account: string): Promise<Acorduri> {
 /**
  * Ține minte alegerile trimise (doar pe ele). Termenii doar se acceptă; dacă nu mai e de acord cu ei, își șterge contul.
  * `varsta` = de câte milisecunde a ales (telefonul poate trimite târziu, când revine internetul).
+ * `din` = la ce text a răspuns, dacă nu e cel de acum.
  * Un „da” mai vechi decât o retragere deja primită nu o mai schimbă; retragerea se primește mereu.
  */
-export async function tineAcorduri(account: string, a: { acord?: boolean; termeni?: boolean; varsta?: number }) {
+export async function tineAcorduri(account: string, a: { acord?: boolean; termeni?: boolean; varsta?: number; din?: string }) {
   const la = Math.round(Date.now() - (Number.isFinite(a.varsta) ? Math.max(0, a.varsta as number) : 0));
   const randuri: [string, string][] = [];
   if (typeof a.acord === "boolean") {
     randuri.push([DATE, JSON.stringify({ da: a.acord, la })]);
-    randuri.push([`${DATE}:${la}`, JSON.stringify({ da: a.acord, la, din: ACORD_DIN })]);
+    randuri.push([`${DATE}:${la}`, JSON.stringify({ da: a.acord, la, din: a.din ?? ACORD_DIN })]);
+    // Alegerea de dinaintea istoricului (un singur rând, fără copie) intră și ea în istoric, înainte să fie înlocuită.
+    // Dacă nu reușește, alegerea nouă se salvează oricum: o retragere nu așteaptă după dovadă.
+    await q(
+      `INSERT INTO settings (account, key, value)
+       SELECT account, ? || ':' || json_extract(value, '$.la'), value FROM settings
+       WHERE account = ? AND key = ? AND json_extract(value, '$.la') IS NOT NULL
+       ON CONFLICT (account, key) DO NOTHING`,
+      [DATE, account, DATE],
+    ).catch((err) => console.error("Acord, istoric:", err));
   }
   if (a.termeni) randuri.push([TERMENI, JSON.stringify({ da: true, la, din: TERMENI_DIN })]);
   if (!randuri.length) return;

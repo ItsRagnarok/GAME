@@ -1,5 +1,5 @@
 import { acorduri, tineAcorduri } from "@/lib/acord";
-import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { accountOf, fulgerAllowed, session } from "@/lib/auth";
 import { memoryOn } from "@/lib/memorie";
 
 // Acordul pentru trimiterea mesajelor, pozelor și vocii la furnizorii externi de inteligență artificială, pentru site și
@@ -20,7 +20,9 @@ export async function POST(request: Request) {
   if (typeof body?.acord !== "boolean") return Response.json({ error: "Lipsește alegerea." }, { status: 400 });
   if (!memoryOn()) return Response.json({ ok: false, salvat: false });
   try {
-    await tineAcorduri(await accountOf(request.headers), { acord: body.acord });
+    // Aplicația nativă ajunge aici doar în versiunile de dinainte de 1.3.9, cu textul lor.
+    const vechi = (await session(request.headers))?.nativ === true;
+    await tineAcorduri(await accountOf(request.headers), { acord: body.acord, ...(vechi ? { din: "nativ-1.3.8" } : {}) });
     return Response.json({ ok: true, salvat: true });
   } catch (err) {
     console.error("Acord AI salvare:", err);
