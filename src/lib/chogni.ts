@@ -268,6 +268,7 @@ async function gandeste(account: string, origin: string, s: Stored, opts: { push
 
 /** Pentru proba din admin: ce i-ar zice Fulger la telefon acum, pornind de la conversație (ca un apel Chogni adevărat). */
 export async function motivDinChat(account: string, conv: Conv): Promise<string | null> {
+  if (await acordRetras(account)) return null;
   const s = await loadChogni(account);
   const history = await historyOf(account, conv);
   if (!history.length) return null;
