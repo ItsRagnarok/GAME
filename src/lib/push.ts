@@ -1,5 +1,5 @@
 import { createECDH, createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { apnsOn, sendApns } from "@/lib/apns";
+import { apnsOn, EroareApns, sendApns, sendVoip, TimpDepasit } from "@/lib/apns";
 import { fcmOn, sendFcm } from "@/lib/fcm";
 import webpush from "web-push";
 import type { FulgerTurn } from "./fulger";
@@ -24,8 +24,9 @@ export type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: strin
 /** Aplicația Android: tokenul Firebase în loc de abonamentul web push. */
 /** apel = aplicația are ecranul de apel nativ: apelul vine ca mesaj de date și sună pe tot telefonul. */
 export type FcmSub = { fcm: string; apel?: number };
-/** Aplicația nativă pe iPhone (AN): tokenul APNs al telefonului. */
-export type ApnsSub = { apns: string };
+/** Aplicația nativă pe iPhone (AN): tokenul APNs al telefonului.
+ *  voip = tokenul PushKit (construcțiile noi): apelul sună ca unul adevărat, cu ecranul de apel al telefonului. */
+export type ApnsSub = { apns: string; voip?: string };
 export type PushSub = WebPushSub | FcmSub | ApnsSub;
 const isFcm = (s: PushSub): s is FcmSub => typeof (s as FcmSub).fcm === "string";
 const isApns = (s: PushSub): s is ApnsSub => typeof (s as ApnsSub).apns === "string";
@@ -74,7 +75,8 @@ export function isPushSub(v: unknown): v is PushSub {
   const f = v as FcmSub;
   if (f && typeof f.fcm === "string") return f.fcm.length > 20 && f.fcm.length < 4096 && fcmOn();
   const a = v as ApnsSub;
-  if (a && typeof a.apns === "string") return /^[0-9a-f]{32,200}$/i.test(a.apns) && apnsOn();
+  if (a && typeof a.apns === "string")
+    return /^[0-9a-f]{32,200}$/i.test(a.apns) && (a.voip === undefined || (typeof a.voip === "string" && /^[0-9a-f]{32,200}$/i.test(a.voip))) && apnsOn();
   const s = v as WebPushSub;
   return (
     !!s &&
@@ -158,23 +160,67 @@ export function verifyQstash(signature: string | null, body: string): boolean {
 /** conv = în ce conversație intră mesajul. */
 export type PushPayload = { title: string; body: string; at: number; content?: string; conv?: string; apel?: string };
 
+/** Doar ce folosim din abonamentul trimis de telefon (nu ținem câmpuri străine, de orice mărime). */
+export function curataSub(s: PushSub): PushSub {
+  if (isApns(s)) return s.voip ? { apns: s.apns, voip: s.voip } : { apns: s.apns };
+  return s;
+}
+
+/** Cum a plecat: voip = a sunat ca un apel adevărat; alert = notificarea iPhone-ului; fcm / web = celelalte.
+ *  `voipMort` = tokenul VoIP nu mai e bun (de scos din abonament); `motivVoip` = de ce n-a plecat ca apel. */
+export type Livrare = { viu: boolean; canal: "voip" | "alert" | "fcm" | "web"; voipMort?: boolean; motivVoip?: string };
+
+/** Apelul prin VoIP, cu o a doua încercare la o eroare trecătoare a lui Apple. „nesigur” = Apple n-a răspuns la timp
+ *  după ce primise mesajul: poate a sunat deja, deci fără notificare în plus (ar suna și ar apărea și bannerul). */
+async function apelVoip(device: string, apel: { apel: string; conv: string; at: number }): Promise<{ r: "ok" | "mort" | "nesigur" | "eroare"; motiv?: string }> {
+  for (let i = 0; ; i++) {
+    try {
+      return (await sendVoip(device, apel)) ? { r: "ok" } : { r: "mort", motiv: "token VoIP expirat" };
+    } catch (err) {
+      console.error("Apel VoIP:", err);
+      if (err instanceof TimpDepasit && err.conectat) return { r: "nesigur" };
+      const trecator = err instanceof EroareApns && (err.status >= 500 || err.status === 429 || err.motiv === "ExpiredProviderToken");
+      if (i === 0 && trecator) continue;
+      return { r: "eroare", motiv: err instanceof Error ? err.message : String(err) };
+    }
+  }
+}
+
 /** Trimite notificarea. Întoarce false dacă abonamentul nu mai există (telefonul a renunțat la el). */
 export async function sendPush(sub: PushSub, payload: PushPayload, origin: string): Promise<boolean> {
-  if (isApns(sub))
-    return sendApns(sub.apns, payload.title, payload.body, {
+  return (await sendPushCanal(sub, payload, origin)).viu;
+}
+
+/** Ca sendPush, dar spune și pe ce cale a plecat (pentru proba din admin și pentru tokenul VoIP mort). */
+export async function sendPushCanal(sub: PushSub, payload: PushPayload, origin: string): Promise<Livrare> {
+  if (isApns(sub)) {
+    // Un apel, pe un iPhone cu apelul nativ: sună ca un apel adevărat (PushKit + CallKit).
+    // Dacă nu merge (token VoIP vechi, eroare la Apple), măcar notificarea „Fulger te sună”.
+    let voipMort: boolean | undefined;
+    let motivVoip: string | undefined;
+    if (payload.apel && sub.voip) {
+      const v = await apelVoip(sub.voip, { apel: payload.apel, conv: payload.conv ?? "main", at: payload.at });
+      if (v.r === "ok" || v.r === "nesigur") return { viu: true, canal: "voip" };
+      voipMort = v.r === "mort";
+      motivVoip = v.motiv;
+    }
+    // false doar dacă și tokenul de notificări e mort (atunci abonamentul chiar nu mai e bun).
+    const viu = await sendApns(sub.apns, payload.title, payload.body, {
       at: String(payload.at),
       conv: payload.conv ?? "main",
       ...(payload.apel ? { apel: payload.apel } : {}),
     });
+    return { viu, canal: "alert", voipMort, motivVoip };
+  }
   if (isFcm(sub))
-    return sendFcm(
+    return { canal: "fcm", viu: await sendFcm(
       sub.fcm,
       payload.title,
       payload.body,
       { at: String(payload.at), conv: payload.conv ?? "main", ...(payload.apel ? { apel: payload.apel } : {}) },
       !!payload.apel,
       !!payload.apel && sub.apel === 1,
-    );
+    ) };
   const keys = vapidKeys();
   if (!keys) throw new Error("Lipsesc cheile pentru notificări.");
   try {
@@ -183,9 +229,9 @@ export async function sendPush(sub: PushSub, payload: PushPayload, origin: strin
       TTL: 6 * 3600,
       urgency: "high",
     });
-    return true;
+    return { viu: true, canal: "web" };
   } catch (err) {
-    if (err instanceof webpush.WebPushError && (err.statusCode === 404 || err.statusCode === 410)) return false;
+    if (err instanceof webpush.WebPushError && (err.statusCode === 404 || err.statusCode === 410)) return { viu: false, canal: "web" };
     throw err;
   }
 }

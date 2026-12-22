@@ -2,7 +2,7 @@ import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { asiguraChogni, cleanSetari, loadChogni, PROGRAMAT_PE, saveChogni, scheduleChogni } from "@/lib/chogni";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memoryOn, wipedAt } from "@/lib/memorie";
-import { isPushSub, originOf } from "@/lib/push";
+import { curataSub, isPushSub, originOf } from "@/lib/push";
 
 /** Setările lui Chogni pentru contul tău. */
 export async function GET(request: Request) {
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const account = await accountOf(request.headers);
   const old = await loadChogni(account);
   const s = cleanSetari(body);
-  const sub = isPushSub(body?.sub) ? body.sub : old.sub ?? null;
+  const sub = isPushSub(body?.sub) ? curataSub(body.sub) : old.sub ?? null;
   try {
     await scheduleChogni(account, s, `${originOf(request)}/api/fulger/chogni/trezire`);
     await saveChogni(account, { ...old, ...s, sub, profile: body?.profile ? cleanProfile(body.profile) : old.profile, programat: true, programatPe: PROGRAMAT_PE });
@@ -47,7 +47,8 @@ export async function PUT(request: Request) {
   const account = await accountOf(request.headers);
   try {
     const old = await loadChogni(account);
-    if (JSON.stringify(old.sub) !== JSON.stringify(body.sub)) await saveChogni(account, { ...old, sub: body.sub });
+    const sub = curataSub(body.sub);
+    if (JSON.stringify(old.sub) !== JSON.stringify(sub)) await saveChogni(account, { ...old, sub });
     return Response.json({ ok: true });
   } catch (err) {
     console.error("Chogni abonament:", err);

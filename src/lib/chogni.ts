@@ -8,7 +8,7 @@ import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
 import { cleanProfile, type Profile } from "./fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn, type Conv } from "./memorie";
-import { isPushSub, qstashBase, sendPush, type PushSub } from "./push";
+import { isPushSub, qstashBase, sendPush, sendPushCanal, type PushSub } from "./push";
 import { convDin, esteConv, nrConv } from "./conversatii";
 
 // Chogni: la ora aleasă de om (sau din câte în câte ore), QStash îl trezește; recitește conversația din baza de date
@@ -206,11 +206,19 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
     if (m.ramas < 60 || m.deschis) return false;
   }
   const at = Date.now();
-  const alive = await sendPush(s.sub, { title: "Fulger te sună", body: motiv, at, apel: motiv, conv }, origin).catch((err) => {
+  const l = await sendPushCanal(s.sub, { title: "Fulger te sună", body: motiv, at, apel: motiv, conv }, origin).catch((err) => {
     console.error("Apel push:", err);
-    return true;
+    return null;
   });
-  await saveChogni(account, alive ? { ...s, ultimulApel: at } : { ...s, sub: null });
+  const alive = l?.viu ?? true;
+  // Citit din nou: `s` e de dinainte de gândire, iar între timp telefonul poate și-a trimis alt abonament (ex. cu VoIP).
+  const cur = await loadChogni(account);
+  const acelasi = JSON.stringify(cur.sub) === JSON.stringify(s.sub);
+  let sub = cur.sub;
+  // Abonamentul mort se scoate doar dacă e tot cel la care am trimis; tokenul VoIP mort se scoate, notificările rămân.
+  if (acelasi && !alive) sub = null;
+  else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = { apns: (cur.sub as { apns: string }).apns };
+  await saveChogni(account, { ...cur, sub, ...(alive ? { ultimulApel: at } : {}) });
   return alive;
 }
 

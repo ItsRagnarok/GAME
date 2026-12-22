@@ -1,13 +1,18 @@
 // Apelul vocal cu Fulger (ecranul din mockup „Apel-*”), prin ElevenLabs. La fel ca în A.O.:
 // aceleași inele, aceeași respirație, barele din ce aude microfonul și uneltele (memento, mail, calendar).
 // Tot ce se mișcă merge pe firul nativ; bucla de cadre doar mută valorile, fără să redeseneze ecranul.
+// Apelul preluat din ecranul de apel al iPhone-ului (CallKit, `nativ=1`) pornește direct; închiderea și microfonul
+// țin pasul în ambele părți, iar apelul din telefon nu rămâne niciodată deschis după ce se termină aici.
 import { ConversationProvider, useConversation } from "@elevenlabs/react-native";
+import { AudioSession } from "@livekit/react-native";
+import { getRecordingPermissionsAsync } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
+import { Animated, AppState, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cere, startCall } from "@/lib/api";
-import { ecranDeApel } from "@/lib/apel";
+import { ecranDeApel, lasaNota } from "@/lib/apel";
+import * as Nativ from "../../modules/fulger-apel";
 import { addCall, toHistory } from "@/lib/brain";
 import { esteConv, get, type CallLine } from "@/lib/store";
 import { C, alfa, useAccent } from "@/lib/theme";
@@ -183,8 +188,19 @@ function CallScreen() {
   const insets = useSafeAreaInsets();
   const acc = useAccent();
   const still = useReduceMotion();
-  const params = useLocalSearchParams<{ motiv?: string; conv?: string }>();
+  const params = useLocalSearchParams<{ motiv?: string; conv?: string; nativ?: string; apelId?: string }>();
   const motiv = typeof params.motiv === "string" && params.motiv.trim() ? params.motiv.trim().slice(0, 200) : undefined;
+  // Apelul nativ al iPhone-ului (CallKit): se închide o singură dată, din aplicație sau din telefon.
+  const nativ = params.nativ === "1";
+  const apelId = typeof params.apelId === "string" ? params.apelId : "";
+  const nativGata = useRef(false);
+  const inchideNativ = useCallback(() => {
+    if (!nativ || nativGata.current) return;
+    nativGata.current = true;
+    Nativ.incheieApelNativ(apelId);
+  }, [nativ, apelId]);
+  // Microfonul oprit din ecranul telefonului înainte să se lege vocea: îl aplicăm când se leagă.
+  const mutDorit = useRef<boolean | null>(null);
   const convId = esteConv(params.conv) ? params.conv : get().conv;
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
@@ -205,13 +221,14 @@ function CallScreen() {
   const [glow] = useState(() => new Animated.Value(0));
 
   const close = useCallback(() => {
+    inchideNativ();
     if (done.current) return;
     done.current = true;
     const s = started.current ? Math.round((Date.now() - started.current) / 1000) : 0;
     if (linesRef.current.length || s > 2) addCall({ secs: s, lines: linesRef.current, at: started.current ?? Date.now() });
     if (router.canGoBack()) router.back();
     else router.replace("/chat");
-  }, []);
+  }, [inchideNativ]);
 
   const push = (l: CallLine) => {
     linesRef.current = [...linesRef.current, l];
@@ -241,6 +258,15 @@ function CallScreen() {
       started.current = Date.now();
       setPhase("listen");
       void vibreaza("apelDa");
+      // Ca un apel adevărat: sunetul în cască, nu în difuzor (biblioteca de voce pornește mereu pe difuzor).
+      // Difuzorul rămâne la un buton distanță, în ecranul de apel al telefonului.
+      if (nativ && Platform.OS === "ios")
+        void (async () => {
+          try {
+            await AudioSession.configureAudio({ ios: { defaultOutput: "earpiece" } });
+            await AudioSession.setAppleAudioConfiguration({ audioCategory: "playAndRecord", audioCategoryOptions: ["allowBluetooth", "allowBluetoothA2DP"], audioMode: "voiceChat" });
+          } catch {}
+        })();
       if (limita.current != null)
         ceas.current = setTimeout(() => {
           gataMinute.current = true;
@@ -274,6 +300,8 @@ function CallScreen() {
       }
     },
     onDisconnect: (d) => {
+      // Vorba s-a terminat: ecranul de apel al telefonului se închide imediat, nu după mesaj.
+      inchideNativ();
       if (gataMinute.current) {
         setError("S-au terminat minutele de apel ale lunii. În chat vorbim în continuare.");
         setPhase("error");
@@ -287,25 +315,90 @@ function CallScreen() {
         setTimeout(() => done.current || close(), 1800);
       } else close();
     },
-    onError: (m) => console.warn("Apel:", m),
+    onError: (m) => {
+      console.warn("Apel:", m);
+      // Vocea n-a pornit deloc (microfon, legătură, sunet): nu rămâne „Se conectează…” la nesfârșit și nici
+      // apelul din telefon deschis în tăcere. Erorile din timpul vorbei le tratează onDisconnect.
+      if (started.current == null && !done.current) nuAPornit(/microphone|permission|NotAllowed/i.test(m) ? "nomic" : "error", "Nu pot porni apelul acum.");
+    },
   });
   const convRef = useRef(conv);
   convRef.current = conv;
+
+  /** Apelul nu s-a legat: închide și ecranul de apel al telefonului; la apelul nativ motivul rămâne în chat. */
+  function nuAPornit(fel: "nomic" | "error", mesaj: string) {
+    const primaData = !nativGata.current;
+    inchideNativ();
+    if (nativ && primaData && motiv) lasaNota(convId, `Te-am sunat: ${motiv}`);
+    if (fel === "error") setError(mesaj);
+    setPhase(fel);
+  }
+
+  // Microfonul cerut din telefon înainte de legătură: îl aplicăm acum.
+  useEffect(() => {
+    if (conv.status !== "connected" || mutDorit.current == null) return;
+    const v = mutDorit.current;
+    mutDorit.current = null;
+    try {
+      if (convRef.current.isMuted !== v) convRef.current.setMuted(v);
+    } catch {}
+  }, [conv.status]);
   // cât vorbiți, alt „Fulger te sună” nu întrerupe apelul
   useEffect(ecranDeApel, []);
+
+  // Apelul nativ: închis sau microfon oprit din ecranul de apel al telefonului.
+  useEffect(() => {
+    if (!nativ) return;
+    const opriri = [
+      Nativ.asculta("inchis", (e) => {
+        if (apelId && e.id !== apelId) return;
+        // L-a închis aplicația (eroare, minute terminate): ecranul își arată mesajul și se închide singur.
+        if (nativGata.current) return;
+        nativGata.current = true;
+        try {
+          convRef.current.endSession();
+        } catch {}
+        close();
+      }),
+      Nativ.asculta("mut", (e) => {
+        if (convRef.current.status !== "connected") {
+          mutDorit.current = e.mut;
+          return;
+        }
+        try {
+          if (convRef.current.isMuted !== e.mut) convRef.current.setMuted(e.mut);
+        } catch {}
+      }),
+    ];
+    return () => opriri.forEach((f) => f());
+  }, [nativ, apelId, close]);
 
   useEffect(() => {
     let off = false;
     (async () => {
       if (Platform.OS === "android") {
         const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).catch(() => "denied");
-        if (r !== PermissionsAndroid.RESULTS.GRANTED) return void (off || setPhase("nomic"));
+        if (r !== PermissionsAndroid.RESULTS.GRANTED) {
+          inchideNativ();
+          return void (off || setPhase("nomic"));
+        }
       }
       if (off) return;
+      if (nativ) {
+        // Apelul din telefon s-a închis deja (l-ai închis imediat după răspuns): vocea nu mai pornește.
+        if (!(await Nativ.apelNativActiv(apelId))) return void (off || close());
+        // Din ecranul blocat iPhone-ul nu poate cere voie la microfon: fără ea, nu pornim un apel mut.
+        const mic = await getRecordingPermissionsAsync().catch(() => null);
+        if (off) return;
+        if (mic && !mic.granted && (!mic.canAskAgain || AppState.currentState !== "active")) return void nuAPornit("nomic", "");
+      }
       setPhase("connect");
       try {
         const c = await startCall(toHistory(get().chat.messages), get().profile, motiv);
-        if (off) return;
+        // Între timp ai închis (aici sau din telefon): nu mai pornim vocea.
+        if (off || done.current) return;
+        if (nativ && !(await Nativ.apelNativActiv(apelId))) return void (off || close());
+        if (off || done.current) return;
         limita.current = c.secunde ?? null;
         convRef.current.startSession({
           conversationToken: c.token,
@@ -317,13 +410,10 @@ function CallScreen() {
           },
         });
       } catch (e) {
-        if (off) return;
+        // N-a pornit vocea: nici ecranul de apel al telefonului nu rămâne deschis.
+        if (off) return void inchideNativ();
         const m = e instanceof Error ? e.message : "";
-        if (/microphone|permission|NotAllowed/i.test(m)) setPhase("nomic");
-        else {
-          setError(m || "Nu pot porni apelul acum.");
-          setPhase("error");
-        }
+        nuAPornit(/microphone|permission|NotAllowed/i.test(m) ? "nomic" : "error", m || "Nu pot porni apelul acum.");
       }
     })();
     return () => {
@@ -332,6 +422,7 @@ function CallScreen() {
       try {
         convRef.current.endSession();
       } catch {}
+      inchideNativ();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -581,6 +672,7 @@ function CallScreen() {
             onPress={() => {
               void vibreaza("gest");
               conv.setMuted(!muted);
+              if (nativ) Nativ.mutApelNativ(!muted);
             }}
             style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: muted ? C.text : C.bubble, opacity: busy || phase === "error" ? 0.4 : 1 }}
           >

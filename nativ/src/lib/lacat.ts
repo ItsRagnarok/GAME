@@ -26,6 +26,19 @@ export async function incarcaLacat() {
 export const lacatPornit = () => pornit;
 export const ascundePornit = () => ascunde;
 
+// Un apel preluat din ecranul de apel al iPhone-ului cât Fulger era în fundal: la următoarea deschidere
+// cere fața (dacă blocarea e pornită), oricât de puțin a trecut. Apelul continuă sub ecranul blocat.
+let dupaApel = false;
+export function blocheazaLaRevenire() {
+  dupaApel = true;
+}
+/** O singură dată: spune dacă trebuie blocat acum și uită cererea. */
+export function iaBlocareaDupaApel(): boolean {
+  const v = dupaApel;
+  dupaApel = false;
+  return v;
+}
+
 export function setLacat(on: boolean) {
   pornit = on;
   void AsyncStorage.setItem(CHEIE, on ? "1" : "0").catch(() => {});

@@ -34,7 +34,8 @@ const config: ExpoConfig = {
       NSPhotoLibraryUsageDescription: POZE,
       NSCameraUsageDescription: CAMERA,
       NSFaceIDUsageDescription: FACE_ID,
-      UIBackgroundModes: ["audio"],
+      // „voip”: apelul lui Fulger sună ca un apel adevărat (PushKit + CallKit), și cu aplicația închisă.
+      UIBackgroundModes: ["audio", "voip"],
       // Animațiile (Nucleu, apelul) merg la 120 Hz pe iPhone-urile cu ProMotion.
       CADisableMinimumFrameDurationOnPhone: true,
     },
@@ -94,6 +95,8 @@ const config: ExpoConfig = {
     ["expo-local-authentication", { faceIDPermission: FACE_ID }],
     // SMS-urile scrise de Fulger: numărul se caută în agendă doar când apeși „Trimite SMS”.
     ["expo-contacts", { contactsPermission: AGENDA }],
+    // „Fulger te sună” cu aplicația închisă: vocea pornește imediat după răspuns, și fără ecranul aplicației.
+    "./modules/fulger-apel/app.plugin.js",
   ],
   experiments: { typedRoutes: false },
   // `model` = versiunea modelului Fulger (ca pe site: „fulgerModel” din package.json-ul din rădăcină).

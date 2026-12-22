@@ -1,11 +1,12 @@
 // Ecranul „Fulger e blocat” (ca EcranLacat de pe site) și acoperirea din lista de aplicații.
-// Blocarea: la pornire, dacă e pornită în Setări, și când revii după mai mult de 5 minute plecat.
+// Blocarea: la pornire, dacă e pornită în Setări, când revii după mai mult de 5 minute plecat
+// și când revii după un apel preluat din ecranul de apel al iPhone-ului (apelul merge mai departe dedesubt).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { BlurMask, Canvas, RoundedRect } from "@shopify/react-native-skia";
-import { BLOCHEAZA_DUPA_MS, deblocheaza, disponibil, lacatPornit, numeLacat, setBlocatAcum, useSiguranta, type TipLacat } from "@/lib/lacat";
+import { BLOCHEAZA_DUPA_MS, deblocheaza, disponibil, iaBlocareaDupaApel, lacatPornit, numeLacat, setBlocatAcum, useSiguranta, type TipLacat } from "@/lib/lacat";
 import { vibreaza } from "@/lib/vibratii";
 import { C, useAccent } from "@/lib/theme";
 import { Bolt } from "./Bolt";
@@ -106,6 +107,11 @@ function EcranLacat({ onGata, vazut }: { onGata: () => void; vazut: boolean }) {
     }
     // A apăsat Anulează: doar așteptăm, fără „greșit”.
     if (r === "anulat") return setStare("astept");
+    // În fundal (pornită de un apel) telefonul nu arată Face ID: mai încercăm când vii în aplicație.
+    if (AppState.currentState === "background") {
+      pornit.current = false;
+      return setStare("astept");
+    }
     setStare("gresit");
     void vibreaza("eroare");
     if (still) return;
@@ -118,11 +124,36 @@ function EcranLacat({ onGata, vazut }: { onGata: () => void; vazut: boolean }) {
   }, []);
   useEffect(() => {
     if (!vazut || pornit.current) return;
+    // Aplicația pornită în fundal de un apel: Face ID abia când vii în ea (mai jos).
+    if (AppState.currentState === "background") return;
     const t = setTimeout(() => {
       pornit.current = true;
       void incearca();
     }, 350);
     return () => clearTimeout(t);
+  }, [vazut, incearca]);
+  // Revii din fundal și e tot blocat (de ex. după un apel venit cu aplicația închisă): cere fața din nou.
+  // Doar din fundal: fereastra Face ID face aplicația doar „inactivă”, deci Anulează nu pornește o buclă.
+  const stareRef = useRef(stare);
+  stareRef.current = stare;
+  useEffect(() => {
+    let inainte = AppState.currentState;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const sub = AppState.addEventListener("change", (s) => {
+      const dinFundal = inainte === "background";
+      inainte = s;
+      if (s !== "active" || !dinFundal || !vazut) return;
+      if (stareRef.current !== "astept" && stareRef.current !== "gresit") return;
+      if (t) clearTimeout(t);
+      t = setTimeout(() => {
+        pornit.current = true;
+        void incearca();
+      }, 350);
+    });
+    return () => {
+      sub.remove();
+      if (t) clearTimeout(t);
+    };
   }, [vazut, incearca]);
 
   const nume = numeLacat(tip);
@@ -225,18 +256,37 @@ export function Siguranta({ activ }: { activ: boolean }) {
   const [blocat, setBlocat] = useState(() => activ && lacatPornit());
   const [acoperit, setAcoperit] = useState(false);
   const plecat = useRef(0);
+  // Pentru revenirea în aplicație: lacătul cerut și dacă iOS chiar l-a arătat (vezi `sus` mai jos).
+  const blocatRef = useRef(blocat);
+  blocatRef.current = blocat;
+  const susRef = useRef(false);
 
   useEffect(() => {
     if (!activ) setBlocat(false);
   }, [activ]);
 
   useEffect(() => {
+    // A fost în fundal de la ultima revenire (și la pornire: aplicația pornită în fundal de un apel nu trimite „background”).
+    let fuseInFundal = AppState.currentState === "background";
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "background") plecat.current = Date.now();
+      const dinFundal = s === "active" && fuseInFundal;
+      if (s === "active") fuseInFundal = false;
+      if (s === "background") {
+        fuseInFundal = true;
+        plecat.current = Date.now();
+      }
       if (s === "active") {
         setAcoperit(false);
-        if (activ && lacatPornit() && plecat.current && Date.now() - plecat.current > BLOCHEAZA_DUPA_MS) setBlocat(true);
+        const dupaApel = iaBlocareaDupaApel();
+        const blocheaza = activ && lacatPornit() && (dupaApel || (plecat.current && Date.now() - plecat.current > BLOCHEAZA_DUPA_MS));
+        if (blocheaza) setBlocat(true);
         plecat.current = 0;
+        // Cerut cât aplicația era în fundal (pornită de un apel, fără ecran): iOS nu l-a arătat. Acum se vede: îl cerem din nou.
+        // Doar la venirea din fundal: fereastra Face ID face aplicația doar „inactivă”, deci Anulează nu pornește o buclă.
+        if (dinFundal && activ && (blocheaza || blocatRef.current) && !susRef.current) {
+          setIncercari(0);
+          setCheie((k) => k + 1);
+        }
         return;
       }
       if (ascunde && activ && !verifica) setAcoperit(true);
@@ -248,6 +298,7 @@ export function Siguranta({ activ }: { activ: boolean }) {
   const vrea = activ && (blocat || acoperit);
   // iOS ține sus o singură fereastră o dată și nu spune când refuză una. „sus” = iOS a confirmat că a deschis-o.
   const [sus, setSus] = useState(false);
+  susRef.current = sus;
   // Cerută și încă neconfirmată: n-o închidem în mijlocul deschiderii (iOS ar lăsa-o sus, goală și invizibilă, peste tot).
   const [tine, setTine] = useState(false);
   /** Fereastra lacătului (o cheie nouă = o fereastră nouă) și de câte ori am cerut-o din nou de data asta. */

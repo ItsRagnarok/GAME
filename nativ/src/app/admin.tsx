@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cereJson } from "@/lib/cont";
+import { inregistreazaIphone } from "@/lib/notificari";
 import { CONV_IDS, type ConvId } from "@/lib/store";
 import { C, F, amesteca, useAccent } from "@/lib/theme";
 import { vibreaza } from "@/lib/vibratii";
@@ -503,12 +504,18 @@ function TestApel() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  // Ce a răspuns serverul: dacă telefonul are apelul adevărat, ce dispozitiv primește și pe ce cale a plecat.
+  const [rasp, setRasp] = useState<{ nativ?: boolean; fel?: string; canal?: string; motivVoip?: string } | null>(null);
   const suna = async (intarziere: number) => {
     setBusy(true);
+    setRasp(null);
     setMsg(fel === "chat" ? "Fulger citește conversația și hotărăște ce să-ți zică…" : "");
-    const r = await cereJson<{ motiv?: string }>("/api/fulger/apel/test", { method: "POST", body: { intarziere, fel, text, conv } });
+    // Întâi serverul află adresa de acum a telefonului ăstuia (și tokenul de apel), ca proba să sune chiar aici.
+    await inregistreazaIphone(true);
+    const r = await cereJson<{ motiv?: string; nativ?: boolean; fel?: string; canal?: string; motivVoip?: string }>("/api/fulger/apel/test", { method: "POST", body: { intarziere, fel, text, conv } });
     setBusy(false);
     if (!r.ok) return setMsg(r.error);
+    setRasp(r.d);
     setMsg((intarziere ? "Te sună peste un minut. Închide aplicația sau blochează telefonul." : "Gata, a plecat apelul.") + (r.d.motiv ? `\n${r.d.motiv}` : ""));
   };
   return (
@@ -545,6 +552,24 @@ function TestApel() {
         </Mica>
       </View>
       {msg ? <T style={{ fontSize: 13, lineHeight: 18, color: C.soft }}>{msg}</T> : null}
+      {rasp?.fel && rasp.fel !== "apns" ? (
+        <T style={{ fontSize: 13, lineHeight: 18, color: C.muted }}>
+          Notificările tale sunt legate acum de alt dispozitiv (site sau Android). Pornește notificările lui Fulger pe acest iPhone și încearcă din nou.
+        </T>
+      ) : rasp?.nativ === false ? (
+        <T style={{ fontSize: 13, lineHeight: 18, color: C.muted }}>
+          Pe telefonul tău vine încă doar ca notificare. Ca să sune ca un apel adevărat: ultima versiune a aplicației, deschisă o dată, și voie la microfon pentru Fulger.
+        </T>
+      ) : rasp?.canal === "alert" ? (
+        <View style={{ gap: 2 }}>
+          <T style={{ fontSize: 13, lineHeight: 18, color: C.muted }}>A plecat ca notificare, nu ca apel. Apple n-a primit apelul:</T>
+          {rasp.motivVoip ? (
+            <T brut style={{ fontSize: 12, lineHeight: 16, color: C.dim }}>
+              {rasp.motivVoip}
+            </T>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

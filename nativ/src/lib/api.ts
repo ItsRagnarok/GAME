@@ -23,6 +23,11 @@ let citita = false;
 /** „Ține-mă minte”: oprit = sesiunea stă doar cât e deschisă aplicația (ca un cookie fără termen pe site). */
 let pastreaza = true;
 const METODE_KEY = "fulger-metode-v1";
+/** Sesiunea se poate citi și cu telefonul blocat (după prima deblocare de la pornire): un apel poate porni
+ *  aplicația în fundal cu ecranul blocat, iar ea trebuie să știe că ești în cont. */
+const PASTRARE = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+/** Citirea a eșuat (telefonul încă blocat de la pornire): nu știm dacă ești în cont, mai încercăm. */
+let necitita = false;
 
 const auth = (): Record<string, string> => (sesiune ? { "x-fulger-sesiune": sesiune } : {});
 const NATIV = { "x-fulger-nativ": "1" };
@@ -30,7 +35,8 @@ const NATIV = { "x-fulger-nativ": "1" };
 async function tine(v: string) {
   sesiune = v;
   citita = true;
-  if (pastreaza) await SecureStore.setItemAsync(SESIUNE_KEY, v).catch(() => {});
+  necitita = false;
+  if (pastreaza) await SecureStore.setItemAsync(SESIUNE_KEY, v, PASTRARE).catch(() => {});
   else await SecureStore.deleteItemAsync(SESIUNE_KEY).catch(() => {});
 }
 
@@ -45,9 +51,20 @@ function intra(v: string) {
 
 async function citeste() {
   if (citita) return;
-  sesiune = await SecureStore.getItemAsync(SESIUNE_KEY).catch(() => null);
-  citita = true;
+  try {
+    sesiune = await SecureStore.getItemAsync(SESIUNE_KEY);
+    citita = true;
+    necitita = false;
+    // Sesiunile salvate înainte se citeau doar cu telefonul deblocat: le mutăm o dată în noul fel.
+    if (sesiune) void SecureStore.setItemAsync(SESIUNE_KEY, sesiune, PASTRARE).catch(() => {});
+  } catch {
+    // Telefonul e blocat de la pornire (aplicația pornită în fundal de un apel): nu înseamnă că ai ieșit din cont.
+    necitita = true;
+  }
 }
+
+/** Sesiunea n-a putut fi citită la pornire (telefon blocat): `sesiuneSalvata` trebuie chemată din nou la deblocare. */
+export const sesiuneNecitita = () => necitita;
 
 /** Ce metode de intrare a spus serverul ultima dată (ca ecranul de intrare să apară imediat). */
 async function metodeSalvate(): Promise<Metode | null> {

@@ -1,7 +1,7 @@
 import { accountOf, isOwnerEmail, sessionEmail } from "@/lib/auth";
-import { loadChogni, motivDinChat } from "@/lib/chogni";
+import { loadChogni, motivDinChat, saveChogni } from "@/lib/chogni";
 import { cleanConv } from "@/lib/memorie";
-import { originOf, publishLater, sendPush, verifyQstash } from "@/lib/push";
+import { originOf, publishLater, sendPushCanal, verifyQstash } from "@/lib/push";
 import { nrConv } from "@/lib/conversatii";
 
 export const maxDuration = 120;
@@ -47,13 +47,26 @@ export async function POST(request: Request) {
   }
 
   const origin = originOf(request);
+  // nativ = telefonul are apelul adevărat (iPhone, construcție nouă): sună cu ecranul de apel, nu doar notificare.
+  // fel = ce dispozitiv primește acum (un singur abonament pe cont: site-ul sau Android îl pot lua de pe iPhone).
+  const sub = s.sub as { voip?: unknown; apns?: unknown; fcm?: unknown };
+  const nativ = typeof sub.voip === "string";
+  const fel = typeof sub.apns === "string" ? "apns" : typeof sub.fcm === "string" ? "fcm" : "web";
   if (!signed && Number(b.intarziere) > 0) {
     await publishLater(`${origin}/api/fulger/apel/test`, { account, motiv, conv }, 60);
-    return Response.json({ ok: true, peste: 60, motiv });
+    return Response.json({ ok: true, peste: 60, motiv, nativ, fel });
   }
-  const ok = await sendPush(s.sub, { title: "Fulger te sună", body: motiv, at: Date.now(), apel: motiv, conv }, origin).catch((err) => {
+  const l = await sendPushCanal(s.sub, { title: "Fulger te sună", body: motiv, at: Date.now(), apel: motiv, conv }, origin).catch((err) => {
     console.error("Apel de test:", err);
-    return false;
+    return null;
   });
-  return ok ? Response.json({ ok: true, motiv }) : Response.json({ error: "Notificarea n-a plecat. Repornește notificările din Chogni." }, { status: 502 });
+  if (l?.canal === "alert" && l.motivVoip) console.error("Apel de test: a plecat ca notificare, nu ca apel:", l.motivVoip);
+  // Tokenul VoIP nu mai e bun: îl scoatem, ca apelurile următoare să nu-l mai încerce (telefonul trimite altul).
+  if (l?.voipMort) {
+    const cur = await loadChogni(account);
+    if (JSON.stringify(cur.sub) === JSON.stringify(s.sub) && typeof sub.apns === "string") await saveChogni(account, { ...cur, sub: { apns: sub.apns } }).catch(() => {});
+  }
+  return l?.viu
+    ? Response.json({ ok: true, motiv, nativ, fel, canal: l.canal, ...(l.motivVoip ? { motivVoip: l.motivVoip } : {}) })
+    : Response.json({ error: "Notificarea n-a plecat. Repornește notificările din Chogni." }, { status: 502 });
 }
