@@ -18,7 +18,7 @@ import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
 import { Fisiere } from "./fisiere";
 import { FiltruOameni } from "./filtru-oameni";
-import { PRET, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
+import { PRET_LANSARE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
@@ -472,7 +472,7 @@ function Abonament({ pro, bani, sub, inv }: { pro: boolean; bani: number; sub: L
   const viu = !!sub && ["active", "trialing", "past_due"].includes(sub.status);
   const end = (sub?.items?.data?.[0]?.current_period_end ?? sub?.current_period_end ?? 0) * 1000;
   const prima = sub?.start_date ? sub.start_date * 1000 : inv.length ? inv[inv.length - 1].created * 1000 : 0;
-  const lansare = bani === (pro ? PRET.pro.lansare : PRET.fulger.lansare);
+  const lansare = bani === PRET_LANSARE[pro ? "pro" : "fulger"];
   const upgrade = inv.find((i) => i.billing_reason === "subscription_update" && i.total > 0);
   return (
     <div className="mt-3 border-t border-[#222220] pt-3 text-[13px]">

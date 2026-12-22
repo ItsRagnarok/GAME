@@ -7,7 +7,7 @@ import { q } from "@/lib/d1";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
 import { LLM_APEL } from "@/lib/apel";
-import { PRET, PRET_APP_STORE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
+import { PRET_LANSARE, PRET_APP_STORE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 
 // Panoul admin pentru aplicația nativă (AN): aceleași cifre ca pagina /admin, ca date.
 // Doar conturile de admin.
@@ -88,7 +88,7 @@ export async function GET(request: Request) {
     const end = (sub?.items?.data?.[0]?.current_period_end ?? sub?.current_period_end ?? 0) * 1000;
     const prima = sub?.start_date ? sub.start_date * 1000 : inv.length ? inv[inv.length - 1].created * 1000 : 0;
     const up = inv.find((i) => i.billing_reason === "subscription_update" && i.total > 0);
-    return { prin: "stripe" as const, viu, prima, urmatoare: end, seOpreste: !!sub?.cancel_at_period_end, lansare: bani === (pro ? PRET.pro.lansare : PRET.fulger.lansare), upgrade: up ? up.created * 1000 : 0 };
+    return { prin: "stripe" as const, viu, prima, urmatoare: end, seOpreste: !!sub?.cancel_at_period_end, lansare: bani === PRET_LANSARE[pro ? "pro" : "fulger"], upgrade: up ? up.created * 1000 : 0 };
   };
 
   const act = new Map(activity.map((a) => [a.account, a]));

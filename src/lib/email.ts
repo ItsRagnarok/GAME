@@ -62,7 +62,7 @@ const li = (t: string) =>
   `<tr><td style="padding:9px 0;border-top:1px solid #232321;color:#e6e6df"><span style="color:#C6FF4A;font-weight:700">→</span>&nbsp; ${t}</td></tr>`;
 
 /** „link” gol: cont făcut în aplicația de iPhone, unde plata e prin App Store (fără preț și fără link de plată aici). */
-export function welcomeEmail(email: string, link: string, pret: string, pana = "") {
+export function welcomeEmail(email: string, link: string, pret: string) {
   const html = frame(
     `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.1;color:#F2F2EE">Salut! Contul tău e gata.</h1>
 <p style="margin:0 0 14px;color:#c9c9c1">Fulger îți răspunde pe loc și îți scrie și singur când tu taci. Vorbește ca un om, nu ca un robot.</p>
@@ -70,15 +70,14 @@ export function welcomeEmail(email: string, link: string, pret: string, pana = "
 ${li("Răspunsuri imediate, pe telefon și pe calculator")}${li("Îți scrie el primul când e cazul")}${li("Poți să-l și suni, vorbește cu tine pe voce")}
 </table>
 ${link ? button(link, `Activează contul · ${pret}/lună`) : `<p style="margin:0 0 14px">Deschide aplicația Fulger de pe telefon și continuă de acolo.</p>`}
-${link && pana ? `<p style="margin:0 0 14px;font-size:14px;color:#c9c9c1">${pana}</p>` : ""}
 <p style="margin:0;font-size:14px;color:#c9c9c1">Contul tău: ${esc(email)}.</p>`,
     email,
   );
-  const text = `Salut! Contul tău Fulger e gata.\n\nFulger îți răspunde pe loc și îți scrie și singur când tu taci.\n\n${link ? `Activează contul (${pret}/lună): ${link}${pana ? `\n${pana}` : ""}` : "Deschide aplicația Fulger de pe telefon și continuă de acolo."}\n\nContul tău: ${email}.`;
+  const text = `Salut! Contul tău Fulger e gata.\n\nFulger îți răspunde pe loc și îți scrie și singur când tu taci.\n\n${link ? `Activează contul (${pret}/lună): ${link}` : "Deschide aplicația Fulger de pe telefon și continuă de acolo."}\n\nContul tău: ${email}.`;
   return send(email, "Bun venit în Fulger", html, text);
 }
 
-export function discountEmail(email: string, link: string, vechi: string, nou: string, pana = "") {
+export function discountEmail(email: string, link: string, vechi: string, nou: string) {
   const html = frame(
     `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.1;color:#F2F2EE">Ai rămas la un pas.</h1>
 <p style="margin:0 0 14px;color:#c9c9c1">Contul tău te așteaptă. Ca să-l încerci fără grijă, prima lună e cu 20% mai puțin.</p>
@@ -88,11 +87,10 @@ export function discountEmail(email: string, link: string, vechi: string, nou: s
 <div style="font-size:15px"><s style="color:#77776f">${vechi}</s>&nbsp;&nbsp;<b style="font-size:22px;color:#F2F2EE">${nou}</b>&nbsp; <span style="color:#9a9a92;font-size:14px">prima lună</span></div>
 </td></tr></table>
 ${button(link, "Activează cu 20% reducere")}
-${pana ? `<p style="margin:0 0 14px;font-size:14px;color:#c9c9c1">${pana}</p>` : ""}
 <p style="margin:0;font-size:14px;color:#c9c9c1">Codul se pune singur. Dacă nu apare, scrie ${REDUCERE_COD} la „Adaugă cod promoțional” pe pagina de plată.</p>`,
     email,
   );
-  const text = `Ai rămas la un pas.\n\nPrima lună de Fulger e cu 20% mai puțin: ${nou} în loc de ${vechi}.${pana ? ` ${pana}` : ""}\nCodul tău: ${REDUCERE_COD}\n\nActivează aici: ${link}\n\nCodul se pune singur. Dacă nu apare, scrie ${REDUCERE_COD} la „Adaugă cod promoțional” pe pagina de plată.`;
+  const text = `Ai rămas la un pas.\n\nPrima lună de Fulger e cu 20% mai puțin: ${nou} în loc de ${vechi}.\nCodul tău: ${REDUCERE_COD}\n\nActivează aici: ${link}\n\nCodul se pune singur. Dacă nu apare, scrie ${REDUCERE_COD} la „Adaugă cod promoțional” pe pagina de plată.`;
   return send(email, "Ți-am ținut locul. Ai 20% reducere", html, text);
 }
 
