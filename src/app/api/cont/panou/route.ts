@@ -7,7 +7,7 @@ import { q } from "@/lib/d1";
 import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
 import { LLM_APEL } from "@/lib/apel";
-import { PRET, PRET_APP_STORE, stripe, stripeOn } from "@/lib/stripe";
+import { PRET, PRET_APP_STORE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 
 // Panoul admin pentru aplicația nativă (AN): aceleași cifre ca pagina /admin, ca date.
 // Doar conturile de admin.
@@ -102,7 +102,7 @@ export async function GET(request: Request) {
     const ap = apple.get(u.email.toLowerCase()) ?? null;
     const s = stare(u, sub, ap);
     const a = act.get(isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase());
-    const bani = sub?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? PRET.pro.nou : PRET.fulger.nou);
+    const bani = sub?.items?.data?.[0]?.price?.unit_amount ?? (u.pro === 1 ? proBani() : priceBani());
     const inv = invs.get(u.email) ?? [];
     const cont = isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase();
     return {
