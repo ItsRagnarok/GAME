@@ -562,6 +562,7 @@ export const EXACT: Record<string, string> = {
  "Ajutor": "Help",
  "Refă turul": "Replay the tour",
  "Îți arată din nou ce poate Fulger": "Shows you again what Fulger can do",
+ "Abonamentul tău nu e activ acum.": "Your subscription isn't active right now.",
  "Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc și pierzi zilele rămase din luna plătită. Nu se mai poate recupera.": "This permanently deletes the account, with all its messages, memory and settings. If you have a subscription, it stops right away and you lose the days left in the month you paid for. It can't be undone.",
  "Ești în primele 14 zile. Ca să primești banii pe zilele nefolosite, retrage-te întâi din contract, din rândul de sub Abonament. Pentru ștergerea contului ne scrii apoi la contact@fulger.app.": "You're in the first 14 days. To get money back for the unused days, withdraw from the contract first, from the row under Subscription. Then write to contact@fulger.app to have the account deleted.",
  "Șterge contul": "Delete account",

@@ -1,6 +1,7 @@
 import "server-only";
 import { emailAllowed, session, sessionCookie, type Session } from "./auth";
 import { findUser, setPaid } from "./conturi";
+import { limbaDinCerere } from "./limba";
 import { potrivestePro } from "./pro";
 import { getSub, paidUntilOf, planulSub, stripeOn } from "./stripe";
 
@@ -27,13 +28,17 @@ export async function paidUntilFor(email: string): Promise<number> {
  * Accesul s-a închis între timp (s-a retras din contract, și-a șters contul), deși sesiunea de pe telefon spune că e plătit?
  * Doar pentru cererile care costă; dacă baza de date nu răspunde, îl lăsăm.
  */
-export async function accesInchis(request: { headers: Headers }, json = false): Promise<Response | null> {
+export async function accesInchis(request: Request, json = false): Promise<Response | null> {
   const s = await session(request.headers);
-  if (!s || s.demo || s.paidUntil <= Date.now() || emailAllowed(s.email)) return null;
+  if (!s || s.paidUntil <= Date.now() || emailAllowed(s.email)) return null;
   const u = await findUser(s.email.toLowerCase()).catch(() => undefined);
   if (u === undefined || (u && Math.max(Number(u.paid_until), Number(u.gift_until)) > Date.now())) return null;
-  const m = "Abonamentul tău nu e activ acum.";
-  return json ? Response.json({ error: m }, { status: 402 }) : new Response(m, { status: 402 });
+  // aplicația nativă își traduce singură textul
+  const m = !s.nativ && limbaDinCerere(request.headers) === "en" ? "Your subscription isn't active right now." : "Abonamentul tău nu e activ acum.";
+  const h = new Headers({ "cache-control": "no-store" });
+  // cookie-ul ia data adevărată, ca la următoarea deschidere să ajungă la alegerea abonamentului
+  if (!s.nativ) h.set("set-cookie", await sessionCookie({ ...s, demo: false, paidUntil: 0 }, isSecure(request)));
+  return json ? Response.json({ error: m }, { status: 402, headers: h }) : new Response(m, { status: 402, headers: h });
 }
 
 /** Până când ține accesul cadou al contului (0 = nu are), și dacă are abonament plătit separat. */

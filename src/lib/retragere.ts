@@ -67,6 +67,8 @@ export type Retragere = {
   anunt?: "problema" | "renunt" | "gata";
   incercari?: number;
   eroare?: string;
+  /** Reluarea n-a putut fi programată: o ia plasa. */
+  nereluata?: 1;
   /** Cineva lucrează la ea până la clipa asta (ca două cereri să nu facă același pas). */
   lucru?: number;
 };
@@ -203,10 +205,7 @@ export async function retrage(cont: string, om: Om, origin: string, o: { cand?: 
   const c = await calcul(cont, cand, u);
   if ("motiv" in c) return c;
   const { pana: _, ...bani } = c;
-  const r: Retragere = { ...bani, ...om, cont, cand, cum: o.cum ?? "cont", stare: "lucru" };
-  await noteaza(r);
-  await plasa(r.id, origin);
-  return termina(r, origin);
+  return porneste({ ...bani, ...om, cont, cand, cum: o.cum ?? "cont", stare: "lucru" }, origin);
 }
 
 const REIA = "/api/plata/retragere/reia";
@@ -215,17 +214,29 @@ const PAUZE = [120, 600, 3600, 6 * 3600, 12 * 3600, 24 * 3600, 24 * 3600];
 /** Cât ține o încercare rezervată, ca să nu lucreze doi la aceeași retragere. */
 const REZERVAT = 90_000;
 
-/** Plasa de siguranță: peste 5 minute terminăm retragerea dacă serverul a căzut la jumătate. Dacă s-a făcut tot, nu face nimic. */
+/** Plasa de siguranță: peste 5 minute terminăm retragerea dacă serverul a căzut la jumătate. Dacă s-a făcut tot (sau nu s-a scris nimic), nu face nimic. */
 const plasa = (id: string, origin: string) => publishLater(origin + REIA, { id, plasa: true }, 300).catch((err) => console.error(`Retragere ${id}, plasa:`, err));
+
+/** Scrie declarația și face pașii. Plasa se pune înainte: dacă răspunsul bazei de date se pierde pe drum, tot se termină. */
+async function porneste(r: Retragere, origin: string): Promise<Retragere> {
+  await plasa(r.id, origin);
+  await noteaza(r).catch(async (err) => {
+    if (!(await citeste(r.id).catch(() => null))) throw err;
+  });
+  return termina(r, origin);
+}
 
 /** Declarația e deja scrisă: dacă baza de date nu răspunde chiar acum, omul o vede primită, iar pașii îi face plasa. */
 const termina = async (r: Retragere, origin: string) => (await continua(r.id, origin).catch((err) => (console.error(`Retragere ${r.id}:`, err), null))) ?? r;
+
+/** Mai e de lucru la ea și cineva o ține rezervată (lucrează chiar acum sau a căzut la jumătate). */
+export const rezervata = (r: Retragere) => (r.stare === "lucru" || r.stare === "verificare") && (r.lucru ?? 0) > Date.now();
 
 /** Face pașii rămași. Sigur de chemat oricând și de oricâte ori. `dinPlasa`: doar dacă nu e deja în reluările obișnuite. */
 export async function continua(id: string, origin: string, dinPlasa = false): Promise<Retragere | null> {
   const acum = Date.now();
   const [luat] = await q<{ value: string }>(
-    "UPDATE settings SET value = json_set(value, '$.lucru', ?) WHERE account = ? AND key = ? AND json_extract(value, '$.stare') IN ('lucru', 'verificare') AND COALESCE(json_extract(value, '$.lucru'), 0) < ? AND (? = 0 OR json_extract(value, '$.eroare') IS NULL) RETURNING value",
+    "UPDATE settings SET value = json_set(value, '$.lucru', ?) WHERE account = ? AND key = ? AND json_extract(value, '$.stare') IN ('lucru', 'verificare') AND COALESCE(json_extract(value, '$.lucru'), 0) < ? AND (? = 0 OR json_extract(value, '$.eroare') IS NULL OR json_extract(value, '$.lucru') IS NOT NULL OR json_extract(value, '$.nereluata') = 1) RETURNING value",
     [acum + REZERVAT, CONT, id, acum, dinPlasa ? 1 : 0],
   );
   if (!luat) return citeste(id);
@@ -279,6 +290,7 @@ export async function continua(id: string, origin: string, dinPlasa = false): Pr
           const a = await stareaApple(r.cont);
           await setPaid(r.cont, null, null, a && a.pana > Date.now() ? a.pana : 0);
           await potrivestePro(r.cont, { sub: { id: r.id, status: "canceled", customer: "", metadata: { plan: r.abonament } } });
+          await inchideCereri(r).catch((err) => console.error(`Retragere ${id}, cererile:`, err));
         }
         r.inchis = true;
       });
@@ -294,18 +306,33 @@ export async function continua(id: string, origin: string, dinPlasa = false): Pr
     r.eroare = necazuri.join(" · ").slice(0, 500);
     const pauza = PAUZE[r.incercari ?? 0];
     r.incercari = (r.incercari ?? 0) + 1;
-    if (pauza) await publishLater(origin + REIA, { id }, pauza).catch((err) => console.error(`Retragere ${id}, reluarea:`, err));
+    delete r.nereluata;
+    if (pauza)
+      await publishLater(origin + REIA, { id }, pauza).catch((err) => {
+        console.error(`Retragere ${id}, reluarea:`, err);
+        r.nereluata = 1;
+      });
   } else {
     delete r.eroare;
-    if (r.stare === "lucru") {
-      r.stare = "gata";
-      // cererile de pe pagina fără cont trimise de același om nu mai au ce aștepta
-      await q("UPDATE settings SET value = json_set(value, '$.stare', 'gata') WHERE account = ? AND json_extract(value, '$.stare') = 'verificare' AND json_extract(value, '$.cont') = ?", [CONT, r.cont]).catch(() => {});
-    }
+    delete r.nereluata;
+    if (r.stare === "lucru") r.stare = "gata";
   }
+  const pana = r.lucru;
   delete r.lucru;
-  await scrie(r).catch((err) => console.error(`Retragere ${id}, starea:`, err));
+  await scrie(r).catch((err) => {
+    console.error(`Retragere ${id}, starea:`, err);
+    // în baza de date a rămas rezervată: cine a chemat-o vede asta și o reia
+    if (r.stare === "gata") r.stare = "lucru";
+    r.lucru = pana;
+  });
   return r;
+}
+
+/** Cererile trimise de același om de pe pagina fără cont, din ziua retragerii sau de după: nu mai au ce aștepta. Una mai veche rămâne la admin: poate i se cuvine mai mult. */
+async function inchideCereri(r: Retragere) {
+  const rows = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND json_extract(value, '$.stare') = 'verificare' AND json_extract(value, '$.cont') = ?", [CONT, r.cont]);
+  const ale = rows.map((x) => JSON.parse(x.value) as Retragere).filter((c) => nrZi(c.cand) >= nrZi(r.cand));
+  await Promise.all(ale.map((c) => q("UPDATE settings SET value = json_set(value, '$.stare', 'gata') WHERE account = ? AND key = ?", [CONT, c.id])));
 }
 
 /**
@@ -373,9 +400,7 @@ export async function cerere(om: Om & { abonament: Abonament }, amprentaIp: stri
     din: 0,
     plati: [],
   };
-  await noteaza(r);
-  await plasa(r.id, origin);
-  return termina(r, origin);
+  return porneste(r, origin);
 }
 
 /** Pentru admin: cererile de verificat (cu ce ar primi omul înapoi) și cele la care ceva încă nu merge. */

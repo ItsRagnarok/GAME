@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     after(() => anunta(r));
     // accesul de acum (poate mai are zile pe noi sau abonament din App Store)
     const h = new Headers(fara);
-    if (r.inchis) h.set("set-cookie", await sessionCookie({ ...s, paidUntil: await paidUntilFor(cont).catch(() => 0) }, isSecure(request)));
+    if (r.inchis) h.set("set-cookie", await sessionCookie({ ...s, demo: false, paidUntil: await paidUntilFor(cont).catch(() => 0) }, isSecure(request)));
     return Response.json({ ok: true, ...vazut(r) }, { headers: h });
   } catch (err) {
     console.error("Retragere:", err);
