@@ -3,87 +3,129 @@
 // Acordul pentru furnizorii externi de inteligență artificială (Apple, regula 5.1.2(i)), ca în aplicația nativă.
 // Pe site apare doar în aplicația de telefon (cea care deschide site-ul în ea, „FulgerApp/” în user agent):
 // înainte de primul mesaj, omul află că mesajele, pozele și mesajele vocale pleacă la ei ca să-i poată răspunde.
-// În browser apare doar dacă și-a retras acordul din aplicația nativă (Setări › Datele tale): până nu îl dă din nou,
-// nu pleacă nimic nici de aici.
+// În browser apare doar dacă și-a retras acordul (Setări › Datele tale, aici sau în aplicația nativă): până nu îl dă
+// din nou, nu pleacă nimic nici de aici.
 // Alegerea se ține pe cont (/api/fulger/acord), deci se cere o singură dată, pe orice telefon.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** „?” = încă nu știm; true = de acord; false = n-a fost de acord (încă). */
 export type AcordAI = "?" | boolean;
-const cheie = (cont: string) => `fulger-acord-ai:${cont.toLowerCase()}`;
+/** În telefon: „1” = de acord; „0” = și l-a retras aici, dar încă n-a ajuns pe cont (se mai trimite). */
+export const cheieAcord = (cont: string) => `fulger-acord-ai:${cont.toLowerCase()}`;
+const citeste = (cont: string) => {
+  try {
+    return localStorage.getItem(cheieAcord(cont));
+  } catch {
+    return null;
+  }
+};
+const scrie = (cont: string, v: "1" | "0" | null) => {
+  try {
+    if (v) localStorage.setItem(cheieAcord(cont), v);
+    else localStorage.removeItem(cheieAcord(cont));
+  } catch {}
+};
 
-/** În aplicația de telefon, sau oriunde dacă și-a retras acordul; altfel nu se cere (întoarce mereu true). */
+/** În aplicația de telefon, sau oriunde dacă și-a retras acordul; altfel nu se cere (`poate` e mereu true). */
 export function useAcordAI(cont: string | null) {
   const [inApp, setInApp] = useState(false);
   const [acord, setAcord] = useState<AcordAI>("?");
   const [amanat, setAmanat] = useState(false);
   const [retras, setRetras] = useState(false);
+  /** Ce a ales contul; null = n-a fost întrebat (sau încă nu știm). */
+  const [raspuns, setRaspuns] = useState<boolean | null>(null);
+  /** Crește la fiecare alegere făcută aici: un răspuns mai vechi al serverului nu o mai schimbă. */
+  const alegeri = useRef(0);
+  const sir = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     setInApp(/FulgerApp\//.test(navigator.userAgent));
   }, []);
 
-  useEffect(() => {
-    if (!cont) return;
-    let viu = true;
-    if (!inApp) {
-      setRetras(false);
-      fetch("/api/fulger/acord", { cache: "no-store" })
+  /** Trimite alegerea pe cont, pe rând (dacă schimbă repede, ultima rămâne ultima). */
+  const trimite = useCallback(
+    (da: boolean) => {
+      if (!cont) return;
+      sir.current = sir.current
+        .then(() => fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: da }), keepalive: true }))
         .then((r) => (r.ok ? r.json() : null))
-        .then((d: { acord?: boolean | null } | null) => {
-          if (!viu || d?.acord !== false) return;
-          // Doar rândul de sub chat; ecranul se deschide din el.
-          setRetras(true);
-          setAcord(false);
-          setAmanat(true);
+        .then((d: { salvat?: boolean } | null) => {
+          if (!da && d?.salvat && citeste(cont) === "0") scrie(cont, null);
         })
         .catch(() => {});
-      return () => {
-        viu = false;
-      };
+    },
+    [cont],
+  );
+
+  /** Fără acord de acum: rămâne rândul de sub chat; ecranul se deschide din el. */
+  const opreste = useCallback(() => {
+    alegeri.current++;
+    setRetras(true);
+    setAcord(false);
+    setRaspuns(false);
+    setAmanat(true);
+  }, []);
+
+  useEffect(() => {
+    if (!cont) return;
+    setRaspuns(null);
+    const tinut = citeste(cont);
+    if (tinut === "0") {
+      opreste();
+      trimite(false);
+      return;
     }
-    let local = false;
-    try {
-      local = localStorage.getItem(cheie(cont)) === "1";
-    } catch {}
-    setAcord(local ? true : "?");
-    setAmanat(false);
+    const local = tinut === "1";
+    if (inApp) {
+      setAcord(local ? true : "?");
+      setAmanat(false);
+    } else setRetras(false);
+    let viu = true;
+    const n = alegeri.current;
     fetch("/api/fulger/acord", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
       .then((d: { acord?: boolean | null; salvat?: boolean } | null) => {
-        if (!viu) return;
+        if (!viu || n !== alegeri.current) return;
+        setRaspuns(d?.acord ?? null);
+        if (!inApp) return d?.acord === false ? opreste() : undefined;
         if (!d) return setAcord(local);
-        if (d.acord === true) {
-          try {
-            localStorage.setItem(cheie(cont), "1");
-          } catch {}
-          return setAcord(true);
-        }
-        if (d.acord === false) {
-          try {
-            localStorage.removeItem(cheie(cont));
-          } catch {}
-          return setAcord(false);
+        if (typeof d.acord === "boolean") {
+          scrie(cont, d.acord ? "1" : null);
+          return setAcord(d.acord);
         }
         // serverul nu știe încă: dacă a fost de acord pe telefonul ăsta, îl trecem și pe cont
-        if (local && d.salvat) void fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: true }) }).catch(() => {});
+        if (local && d.salvat) trimite(true);
         setAcord(local);
-      })
-      .catch(() => viu && setAcord(local));
+      });
     return () => {
       viu = false;
     };
-  }, [inApp, cont]);
+  }, [inApp, cont, opreste, trimite]);
+
+  // Retragerea făcută fără internet pleacă imediat ce revine.
+  useEffect(() => {
+    if (!cont) return;
+    const iar = () => citeste(cont) === "0" && trimite(false);
+    window.addEventListener("online", iar);
+    return () => window.removeEventListener("online", iar);
+  }, [cont, trimite]);
 
   const da = useCallback(() => {
+    alegeri.current++;
     setAcord(true);
+    setRaspuns(true);
     setAmanat(false);
-    try {
-      if (cont) localStorage.setItem(cheie(cont), "1");
-    } catch {}
-    void fetch("/api/fulger/acord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ acord: true }) }).catch(() => {});
-  }, [cont]);
+    if (cont) scrie(cont, "1");
+    trimite(true);
+  }, [cont, trimite]);
+
+  const retrage = useCallback(() => {
+    opreste();
+    if (cont) scrie(cont, "0");
+    trimite(false);
+  }, [cont, opreste, trimite]);
 
   const cere = inApp || retras;
   return {
@@ -92,9 +134,15 @@ export function useAcordAI(cont: string | null) {
     /** Poate trimite: pe site mereu, cât nu și-a retras acordul; în aplicație doar după „Sunt de acord”. */
     poate: !cere || acord === true,
     acord: cere ? acord : true,
+    /** Rândul din Setări: în aplicație mereu, în browser doar la conturile care au răspuns deja. */
+    inSetari: inApp || raspuns !== null,
     /** Ecranul e deschis acum. */
     deschis: cere && !!cont && acord === false && !amanat,
     da,
+    /** Din Setări: de acum nu mai pleacă nimic. */
+    retrage,
+    /** Serverul a refuzat: și l-a retras de pe alt telefon. */
+    refuzat: opreste,
     nuAcum: () => setAmanat(true),
     dinNou: () => setAmanat(false),
   };
@@ -163,6 +211,9 @@ export function EcranAcordAI({ onDa, onNuAcum }: { onDa: () => void; onNuAcum: (
         </div>
         <p {...pe(6)} className="acord-a mt-5 text-[14.5px] leading-[1.45] text-[#CFCFC8]">
           Le folosim doar ca să-ți răspundem și pentru funcțiile pe care le pornești tu, cum sunt Chogni, memoria sau conexiunile. Furnizorii le primesc doar pentru asta, nu în alt scop.
+        </p>
+        <p {...pe(6)} className="acord-a mt-2.5 text-[14.5px] leading-[1.45] text-[#CFCFC8]">
+          Îți retragi acordul oricând din Setări, la Datele tale.
         </p>
         <a {...pe(7)} href="/confidentialitate" className="acord-a mt-1.5 inline-flex min-h-11 items-center text-[14.5px] font-semibold text-[color:var(--fg-acc)]">
           Citește politica de confidențialitate

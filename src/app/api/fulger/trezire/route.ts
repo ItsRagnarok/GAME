@@ -1,5 +1,6 @@
 import { acordRetras } from "@/lib/acord";
 import { decideNudge } from "@/lib/fulger";
+import { accountsOn, findUser } from "@/lib/conturi";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { stareBuget } from "@/lib/buget";
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
 
   if ((await stareBuget(plan.account ?? "eu")).peste) return new Response("ok");
   if (await acordRetras(plan.account ?? "eu")) return new Response("fără acord");
+  // Contul s-a șters între timp: conversația din plan nu mai pleacă nicăieri.
+  if (plan.account && plan.account !== "eu" && accountsOn() && !(await findUser(plan.account))) return new Response("fără cont");
   const now = Date.now();
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);

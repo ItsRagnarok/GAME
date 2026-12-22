@@ -1,4 +1,4 @@
-import { giftFor } from "@/lib/abonament";
+import { accesInchis, giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
 import { accountsOn } from "@/lib/conturi";
 import { proAcum } from "@/lib/pro";
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const s = await session(request.headers);
   const giftUntil = s?.email && accountsOn() && !isOwnerEmail(s.email) ? await giftFor(s.email.toLowerCase()) : 0;
   const d = s?.demo && accountsOn() ? await demoAl(request).catch(() => null) : null;
-  const [apple, retragere] =
+  const [apple, retragere, inchis] =
     s?.email && accountsOn()
       ? await Promise.all([
           stareaApple(s.email.toLowerCase()).catch(() => null),
@@ -21,12 +21,14 @@ export async function GET(request: Request) {
             retragerePana(s.email.toLowerCase()).catch((err) => (console.error("Retragere, termen:", err), 0)),
             new Promise<number>((r) => setTimeout(r, 2000, 0)),
           ]),
+          // sesiunea ține minte data de la intrare; dacă între timp s-a retras sau accesul i s-a oprit, nu mai e plătit
+          accesInchis(request).then((r) => r !== null, () => false),
         ])
-      : [null, 0];
+      : [null, 0, false];
   return Response.json({
     mode: fulgerMode(),
     email: s?.email ?? null,
-    paidUntil: s?.paidUntil ?? 0,
+    paidUntil: inchis ? 0 : (s?.paidUntil ?? 0),
     giftUntil,
     plata: stripeOn(),
     admin: !!s?.email && isOwnerEmail(s.email),

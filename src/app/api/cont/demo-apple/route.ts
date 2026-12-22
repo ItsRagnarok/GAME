@@ -9,6 +9,7 @@ const ZI = 86_400_000;
 /**
  * Din panoul de admin: face contul de test (sau îi schimbă parola) și îi dă acces pentru câteva zile,
  * ca recenzentul Apple să poată intra cu email și parolă. Parola n-o ține nimeni minte în afară de amprenta ei.
+ * Uită și acordurile date pe cont, ca primul care intră să vadă ecranul de la contul nou.
  */
 export async function POST(request: Request) {
   const me = await sessionEmail(request.headers);
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     else await createUser(DEMO_APPLE, parola);
     const until = Date.now() + zile * ZI;
     await setGift(DEMO_APPLE, until);
+    await q("DELETE FROM settings WHERE account = ? AND key IN ('acord-ai', 'acord-termeni')", [DEMO_APPLE]);
     return Response.json({ ok: true, email: DEMO_APPLE, until });
   } catch (err) {
     console.error("Cont de test Apple:", err instanceof Error ? err.message : "eroare");

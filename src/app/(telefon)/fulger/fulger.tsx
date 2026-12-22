@@ -24,7 +24,7 @@ import { lacat, lacatPornit, numeLacat, setLacat } from "@/lib/lacat";
 import { EcranLacat, useLacat } from "./lacat-ecran";
 import { Retragere, type PasRetragere } from "./retragere";
 import { dataText } from "@/lib/retragere-text";
-import { EcranAcordAI, FaraAcordAI, useAcordAI } from "./acord-ai";
+import { cheieAcord, EcranAcordAI, FaraAcordAI, useAcordAI } from "./acord-ai";
 
 type Msg = {
   role: "user" | "assistant";
@@ -474,6 +474,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const acordAI = useAcordAI(account);
   const poateAI = useRef(true);
   poateAI.current = acordAI.poate;
+  const acordRefuzat = acordAI.refuzat;
   /** Are abonament plătit (poate să-l vadă sau să-l oprească). */
   const [billing, setBilling] = useState(false);
   /** Până în ce zi se mai poate retrage din contract (primele 14 zile, abonament de pe site); 0 = nu e cazul. */
@@ -1208,6 +1209,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         });
         if (!res.ok || !res.body) {
           const t = await res.text();
+          if (res.status === 409) acordRefuzat();
           throw new Error(t === "DEMO_GATA" ? "Ai folosit cele 3 mesaje din demo. Hai la pasul 2: sună-l pe Fulger." : t || "Ceva n-a mers.");
         }
         const reader = res.body.getReader();
@@ -1276,14 +1278,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
-    [patience],
+    [patience, acordRefuzat],
   );
 
   // Revine internetul: trimitem ce a scris omul între timp. Reîncercăm și din 8 în 8 secunde.
   useEffect(() => {
     const trimiteCoada = () => {
       const c = coada.current;
-      if (!c || busy.current || navigator.onLine === false) return;
+      if (!c || busy.current || navigator.onLine === false || !poateAI.current) return;
       coada.current = null;
       setInCoada(false);
       void send(c.text, c.base, c.imgs?.length ? c.imgs : undefined, c.voce);
@@ -1555,6 +1557,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     void fetch("/api/cont/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pas }) }).catch(() => {});
   }
   function demoSuna() {
+    if (!acordAI.poate) return acordAI.dinNou();
     pasDemo(2);
     setDemoCall("om");
     setCallMotiv(undefined);
@@ -1577,6 +1580,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   }
   // Turul pornește după animația de intrare (fulgerul și meniul), apoi continuă de unde a rămas.
   const demoPas = demo?.pas ?? -1;
+  const demoTerminat = !!demo && demo.mesaje >= demo.max.mesaje && (demo.pas >= 3 || demo.apeluri >= demo.max.apeluri);
   useEffect(() => {
     if (!loaded || demoPas < 0) return;
     if (demoPas === 0) setDemoVede("start");
@@ -2063,20 +2067,20 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           </div>
         )}
 
-        {demo && demo.pas >= 1 && demo.pas <= 2 && demo.mesaje < demo.max.mesaje && !streaming && (
+        {demo && acordAI.poate && demo.pas >= 1 && demo.pas <= 2 && demo.mesaje < demo.max.mesaje && !streaming && (
           <DemoSugestie text={DEMO_SUGESTII[Math.min(demo.mesaje, DEMO_SUGESTII.length - 1)]} onPick={() => void send(DEMO_SUGESTII[Math.min(demo.mesaje, DEMO_SUGESTII.length - 1)])} />
         )}
-        {demo && demo.pas <= 2 && demo.mesaje >= demo.max.mesaje && demo.apeluri < demo.max.apeluri && !streaming && !calling && <DemoSpreApel onCall={demoSuna} />}
-        {demo && demo.mesaje >= demo.max.mesaje && (demo.pas >= 3 || demo.apeluri >= demo.max.apeluri) && (
+        {demo && acordAI.poate && demo.pas <= 2 && demo.mesaje >= demo.max.mesaje && demo.apeluri < demo.max.apeluri && !streaming && !calling && <DemoSpreApel onCall={demoSuna} />}
+        {demoTerminat && (
           <div className="relative z-10 border-t border-[#222220] px-3 pt-2.5 pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]">
             <button onClick={() => location.assign("/plata?alege=1")} className="min-h-12 w-full rounded-full bg-[color:var(--fg-acc)] text-[15px] font-bold text-[#0E0E0D]">
               Demo terminat · Alege abonamentul
             </button>
           </div>
         )}
-        {acordAI.cere && acordAI.acord === false && !demo && <FaraAcordAI onDinNou={acordAI.dinNou} />}
+        {acordAI.cere && acordAI.acord === false && !demoTerminat && <FaraAcordAI onDinNou={acordAI.dinNou} />}
         <form
-          hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.cere && acordAI.acord === false && !demo)}
+          hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.cere && acordAI.acord === false)}
           className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D] px-3 pt-2.5 lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
           onSubmit={(e) => {
             e.preventDefault();
@@ -2360,7 +2364,15 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
         {menu && <Menu {...menuProps} onClose={() => setMenu(false)} />}
-        {acordAI.deschis && !demo && <EcranAcordAI onDa={acordAI.da} onNuAcum={acordAI.nuAcum} />}
+        {acordAI.deschis && (
+          <EcranAcordAI
+            onDa={() => {
+              firstEmpty.current = false; // câmpul de scris apare pe loc, fără animația de la intrare
+              acordAI.da();
+            }}
+            onNuAcum={acordAI.nuAcum}
+          />
+        )}
       {anuntLimba && <LimbaAnunt onClose={() => setAnuntLimba(false)} />}
         {page === "personalizare" && (
           <Personalize
@@ -2445,6 +2457,22 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             onProPret={setProPret}
             onPro={() => setPro(true)}
             admin={admin}
+            acord={
+              acordAI.inSetari
+                ? {
+                    on: acordAI.acord === true,
+                    deschis: acordAI.deschis,
+                    schimba: () => {
+                      if (acordAI.acord === "?") return;
+                      // Pornit doar din ecranul lui, unde scrie ce pleacă și la cine.
+                      if (acordAI.acord !== true) return acordAI.dinNou();
+                      acordAI.retrage();
+                      abort.current?.abort();
+                      opresteVocal(true);
+                    },
+                  }
+                : null
+            }
             onTur={() => {
               closePage();
               setTimeout(() => setTur("direct"), 350);
@@ -3096,10 +3124,13 @@ function Settings(props: {
   onProPret: (p: ProPret) => void;
   onPro: () => void;
   admin?: boolean;
+  /** Acordul pentru trimiterea datelor la furnizori; null = contul n-a fost întrebat, rândul nu apare. */
+  acord: { on: boolean; deschis: boolean; schimba: () => void } | null;
   /** Pornește din nou turul cu trăsnet. */
   onTur: () => void;
 }) {
   const { onClose } = props;
+  const peste = !!props.acord?.deschis;
   const [confirmOut, setConfirmOut] = useState(false);
   const [teme, setTeme] = useState(false);
   const [retrag, setRetrag] = useState(false);
@@ -3112,10 +3143,10 @@ function Settings(props: {
 
   useEffect(() => {
     if (!retrag) panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && !retrag && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && !retrag && !peste && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, teme, retrag]);
+  }, [onClose, teme, retrag, peste]);
 
   const notifText = {
     off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
@@ -3235,6 +3266,13 @@ function Settings(props: {
         <div>
           <p className={SEC}>Datele tale</p>
           <div className={GRP}>
+            {props.acord && (
+              <div className={ROW}>
+                <RowIcon d={<path d="M4 5h16v11H9l-5 4zM8.5 10.5l2.3 2.3 4.7-4.6" />} />
+                <RowText title="Acordul pentru răspunsuri" sub={props.acord.on ? "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă" : "Oprit. Fără acord nu-ți poate răspunde."} />
+                <Switch on={props.acord.on} label="Acordul pentru răspunsuri" onChange={props.acord.schimba} />
+              </div>
+            )}
             <AntrenareRow />
             <a href="/confidentialitate" className={ROW}>
               <RowIcon d={<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />} />
@@ -3264,7 +3302,7 @@ function Settings(props: {
         >
           {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
         </button>
-        {!props.admin && <StergeCont retragere={props.retragere > 0} />}
+        {!props.admin && <StergeCont cont={props.account} retragere={props.retragere > 0} />}
 
         <div className="mt-auto">
           <Version />
@@ -3279,7 +3317,7 @@ function Settings(props: {
 
 /** Ștergerea contului (o cere și Apple): definitiv, după o confirmare. */
 /** `retragere`: e în primele 14 zile, când își poate lua banii înapoi pe zilele nefolosite. */
-function StergeCont({ retragere }: { retragere: boolean }) {
+function StergeCont({ cont, retragere }: { cont: string | null; retragere: boolean }) {
   const [pas, setPas] = useState<"" | "intreb" | "sterg">("");
   const [err, setErr] = useState("");
   const sterge = async () => {
@@ -3292,7 +3330,7 @@ function StergeCont({ retragere }: { retragere: boolean }) {
       return setPas("intreb");
     }
     try {
-      for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k) || k === CONT_KEY) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k) || k === CONT_KEY || (cont && k === cheieAcord(cont))) localStorage.removeItem(k);
     } catch {}
     await fetch("/api/auth/iesire", { method: "POST" }).catch(() => {});
     location.replace("/login");

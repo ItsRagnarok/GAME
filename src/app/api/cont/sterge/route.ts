@@ -3,6 +3,7 @@ import { revocaApple } from "@/lib/apple";
 import { cleanSetari, scheduleChogni } from "@/lib/chogni";
 import { cleanEmail, findUser } from "@/lib/conturi";
 import { q } from "@/lib/d1";
+import { cancelWakes } from "@/lib/push";
 import { stripe, stripeOn } from "@/lib/stripe";
 
 /**
@@ -31,8 +32,11 @@ export async function POST(request: Request) {
       }
     }
   }
-  // Chogni nu se mai trezește pentru un cont care nu mai există.
-  if (eu) await scheduleChogni(email, { ...cleanSetari(null), on: false }, "").catch(() => {});
+  // Nici Chogni, nici mesajele programate (au conversația în ele) nu mai pornesc pentru un cont care nu mai există.
+  await Promise.all([
+    cancelWakes(email).catch(() => {}),
+    eu ? scheduleChogni(email, { ...cleanSetari(null), on: false }, "").catch(() => {}) : null,
+  ]);
   // Intrat cu Apple din iPhone: Apple uită legătura cu Fulger (cerut de Apple la ștergere).
   await revocaApple(email).catch((err) => console.error("Ștergere cont, Apple:", err));
   for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);

@@ -7,10 +7,14 @@ import { memoryOn } from "./memorie";
 // - trimiterea mesajelor, pozelor și vocii la furnizorii externi de inteligență artificială (Apple 5.1.2(i), GDPR):
 //   se poate da mai târziu și se poate retrage oricând din Setări.
 // Fiecare cu data lui, ca dovadă. Se țin pe cont, deci se cer o singură dată, pe orice telefon.
+// Acordul pentru date are și un rând pentru fiecare schimbare („acord-ai:<clipa>”), ca retragerea să nu șteargă dovada
+// că a fost dat: când, ce a ales și la ce text.
 const DATE = "acord-ai";
 const TERMENI = "acord-termeni";
 /** Varianta Termenilor acceptată (data „Actualizat” din public/termeni.html): se schimbă odată cu ei. */
 const TERMENI_DIN = "2026-12-22";
+/** Varianta textului prin care se cere acordul pentru date (în aplicație și pe site): se schimbă odată cu el. */
+const ACORD_DIN = "2026-12-22";
 
 export type Acorduri = {
   /** true = de acord cu trimiterea datelor; false = nu a fost de acord sau și-a retras acordul; null = încă neîntrebat. */
@@ -42,16 +46,25 @@ export async function acorduri(account: string): Promise<Acorduri> {
   }
 }
 
-/** Ține minte alegerile trimise (doar pe ele). Termenii doar se acceptă; dacă nu mai e de acord cu ei, își șterge contul. */
-export async function tineAcorduri(account: string, a: { acord?: boolean; termeni?: boolean }) {
-  const la = Date.now();
+/**
+ * Ține minte alegerile trimise (doar pe ele). Termenii doar se acceptă; dacă nu mai e de acord cu ei, își șterge contul.
+ * `varsta` = de câte milisecunde a ales (telefonul poate trimite târziu, când revine internetul).
+ * Un „da” mai vechi decât o retragere deja primită nu o mai schimbă; retragerea se primește mereu.
+ */
+export async function tineAcorduri(account: string, a: { acord?: boolean; termeni?: boolean; varsta?: number }) {
+  const la = Math.round(Date.now() - (Number.isFinite(a.varsta) ? Math.max(0, a.varsta as number) : 0));
   const randuri: [string, string][] = [];
-  if (typeof a.acord === "boolean") randuri.push([DATE, JSON.stringify({ da: a.acord, la })]);
+  if (typeof a.acord === "boolean") {
+    randuri.push([DATE, JSON.stringify({ da: a.acord, la })]);
+    randuri.push([`${DATE}:${la}`, JSON.stringify({ da: a.acord, la, din: ACORD_DIN })]);
+  }
   if (a.termeni) randuri.push([TERMENI, JSON.stringify({ da: true, la, din: TERMENI_DIN })]);
   if (!randuri.length) return;
   await q(
-    `INSERT INTO settings (account, key, value) VALUES ${randuri.map(() => "(?, ?, ?)").join(", ")} ON CONFLICT (account, key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
-    randuri.flatMap(([k, v]) => [account, k, v]),
+    `INSERT INTO settings (account, key, value) VALUES ${randuri.map(() => "(?, ?, ?)").join(", ")} ON CONFLICT (account, key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+     WHERE NOT (excluded.key = ? AND json_extract(excluded.value, '$.da') = 1 AND COALESCE(json_extract(settings.value, '$.da'), 1) = 0
+       AND COALESCE(json_extract(settings.value, '$.la'), 0) > json_extract(excluded.value, '$.la'))`,
+    [...randuri.flatMap(([k, v]) => [account, k, v]), DATE],
   );
 }
 

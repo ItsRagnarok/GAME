@@ -590,7 +590,24 @@ export const EXACT: Record<string, string> = {
  "Ajută-l să învețe": "Help him learn",
  "Din notele tale, cu mesajul, anonim": "From your ratings, with the message, anonymous",
  "Se păstrează doar notele, fără mesaje": "Only ratings are kept, no messages",
- "Ajută la îmbunătățirea Fulger": "Help improve Fulger"
+ "Ajută la îmbunătățirea Fulger": "Help improve Fulger",
+ "Acordul pentru răspunsuri": "Consent for answers",
+ "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă": "Messages, photos and voice reach the providers who help him answer",
+ "Oprit. Fără acord nu-ți poate răspunde.": "Off. Without your consent he can't answer.",
+ "Ca să-i scrii lui Fulger, e nevoie de acordul tău pentru trimiterea mesajelor.": "To write to Fulger, we need your consent to send your messages.",
+ "Vezi din nou": "See it again",
+ "Înainte să vorbim": "Before we talk",
+ "Ca să-ți poată răspunde, Fulger trimite mesajele, pozele și mesajele vocale unor furnizori externi de inteligență artificială. Ei îl ajută să înțeleagă și să scrie răspunsul.": "To answer you, Fulger sends your messages, photos and voice messages to external artificial intelligence providers. They help him understand and write the reply.",
+ "Mesajele": "Messages",
+ "Ce îi scrii și conversația de până acum, ca să înțeleagă despre ce vorbiți.": "What you write to him and the conversation so far, so he understands what you're talking about.",
+ "Pozele": "Photos",
+ "Pozele pe care i le trimiți, ca să le poată vedea și explica.": "The photos you send him, so he can see and explain them.",
+ "Vocea": "Voice",
+ "Mesajele vocale și ce spui în apeluri, ca să fie transformate în text și să-ți răspundă.": "Voice messages and what you say on calls, so they can be turned into text and he can answer you.",
+ "Le folosim doar ca să-ți răspundem și pentru funcțiile pe care le pornești tu, cum sunt Chogni, memoria sau conexiunile. Furnizorii le primesc doar pentru asta, nu în alt scop.": "We use them only to answer you and for the features you turn on, such as Chogni, memory or connections. The providers get them only for this, not for any other purpose.",
+ "Îți retragi acordul oricând din Setări, la Datele tale.": "You can withdraw your consent anytime in Settings, under Your data.",
+ "Citește politica de confidențialitate": "Read the privacy policy",
+ "Sunt de acord": "I agree"
 };
 
 export const TIPARE: [string, string][] = [

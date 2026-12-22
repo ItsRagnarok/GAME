@@ -1,3 +1,4 @@
+import { refuzAcord } from "@/lib/acord";
 import { accountOf, isOwnerEmail, sessionEmail } from "@/lib/auth";
 import { loadChogni, motivDinChat, saveChogni } from "@/lib/chogni";
 import { cleanConv } from "@/lib/memorie";
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   let motiv = String(b.motiv ?? "").trim().slice(0, 160);
   if (!motiv) {
     if (b.fel === "chat") {
+      const nu = await refuzAcord(account, "error");
+      if (nu) return nu;
       try {
         motiv = (await motivDinChat(account, conv)) ?? "";
       } catch (err) {

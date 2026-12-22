@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
-import { refuzAcord } from "@/lib/acord";
+import { acordRetras, refuzAcord } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
@@ -108,7 +108,8 @@ export async function POST(request: Request) {
       // Chogni e pornit din oficiu: dacă încă nu i s-a programat trezirea, o programăm acum.
       if (demo) return;
       await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
-      if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4))) {
+      // acordul se întreabă din nou aici: poate și l-a retras cât se scria răspunsul
+      if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
         const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
         await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
