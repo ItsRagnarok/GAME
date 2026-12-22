@@ -465,7 +465,7 @@ function CallScreen({ history, profile, auth, motiv, demo, onEnd, conv: convId =
             <p className="mt-1 mb-3 text-[13px] leading-snug text-[#A3A39C]">
               {demo === "chogni"
                 ? "În demo apelul se oprește aici. Cu abonament mă trezesc singur și te caut când contează."
-                : "În demo vorbim doar câteva replici. Cu abonament mă suni oricând și vorbim cât vrei."}
+                : "În demo vorbim doar câteva replici. Cu abonament ai minute de apel în fiecare lună."}
             </p>
             <button onClick={finish} className="min-h-[46px] w-full rounded-full bg-[color:var(--fg-acc)] text-[15px] font-bold text-[#0E0E0D]">
               {demo === "chogni" ? "Mai departe" : "Pasul 3: te sun eu"}

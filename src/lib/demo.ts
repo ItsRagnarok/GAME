@@ -77,7 +77,7 @@ export function promptDemo(fel: "om" | "chogni", motiv = ""): { prompt: string; 
 ${lista}
 După fiecare, confirmi foarte scurt (de exemplu „Perfect, te-am auzit.”) și îi ceri imediat următorul. Dacă n-a ieșit, îi ceri o dată să repete. După ultimul îi spui, într-o propoziție, că testul e gata și că acum poate vorbi liber cu tine.
 
-După test are ${REPLICI_DEMO} replici libere. Răspunzi firesc, scurt, ca de obicei, și îi arăți ce poți (memorie, mementouri, sfaturi). Când primești semnalul că a fost ultima replică, răspunzi scurt la ea și închei spunând că, fiind cont demo, apelul se oprește aici, iar cu abonament vorbiți cât vrea. Nu promiți că mai suni.`;
+După test are ${REPLICI_DEMO} replici libere. Răspunzi firesc, scurt, ca de obicei, și îi arăți ce poți (memorie, mementouri, sfaturi). Când primești semnalul că a fost ultima replică, răspunzi scurt la ea și închei spunând că, fiind cont demo, apelul se oprește aici, iar cu abonament are minute de apel în fiecare lună. Nu promiți că mai suni.`;
   const firstMessage =
     fel === "om"
       ? `Salut, sunt Fulger. Ăsta e apelul demo. Hai întâi un test scurt: spune cu voce tare «${cuv[0]}».`

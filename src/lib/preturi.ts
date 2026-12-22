@@ -10,15 +10,23 @@ export const PRET = { fulger: { lansare: 2500, nou: 9900 }, pro: { lansare: 7500
 /** Prețurile din App Store (în bani), cum le-am pus în App Store Connect. */
 export const PRET_APP_STORE = { fulger: 9999, pro: 24999 } as const;
 
+/** Cum se oprește și ce e cu banii, după locul de unde și-a luat abonamentul. */
+const OPRIRE = {
+  "app-store":
+    "Abonamentul din App Store se oprește oricând din Setările iPhone-ului › numele lui › Abonamente, iar accesul rămâne până la sfârșitul lunii plătite. Banii înapoi se cer la Apple (reportaproblem.apple.com).",
+  site: "Abonamentul luat de pe site se oprește oricând din contul lui de pe fulger.app, la Setări › Abonament, iar accesul rămâne până la sfârșitul lunii plătite. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege (scrie în Termeni).",
+} as const;
+
 /**
  * Prețurile, dacă întreabă omul. În aplicația de iPhone spune doar prețurile din App Store (regula Apple: acolo nu
  * pomenim alt preț și nu trimitem omul să plătească în altă parte). Peste tot în rest, prețurile de pe site.
  */
-export const preturiText = (iphone: boolean) =>
-  iphone
-    ? `Prețuri (doar dacă te întreabă): omul e în aplicația pentru iPhone, unde abonamentul se ia prin App Store: Fulger 99,99 lei pe lună, Fulger Pro 249,99 lei pe lună. Vorbești doar despre prețurile astea: nu spui că ar fi alt preț în altă parte și nu trimiți omul să plătească altundeva. Se oprește oricând din Setările iPhone-ului › numele lui › Abonamente. Banii înapoi se cer la Apple (reportaproblem.apple.com).`
-    : `Prețuri (doar dacă te întreabă), pe site, la fulger.app, cu cardul: ${
-        lansare()
-          ? "Fulger 25 de lei pe lună, Fulger Pro 75 de lei pe lună, până pe 31 decembrie 2026. Din 1 ianuarie 2027 prețurile urcă: Fulger 99 de lei pe lună, Fulger Pro 249 de lei pe lună. Cine se abonează înainte își păstrează prețul cât timp rămâne abonat"
-          : "Fulger 99 de lei pe lună, Fulger Pro 249 de lei pe lună. Cine s-a abonat înainte de 1 ianuarie 2027 își păstrează prețul cât timp rămâne abonat"
-      }. Nu inventezi alte prețuri sau reduceri. Se oprește oricând din Setări › Abonament, iar accesul rămâne până la sfârșitul lunii plătite. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege (scrie în Termeni). Dacă te întreabă de aplicația pentru iPhone: apare în App Store, iar prețul e cel afișat acolo.`;
+export function preturiText({ iphone = false, luat = null, publicata = false }: { iphone?: boolean; luat?: keyof typeof OPRIRE | null; publicata?: boolean } = {}) {
+  const oprire = OPRIRE[luat ?? (iphone ? "app-store" : "site")];
+  if (iphone)
+    return `Prețuri (doar dacă te întreabă): omul e în aplicația pentru iPhone, unde abonamentul se ia prin App Store: Fulger 99,99 lei pe lună, Fulger Pro 249,99 lei pe lună. Vorbești doar despre prețurile astea: nu spui că ar fi alt preț în altă parte și nu trimiți omul să plătească altundeva. ${luat === "site" ? "El are deja abonament, luat de pe site. " : ""}${oprire}`;
+  const pret = lansare()
+    ? "Fulger 25 de lei pe lună, Fulger Pro 75 de lei pe lună, până pe 31 decembrie 2026. Din 1 ianuarie 2027 prețurile urcă: Fulger 99 de lei pe lună, Fulger Pro 249 de lei pe lună. Cine se abonează înainte își păstrează prețul cât timp rămâne abonat"
+    : "Fulger 99 de lei pe lună, Fulger Pro 249 de lei pe lună. Cine s-a abonat înainte de 1 ianuarie 2027 își păstrează prețul cât timp rămâne abonat";
+  return `Prețuri (doar dacă te întreabă), pe fulger.app, cu cardul: ${pret}. Nu inventezi alte prețuri sau reduceri. ${oprire} Aplicația pentru iPhone ${publicata ? "e în App Store" : "apare în curând în App Store; până atunci, pe iPhone Fulger merge din browser"}.`;
+}

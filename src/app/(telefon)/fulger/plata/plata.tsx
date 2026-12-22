@@ -67,10 +67,15 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
     setBusy(true);
     setMsg("");
     try {
-      const res = await fetch(plan === "pro" ? "/api/plata/pro" : "/api/plata/start", { method: "POST" });
+      const res = await fetch(plan === "pro" ? "/api/plata/pro" : "/api/plata/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bani: Math.round(parseFloat((plan === "pro" ? proPrice : price).replace(",", ".")) * 100) }),
+      });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.url) return location.assign(data.url);
       if (res.ok && data?.pro) return location.assign("/chat");
+      if (res.status === 409) setTimeout(() => location.reload(), 2500);
       setMsg(data?.error ?? "Nu am putut deschide plata. Mai încearcă.");
     } catch {
       setMsg("Nu m-am putut conecta. Mai încearcă.");
@@ -100,7 +105,13 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
         type="button"
         role="radio"
         aria-checked={on}
-        onClick={() => setPlan(id)}
+        onClick={() => {
+          setPlan(id);
+          // rămâne ales și după ce citește Termenii
+          try {
+            localStorage.setItem("fulger-plan", id);
+          } catch {}
+        }}
         className={`fg-up relative w-full overflow-hidden rounded-[28px] p-5 text-left transition-[border-color,background-color] ${
           pro
             ? on
@@ -181,7 +192,7 @@ export function Plata({ email, price, proPrice, note, ready }: { email: string |
           </span>
           <span>
             <span>Sunt de acord cu</span>{" "}
-            <a href="/termeni" className="text-[#F4F4F1] underline underline-offset-2">Termenii</a>
+            <a href="/termeni" target="_blank" rel="noopener" className="text-[#F4F4F1] underline underline-offset-2">Termenii</a>
             <span>. Vreau ca abonamentul să pornească imediat și știu că luna plătită nu se rambursează, în afară de cazurile prevăzute de lege.</span>
           </span>
         </label>

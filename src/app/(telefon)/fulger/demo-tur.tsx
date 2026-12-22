@@ -247,7 +247,7 @@ export function DemoFinal({ onPlata, onLater }: { onPlata: () => void; onLater: 
         </Pe>
         <Pe i={3}>
           <div className="flex flex-col gap-2 pt-1">
-            {["Îmi scrii cât vrei, țin minte tot", "Mă suni oricând", "Chogni: te caut eu când contează", "Gmail, Calendar, mementouri"].map((t) => (
+            {["Îmi scrii oricând, țin minte ce contează", "Mă suni oricând", "Chogni: te caut eu când contează", "Gmail, Calendar, mementouri"].map((t) => (
               <p key={t} className="flex items-center gap-2.5 text-[14.5px]">
                 <span className="text-[color:var(--fg-acc)]">
                   <Ico d={CHECK} />
