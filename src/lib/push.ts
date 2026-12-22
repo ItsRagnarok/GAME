@@ -118,6 +118,7 @@ export async function publishLater(destination: string, body: unknown, delaySec:
       "Upstash-Retries": "2",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }

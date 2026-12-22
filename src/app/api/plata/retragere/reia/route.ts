@@ -1,15 +1,18 @@
 import { originOf, verifyQstash } from "@/lib/push";
 import { anunta, continua } from "@/lib/retragere";
 
-/** Chemat de QStash când un pas al unei retrageri n-a mers din prima (Stripe, emailul): face doar ce a rămas. */
+/**
+ * Chemat de QStash când un pas al unei retrageri n-a mers din prima (Stripe, emailul): face doar ce a rămas.
+ * `plasa`: trezirea pusă la fiecare retragere, pentru cazul în care serverul a căzut la jumătate.
+ */
 export async function POST(request: Request) {
   const raw = await request.text();
   if (!verifyQstash(request.headers.get("upstash-signature"), raw)) return new Response("Semnătură greșită", { status: 401 });
-  let id = "";
+  let b: { id?: unknown; plasa?: unknown } | null = null;
   try {
-    id = String(JSON.parse(raw)?.id ?? "");
+    b = JSON.parse(raw);
   } catch {}
-  const r = id ? await continua(id, originOf(request)) : null;
+  const r = typeof b?.id === "string" ? await continua(b.id, originOf(request), b.plasa === true) : null;
   if (r) await anunta(r);
   return new Response("ok");
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { renderText } from "@/components/chat";
@@ -22,7 +22,7 @@ import { DEMO_SUGESTII, DemoBar, DemoChogni, DemoFinal, DemoSpreApel, DemoStart,
 import { CONV_IDS, convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 import { lacat, lacatPornit, numeLacat, setLacat } from "@/lib/lacat";
 import { EcranLacat, useLacat } from "./lacat-ecran";
-import { Retragere } from "./retragere";
+import { Retragere, type PasRetragere } from "./retragere";
 import { dataText } from "@/lib/retragere-text";
 import { EcranAcordAI, FaraAcordAI, useAcordAI } from "./acord-ai";
 
@@ -455,9 +455,16 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (ownHost() && location.pathname !== "/chat") history.replaceState(null, "", "/chat");
   }, []);
   const sheet = page === "setari";
+  const pasRetragere = useRef<PasRetragere>("");
   useEffect(() => {
     if (ownHost()) setPage(pageFromPath());
-    const onPop = () => ownHost() && setPage(pageFromPath());
+    const onPop = () => {
+      if (!ownHost()) return;
+      // retragerea din contract: cât se trimite rămâne pe ecran, iar după ea aplicația se reîncarcă (s-a schimbat accesul)
+      if (pasRetragere.current === "gata") return location.assign("/chat");
+      if (pasRetragere.current === "trimite") return history.pushState(null, "", PATHS.setari);
+      setPage(pageFromPath());
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -2431,6 +2438,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             account={account}
             billing={billing}
             retragere={retragere}
+            pasRetragere={pasRetragere}
             canBuy={canBuy}
             pro={pro}
             proPret={proPret}
@@ -3081,6 +3089,7 @@ function Settings(props: {
   billing: boolean;
   /** Ultima zi în care se poate retrage din contract (o clipă din ea); 0 = rândul nu apare. */
   retragere: number;
+  pasRetragere: RefObject<PasRetragere>;
   canBuy: boolean;
   pro: boolean;
   proPret: ProPret;
@@ -3102,7 +3111,7 @@ function Settings(props: {
   }, [teme]);
 
   useEffect(() => {
-    panel.current?.focus();
+    if (!retrag) panel.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !teme && !retrag && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -3123,6 +3132,7 @@ function Settings(props: {
     <section
       ref={panel}
       tabIndex={-1}
+      inert={retrag}
       role="dialog"
       aria-modal="true"
       aria-labelledby="fg-setari"
@@ -3254,7 +3264,7 @@ function Settings(props: {
         >
           {confirmOut ? "Atinge din nou ca să ieși" : "Ieși din cont"}
         </button>
-        {!props.admin && <StergeCont />}
+        {!props.admin && <StergeCont retragere={props.retragere > 0} />}
 
         <div className="mt-auto">
           <Version />
@@ -3262,13 +3272,14 @@ function Settings(props: {
       </div>
     </section>
     {teme && <Teme onBack={() => setTeme(false)} />}
-    {retrag && <Retragere onBack={() => setRetrag(false)} />}
+    {retrag && <Retragere onBack={() => setRetrag(false)} pas={props.pasRetragere} />}
     </>
   );
 }
 
 /** Ștergerea contului (o cere și Apple): definitiv, după o confirmare. */
-function StergeCont() {
+/** `retragere`: e în primele 14 zile, când își poate lua banii înapoi pe zilele nefolosite. */
+function StergeCont({ retragere }: { retragere: boolean }) {
   const [pas, setPas] = useState<"" | "intreb" | "sterg">("");
   const [err, setErr] = useState("");
   const sterge = async () => {
@@ -3295,6 +3306,9 @@ function StergeCont() {
   return (
     <div role="alert" className="rounded-2xl border border-[#FF6B5A]/40 bg-[#FF6B5A]/[.08] p-4 text-[14px] leading-5">
       <p>Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc și pierzi zilele rămase din luna plătită. Nu se mai poate recupera.</p>
+      {retragere && (
+        <p className="mt-2">Ești în primele 14 zile. Ca să primești banii pe zilele nefolosite, retrage-te întâi din contract, din rândul de sub Abonament. Pentru ștergerea contului ne scrii apoi la contact@fulger.app.</p>
+      )}
       {err && <p className="mt-2 text-[13px] text-[#FFB39A]">{err}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button onClick={() => void sterge()} disabled={pas === "sterg"} className="min-h-11 rounded-full bg-[#FF6B5A] px-5 font-semibold text-[#0E0E0D] disabled:opacity-60">

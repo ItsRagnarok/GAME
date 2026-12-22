@@ -11,9 +11,9 @@ import { getSub, planulSub, stripe, stripeOn, type Sub } from "./stripe";
 // Retragerea din contract în primele 14 zile (OUG 34/2014, articolele 9-14 și butonul cerut de articolul 11^1).
 // Doar pentru abonamentele de pe site (Stripe); la cele din App Store banii îi dă Apple.
 //
-// Cum merge: declarația se scrie întâi în baza de date (ca dovadă, cu data și ora), apoi pe rând: oprim abonamentul,
-// dăm banii înapoi, închidem accesul plătit, trimitem emailul. Fiecare pas făcut se notează, iar ce n-a mers se reia
-// singur (QStash), fără să se facă ceva de două ori.
+// Cum merge: calculăm suma din ce spune Stripe, scriem declarația în baza de date (ca dovadă, cu data și ora), apoi pe rând:
+// oprim abonamentul, dăm banii înapoi, închidem accesul plătit, trimitem emailul. Fiecare pas făcut se notează, iar ce n-a
+// mers se reia singur (QStash), fără să se facă ceva de două ori. Dacă serverul cade la jumătate, o trezire pusă din timp o termină.
 //
 // Cât dăm înapoi: din fiecare plată a abonamentului păstrăm partea pentru zilele folosite, pe zile, din prețul plătit
 // (hotărârea CJUE C-641/19, PE Digital). Un procent fix nu e permis.
@@ -24,7 +24,17 @@ const ZI = 86_400_000;
 const PASTRARE = 3 * 365 * ZI;
 
 /** O plată a abonamentului și cât dăm înapoi din ea. */
-type Plata = { factura: string; pi?: string; ch?: string; platit: number; inapoi: number; refund?: string };
+type Plata = {
+  factura: string;
+  pi?: string;
+  ch?: string;
+  platit: number;
+  inapoi: number;
+  /** Cât era deja dat înapoi, de mână, când s-a retras. */
+  dat?: number;
+  /** ID-ul rambursării din Stripe; „manual” dacă ai dat-o tu de mână între timp. */
+  refund?: string;
+};
 
 export type Retragere = {
   /** ID-ul abonamentului din Stripe; la cererile de pe pagina fără cont, „c_…”. */
@@ -107,6 +117,8 @@ type Factura = {
   created: number;
   currency: string;
   amount_paid: number;
+  /** Rândurile facturii: fiecare cu perioada plătită (secunde). */
+  lines?: { data?: { period?: { start?: number; end?: number } | null }[] } | null;
   payment_intent?: string | { id: string } | null;
   charge?: string | { id: string } | null;
 };
@@ -136,14 +148,19 @@ export async function calcul(email: string, la = Date.now(), u?: User | null): P
   const sub = await getSub(u.stripe_sub);
   if (!["active", "trialing", "past_due"].includes(sub.status)) return { motiv: "oprit" };
   const pornit = inceputSub(sub);
+  // cererea e mai veche decât abonamentul de acum: era pentru altul, care s-a terminat
+  if (la < pornit) return { motiv: "oprit" };
   const ultima = ultimaZi(pornit);
   if (nrZi(la) > ultima) return { motiv: "trecut", pana: clipaZilei(ultima) };
   const sfarsit = (sub.items?.data?.[0]?.current_period_end ?? sub.current_period_end ?? 0) * 1000;
   const azi = nrZi(la);
-  /** Zilele folosite și zilele plătite, dintr-o plată făcută la `de` și care ține până la sfârșitul lunii. Ziua de azi se numără. */
-  const zilele = (de: number) => {
-    const din = Math.max(1, nrZi(sfarsit) - nrZi(de));
-    return { din, zile: Math.min(din, Math.max(1, azi - nrZi(de) + 1)) };
+  /** Zilele folosite și zilele plătite cu o factură. Ziua retragerii se numără; o plată luată după retragere se dă înapoi toată. */
+  const zilele = (f?: Factura) => {
+    const de = nrZi(Math.max(pornit, (f?.created ?? 0) * 1000));
+    // sfârșitul lunii plătite cu factura asta (nu al celei de acum, dacă abonamentul s-a reînnoit între timp)
+    const pana = Math.max(0, ...(f?.lines?.data ?? []).map((l) => (l.period?.end ?? 0) * 1000)) || sfarsit;
+    const din = Math.max(1, nrZi(pana) - de);
+    return { din, zile: Math.min(din, Math.max(0, azi - de + 1)) };
   };
   const facturi = (await stripe<{ data: Factura[] }>("GET", "invoices", { subscription: sub.id, status: "paid", limit: 100 })).data.filter((f) => f.amount_paid > 0);
   const plati = await Promise.all(
@@ -152,9 +169,9 @@ export async function calcul(email: string, la = Date.now(), u?: User | null): P
       const t = tinta(p);
       // ce s-a dat deja înapoi de mână, din Stripe, nu se mai dă o dată
       const dat = t ? bune(await stripe<{ data: Rambursare[] }>("GET", "refunds", { ...t, limit: 100 })).reduce((s, x) => s + x.amount, 0) : 0;
-      const { zile, din } = zilele(Math.max(pornit, f.created * 1000));
+      const { zile, din } = zilele(f);
       const ramas = Math.max(0, f.amount_paid - dat);
-      return { ...p, ramas, inapoi: Math.max(0, ramas - Math.round((f.amount_paid * zile) / din)) };
+      return { ...p, ...(dat ? { dat } : {}), ramas, inapoi: Math.max(0, ramas - Math.round((f.amount_paid * zile) / din)) };
     }),
   );
   const platit = plati.reduce((s, p) => s + p.ramas, 0);
@@ -168,7 +185,7 @@ export async function calcul(email: string, la = Date.now(), u?: User | null): P
     platit,
     folosit: platit - inapoi,
     inapoi,
-    ...zilele(pornit),
+    ...zilele(facturi.reduce<Factura | undefined>((a, f) => (a && a.created <= f.created ? a : f), undefined)),
     plati: plati.map(({ ramas: _, ...p }) => p),
   };
 }
@@ -181,24 +198,35 @@ type Om = { nume: string; email: string; en: boolean };
 export async function retrage(cont: string, om: Om, origin: string, o: { cand?: number; cum?: Retragere["cum"] } = {}): Promise<Retragere | Refuz> {
   const u = await findUser(cont);
   const veche = u?.stripe_sub ? await citeste(u.stripe_sub) : null;
-  if (veche) return (await continua(veche.id, origin)) ?? veche;
+  if (veche) return termina(veche, origin);
   const cand = o.cand ?? Date.now();
   const c = await calcul(cont, cand, u);
   if ("motiv" in c) return c;
   const { pana: _, ...bani } = c;
-  await noteaza({ ...bani, ...om, cont, cand, cum: o.cum ?? "cont", stare: "lucru" });
-  return (await continua(c.id, origin)) as Retragere;
+  const r: Retragere = { ...bani, ...om, cont, cand, cum: o.cum ?? "cont", stare: "lucru" };
+  await noteaza(r);
+  await plasa(r.id, origin);
+  return termina(r, origin);
 }
 
+const REIA = "/api/plata/retragere/reia";
 /** Peste cât timp mai încercăm ce n-a mers (secunde). */
 const PAUZE = [120, 600, 3600, 6 * 3600, 12 * 3600, 24 * 3600, 24 * 3600];
+/** Cât ține o încercare rezervată, ca să nu lucreze doi la aceeași retragere. */
+const REZERVAT = 90_000;
 
-/** Face pașii rămași. Sigur de chemat oricând și de oricâte ori. */
-export async function continua(id: string, origin: string): Promise<Retragere | null> {
+/** Plasa de siguranță: peste 5 minute terminăm retragerea dacă serverul a căzut la jumătate. Dacă s-a făcut tot, nu face nimic. */
+const plasa = (id: string, origin: string) => publishLater(origin + REIA, { id, plasa: true }, 300).catch((err) => console.error(`Retragere ${id}, plasa:`, err));
+
+/** Declarația e deja scrisă: dacă baza de date nu răspunde chiar acum, omul o vede primită, iar pașii îi face plasa. */
+const termina = async (r: Retragere, origin: string) => (await continua(r.id, origin).catch((err) => (console.error(`Retragere ${r.id}:`, err), null))) ?? r;
+
+/** Face pașii rămași. Sigur de chemat oricând și de oricâte ori. `dinPlasa`: doar dacă nu e deja în reluările obișnuite. */
+export async function continua(id: string, origin: string, dinPlasa = false): Promise<Retragere | null> {
   const acum = Date.now();
   const [luat] = await q<{ value: string }>(
-    "UPDATE settings SET value = json_set(value, '$.lucru', ?) WHERE account = ? AND key = ? AND json_extract(value, '$.stare') IN ('lucru', 'verificare') AND COALESCE(json_extract(value, '$.lucru'), 0) < ? RETURNING value",
-    [acum + 90_000, CONT, id, acum],
+    "UPDATE settings SET value = json_set(value, '$.lucru', ?) WHERE account = ? AND key = ? AND json_extract(value, '$.stare') IN ('lucru', 'verificare') AND COALESCE(json_extract(value, '$.lucru'), 0) < ? AND (? = 0 OR json_extract(value, '$.eroare') IS NULL) RETURNING value",
+    [acum + REZERVAT, CONT, id, acum, dinPlasa ? 1 : 0],
   );
   if (!luat) return citeste(id);
   const r = JSON.parse(luat.value) as Retragere;
@@ -228,11 +256,18 @@ export async function continua(id: string, origin: string): Promise<Retragere | 
         await pas("banii înapoi", async () => {
           const t = tinta(p);
           if (!t) throw new Error(`nu găsesc plata facturii ${p.factura}`);
+          const date = bune(await stripe<{ data: Rambursare[] }>("GET", "refunds", { ...t, limit: 100 }));
           // făcută deja într-o încercare la care n-a mai ajuns răspunsul?
-          const facuta = bune(await stripe<{ data: Rambursare[] }>("GET", "refunds", { ...t, limit: 100 })).find((x) => x.metadata?.retragere === r.id);
+          const facuta = date.find((x) => x.metadata?.retragere === r.id);
+          // dată de tine, din Stripe, după ce s-a retras? Atunci dăm doar ce mai lipsește
+          const deMana = date.filter((x) => x.metadata?.retragere !== r.id).reduce((s, x) => s + x.amount, 0) - (p.dat ?? 0);
+          if (!facuta && deMana >= p.inapoi) {
+            p.refund = "manual";
+            return;
+          }
           const d =
             facuta ??
-            (await stripe<Rambursare>("POST", "refunds", { ...t, amount: p.inapoi, reason: "requested_by_customer", metadata: { retragere: r.id } }, `retragere-${r.id}-${p.factura}-${r.incercari ?? 0}`));
+            (await stripe<Rambursare>("POST", "refunds", { ...t, amount: p.inapoi - Math.max(0, deMana), reason: "requested_by_customer", metadata: { retragere: r.id } }, `retragere-${r.id}-${p.factura}-${r.incercari ?? 0}`));
           if (d.status === "failed" || d.status === "canceled") throw new Error(`Stripe n-a putut trimite banii (${d.status})`);
           p.refund = d.id;
         });
@@ -259,10 +294,14 @@ export async function continua(id: string, origin: string): Promise<Retragere | 
     r.eroare = necazuri.join(" · ").slice(0, 500);
     const pauza = PAUZE[r.incercari ?? 0];
     r.incercari = (r.incercari ?? 0) + 1;
-    if (pauza) await publishLater(`${origin}/api/plata/retragere/reia`, { id }, pauza).catch((err) => console.error(`Retragere ${id}, reluarea:`, err));
+    if (pauza) await publishLater(origin + REIA, { id }, pauza).catch((err) => console.error(`Retragere ${id}, reluarea:`, err));
   } else {
     delete r.eroare;
-    if (r.stare === "lucru") r.stare = "gata";
+    if (r.stare === "lucru") {
+      r.stare = "gata";
+      // cererile de pe pagina fără cont trimise de același om nu mai au ce aștepta
+      await q("UPDATE settings SET value = json_set(value, '$.stare', 'gata') WHERE account = ? AND json_extract(value, '$.stare') = 'verificare' AND json_extract(value, '$.cont') = ?", [CONT, r.cont]).catch(() => {});
+    }
   }
   delete r.lucru;
   await scrie(r).catch((err) => console.error(`Retragere ${id}, starea:`, err));
@@ -274,7 +313,8 @@ export async function continua(id: string, origin: string): Promise<Retragere | 
  * și încă o dată dacă nu mai încercăm singuri. Întâi notăm că îi scriem, ca două cereri deodată să nu-i scrie de două ori.
  */
 export async function anunta(r: Retragere) {
-  if (r.stare === "lucru" && !r.eroare) return; // încă se lucrează la ea; anunță cine termină
+  // încă se lucrează la ea (anunță cine termină) sau ai închis-o tu din admin
+  if ((r.stare === "lucru" && !r.eroare) || r.stare === "inchisa") return;
   const renunt = !!r.eroare && (r.incercari ?? 0) > PAUZE.length;
   const ce = !r.eroare ? "gata" : renunt ? "renunt" : "problema";
   const inainte = ce === "problema" ? ["problema", "renunt", "gata"] : [ce];
@@ -305,14 +345,18 @@ async function ia(ce: string, cate: number): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Șterge declarațiile mai vechi decât spune Politica de confidențialitate și numărătoarea din zilele trecute. */
+const curata = () =>
+  Promise.all([
+    q("DELETE FROM settings WHERE account = ? AND key NOT LIKE ?", [LIMITA, `${nrZi(Date.now())}|%`]),
+    q("DELETE FROM settings WHERE account = ? AND json_extract(value, '$.cand') < ?", [CONT, Date.now() - PASTRARE]),
+  ]).catch(() => {});
+
 /** Cererea de pe pagina publică: o notăm și confirmăm primirea. Nu spunem nimic despre cont; o verifică adminul. */
 export async function cerere(om: Om & { abonament: Abonament }, amprentaIp: string, origin: string): Promise<Retragere | null> {
-  const acum = Date.now();
-  await Promise.all([
-    q("DELETE FROM settings WHERE account = ? AND key NOT LIKE ?", [LIMITA, `${nrZi(acum)}|%`]),
-    q("DELETE FROM settings WHERE account = ? AND json_extract(value, '$.cand') < ?", [CONT, acum - PASTRARE]),
-  ]).catch(() => {});
-  if (!(await ia(`ip:${amprentaIp}`, LIMITE.ip)) || !(await ia(`email:${om.email}`, LIMITE.email)) || !(await ia("toate", LIMITE.toate))) return null;
+  await curata();
+  // „ana+1@…” ajunge tot la „ana@…”: aceeași limită
+  if (!(await ia(`ip:${amprentaIp}`, LIMITE.ip)) || !(await ia(`email:${om.email.replace(/\+[^@]*@/, "@")}`, LIMITE.email)) || !(await ia("toate", LIMITE.toate))) return null;
   const r: Retragere = {
     id: `c_${crypto.randomUUID()}`,
     cum: "pagina",
@@ -320,7 +364,7 @@ export async function cerere(om: Om & { abonament: Abonament }, amprentaIp: stri
     cont: om.email,
     ...om,
     pornit: 0,
-    cand: acum,
+    cand: Date.now(),
     moneda: "ron",
     platit: 0,
     folosit: 0,
@@ -330,12 +374,14 @@ export async function cerere(om: Om & { abonament: Abonament }, amprentaIp: stri
     plati: [],
   };
   await noteaza(r);
-  return (await continua(r.id, origin)) ?? r;
+  await plasa(r.id, origin);
+  return termina(r, origin);
 }
 
 /** Pentru admin: cererile de verificat (cu ce ar primi omul înapoi) și cele la care ceva încă nu merge. */
 export async function deRezolvat(): Promise<{ r: Retragere; c: Calcul | Refuz | null }[]> {
-  const rows = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND json_extract(value, '$.stare') IN ('verificare', 'lucru') ORDER BY json_extract(value, '$.cand') LIMIT 20", [CONT]);
+  void curata();
+  const rows = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND json_extract(value, '$.stare') IN ('verificare', 'lucru') ORDER BY json_extract(value, '$.stare') = 'lucru' DESC, json_extract(value, '$.cand') LIMIT 20", [CONT]);
   return Promise.all(
     rows.map(async (x) => {
       const r = JSON.parse(x.value) as Retragere;
@@ -344,12 +390,26 @@ export async function deRezolvat(): Promise<{ r: Retragere; c: Calcul | Refuz | 
   );
 }
 
+/** S-a oprit la jumătate și n-o mai termină nimeni: nici cine a pornit-o, nici plasa de siguranță. */
+export const parasita = (r: Retragere) => r.stare === "lucru" && !r.eroare && (r.lucru ?? 0) < Date.now() && r.cand < Date.now() - 10 * 60_000;
+
 /** Adminul confirmă o cerere de pe pagina fără cont (se face ca din cont, cu data declarației), o închide sau reia una blocată. */
-export async function rezolva(id: string, ce: "confirma" | "inchide" | "reia", origin: string): Promise<Retragere | Refuz | null> {
+export async function rezolva(id: string, ce: "confirma" | "inchide" | "reia", origin: string): Promise<Retragere | Refuz | { motiv: "pornit" | "acum" } | null> {
   const r = await citeste(id);
   if (!r) return null;
   if (ce === "reia") return continua(id, origin);
-  if (r.stare !== "verificare") return r;
+  if (ce === "inchide" && r.stare === "lucru") {
+    // rezolvată de mână; dar abonamentul și accesul trebuie să fie oprite, ca să nu mai plătească
+    if (!r.oprit || !r.inchis) return { motiv: "pornit" };
+    if ((r.lucru ?? 0) > Date.now()) return { motiv: "acum" };
+    await q("UPDATE settings SET value = json_remove(json_set(value, '$.stare', 'inchisa'), '$.eroare', '$.lucru') WHERE account = ? AND key = ?", [CONT, id]);
+    return { ...r, stare: "inchisa", eroare: undefined };
+  }
+  if (r.stare !== "verificare") {
+    // confirmată deja: arătăm cum stă retragerea pornită din ea, nu cererea
+    const sub = ce === "confirma" ? (await findUser(r.cont))?.stripe_sub : null;
+    return (sub && (await citeste(sub))) || r;
+  }
   if (ce === "confirma") {
     const f = await retrage(r.cont, { nume: r.nume, email: r.email, en: r.en }, origin, { cand: r.cand, cum: "pagina" });
     if ("motiv" in f) return f;

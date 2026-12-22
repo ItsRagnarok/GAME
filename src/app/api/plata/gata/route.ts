@@ -9,6 +9,9 @@ import { potrivestePro } from "@/lib/pro";
 const proDupaPlata = (email: string, sub: Sub | null) =>
   sub && paidUntilOf(sub) > Date.now() ? potrivestePro(email, { sub }).catch((err) => console.error("Fulger Pro:", err)) : undefined;
 
+/** Linkul de întoarcere rămâne bun și după ce abonamentul s-a oprit (ex. s-a retras și și-a primit banii): atunci nu mai deschide nimic. */
+const terminat = (sub: Sub | null) => !!sub && ["canceled", "unpaid", "incomplete_expired"].includes(sub.status);
+
 /** Stripe se întoarce aici după plată: verificăm la Stripe și deschidem contul. */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -24,6 +27,7 @@ export async function GET(request: Request) {
       const email = c.client_reference_id?.toLowerCase();
       if (c.status !== "complete" || !email) return to("/login");
       const sub = typeof c.subscription === "object" ? (c.subscription as Sub | null) : null;
+      if (terminat(sub)) return to("/login");
       const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
       await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
       if (c.metadata?.plan === "pro") await setPro(email, true);
@@ -40,6 +44,7 @@ export async function GET(request: Request) {
     const email = s.email.toLowerCase();
     if (c.status !== "complete" || c.client_reference_id !== email) return to("/plata?eroare=1");
     const sub = typeof c.subscription === "object" ? (c.subscription as Sub | null) : null;
+    if (terminat(sub)) return to("/plata");
     const until = paidUntilOf(sub) || Date.now() + 31 * 86_400_000;
     await setPaid(email, c.customer, sub?.id ?? (typeof c.subscription === "string" ? c.subscription : null), until);
     if (c.metadata?.plan === "pro") await setPro(email, true);

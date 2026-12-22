@@ -23,7 +23,7 @@ import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from
 import { ConsumCont, ConsumDetaliat } from "./consum-detaliat";
 import { SoldForm } from "./sold-form";
 import { Retrageri } from "./retrageri";
-import { deRezolvat } from "@/lib/retragere";
+import { deRezolvat, parasita } from "@/lib/retragere";
 import { baniText, dataText, numeAbonament, oraText, termenBani, zileText } from "@/lib/retragere-text";
 import { MasurarePanou } from "./masurare-panou";
 import { ExamenPanou } from "./examen-panou";
@@ -649,17 +649,17 @@ function Incarcare() {
 }
 
 const DE_CE = {
-  fara: "Nu am găsit un abonament pe site la emailul ăsta. Poate a scris altă adresă: întreabă-l pe email.",
-  apple: "Abonamentul lui e din App Store. Banii îi dă Apple.",
-  oprit: "Abonamentul lui e deja oprit. Verifică în Stripe dacă are ceva de primit.",
-  trecut: "A trimis cererea după cele 14 zile.",
+  fara: "Nu am găsit un abonament pe site la emailul ăsta. Poate a scris altă adresă sau și-a șters contul: caută emailul în Stripe. Dacă prima plată e din cele 14 zile, dă-i banii de acolo. Apoi scrie-i.",
+  apple: "Abonamentul lui e din App Store. Scrie-i să ceară banii la reportaproblem.apple.com.",
+  oprit: "Abonamentul pentru care a trimis cererea e deja oprit. Verifică în Stripe dacă are ceva de primit, apoi scrie-i.",
+  trecut: "A trimis cererea după cele 14 zile. Scrie-i că nu se mai poate retrage, dar își poate opri oricând abonamentul din Setări.",
 } as const;
 
 /** Cererile de pe fulger.app/retragere, de verificat, și retragerile la care ceva n-a mers. */
 async function DeRetras() {
   const lista = await deRezolvat().catch(() => []);
   // o retragere pornită chiar acum își face pașii singură
-  const deAratat = lista.filter(({ r }) => r.stare === "verificare" || r.eroare);
+  const deAratat = lista.filter(({ r }) => r.stare === "verificare" || r.eroare || parasita(r));
   if (!deAratat.length) return null;
   return (
     <Retrageri
@@ -674,7 +674,9 @@ async function DeRetras() {
         gasit: !!c && !("motiv" in c),
         stare:
           r.stare === "lucru"
-            ? `Nu a mers: ${r.eroare}`
+            ? r.eroare
+              ? `Nu a mers: ${r.eroare}`
+              : "S-a oprit la jumătate. Apasă „Încearcă din nou”: face doar ce a rămas."
             : !c
               ? "Nu am putut întreba Stripe acum. Reîncarcă pagina."
               : "motiv" in c
