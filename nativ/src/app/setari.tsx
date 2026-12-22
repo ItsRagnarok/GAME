@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cereDinNouAcord, retrageAcord, trimiteInainteDeIesire, uitaAcordul, useAcord } from "@/lib/acord";
@@ -12,6 +13,7 @@ import { logout } from "@/lib/api";
 import { doarEcranul } from "@/lib/navigare";
 import { NIMIC_GASIT, arePlataApple, gestioneaza, restaureaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
+import { cheieProfil } from "@/lib/conv";
 import {
   antrenare,
   invita,
@@ -415,7 +417,7 @@ function ContSectiune({ email, platit, apple, retragere }: { email: string | nul
     stop();
     opresteCitirea();
     resetAhead();
-    await Promise.all([wipeConvs(), uitaAcordul(email)]);
+    await Promise.all([wipeConvs(), uitaAcordul(email), email ? AsyncStorage.removeItem(cheieProfil(email)).catch(() => {}) : null]);
     await logout();
     set({ authed: false, email: null, pro: false, conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null, chogni: null, profile: DEFAULT_PROFILE, pozeInfo: null });
     setTimeout(laIntrare, 900);
@@ -473,7 +475,7 @@ function FoaieSterge({ visible, email, platit, apple, retragere, onClose, onSter
   };
   return (
     <Modal visible={visible} transparent animationType={still ? "fade" : "slide"} onRequestClose={() => { if (!busy) onClose(); }} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Închide" onPress={() => { if (!busy) onClose(); }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.6)" }} />
         {/* Niciodată mai înaltă decât ecranul rămas: textele se derulează, câmpul și butoanele stau mereu la vedere. */}
         <View accessibilityViewIsModal style={{ flexShrink: 1, marginTop: insets.top + 8, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: C.edge, backgroundColor: "#161615", paddingHorizontal: 20, paddingTop: 12, paddingBottom: tasta ? 12 : insets.bottom + 20, gap: tasta ? 10 : 14 }}>

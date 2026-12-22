@@ -43,6 +43,19 @@ async function tine(v: string) {
 /** Sesiune nouă de la server (după plată sau la pornirea demo-ului). */
 export const tineSesiune = (v: string) => tine(v);
 
+/** Emailul contului, citit din sesiune: se știe pe loc, și fără internet. Doar cât să alegem ce ține telefonul; cine ești hotărăște serverul. */
+export function emailSesiune(): string | null {
+  try {
+    const p = (sesiune ?? "").split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+    // atob dă octeți, nu litere: un email cu diacritice trebuie citit ca UTF-8, altfel n-ar mai fi același cu cel de pe server.
+    const text = decodeURIComponent(Array.from(atob(p), (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""));
+    const e = (JSON.parse(text) as { e?: unknown }).e;
+    return typeof e === "string" && e ? e.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Intrare nouă (poate alt cont, și când sesiunea de dinainte s-a pierdut fără „Ieși”): abonamentul ținut minte nu mai e al lui. */
 function intra(v: string) {
   uitaPlanul();

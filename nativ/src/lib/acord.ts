@@ -5,7 +5,7 @@
 // Se țin pe cont, pe server (o singură întrebare, pe orice telefon), și în telefon, ca să știm de la prima clipă.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
-import { cere } from "./api";
+import { cere, emailSesiune } from "./api";
 import { limbaDinCont } from "./limba";
 import { CHEIE_ACORD_CONT, generatiePlan, planDePeDisc } from "./profil";
 
@@ -55,6 +55,13 @@ const acordul = (): Acord => (stare.acord === "?" ? "?" : stare.acord === true);
 const ecranul = (): EcranAcordului => (stare.acord === null && !stare.termeni ? "nou" : deschis && stare.acord !== true ? "date" : false);
 
 export const acordDat = () => stare.acord === true;
+
+/** Acordul abia dat n-a ajuns încă pe server: ce ar pleca acum ar fi refuzat. */
+export const acordPeDrum = () => stare.acord === true && netrimis?.acord === true;
+/** Înainte de orice trimitere: dacă acordul e încă pe drum, îl lasă să ajungă (cel mult 5 secunde). */
+export async function acordAjuns(): Promise<void> {
+  if (acordPeDrum()) await Promise.race([trimiteAcordul(), new Promise<void>((r) => setTimeout(r, 5000))]);
+}
 
 /** Nimic din ce știam nu mai e al contului de acum. */
 function uita() {
@@ -191,6 +198,11 @@ export function trimiteAcordul(): Promise<void> {
   }));
 }
 
+/** Alegerea făcută cât se trimitea alta e sigur după ea, deși cea dintâi a ajuns la server mai târziu: pleacă drept făcută acum. */
+function maiNoua() {
+  if (netrimis) netrimis = { ...netrimis, la: Date.now() };
+}
+
 async function trimiteRand() {
   const e = epoca;
   while (netrimis && e === epoca && intrare === generatiePlan()) {
@@ -201,13 +213,19 @@ async function trimiteRand() {
     if (e !== epoca) return;
     if (!d) {
       // A ales din nou între timp: încercăm și alegerea nouă.
-      if (netrimis !== acum) continue;
+      if (netrimis !== acum) {
+        maiNoua();
+        continue;
+      }
       // Fără internet sau cu serverul căzut rămâne pe telefon și mai încercăm când revine (lib/conv.ts › watchNetwork).
       esuat = true;
       return anunta();
     }
     trimise++;
-    if (netrimis !== acum) continue;
+    if (netrimis !== acum) {
+      maiNoua();
+      continue;
+    }
     netrimis = null;
     vechi = false;
     esuat = false;
@@ -257,8 +275,8 @@ export async function incarcaAcord(email: string | null, ms?: number): Promise<v
   // O alegere făcută între timp (sau ajunsă la server între timp) e mai nouă decât ce am citit noi.
   const depasit = () => e !== epoca || g !== generatiePlan() || n !== alegeri || tr !== trimise;
   if (!cont) {
-    // Abia intrat, contul îl spune doar serverul: ce ținea telefonul poate fi al celui de dinainte.
-    const c = em ?? (ms ? null : await contStiut());
+    // Emailul e și în sesiune. Fără el, abia intrat, contul îl spune doar serverul: ce ținea telefonul poate fi al celui de dinainte.
+    const c = em ?? emailSesiune() ?? (ms ? null : await contStiut());
     if (depasit()) return;
     if (c) await alCui(c);
     if (depasit()) return;
@@ -291,6 +309,8 @@ export async function incarcaAcord(email: string | null, ms?: number): Promise<v
     vechi = false;
     stare = { acord: netrimis?.acord ?? s.acord, termeni: s.termeni || !!netrimis?.termeni };
   } else if (stare.acord === "?") stare = { acord: null, termeni: false };
+  // Dat între timp de pe alt telefon: ecranul redeschis aici nu mai are rost (nici mai târziu, dacă îl retrage de acolo).
+  if (stare.acord === true) deschis = false;
   tine();
   anunta();
   void trimiteAcordul();
@@ -308,7 +328,10 @@ function maiIncearca() {
 /** Știm al cui e contul: ce ținea telefonul pentru el, dacă n-a ales nimic între timp. */
 async function alCui(email: string) {
   const e = epoca;
-  const l = await citeste(email);
+  const v = await citeste(email);
+  // Acordul dintr-o aplicație mai veche se ia doar odată cu sesiunea rămasă de acolo. După o intrare nouă, contul poate fi
+  // șters și făcut din nou cu același email: hotărăște serverul.
+  const l = v?.vechi && intrare !== 0 ? null : v;
   if (cont || e !== epoca) return;
   cont = email;
   if (l && typeof stare.acord !== "boolean") {

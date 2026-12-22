@@ -5,7 +5,7 @@ import * as Notifications from "expo-notifications";
 import { inregistreazaIphone } from "./notificari";
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
-import { acordDat, acordRefuzat } from "./acord";
+import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
 import { decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
@@ -97,7 +97,7 @@ function pune(userMsg: Msg, base: Msg[], imgs?: Poza[]) {
 /** Trimite ce a așteptat internetul (mesajele de la final cu „Așteaptă internetul”, împreună). */
 export function trimiteCoada() {
   const { chat, online, streaming } = get();
-  if (busy || streaming || !online || !acordDat()) return;
+  if (busy || streaming || !online || !acordDat() || acordPeDrum()) return;
   const msgs = chat.messages;
   let i = msgs.length;
   while (i > 0 && msgs[i - 1].role === "user" && msgs[i - 1].asteapta) i--;
@@ -145,6 +145,7 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
   const ctrl = new AbortController();
   abort = ctrl;
   try {
+    await acordAjuns();
     reply = await streamReply(
       history,
       get().profile,

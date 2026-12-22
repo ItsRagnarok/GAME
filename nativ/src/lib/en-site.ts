@@ -594,6 +594,7 @@ export const EXACT: Record<string, string> = {
  "Acordul pentru răspunsuri": "Consent for answers",
  "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă": "Messages, photos and voice reach the providers who help him answer",
  "Oprit. Fără acord nu-ți poate răspunde.": "Off. Without your consent he can't answer.",
+ "Oprit, dar încă nesalvat. Mai încerc singur.": "Off, but not saved yet. Still trying.",
  "Ca să-i scrii lui Fulger, e nevoie de acordul tău pentru trimiterea mesajelor.": "To write to Fulger, we need your consent to send your messages.",
  "Vezi din nou": "See it again",
  "Înainte să vorbim": "Before we talk",

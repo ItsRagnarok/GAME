@@ -242,6 +242,14 @@ export const EXACT: Record<string, string> = {
   "Ești în primele 14 zile. Ca să primești banii pe zilele nefolosite, retrage-te întâi din contract, din rândul de sub Abonament, apoi șterge contul de aici.":
     "You're in the first 14 days. To get money back for the unused days, withdraw from the contract first, from the row under Subscription, then delete the account here.",
 
+  // plata (doar pe iPhone)
+  "Plătești prin contul tău Apple. Abonamentul se reînnoiește singur în fiecare lună, dacă nu îl oprești cu cel puțin 24 de ore înainte de final. Îl oprești oricând din Setările iPhone-ului.":
+    "You pay with your Apple account. The subscription renews by itself every month unless you cancel at least 24 hours before it ends. Cancel anytime in your iPhone's Settings.",
+  "Se deschide plata…": "Opening payment…",
+  "Îți scrie primul": "Texts you first",
+  "Bun pentru zi cu zi": "Good for everyday use",
+  "3 mesaje și două apeluri, fără plată. Vezi tot ce face.": "3 messages and two calls, no payment. See everything it does.",
+
   // retragerea din contract
   "Nu știm dacă a ajuns. Apasă din nou, nu se face de două ori.": "We don't know if it got through. Tap again, it won't be done twice.",
 

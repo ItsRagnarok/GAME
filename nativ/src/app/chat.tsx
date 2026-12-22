@@ -29,7 +29,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { acordDat, acordRefuzat, cereDinNouAcord, useAcord } from "@/lib/acord";
+import { acordAjuns, acordDat, acordRefuzat, cereDinNouAcord, useAcord } from "@/lib/acord";
 import { useBlocat } from "@/lib/lacat";
 import { FARA_ACORD, transcrie } from "@/lib/api";
 import { isBusy, retry, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
@@ -1212,6 +1212,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
     try {
       const sunet = await new File(uri).bytes();
       sterge();
+      await acordAjuns();
       const text = await transcrie(sunet, VOCAL_TIP, sec);
       setAscult(false);
       tap();

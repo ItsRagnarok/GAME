@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { incarcaAcord, reiaAcord, useAcord } from "@/lib/acord";
+import { incarcaAcord, reiaAcord, trimiteAcordul, useAcord } from "@/lib/acord";
 import { loadSession, sesiuneNecitita, sesiuneSalvata } from "@/lib/api";
 import { ascultaApeluri, ascultaApeluriNative, respingeApeluriNative } from "@/lib/apel";
 import { check, resetAhead, setupNotifications, thinkAhead, trimiteCoada } from "@/lib/brain";
@@ -104,7 +104,7 @@ export default function Layout() {
   useEffect(() => {
     if (!ready || !authed) return;
     if (acord === false) resetAhead();
-    else if (acord === true) trimiteCoada();
+    else if (acord === true) void trimiteAcordul().then(trimiteCoada);
   }, [ready, authed, acord]);
 
   // Limba din cont (se poate schimba și de pe site): o luăm de acolo la pornire și după intrare.

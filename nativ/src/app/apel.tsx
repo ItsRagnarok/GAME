@@ -10,7 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, AppState, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { acordRefuzat, asteaptaAcord } from "@/lib/acord";
+import { acordAjuns, acordRefuzat, asteaptaAcord } from "@/lib/acord";
 import { cere, FARA_ACORD, startCall } from "@/lib/api";
 import { ecranDeApel, lasaNota } from "@/lib/apel";
 import * as Nativ from "../../modules/fulger-apel";
@@ -403,6 +403,7 @@ function CallScreen() {
       }
       setPhase("connect");
       try {
+        await acordAjuns();
         const c = await startCall(toHistory(get().chat.messages), get().profile, motiv);
         // Între timp ai închis (aici sau din telefon): nu mai pornim vocea.
         if (off || done.current) return;

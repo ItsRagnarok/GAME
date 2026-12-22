@@ -185,7 +185,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Cum te retragi: apeși pe „Retrageți-vă din contract aici”, în Setări, lângă Abonament, în aplicație sau pe fulger.app, sau intri pe "
+     "text": "Cum te retragi: apeși pe „Retrageți-vă din contract aici”, în Setări, pe fulger.app, lângă Abonament, sau intri pe "
     },
     {
      "text": "fulger.app/retragere",
@@ -691,7 +691,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "p",
    "s": [
     {
-     "text": "Ca să-ți poată răspunde, Fulger trimite mesajele tale, conversația de până atunci, pozele și mesajele vocale (și ce spui în apeluri) unor furnizori externi de inteligență artificială. Ei le folosesc doar ca să înțeleagă ce ai scris sau ai spus și să formuleze răspunsul, plus pentru funcțiile pe care le pornești tu (Chogni, memoria, conexiunile), nu în alt scop. În aplicația de telefon te întrebăm înainte de primul mesaj dacă ești de acord și, până nu ești, nu le trimitem nimic. Îți retragi acordul oricând din Setări, la Datele tale, în aplicație sau pe fulger.app; de atunci nu le mai trimitem nimic."
+     "text": "Ca să-ți poată răspunde, Fulger trimite mesajele tale, conversația de până atunci, pozele și mesajele vocale (și ce spui în apeluri) unor furnizori externi de inteligență artificială. Ei le folosesc doar ca să înțeleagă ce ai scris sau ai spus și să formuleze răspunsul, plus pentru funcțiile pe care le pornești tu (Chogni, memoria, conexiunile), nu în alt scop. În aplicația de telefon te întrebăm înainte de primul mesaj dacă ești de acord și, până nu ești, nu le trimitem nimic. Îți retragi acordul oricând pe fulger.app, în Setări, la Datele tale, sau direct din Setările aplicației, dacă ai versiunea cea mai nouă; de atunci nu le mai trimitem nimic."
     }
    ]
   },
@@ -747,7 +747,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "p",
    "s": [
     {
-     "text": "Ai dreptul să vezi ce date avem despre tine, să le corectezi, să le ștergi, să le primești într-un fișier, să restrângi folosirea lor, să te opui și să-ți retragi oricând acordul. Acordul pentru furnizorii de inteligență artificială îl retragi direct din Setări, la Datele tale, în aplicație sau pe fulger.app. Pentru restul, scrie-ne la "
+     "text": "Ai dreptul să vezi ce date avem despre tine, să le corectezi, să le ștergi, să le primești într-un fișier, să restrângi folosirea lor, să te opui și să-ți retragi oricând acordul. Acordul pentru furnizorii de inteligență artificială îl retragi direct din Setări, la Datele tale, cum scrie la punctul 5. Pentru restul, scrie-ne la "
     },
     {
      "text": "contact@fulger.app",

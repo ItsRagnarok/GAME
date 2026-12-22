@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "@/lib/theme";
 import { Icon, ICONS } from "./Bolt";
@@ -50,7 +50,7 @@ export function Page({ title, children, footer, setari }: { title: string; child
       </View>
       {footer ? (
         // Cu butonul jos: tastatura îl împinge în sus, nu-l acoperă.
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {continut}
           <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: Math.max(20, insets.bottom), borderTopWidth: 1, borderTopColor: C.line }}>{footer}</View>
         </KeyboardAvoidingView>
