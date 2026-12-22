@@ -80,7 +80,8 @@ export const EXACT: Record<string, string> = {
  ". Vreau ca abonamentul să pornească imediat și știu că luna plătită nu se rambursează, în afară de cazurile prevăzute de lege.": ". I want my subscription to start right away and I know a paid month isn't refunded, except where the law requires it.",
  "Bifează acordul, apoi deschidem plata.": "Tick the agreement and we'll open the payment.",
  "Abonamentul îl oprești oricând; luna deja plătită nu se rambursează, în afară de cazurile prevăzute de lege.": "You can cancel your subscription anytime; a month you've already paid for isn't refunded, except where the law requires it.",
- "Trece pe Pro imediat. Suma plătită nu se rambursează, în afară de cazurile prevăzute de lege.": "You move to Pro right away. The amount paid isn't refunded, except where the law requires it.",
+ "Dacă apeși pe „Plătește”, ești de acord cu": "By tapping “Pay”, you agree to the",
+ "și ceri ca Pro să pornească imediat. Suma plătită nu se rambursează, în afară de cazurile prevăzute de lege.": "and ask for Pro to start right away. The amount paid isn't refunded, except where the law requires it.",
  "sau": "or",
  "Încearcă gratis": "Try it free",
  "3 mesaje și două apeluri, fără card. Vezi tot ce face.": "3 messages and two calls, no card. See everything it does.",
@@ -122,7 +123,7 @@ export const EXACT: Record<string, string> = {
  "Hai să încercăm": "Let's try it",
  "Asta a fost demo-ul": "That was the demo",
  "Ai văzut tot ce pot. Cu abonament le ai pe toate, fără limită.": "You've seen everything I can do. With a subscription you get it all, no limits.",
- "Îmi scrii cât vrei, țin minte tot": "Text me as much as you want, I remember everything",
+ "Îmi scrii oricând, țin minte ce contează": "Text me anytime, I remember what matters",
  "Mă suni oricând": "Call me anytime",
  "Chogni: te caut eu când contează": "Chogni: I reach out when it matters",
  "Gmail, Calendar, mementouri": "Gmail, Calendar, reminders",
@@ -161,7 +162,7 @@ export const EXACT: Record<string, string> = {
  "Notă greșită.": "Invalid rating.",
  "Nu am putut salva nota.": "Couldn't save the rating.",
  "Nu am putut citi memoria acum.": "Couldn't read the memory right now.",
- "Ai folosit apelurile din demo. Cu abonament vorbim cât vrei.": "You've used the demo calls. With a subscription we can talk as much as you want.",
+ "Ai folosit apelurile din demo. Cu abonament ai minute de apel în fiecare lună.": "You've used the demo calls. With a subscription you get call minutes every month.",
  "Nu pot porni apelul acum.": "I can't start the call right now.",
  "Apelul nu e pornit încă. Lipsește cheia pentru voce.": "Calls aren't turned on yet. The voice key is missing.",
  "Apelul nu poate porni acum: cheia pentru voce nu e bună.": "The call can't start right now: the voice key isn't valid.",
@@ -228,7 +229,7 @@ export const EXACT: Record<string, string> = {
  "Asta a fost Chogni": "That was Chogni",
  "Apelul demo s-a încheiat": "The demo call is over",
  "În demo apelul se oprește aici. Cu abonament mă trezesc singur și te caut când contează.": "In the demo the call stops here. With a subscription I wake up on my own and reach out when it matters.",
- "În demo vorbim doar câteva replici. Cu abonament mă suni oricând și vorbim cât vrei.": "In the demo we only get a few lines. With a subscription you call me anytime and we talk as long as you want.",
+ "În demo vorbim doar câteva replici. Cu abonament ai minute de apel în fiecare lună.": "In the demo we only get a few lines. With a subscription you get call minutes every month.",
  "Mai departe": "Next",
  "Pasul 3: te sun eu": "Step 3: I call you",
  "Microfon": "Mic",
@@ -505,7 +506,7 @@ export const EXACT: Record<string, string> = {
  "Pornite pe telefonul ăsta": "On for this phone",
  "Află când îți scrie, și cu aplicația închisă": "Know when he writes, even with the app closed",
  "Blocate. Le pornești din setările telefonului.": "Blocked. Turn them on in your phone's settings.",
- "Pe iPhone, notificările vin în aplicația Fulger din App Store.": "On iPhone, notifications come through the Fulger app from the App Store.",
+ "Pe iPhone, notificările merg doar în aplicația Fulger.": "On iPhone, notifications only work in the Fulger app.",
  "Încă nu sunt pornite pe server.": "Not turned on on the server yet.",
  "Telefonul nu permite notificări aici.": "Your phone doesn't allow notifications here.",
  "Instalează versiunea nouă a aplicației ca să meargă.": "Install the new version of the app to make them work.",
@@ -531,7 +532,17 @@ export const EXACT: Record<string, string> = {
  "Abonamentul devine": "Your subscription becomes",
  ". Acum plătești doar diferența pentru zilele rămase din luna asta.": ". For now you only pay the difference for the days left this month.",
  "Gata, ești pe Fulger Pro.": "Done, you're on Fulger Pro.",
- "Da, trec pe Pro": "Yes, switch to Pro",
+ "Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc și pierzi zilele rămase din luna plătită. Nu se mai poate recupera.": "This permanently deletes the account, with all its messages, memory and settings. If you have a subscription, it stops right away and you lose the days left in the month you paid for. It can't be undone.",
+ "Șterge contul": "Delete account",
+ "Da, șterge definitiv": "Yes, delete for good",
+ "Se șterge…": "Deleting…",
+ "Nu am putut șterge contul acum. Mai încearcă.": "Couldn't delete the account right now. Try again.",
+ "Invită un prieten": "Invite a friend",
+ "Trimite linkul": "Send the link",
+ "Linkul e copiat. Lipește-l unde vrei.": "Link copied. Paste it wherever you want.",
+ "Ai adus un prieten.": "You've brought one friend.",
+ "Ai adus un prieten · unul s-a abonat, deci ai o lună pe noi.": "You've brought one friend · one subscribed, so you get a month on us.",
+ "Plătește și treci pe Pro": "Pay and switch to Pro",
  "Nu s-a deschis. Mai încearcă.": "It didn't open. Try again.",
  "Abonament": "Subscription",
  "Se deschide…": "Opening…",
@@ -550,6 +561,26 @@ export const EXACT: Record<string, string> = {
 };
 
 export const TIPARE: [string, string][] = [
+ [
+  "^El are (\\d+) zile de Fulger pe noi\\. Tu, o lună pe noi când se abonează\\.$",
+  "They get $1 days of Fulger on us. You get a month on us when they subscribe."
+ ],
+ [
+  "^Ai adus (\\d+) prieteni\\.$",
+  "You've brought $1 friends."
+ ],
+ [
+  "^Ai adus (\\d+) prieteni · unul s-a abonat, deci ai o lună pe noi\\.$",
+  "You've brought $1 friends · one subscribed, so you get a month on us."
+ ],
+ [
+  "^Ai adus (\\d+) prieteni · (\\d+) s-au abonat, deci ai (\\d+) luni pe noi\\.$",
+  "You've brought $1 friends · $2 subscribed, so you get $3 months on us."
+ ],
+ [
+  "^Prețul s-a schimbat: (Fulger|Fulger Pro) e acum (.+) lei pe lună\\. Nu s-a luat nicio plată\\.$",
+  "The price has changed: $1 is now $2 lei a month. Nothing was charged."
+ ],
  [
   "^Din 1 ianuarie, prețurile urcă la (.+) lei și (.+) lei\\. Dacă intri acum, prețul de azi rămâne al tău\\.$",
   "From January 1, prices go up to $1 lei and $2 lei. Join now and you keep today's price."

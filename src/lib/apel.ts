@@ -4,7 +4,6 @@ import { TIME_ZONE } from "./format";
 import { profileText, type Profile } from "./fulger-profil";
 import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
-import { preturiText } from "./preturi";
 import type { FulgerTurn } from "./fulger";
 
 // Apelul vocal cu Fulger: vocea și ascultarea le face ElevenLabs (agentul „Fulger”),
@@ -136,7 +135,7 @@ export function callTools(c: { gmail: boolean; calendar: boolean }) {
   ].join("\n");
 }
 
-export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date(), unelte = "", pro = false, iphone = false) {
+export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "", now = new Date(), unelte = "", pro = false, preturi = "") {
   const when = now.toLocaleString("ro-RO", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -152,7 +151,7 @@ export function callPrompt(history: FulgerTurn[], profile: Profile, memory = "",
   return [
     VOICE,
     planText(pro),
-    preturiText(iphone),
+    preturi,
     unelte,
     profileText(profile),
     memory,

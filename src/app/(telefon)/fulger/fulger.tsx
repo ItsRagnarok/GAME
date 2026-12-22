@@ -472,7 +472,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   /** E pe Fulger Pro. */
   const [pro, setPro] = useState(false);
   /** Prețul Pro de acum (din server) și, dacă e, o notă scurtă sub el. */
-  const [proPret, setProPret] = useState(() => ({ pret: `${(lansare() ? PRET.pro.lansare : PRET.pro.nou) / 100} lei`, nota: "" }));
+  const [proPret, setProPret] = useState<ProPret>(() => {
+    const bani = lansare() ? PRET.pro.lansare : PRET.pro.nou;
+    return { pret: `${bani / 100} lei`, nota: "", bani };
+  });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   /** Turul cu trăsnet: o dată, pe cont nou, cu chatul gol. */
@@ -648,7 +651,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setCanBuy(!!d.plata && typeof d.email === "string" && !(d.paidUntil > 0) && !d.admin && !d.pro);
         setAdmin(!!d.admin);
         setPro(!!d.pro);
-        if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "" });
+        if (typeof d.proPret === "string") setProPret({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "", bani: Number(d.proBani) || 0 });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
         if (d.demo && typeof d.demo.pas === "number") setDemo(d.demo);
       })
@@ -2425,6 +2428,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             canBuy={canBuy}
             pro={pro}
             proPret={proPret}
+            onProPret={setProPret}
             onPro={() => setPro(true)}
             admin={admin}
             onTur={() => {
@@ -2638,8 +2642,7 @@ function Install() {
     const opreste = (e: Event) => e.preventDefault();
     window.addEventListener("beforeinstallprompt", opreste);
     const curata = () => window.removeEventListener("beforeinstallprompt", opreste);
-    const w = window as Window & { Capacitor?: unknown };
-    const installed = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone || !!w.Capacitor;
+    const installed = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone || Capacitor.isNativePlatform();
     if (installed || localStorage.getItem("fulger-instalare") === "nu") return curata;
     const ua = navigator.userAgent;
     let viu = true;
@@ -2844,7 +2847,7 @@ function InvitaSectiune() {
       <p className={SEC}>Invită un prieten</p>
       <div className={GRP}>
         <div className="px-4 py-4">
-          <p className="text-[15.5px] leading-snug font-semibold">El are {d.zile ?? 7} zile de Fulger pe noi. Tu, o lună pe noi când se abonează.</p>
+          <p className="text-[15.5px] leading-snug font-semibold">{`El are ${d.zile ?? 7} zile de Fulger pe noi. Tu, o lună pe noi când se abonează.`}</p>
           <button onClick={() => void trimite()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--fg-acc)] text-[15px] font-semibold text-[#0E0E0D]">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
@@ -2854,8 +2857,7 @@ function InvitaSectiune() {
           {gata && <p className="mt-2 text-[13px] break-all text-[#A3A39C]">{gata}</p>}
           {!!d.adusi && (
             <p className="mt-2.5 text-[13px] text-[#8A8A83]">
-              Ai adus {d.adusi === 1 ? "un prieten" : `${d.adusi} prieteni`}
-              {d.abonati ? ` · ${d.abonati === 1 ? "unul s-a abonat" : `${d.abonati} s-au abonat`}, deci ai ${d.abonati === 1 ? "o lună" : `${d.abonati} luni`} pe noi` : ""}.
+              {`Ai adus ${d.adusi === 1 ? "un prieten" : `${d.adusi} prieteni`}${d.abonati ? ` · ${d.abonati === 1 ? "unul s-a abonat" : `${d.abonati} s-au abonat`}, deci ai ${d.abonati === 1 ? "o lună" : `${d.abonati} luni`} pe noi` : ""}.`}
             </p>
           )}
         </div>
@@ -3073,7 +3075,8 @@ function Settings(props: {
   billing: boolean;
   canBuy: boolean;
   pro: boolean;
-  proPret: { pret: string; nota: string };
+  proPret: ProPret;
+  onProPret: (p: ProPret) => void;
   onPro: () => void;
   admin?: boolean;
   /** Pornește din nou turul cu trăsnet. */
@@ -3099,7 +3102,7 @@ function Settings(props: {
   const notifText = {
     off: props.notifyOn ? "Pornite pe telefonul ăsta" : "Află când îți scrie, și cu aplicația închisă",
     denied: "Blocate. Le pornești din setările telefonului.",
-    install: "Pe iPhone, notificările vin în aplicația Fulger din App Store.",
+    install: "Pe iPhone, notificările merg doar în aplicația Fulger.",
     server: "Încă nu sunt pornite pe server.",
     unsupported: "Telefonul nu permite notificări aici.",
     update: "Instalează versiunea nouă a aplicației ca să meargă.",
@@ -3147,7 +3150,7 @@ function Settings(props: {
                 <Chev />
               </a>
             )}
-            {props.billing && !props.pro && <ProRow pro={false} pret={props.proPret} onPro={props.onPro} />}
+            {props.billing && !props.pro && <ProRow pro={false} pret={props.proPret} onPret={props.onProPret} onPro={props.onPro} />}
             {props.billing && <Billing />}
           </div>
         )}
@@ -3270,7 +3273,7 @@ function StergeCont() {
     );
   return (
     <div role="alert" className="rounded-2xl border border-[#FF6B5A]/40 bg-[#FF6B5A]/[.08] p-4 text-[14px] leading-5">
-      <p>Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc. Nu se mai poate recupera.</p>
+      <p>Ștergi definitiv contul, cu toate mesajele, memoria și setările lui. Dacă ai abonament, se oprește pe loc și pierzi zilele rămase din luna plătită. Nu se mai poate recupera.</p>
       {err && <p className="mt-2 text-[13px] text-[#FFB39A]">{err}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button onClick={() => void sterge()} disabled={pas === "sterg"} className="min-h-11 rounded-full bg-[#FF6B5A] px-5 font-semibold text-[#0E0E0D] disabled:opacity-60">
@@ -3284,8 +3287,11 @@ function StergeCont() {
   );
 }
 
+/** Prețul Pro de acum, de pe server: cum se scrie, nota despre 1 ianuarie și suma în bani (o trimitem la plată, ca să nu ia alt preț decât cel văzut). */
+type ProPret = { pret: string; nota: string; bani: number };
+
 /** Fulger Pro (prețul vine din server), cu modelul cel mai puternic. Cine are deja abonament plătește acum doar diferența. */
-function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota: string }; onPro: () => void }) {
+function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onPret?: (p: ProPret) => void; onPro: () => void }) {
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState("");
@@ -3313,7 +3319,14 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
         </div>
         {!ask && (
           <button
-            onClick={() => setAsk(true)}
+            onClick={() => {
+              setAsk(true);
+              // aplicație rămasă deschisă: luăm prețul de acum
+              void fetch("/api/auth/eu")
+                .then((r) => r.json())
+                .then((d) => typeof d.proPret === "string" && onPret?.({ pret: d.proPret, nota: typeof d.proNota === "string" ? d.proNota : "", bani: Number(d.proBani) || 0 }))
+                .catch(() => {});
+            }}
             className="min-h-11 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D] hover:brightness-105"
           >
             Treci
@@ -3325,26 +3338,35 @@ function ProRow({ pro, pret, onPro }: { pro: boolean; pret: { pret: string; nota
           <p className="text-[14px] leading-snug">
             Abonamentul devine <span className="font-semibold">{pret.pret} pe lună</span>. Acum plătești doar diferența pentru zilele rămase din luna asta.
           </p>
-          <p className="mt-1.5 text-[12.5px] leading-snug text-[#A3A39C]">Trece pe Pro imediat. Suma plătită nu se rambursează, în afară de cazurile prevăzute de lege.</p>
+          <p className="mt-1.5 text-[12.5px] leading-snug text-[#A3A39C]">
+            <span>Dacă apeși pe „Plătește”, ești de acord cu</span>{" "}
+            <a href="/termeni" target="_blank" rel="noopener" className="underline underline-offset-2">Termenii</a>
+            <span> și ceri ca Pro să pornească imediat. Suma plătită nu se rambursează, în afară de cazurile prevăzute de lege.</span>
+          </p>
           <div className="mt-3 flex gap-2">
             <button
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
                 setMsg("");
-                const res = await fetch("/api/plata/pro", { method: "POST" }).catch(() => null);
+                const res = await fetch("/api/plata/pro", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bani: pret.bani }) }).catch(() => null);
                 const data = await res?.json().catch(() => null);
                 if (res?.ok && data?.url) return location.assign(data.url);
                 if (res?.ok && data?.pro) {
                   setMsg("Gata, ești pe Fulger Pro.");
                   onPro();
+                } else if (res?.status === 409 && typeof data?.bani === "number") {
+                  // prețul s-a schimbat între timp: îl arătăm pe cel nou și întrebăm iar
+                  onPret?.({ pret: data.pret, nota: data.nota ?? "", bani: data.bani });
+                  setMsg(data.error);
+                  return setBusy(false);
                 } else setMsg(data?.error ?? "N-a mers. Mai încearcă.");
                 setBusy(false);
                 setAsk(false);
               }}
               className="min-h-11 flex-1 rounded-full bg-[color:var(--fg-acc)] px-4 text-sm font-semibold text-[#0E0E0D] disabled:opacity-50"
             >
-              {busy ? "…" : "Da, trec pe Pro"}
+              {busy ? "…" : "Plătește și treci pe Pro"}
             </button>
             <button disabled={busy} onClick={() => setAsk(false)} className="min-h-11 rounded-full border border-[#2A2A28] px-4 text-sm font-medium">
               Nu acum

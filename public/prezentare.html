@@ -106,7 +106,7 @@ html.lenis,html.lenis body{height:auto}
 @media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
 /* Prețul și ce primești. [data-apoi]: textul de după 31 decembrie 2026. */
 .pl-in{margin:26px 0 0;max-width:620px;font-size:19px;line-height:1.55;color:#A3A39C}
-.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin-top:44px;align-items:stretch}
+.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px;margin-top:44px;align-items:stretch}
 .pl{position:relative;display:flex;flex-direction:column;padding:clamp(26px,3.4vw,40px);border-radius:32px;background:#161615;border:1px solid #2A2A28;color:#F4F4F1}
 .pl.pro{background:#151A0A;border:2px solid #C6FF4A;box-shadow:0 0 70px -24px rgba(198,255,74,.55)}
 .pl-n{display:flex;align-items:center;gap:9px;margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
@@ -126,6 +126,8 @@ html.lenis,html.lenis body{height:auto}
 .pl-t{display:flex;gap:14px;align-items:flex-start;margin:22px 0 0;padding:20px 24px;border-radius:24px;border:1px solid #3a4a14;background:#171A12;font-size:17px;line-height:1.5;color:#CFCFC8}
 .pl-t svg{flex:none;margin-top:2px;color:#C6FF4A}.pl-t b{color:#F4F4F1;font-weight:600}
 .pl-m{margin:18px 0 0;max-width:760px;font-size:14px;line-height:1.55;color:#8C8C85}.pl-m a{color:#CFCFC8}
+/* titlurile animate: masca lasă loc literelor care coboară sub rând (ț, y, g) */
+.ln-in{padding-bottom:.16em;margin-bottom:-.16em}
 [hidden]{display:none!important}
 @media (max-width:640px){.sep{display:none}.pr-sus{display:block}#pret{padding-top:56px!important}.pl-in{font-size:17px;margin-top:20px}.pl-g{margin-top:30px;gap:16px}.pl{border-radius:28px}.pl li{font-size:16px}.pl-t{padding:18px;font-size:16px}}
 
@@ -459,7 +461,7 @@ html.lenis,html.lenis body{height:auto}
       </article>
     </div>
     <p class="pl-t" data-apoi=""><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Prețurile de acum țin până pe 31 decembrie.</b> Din 1 ianuarie, Fulger e 99 lei și Fulger Pro 249 lei pe lună. Dacă intri acum, prețul de azi rămâne al tău cât timp ești abonat.</span></p>
-    <p class="pl-m">Plătești lună de lună, cu cardul, și te oprești oricând din Setări. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege; ai acces până la capătul ei. <a href="/termeni">Vezi termenii</a></p>
+    <p class="pl-m">Plătești lună de lună, cu cardul, și te oprești oricând din Setări. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege; ai acces până la capătul ei. La folosire foarte intensă există o limită lunară, mai mare la Pro. <a href="/termeni">Vezi termenii</a></p>
   </section>
 
   <section class="cta-sec" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 96px">
@@ -573,10 +575,11 @@ html.lenis,html.lenis body{height:auto}
   document.querySelectorAll("[data-plan]").forEach(function (a) { a.addEventListener("click", function () { try { localStorage.setItem("fulger-plan", a.dataset.plan); } catch (e) {} }); });
   // iPhone: „În curând” până apare aplicația în App Store; atunci butonul se schimbă singur (vezi src/lib/app-store.ts).
   (function () {
-    var b = document.getElementById("ios"), nota = document.getElementById("ios-nota"), gata = false;
+    var b = document.getElementById("ios"), nota = document.getElementById("ios-nota"), gata = false, nepublicata = false;
     function curand() { nota.hidden = false; }
-    b.addEventListener("click", function (e) { if (!gata) { e.preventDefault(); curand(); } });
+    b.addEventListener("click", function (e) { if (nepublicata && !gata) { e.preventDefault(); curand(); } });
     window.fulgerAppStore = function (url) {
+      nepublicata = !url; // până răspunde serverul, butonul duce la /descarca/iphone, care știe singur
       if (!url || gata) return;
       gata = true; b.href = url; nota.hidden = true;
       b.setAttribute("aria-label", b.dataset.gataAria);

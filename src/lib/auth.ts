@@ -111,6 +111,9 @@ export const vreaNativ = (headers: Headers) => headers.get("x-fulger-nativ") ===
 /** Cererea vine din aplicația nativă de iPhone (sesiunea e în antet, iar rețeaua iOS se prezintă cu CFNetwork / Darwin). */
 export const dinIPhone = (headers: Headers) => !!headers.get(SESSION_HEADER) && /CFNetwork|Darwin/i.test(headers.get("user-agent") ?? "");
 
+/** Cont făcut acum din aplicația nativă de iPhone (încă fără sesiune): acolo plata e doar prin App Store. */
+export const contDinIPhone = (headers: Headers) => vreaNativ(headers) && /CFNetwork|Darwin/i.test(headers.get("user-agent") ?? "");
+
 export const clearSessionCookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 /** Sesiunea din cookie, dacă e semnată de noi și n-a expirat. */

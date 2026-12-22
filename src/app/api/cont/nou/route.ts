@@ -1,8 +1,8 @@
 import { after } from "next/server";
-import { isOwnerEmail, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
-import { emailOn, REDUCERE_DUPA_MIN, welcomeEmail } from "@/lib/email";
-import { payLink, pretLei } from "@/lib/plata-link";
-import { originOf, publishLater } from "@/lib/push";
+import { contDinIPhone, isOwnerEmail, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
+import { emailOn } from "@/lib/email";
+import { trimiteBunVenit } from "@/lib/bun-venit";
+import { originOf } from "@/lib/push";
 import { isSecure } from "@/lib/abonament";
 import { accountsOn, cleanEmail, createUser, emailOk } from "@/lib/conturi";
 import { codBun, laContNou } from "@/lib/invita";
@@ -31,11 +31,8 @@ export async function POST(request: Request) {
     }
     if (emailOn() && !isOwnerEmail(email) && u.paid_until <= Date.now()) {
       const origin = originOf(request);
-      after(async () => {
-        await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
-        // la 30 de minute: dacă n-a plătit, primește codul de reducere
-        await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
-      });
+      const iphone = contDinIPhone(request.headers);
+      after(() => trimiteBunVenit(origin, email, iphone));
     }
     const next = u.paid_until > Date.now() ? "/chat" : "/plata";
     if (nativ) return Response.json({ ok: true, next, sesiune: await sessionValue({ email, paidUntil: u.paid_until, remember: true, nativ: true }) });

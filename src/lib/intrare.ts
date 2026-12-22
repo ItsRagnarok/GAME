@@ -1,14 +1,13 @@
 import "server-only";
 import { after } from "next/server";
-import { emailAllowed, isOwnerEmail, linkOk, readCookie, sessionCookie, signLink } from "@/lib/auth";
+import { contDinIPhone, emailAllowed, isOwnerEmail, linkOk, readCookie, sessionCookie, signLink } from "@/lib/auth";
 import { codBun, laContNou } from "@/lib/invita";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { appGata } from "@/lib/google";
 import { findUser } from "@/lib/conturi";
 import { q } from "@/lib/d1";
-import { emailOn, REDUCERE_DUPA_MIN, welcomeEmail } from "@/lib/email";
-import { payLink, pretLei } from "@/lib/plata-link";
-import { publishLater } from "@/lib/push";
+import { trimiteBunVenit } from "@/lib/bun-venit";
+import { emailOn } from "@/lib/email";
 
 // Ce e la fel la intrarea cu Google și cu Apple: starea semnată, contul nou, sesiunea.
 
@@ -38,7 +37,7 @@ export const pagina = (titlu: string, text: string) =>
 
 /** Emailul e confirmat (de Google sau Apple). Facem contul dacă nu există, apoi: chat dacă e plătit, altfel plata. */
 export async function intraCu(request: Request, origin: string, email: string, app: string): Promise<Response> {
-  await asiguraCont(request, origin, email);
+  await asiguraCont(request, origin, email, !!app);
 
   if (app) {
     await appGata(app, email);
@@ -52,17 +51,15 @@ export async function intraCu(request: Request, origin: string, email: string, a
   });
 }
 
-/** Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit. */
-export async function asiguraCont(request: Request, origin: string, email: string) {
+/** Cont nou: îl facem acum (fără parolă) și, dacă n-a plătit, primește mailul de bun venit. „dinApp”: intrarea a pornit din aplicație, prin browserul telefonului. */
+export async function asiguraCont(request: Request, origin: string, email: string, dinApp = false) {
   if (await findUser(email)) return;
   await q("INSERT OR IGNORE INTO users (email, pass) VALUES (?, '')", [email]);
   // Venit cu link de invitație: 7 zile pe noi.
   const cod = readCookie(request.headers, "fulger_inv");
   const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
   if (!cadou && emailOn() && !isOwnerEmail(email) && !emailAllowed(email)) {
-    after(async () => {
-      await welcomeEmail(email, await payLink(origin, email, false), pretLei(1)).catch((err) => console.error("Email bun venit:", err));
-      await publishLater(`${origin}/api/cont/reducere`, { email }, REDUCERE_DUPA_MIN * 60).catch((err) => console.error("Programare reducere:", err));
-    });
+    const iphone = contDinIPhone(request.headers) || (dinApp && /iPhone|iPad|iPod/.test(request.headers.get("user-agent") ?? ""));
+    after(() => trimiteBunVenit(origin, email, iphone));
   }
 }

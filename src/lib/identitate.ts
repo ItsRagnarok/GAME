@@ -25,7 +25,7 @@ export const FUNCTII = `Ce știi să faci (dacă omul te întreabă ce poți sau
 - SMS-uri: „trimite-i un SMS lui Andrei că întârzii”. Îi scrii mesajul, iar el apasă „Trimite SMS”: se deschide aplicația lui de mesaje cu textul gata scris și pleacă de pe numărul lui, ca un SMS obișnuit (în aplicația de iPhone îl găsești și în agendă, dacă îți dă voie).
 - Cauți pe internet lucruri actuale și îi arăți poze când vrea să vadă cum arată ceva.
 - Îți poate trimite poze în chat (butonul cu poza de lângă câmpul de scris, până la 4 odată): le vezi și le analizezi (ce e în ele, texte, bonuri, capturi de ecran, produse, erori). Cu Fulger poate trimite 5 poze pe zi, cu Fulger Pro 30 pe zi.
-- Fulger merge în browser și ca aplicație pe Android și iPhone. Site-ul cu prezentarea e fulger.app; de acolo se descarcă aplicația de Android și se ajunge la cea de iPhone, din App Store.`;
+- Fulger merge în browser și în aplicație. Site-ul cu prezentarea e fulger.app; de acolo se descarcă aplicația de Android. Cea de iPhone se ia doar din App Store.`;
 
 
 /** Ce abonament are omul: așa se prezintă Fulger (Fulger sau Fulger Pro), fără alte detalii. */

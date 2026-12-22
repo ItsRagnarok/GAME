@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { ENGLEZA_APEL, VOCE_EN, limbaCont } from "@/lib/limba";
-import { accountOf, dinIPhone, refuzFulger, sessionEmail } from "@/lib/auth";
+import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
 import { ApelError, LLM_APEL, callPrompt, callTools, callToken, greeting, idApel } from "@/lib/apel";
 import { toolCtx } from "@/lib/conexiuni";
@@ -8,6 +8,7 @@ import { originOf } from "@/lib/push";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memories, memoryText } from "@/lib/memorie";
+import { preturiPentru } from "@/lib/preturi-cont";
 import { noteazaEveniment } from "@/lib/consum";
 import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
 import { APELURI_PE_ZI, apeluriAzi, mesajBuget, mesajMinute, secundeRamase, stareBuget } from "@/lib/buget";
@@ -26,13 +27,22 @@ export async function POST(request: Request) {
   // Demo-ul gratuit: două apeluri scurte (îl suni tu, te sună Chogni), cu test de auz la început.
   const demo = await demoAl(request);
   if (demo && !(await iaApelDemo(demo.email)))
-    return Response.json({ error: "Ai folosit apelurile din demo. Cu abonament vorbim cât vrei." }, { status: 402 });
+    return Response.json(
+      {
+        // în engleză direct de aici: aplicațiile deja instalate nu au textul ăsta în dicționar
+        error:
+          (await limbaCont(demo.email)) === "en"
+            ? "You've used the demo calls. With a subscription you get call minutes every month."
+            : "Ai folosit apelurile din demo. Cu abonament ai minute de apel în fiecare lună.",
+      },
+      { status: 402 },
+    );
   try {
     const account = await accountOf(request.headers);
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi, min] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min, preturi] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
@@ -41,6 +51,7 @@ export async function POST(request: Request) {
       eu ? 0 : apeluriAzi(account),
       // Minutele de apel ale lunii (demo-ul are apelurile lui, scurte).
       eu || demo ? { ramas: Infinity, deschis: false } : proP.then((p) => secundeRamase(account, p)),
+      preturiPentru(request.headers),
     ]);
     const ramas = min.ramas;
     // Fulger: 5 apeluri pe zi; Pro oricâte. Toți au minutele lunii; proprietarul fără limită. Peste bugetul lunii, nici apeluri.
@@ -61,14 +72,14 @@ export async function POST(request: Request) {
       return Response.json({
         token,
         llm: LLM_APEL.fulger,
-        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false, dinIPhone(request.headers))}\n\n${d.prompt}`,
+        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false, preturi)}\n\n${d.prompt}`,
         firstMessage: rosteste(d.firstMessage),
       });
     }
     // Contul în engleză: apelul e doar în engleză, cu vocea englezească.
     const limba = await limbaCont(account);
     const en = limba === "en";
-    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, dinIPhone(request.headers));
+    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi);
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,

@@ -2,7 +2,7 @@ import { giftFor } from "@/lib/abonament";
 import { fulgerMode, isOwnerEmail, session } from "@/lib/auth";
 import { accountsOn } from "@/lib/conturi";
 import { proAcum } from "@/lib/pro";
-import { lansareNota, proLabel, stripeOn } from "@/lib/stripe";
+import { lansareNota, proBani, proLabel, stripeOn } from "@/lib/stripe";
 import { DEMO, demoAl } from "@/lib/demo";
 import { stareaApple } from "@/lib/apple-plati";
 
@@ -23,6 +23,7 @@ export async function GET(request: Request) {
     pro: accountsOn() ? await proAcum(s?.email) : false,
     proPret: proLabel(),
     proNota: lansareNota(true),
+    proBani: proBani(),
     demo: d ? { ...d.stare, max: DEMO } : null,
     /** Abonamentul activ e luat din App Store (se gestionează din iPhone). */
     apple: !!apple && apple.pana > Date.now(),

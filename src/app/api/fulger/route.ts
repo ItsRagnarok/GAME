@@ -1,9 +1,9 @@
 import { after } from "next/server";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
-import { accountOf, dinIPhone, refuzFulger, sessionEmail } from "@/lib/auth";
+import { accountOf, refuzFulger, sessionEmail } from "@/lib/auth";
 import { isPro } from "@/lib/conturi";
-import { preturiText } from "@/lib/preturi";
+import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memories, memoryText, saveExchange, updateMemories } from "@/lib/memorie";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -35,10 +35,11 @@ export async function POST(request: Request) {
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [known, pro, ctx] = await Promise.all([
+  const [known, pro, ctx, preturi] = await Promise.all([
     profile.invata ? memories(account) : Promise.resolve([]),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
+    preturiPentru(request.headers),
   ]);
   const limba = await limbaCont(account);
   // Bugetul lunar (invizibil până ajungi la el): Fulger $3, Pro $10; proprietarul fără limită.
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
         const ruta = account === "eu" && !pro;
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(known), preturiText(dinIPhone(request.headers)), pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)))) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(known), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)))) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
