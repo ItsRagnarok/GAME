@@ -51,7 +51,7 @@ async function rute(request: NextRequest) {
   if (path.startsWith("/api/cont/") || path.startsWith("/api/plata/")) return NextResponse.next();
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
-  // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni, /nucleu = panourile peste chat. „/” duce unde trebuie.
+  // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni, /nucleu, /consum = panourile peste chat. „/” duce unde trebuie.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").toLowerCase();
   // Adresa lui Fulger: fulger.app, fulger.app sau www.fulger.app.
   if (host.replace(/^www\./, "").startsWith("fulger.")) {
@@ -123,7 +123,7 @@ async function rute(request: NextRequest) {
     if (path === "/intra" || path === "/fulger/intra") return go("/login");
     if (path === "/fulger/plata") return go("/plata");
     if (path === "/fulger" || path === "/fulger/") return go("/chat");
-    if (path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/chogni" || path === "/conexiuni" || path === "/nucleu") {
+    if (path === "/chat" || path === "/setari" || path === "/personalizare" || path === "/chogni" || path === "/conexiuni" || path === "/nucleu" || path === "/consum") {
       const gate = await fulgerGate(request);
       if (gate === "login") return to("/login");
       // Are cont, dar luna plătită a trecut (sau n-a plătit): verificăm din nou la Stripe.

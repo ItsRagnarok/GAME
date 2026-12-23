@@ -243,7 +243,7 @@ export function DemoFinal({ onPlata, onLater }: { onPlata: () => void; onLater: 
           <h1 className="text-center text-2xl font-bold tracking-tight">Asta a fost demo-ul</h1>
         </Pe>
         <Pe i={2}>
-          <p className="-mt-1 text-center text-[14.5px] leading-snug text-[#A3A39C]">Ai văzut tot ce pot. Cu abonament le ai pe toate, fără limită.</p>
+          <p className="-mt-1 text-center text-[14.5px] leading-snug text-[#A3A39C]">Ai văzut tot ce pot. Cu abonament le ai pe toate.</p>
         </Pe>
         <Pe i={3}>
           <div className="flex flex-col gap-2 pt-1">

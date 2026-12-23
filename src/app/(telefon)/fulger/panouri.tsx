@@ -11,7 +11,7 @@ import { convDin, esteConv, maxConv, type ConvId } from "@/lib/conversatii";
 
 const BOLT = "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
 
-export type Page = "personalizare" | "chogni" | "conexiuni" | "nucleu" | "setari";
+export type Page = "personalizare" | "chogni" | "conexiuni" | "nucleu" | "setari" | "consum";
 
 function useEscape(onClose: () => void, box: React.RefObject<HTMLElement | null>, on = true) {
   useEffect(() => {
@@ -94,7 +94,7 @@ export function Menu(props: {
   const box = useRef<HTMLElement>(null);
   const [confirm, setConfirm] = useState<ConvItem["id"] | null>(null);
   useEscape(props.onClose, box, !props.docked);
-  const item = (key: Page, label: string, right?: ReactNode, lime = false) => (
+  const item = (key: Exclude<Page, "consum">, label: string, right?: ReactNode, lime = false) => (
     <button
       key={key}
       data-tur={key}
