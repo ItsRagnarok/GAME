@@ -163,6 +163,13 @@ function cuOra(msgs: BetaMessageParam[], en = false, stilNou: string[] = [], cac
   return [...msgs.slice(0, -1), { role: "user", content }];
 }
 
+/** Conversația, cu semn de cache (5 minute) pe ultimul mesaj. */
+function cuCache(history: FulgerTurn[]): BetaMessageParam[] {
+  return history.map((t, i) =>
+    i === history.length - 1 ? { role: t.role, content: [{ type: "text" as const, text: t.content || "…", cache_control: CACHE }] } : { role: t.role, content: t.content || "…" },
+  );
+}
+
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
 function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, pro?: boolean) {
   const blocks = [SYSTEM, pro === undefined ? "" : planText(pro), profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
@@ -415,6 +422,8 @@ export async function decideNudge(
   now = new Date(),
   profile?: Profile,
   memory = "",
+  /** Telefonul gândește dinainte până la 5 mesaje, unul după altul: conversația se citește o dată, apoi din cache. */
+  serie = false,
 ): Promise<NudgeDecision> {
   const away =
     minutesAway < 1 ? "mai puțin de un minut" : minutesAway < 90 ? `${Math.round(minutesAway)} minute` : `${Math.round(minutesAway / 60)} ore`;
@@ -454,8 +463,8 @@ Alege și când să te mai uiți, dacă tot nu răspunde.]`;
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
     system: systemFor(profile, false, memory),
-    // Fără cache: între două treziri trece prea mult, deci s-ar scrie (mai scump) fără să fie citit.
-    messages: [...history.map((t) => ({ role: t.role, content: t.content || "…" })), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
+    // Cache doar la întrebările în serie. La o singură trezire trece prea mult până la următoarea: s-ar scrie (mai scump) fără să fie citit.
+    messages: [...(serie ? cuCache(history) : history.map((t) => ({ role: t.role, content: t.content || "…" }))), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
   });
 
   const d = res.parsed_output;
