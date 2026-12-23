@@ -2,13 +2,13 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { cuScop, SISTEM } from "./consum";
 import { d1On, q } from "./d1";
-import { amprentaComun, incalzeste, type Comun } from "./fulger";
+import { amprentaComun, areRapid, eFel, eFelPro, incalzeste, type Comun, type Fel } from "./fulger";
 import { qstashBase } from "./push";
 
 // Partea comună a cererilor de chat (instrucțiunile de bază și uneltele, la fel pentru toți) stă în cache o oră.
 // Cât timp cineva a vorbit de curând cu Fulger, la 10 minute QStash ne cheamă și o citim înainte să expire,
 // ca primul mesaj după o pauză să n-o plătească din nou. Nimic despre vreun om: doar ce plan e și ce fel de unelte.
-// În „setari”, câte un rând pe variantă: cald:<amprenta> = { pro, gmail, calendar, imap, om, la, gresit, ratat }.
+// În „setari”, câte un rând pe variantă: cald:<amprenta> = { fel, gmail, calendar, imap, om, la, gresit, ratat }.
 
 const MIN = 60_000;
 /** O împrospătăm după 45 de minute; după 58 e ca și expirată, o scrie următorul mesaj adevărat. */
@@ -61,7 +61,7 @@ export async function noteazaCald(v: Comun, scris: boolean, t0: number, origin: 
   );
   if (scris && are?.ratat) console.error("Pregătit: mesajul adevărat n-a găsit partea comună", k, are.ratat);
   if (are) return;
-  const rand: Rand = { pro: v.pro, gmail: v.gmail, calendar: v.calendar, imap: v.imap, om: t0, la, gresit: 0, ratat: 0 };
+  const rand: Rand = { fel: v.fel, gmail: v.gmail, calendar: v.calendar, imap: v.imap, om: t0, la, gresit: 0, ratat: 0 };
   const [pus] = await q<{ k: string }>("INSERT OR IGNORE INTO setari (k, v) VALUES (?, ?) RETURNING k", [k, JSON.stringify(rand)]);
   if (!pus) return;
   try {
@@ -74,15 +74,16 @@ export async function noteazaCald(v: Comun, scris: boolean, t0: number, origin: 
 }
 
 async function unul(k: string, text: string): Promise<string> {
-  const r = JSON.parse(text) as Rand;
-  const v: Comun = { pro: !!r.pro, gmail: !!r.gmail, calendar: !!r.calendar, imap: !!r.imap };
+  const r = JSON.parse(text) as Rand & { /** Rândurile de dinainte de alegere. */ pro?: boolean };
+  const fel: Fel = eFel(r.fel) ? r.fel : r.pro ? "v32" : "fulger";
+  const v: Comun = { fel, gmail: !!r.gmail, calendar: !!r.calendar, imap: !!r.imap };
   // Textul s-a schimbat de la ultima versiune: partea veche nu mai e cerută de nimeni.
   if (k !== `cald:${amprentaComun(v)}`) {
     await q("DELETE FROM setari WHERE k = ?", [k]);
     return "scoasă (text vechi)";
   }
   const acum = Date.now();
-  if (acum - r.om > (v.pro ? FARA_OM.pro : FARA_OM.fulger)) {
+  if (acum - r.om > (eFelPro(fel) ? FARA_OM.pro : FARA_OM.fulger)) {
     // doar dacă n-a scris nimeni între timp
     await q("DELETE FROM setari WHERE k = ? AND json_extract(v, '$.om') <= ?", [k, r.om]);
     return "scoasă (nefolosită)";
@@ -92,9 +93,9 @@ async function unul(k: string, text: string): Promise<string> {
   if (acum - r.la > PANA_LA) return "expirată";
   try {
     // Costul se notează singur (clientul trece prin fetchCuConsum).
-    const u = await cuScop(SISTEM, v.pro ? "Pregătit (Pro)" : "Pregătit (Fulger)", () => incalzeste(v), { gmail: v.gmail, calendar: v.calendar, imap: v.imap });
-    // Cache-ul e separat pe viteze: Pro mers la viteza normală n-a împrospătat ce citesc mesajele (deci „la” rămâne).
-    const altaViteza = v.pro && u.speed === "standard";
+    const u = await cuScop(SISTEM, eFelPro(fel) ? "Pregătit (Pro)" : "Pregătit (Fulger)", () => incalzeste(v), { fel, gmail: v.gmail, calendar: v.calendar, imap: v.imap });
+    // Cache-ul e separat pe viteze: Pro V3.2 mers la viteza normală n-a împrospătat ce citesc mesajele (deci „la” rămâne).
+    const altaViteza = areRapid(fel) && u.speed === "standard";
     const gasita = !altaViteza && (u.cache_read_input_tokens ?? 0) > 0;
     if (!gasita) console.error("Pregătit: partea comună nu era în cache", k, JSON.stringify({ scris: u.cache_creation_input_tokens ?? 0, viteza: u.speed }));
     await q(

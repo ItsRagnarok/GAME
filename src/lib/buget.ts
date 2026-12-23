@@ -37,7 +37,7 @@ export async function apeluriAzi(account: string): Promise<number> {
 export type Buget = { cheltuit: number; buget: number; peste: boolean; revine: number; pro: boolean; ultim: number; ultimOra: boolean };
 
 /** Prima zi a lunii viitoare, ora României (ms). */
-function lunaViitoare(): number {
+export function lunaViitoare(): number {
   const l = new Date(inceput(true) + 40 * 86_400_000);
   const off = Date.parse(l.toLocaleString("en-US", { timeZone: "Europe/Bucharest" })) - Date.parse(l.toLocaleString("en-US", { timeZone: "UTC" }));
   const b = new Date(l.getTime() + off);
@@ -93,6 +93,9 @@ async function areLimitaMare(account: string): Promise<boolean> {
     return true;
   }
 }
+
+/** Limita la care se oprește de fapt contul. La proprietar, care n-are limită, cea de la prețul de acum: doar ca procentul să aibă un sens. */
+export const limitaAdevarata = async (account: string, pro: boolean) => limitaLunii(pro, account === "eu" || (await areLimitaMare(account)));
 
 export async function stareBuget(account: string, pro?: boolean): Promise<Buget> {
   const isP = pro ?? (account !== "eu" && (await isPro(account)));

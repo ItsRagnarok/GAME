@@ -4,9 +4,8 @@ import { statistici } from "@/lib/antrenare";
 import { cheltuitLuna, cuLimitaMare, limitaLunii } from "@/lib/buget";
 import { NUME_SISTEM, SISTEM, stareConsum, stareCredit, stareVoce, type Consum } from "@/lib/consum";
 import { q } from "@/lib/d1";
-import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
-import { LLM_APEL } from "@/lib/apel";
+import { modeleleAcum } from "@/lib/variante";
 import { PRET_LANSARE, PRET_APP_STORE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 
 // Panoul admin pentru aplicația nativă (AN): aceleași cifre ca pagina /admin, ca date.
@@ -50,7 +49,7 @@ export async function GET(request: Request) {
   const me = await sessionEmail(request.headers);
   if (!me || !isOwnerEmail(me)) return Response.json({ error: "Doar adminul vede panoul." }, { status: 403 });
 
-  const [luna, users, activity, invata, credit, voce, consum, pezi, appleRows, mare] = await Promise.all([
+  const [luna, users, activity, invata, credit, voce, consum, pezi, appleRows, mare, modele] = await Promise.all([
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
     q<{ account: string; n: number; last: string }>("SELECT account, count(*) AS n, max(created_at) AS last FROM messages GROUP BY account", [], 6000).catch(() => []),
@@ -61,6 +60,7 @@ export async function GET(request: Request) {
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
     q<{ account: string; value: string }>("SELECT account, value FROM settings WHERE key = 'apple-abonament'", [], 6000).catch(() => []),
     cuLimitaMare(),
+    modeleleAcum(),
   ]);
 
   const subs = new Map<string, LiveSub | null>();
@@ -171,15 +171,7 @@ export async function GET(request: Request) {
         }
       : null,
     // Ce model rulează acum (doar adminul vede asta).
-    modele: [
-      ["Chat Fulger", MODELE.fulger],
-      ["Chat Fulger Pro", `${MODELE.pro} · rapid când merge`],
-      ["Chogni", MODELE.fulger],
-      ["Îți scrie singur, învață stilul, nucleu, paza mailului", MODELE.fundal],
-      ["Apel vocal Fulger (plătit din ElevenLabs)", LLM_APEL.fulger],
-      ["Apel vocal Fulger Pro (plătit din ElevenLabs)", LLM_APEL.pro],
-      ["Atelier", MODEL_ATELIER],
-    ] as [string, string][],
+    modele: [...modele, ["Atelier", MODEL_ATELIER]] as [string, string][],
     plati,
     oameni,
   });

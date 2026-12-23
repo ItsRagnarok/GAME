@@ -48,10 +48,17 @@ export const SISTEM = "sistem";
 export const NUME_SISTEM = "Comun, pentru toți";
 
 /** Cine cere și pentru ce: pus o dată în jurul apelului, citit când se notează costul. */
-type Scop = { cine: string; ce: string; det: Record<string, unknown> };
+type Scop = { cine: string; ce: string; det: Record<string, unknown>; usd: number };
 const scop = new AsyncLocalStorage<Scop>();
 export const cuScop = <T>(cine: string, ce: string, fn: () => Promise<T>, det: Record<string, unknown> = {}): Promise<T> =>
-  scop.run({ cine, ce, det: { ...det } }, fn);
+  scop.run({ cine, ce, det: { ...det }, usd: 0 }, fn);
+/** Ce face `fn` și cât a costat (în dolari), sub numele pus deja de cuScop. */
+export async function cuCost<T>(fn: () => Promise<T>): Promise<{ r: T; usd: number }> {
+  const s = scop.getStore();
+  const aici: Scop = { cine: s?.cine ?? "necunoscut", ce: s?.ce ?? "Altceva", det: { ...s?.det }, usd: 0 };
+  const r = await scop.run(aici, fn);
+  return { r, usd: aici.usd };
+}
 /** Un detaliu în plus pentru măsurare (conversația, câte poze, câte mesaje în istoric...). */
 export function detaliu(k: string, v: unknown) {
   const s = scop.getStore();
@@ -82,6 +89,7 @@ export async function noteazaCost(model: string, u: Usage | null | undefined, ex
   const usd = costUsd(model, u);
   if (!(usd > 0) || !u) return;
   const s = scop.getStore();
+  if (s) s.usd += usd;
   const tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
   const { ms, stop, ...rest } = extra;
   const det = { ...(s?.det ?? {}), ...rest, nou: u.input_tokens ?? 0 };

@@ -26,12 +26,35 @@ import { CONV_IDS, nrConv, type ConvId } from "./conversatii";
 
 /** Fulger (normal): Sonnet 5. Fără rezervă automată (fallbacks), ca să nu riscăm o cerere respinsă. */
 const MODEL = "claude-sonnet-5";
-/** Fulger Pro: chatul merge pe Opus 5.5, care are și modul rapid. */
+/** Pro V3.2 (și Fulger Pro cât timp alegerea nu e pornită pentru cont): Opus 5.5, care are și modul rapid. */
 const MODEL_PRO = "claude-opus-5-5";
+/** Pro, pentru zi cu zi, și Fulger cel nou: Sonnet 5.5. */
+const MODEL_NOU = "claude-sonnet-5-5";
 /** Treburile din spate (îți scrie singur, învață stilul, nucleul memoriei, paza mailului): model mic, de ~20 de ori mai ieftin. */
 const MODEL_MIC = "claude-haiku-5-5";
 /** Pentru admin: ce model rulează unde. */
-export const MODELE = { fulger: MODEL, pro: MODEL_PRO, fundal: MODEL_MIC } as const;
+export const MODELE = { fulger: MODEL, nou: MODEL_NOU, pro: MODEL_PRO, fundal: MODEL_MIC } as const;
+
+/**
+ * Cum răspunde chatul:
+ * - fulger: Fulger de azi; fulger-nou: mesajele simple pe modelul mic, restul pe cel nou; fulger-mic: doar modelul mic (deocamdată numai la examen);
+ * - pro: Fulger Pro, pentru zi cu zi; v32: Pro V3.2 (e și Fulger Pro de dinainte de alegere).
+ */
+export type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32";
+type Felul = { pro: boolean; model: string; /** Are mod rapid. */ rapid: boolean; effort: "low" | "medium"; /** Dacă modelul refuză, serverul reia pe altul (nu toate modelele au). */ rezerva: boolean };
+const FELURI: Record<Fel, Felul> = {
+  // Efort mic la Fulger: răspunsuri scurte de chat, mult mai ieftin. Pro gândește mai mult.
+  fulger: { pro: false, model: MODEL, rapid: false, effort: "low", rezerva: false },
+  "fulger-nou": { pro: false, model: MODEL_NOU, rapid: false, effort: "low", rezerva: true },
+  "fulger-mic": { pro: false, model: MODEL_MIC, rapid: false, effort: "low", rezerva: false },
+  pro: { pro: true, model: MODEL_NOU, rapid: false, effort: "medium", rezerva: true },
+  v32: { pro: true, model: MODEL_PRO, rapid: true, effort: "medium", rezerva: true },
+};
+export const eFel = (x: unknown): x is Fel => typeof x === "string" && Object.hasOwn(FELURI, x);
+export const eFelPro = (f: Fel) => FELURI[f].pro;
+export const areRapid = (f: Fel) => FELURI[f].rapid;
+/** La Fulger cel nou, dispecerul dă mesajele simple modelului mic. */
+export const cuDispecer = (f: Fel) => f === "fulger-nou";
 /** Cache de o oră, doar pe instrucțiunile de bază (la fel pentru toți): cald.ts le ține pregătite între mesaje. */
 const CACHE_FIX = { type: "ephemeral" as const, ttl: "1h" as const };
 /** Cache de 5 minute pe partea omului (instrucțiunile lui și conversația): cât vorbește, se citește de ~10-20 de ori mai ieftin; după pauză se scrie din nou, la 1.25x, nu la 2x.
@@ -171,8 +194,8 @@ function cuCache(history: FulgerTurn[]): BetaMessageParam[] {
 }
 
 /** Instrucțiunile de bază (neschimbate, rămân în cache) plus ce a configurat omul din meniu. */
-function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, pro?: boolean) {
-  const blocks = [SYSTEM, pro === undefined ? "" : planText(pro), profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
+function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?: ToolCtx, plan = "") {
+  const blocks = [SYSTEM, plan, profile ? profileText(profile) : "", memory, withConnections ? connPrompt(ctx) : ""].filter(Boolean);
   return blocks.length > 1 ? blocks.map((text) => ({ type: "text" as const, text })) : SYSTEM;
 }
 
@@ -181,15 +204,13 @@ function systemFor(profile?: Profile, withConnections = false, memory = "", ctx?
 type Viteza = "fast" | "standard";
 
 /** Modelul, viteza, efortul și rezerva. */
-const cerereComuna = (pro: boolean, speed: Viteza, max_tokens: number, mic = false) => ({
-  // Doar Pro (Opus 5.5) are rezervă automată dacă modelul refuză.
-  ...(pro && !mic ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
-  model: mic ? MODEL_MIC : pro ? MODEL_PRO : MODEL,
+const cerereComuna = (fel: Fel, speed: Viteza, max_tokens: number, mic = false) => ({
+  ...(FELURI[fel].rezerva && !mic ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+  model: mic ? MODEL_MIC : FELURI[fel].model,
   max_tokens,
-  // Sonnet nu are mod rapid: trimitem viteza doar când modelul o știe.
+  // Trimitem viteza doar când modelul o știe.
   ...(speed === "fast" ? { speed } : {}),
-  // Fulger normal: efort mic (răspunsuri scurte de chat, mult mai ieftin); Pro gândește mai mult.
-  output_config: { effort: pro ? ("medium" as const) : ("low" as const) },
+  output_config: { effort: FELURI[fel].effort },
 });
 
 /** Uneltele: conexiunile omului, pozele și internetul. */
@@ -203,14 +224,14 @@ const unelteComune = (pro: boolean, ctx?: ToolCtx) => [
 ];
 const ALEGE_SINGUR = { type: "auto" as const };
 
-/** Ce hotărăște partea comună a unui om: planul și ce are conectat (de aici ies uneltele). Nimic personal. */
-export type Comun = { pro: boolean; gmail: boolean; calendar: boolean; imap: boolean };
-const vitezaComuna = (v: Comun): Viteza => (v.pro ? "fast" : "standard");
-const unelteDin = (v: Comun) => unelteComune(v.pro, { account: "", conv: "main", origin: "", gmail: v.gmail, calendar: v.calendar, imap: v.imap });
+/** Ce hotărăște partea comună a unui om: cum răspunde chatul și ce are conectat (de aici ies uneltele). Nimic personal. */
+export type Comun = { fel: Fel; gmail: boolean; calendar: boolean; imap: boolean };
+const vitezaComuna = (v: Comun): Viteza => (areRapid(v.fel) ? "fast" : "standard");
+const unelteDin = (v: Comun) => unelteComune(eFelPro(v.fel), { account: "", conv: "main", origin: "", gmail: v.gmail, calendar: v.calendar, imap: v.imap });
 
 /** Amprenta părții comune: se schimbă dacă se schimbă orice din ce ține de ea (model, unelte, instrucțiuni). */
 export function amprentaComun(v: Comun): string {
-  const c = cerereComuna(v.pro, vitezaComuna(v), 0);
+  const c = cerereComuna(v.fel, vitezaComuna(v), 0);
   return createHash("sha256")
     .update(JSON.stringify([c.model, vitezaComuna(v), c.output_config.effort, [c.betas ?? null, c.fallbacks ?? null], unelteDin(v), SYSTEM]))
     .digest("hex")
@@ -218,14 +239,19 @@ export function amprentaComun(v: Comun): string {
 }
 
 /** Citește partea comună din cache fără să ceară un răspuns, ca să mai rămână acolo o oră. Fără nimic despre vreun om. */
-export async function incalzeste(v: Comun) {
+export const incalzeste = (v: Comun) => citestePartea(v.fel, vitezaComuna(v), unelteDin(v));
+
+/** La fel, pentru examen (fără nimic conectat): altfel primele situații, cerute deodată, ar scrie fiecare partea comună în cache. */
+export const incalzesteExamen = (fel: Fel) => citestePartea(fel, areRapid(fel) ? "fast" : "standard", unelteComune(eFelPro(fel)));
+
+async function citestePartea(fel: Fel, viteza: Viteza, tools: ReturnType<typeof unelteComune>) {
   const cere = (max_tokens: number) =>
     anthropic().beta.messages.create(
       {
-        ...cerereComuna(v.pro, vitezaComuna(v), max_tokens),
+        ...cerereComuna(fel, viteza, max_tokens),
         system: [{ type: "text", text: SYSTEM, cache_control: CACHE_FIX }],
         messages: [{ role: "user", content: "warmup" }],
-        tools: unelteDin(v),
+        tools,
         tool_choice: ALEGE_SINGUR,
       },
       { timeout: 20_000, maxRetries: 1 },
@@ -243,15 +269,17 @@ const MAX_TOOL_ROUNDS = 6;
 
 /** stilNou: ce a prins nou despre om, pus lângă oră. oOra: partea omului stă în cache o oră, nu 5 minute.
  * laCache: după prima rundă, dacă partea comună a fost scrisă acum în cache și cu ce viteză a mers. */
-export type ExtraRaspuns = { stilNou?: string[]; oOra?: boolean; laCache?: (x: { scris: boolean; speed: string }) => void };
+/** varianta: ce a ales omul cu Pro (null: n-are ce alege). ecran: aplicația lui are alegerea și „Consumul tău” (cele vechi nu le au). */
+export type ExtraRaspuns = { stilNou?: string[]; oOra?: boolean; varianta?: "pro" | "v32" | null; ecran?: boolean; laCache?: (x: { scris: boolean; speed: string }) => void };
 
 /**
  * Răspunsul, ca flux de bucăți de text. Mod rapid (speed: "fast") dacă e cerut;
  * dacă modul rapid e refuzat înainte de primul cuvânt, reia la viteză normală.
  * Dacă sunt pornite conexiuni (ChatGPT, Calendar, Notion), Fulger le folosește singur între bucăți.
  */
-export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", pro = false, ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void, extra: ExtraRaspuns = {}): AsyncGenerator<string> {
-  const sys = systemFor(profile, connTools(ctx).length > 0, memory, ctx, pro);
+export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", fel: Fel = "fulger", ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void, extra: ExtraRaspuns = {}): AsyncGenerator<string> {
+  const pro = eFelPro(fel);
+  const sys = systemFor(profile, connTools(ctx).length > 0, memory, ctx, planText(pro, extra.varianta, extra.ecran));
   // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, de o oră, ținut
   // pregătit de cald.ts, așa că și primul mesaj al cuiva după o pauză găsește partea asta deja în cache.
   // Al doilea punct, la finalul instrucțiunilor (5 minute sau, cu oOra, o oră): rămân în cache chiar când se schimbă conversația.
@@ -264,7 +292,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
   const run = (speed: Viteza) =>
     anthropic().beta.messages.stream(
       {
-        ...cerereComuna(pro, speed, 16000, mic),
+        ...cerereComuna(fel, speed, 16000, mic),
         system,
         messages,
         ...(mic ? {} : { tools: allTools, tool_choice: ALEGE_SINGUR }),
@@ -273,7 +301,7 @@ export async function* streamReply(history: FulgerTurn[], fast: boolean, profile
       { maxRetries: speed === "fast" ? 0 : 2 },
     );
 
-  let speed: Viteza = fast && pro ? "fast" : "standard";
+  let speed: Viteza = fast && areRapid(fel) ? "fast" : "standard";
   let sent = false;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; ) {
     const t0 = Date.now();
@@ -669,7 +697,8 @@ export async function judecaRaspuns(conversatie: string, criteriu: string, raspu
     model: MODEL_PRO,
     max_tokens: 3000,
     output_config: { effort: "low", format: betaZodOutputFormat(Verdict) },
-    system: EVALUATOR,
+    // La fel pentru toate situațiile: se plătește întreg o dată, apoi se citește din cache.
+    system: [{ type: "text", text: EVALUATOR, cache_control: CACHE }],
     messages: [
       {
         role: "user",
