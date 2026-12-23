@@ -6,7 +6,7 @@ import { acordRetras, refuzAcord } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
-import { alegeMare, cleanHistory, explain, learnFromChat, streamReply } from "@/lib/fulger";
+import { alegeMare, areRapid, cleanHistory, cuDispecer, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memoryText, saveExchange, stilPentruChat, tineStil, updateMemories } from "@/lib/memorie";
 import { noteazaCald } from "@/lib/cald";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -17,6 +17,7 @@ import { mesajBuget, stareBuget } from "@/lib/buget";
 import { asiguraChogni } from "@/lib/chogni";
 import { pregatesteNucleu } from "@/lib/nucleu";
 import { daMesajDemo, demoAl, iaMesajDemo } from "@/lib/demo";
+import { eVarianta, felulChatului, pornit, variantaAleasa } from "@/lib/variante";
 
 export const maxDuration = 120;
 
@@ -42,14 +43,19 @@ export async function POST(request: Request) {
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [stil, pro, ctx, preturi, inchis, faraAcord] = await Promise.all([
+  const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa] = await Promise.all([
     profile.invata ? stilPentruChat(account) : Promise.resolve({ toate: [], fix: [], noi: [], id: [] }),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
     preturiPentru(request.headers),
     accesInchis(request),
     acord,
+    pornit(),
+    // Aplicațiile noi trimit ce e ales pe ecran; la cele vechi, ce a rămas ales pe cont.
+    eVarianta(body?.varianta) ? body.varianta : variantaAleasa(account),
   ]);
+  const { fel, varianta } = felulChatului(account, pro, aleasa, porn);
+  const ecran = !!body && typeof body === "object" && "varianta" in body;
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const known = stil.toate;
   const limba = await limbaCont(account);
@@ -82,12 +88,12 @@ export async function POST(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        // Test pe contul de admin: mesajele simple le ia modelul mic, restul cel obișnuit.
-        const ruta = account === "eu" && !pro;
+        // Mesajele simple le ia modelul mic, restul cel obișnuit: la Fulger cel nou și, ca test, pe contul de admin.
+        const ruta = !pro && (cuDispecer(fel) || account === "eu");
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
         t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), pro, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, laCache: (x) => (comun = x) })) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
@@ -100,6 +106,8 @@ export async function POST(request: Request) {
           stil_invatat: known.length,
           conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => !!v && typeof v !== "string").map(([k]) => k),
           ...(ruta ? { ruta: mic ? "mic" : "mare" } : {}),
+          // Din ea se împarte consumul pe Pro și Pro V3.2 (consum-om.ts).
+          ...(varianta ? { varianta } : {}),
           ...(oOra ? { cache_ora: true } : {}),
         });
       } catch (err) {
@@ -117,8 +125,8 @@ export async function POST(request: Request) {
   after(async () => {
     const c = comun as { scris: boolean; speed: string } | null;
     await Promise.all([
-      c && (!pro || c.speed === "fast")
-        ? noteazaCald({ pro, gmail: ctx.gmail, calendar: ctx.calendar, imap: !!ctx.imap }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
+      c && (!areRapid(fel) || c.speed === "fast")
+        ? noteazaCald({ fel, gmail: ctx.gmail, calendar: ctx.calendar, imap: !!ctx.imap }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
         : null,
       t0 && stil.id.length ? tineStil(account, stil.id, t0, oOra).catch((err) => console.error("Stil cald:", err)) : null,
     ]);

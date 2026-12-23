@@ -188,7 +188,7 @@ export function idApel(account: string): string {
 
 /** Cât a vorbit contul la telefon de la `deLa` (ms), după ElevenLabs, și dacă are acum un apel deschis.
  * Apelurile încă deschise se socotesc cu cât au ținut până acum. Dacă ElevenLabs nu răspunde: 0 (apelul nu se blochează). */
-export async function secundeApel(account: string, deLa: number): Promise<{ secunde: number; deschis: boolean }> {
+export async function secundeApel(account: string, deLa: number): Promise<{ secunde: number; deschis: boolean; /** N-am putut întreba. */ eroare?: boolean }> {
   try {
     const id = await agent();
     const acum = Math.floor(Date.now() / 1000);
@@ -212,6 +212,6 @@ export async function secundeApel(account: string, deLa: number): Promise<{ secu
     return { secunde, deschis };
   } catch (err) {
     console.error("Minute apel:", err);
-    return { secunde: 0, deschis: false };
+    return { secunde: 0, deschis: false, eroare: true };
   }
 }

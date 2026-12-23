@@ -29,6 +29,7 @@ import { MasurarePanou } from "./masurare-panou";
 import { ExamenPanou } from "./examen-panou";
 import { rezumat } from "@/lib/masurare";
 import { cheltuitLuna, cuLimitaMare, limitaLunii } from "@/lib/buget";
+import { modeleleAcum } from "@/lib/variante";
 
 export const metadata: Metadata = { title: "Fulger · Admin", robots: { index: false } };
 export const viewport: Viewport = { themeColor: "#0E0E0D", viewportFit: "cover" };
@@ -96,7 +97,7 @@ async function Content() {
   if (!email || !isOwnerEmail(email)) redirect("/login");
 
   // totul deodată (nu unul după altul), ca pagina să se deschidă repede
-  const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow, mare] = await Promise.all([
+  const [masura, luna, users, activity, invata, credit, voce, consum, pezi, vazutiRow, mare, modele] = await Promise.all([
     rezumat().catch(() => null),
     cheltuitLuna(),
     q<Row>("SELECT email, created_at, stripe_customer, stripe_sub, paid_until, gift_until, last_seen, pro FROM users ORDER BY created_at DESC, email ASC", [], 6000),
@@ -108,6 +109,7 @@ async function Content() {
     q<{ d: string; n: number }>("SELECT substr(created_at, 1, 10) AS d, count(*) AS n FROM messages WHERE created_at >= date('now', '-13 days') GROUP BY d", [], 6000).catch(() => []),
     q<{ value: string }>("SELECT value FROM settings WHERE account = 'eu' AND key = 'admin-noi-vazuti'").catch(() => []),
     cuLimitaMare(),
+    modeleleAcum(),
   ]);
   const subs = new Map<string, LiveSub | null>();
   const invs = new Map<string, Inv[]>();
@@ -426,7 +428,7 @@ async function Content() {
           </section>
 
           <section>
-            <ConsumDetaliat d={consum} />
+            <ConsumDetaliat d={consum} modele={modele} />
             <div className="mt-3 rounded-[18px] border border-[#222220] bg-[#141413] p-4">
               <p className="font-semibold">Ce strânge Fulger ca să învețe</p>
               <p className="mt-1 text-[14px] text-[#A3A39C] tabular-nums">

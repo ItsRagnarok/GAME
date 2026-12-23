@@ -140,10 +140,10 @@ export async function raport(start: number): Promise<string> {
   p(`- Perioada: ${zi(start)} → ${zi(end)} (ora României), ${ore.toFixed(2)} ore${s?.stop ? "" : " · măsurarea încă rulează"}`);
   p(`- Document generat: ${zi(Date.now())}`);
   p(`- Versiune: aplicația ${process.env.NEXT_PUBLIC_FULGER_VER ?? "?"} · model Fulger ${process.env.NEXT_PUBLIC_FULGER_MODEL ?? "?"} · commit ${process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "?"}`);
-  p(`- Modele: chat Fulger = ${MODELE.fulger} · chat Pro = ${MODELE.pro} (rapid când merge) · fundal (îți scrie singur, învață stilul, nucleu, paza mail) = ${MODELE.fundal} · Chogni = ${MODELE.fulger} · apel vocal = ElevenLabs + ${LLM_APEL.fulger} / Pro ${LLM_APEL.pro}`);
+  p(`- Modele: chat Fulger = ${MODELE.fulger} · chat Pro = ${MODELE.pro} (rapid când merge) · Pro pentru zi cu zi și Fulger nou, unde sunt pornite = ${MODELE.nou} · fundal (îți scrie singur, învață stilul, nucleu, paza mail) = ${MODELE.fundal} · Chogni = ${MODELE.fulger} · apel vocal = ElevenLabs + ${LLM_APEL.fulger} / Pro ${LLM_APEL.pro}`);
   p(`- Bugete lunare pe cont: Fulger $${BUGET_USD.fulger}, Pro $${BUGET_USD.pro}; la prețul de 99,99 / 249,99 lei, $${BUGET_USD_NOU.fulger} și $${BUGET_USD_NOU.pro}; admin fără limită`);
   p(`- Cache: 1 oră la instrucțiunile de bază (comune tuturor, ținute pregătite: „${NUME_SISTEM}”), 5 minute (1 oră dacă omul revine la 5–60 de minute) la finalul instrucțiunilor și înaintea notei cu ora din ultimul mesaj; istoricul trimis e 30–50 de mesaje, în trepte de 20`);
-  p(`- Prețuri folosite ($/milion tokeni, intrare/ieșire): Sonnet 5 2/10 (cache citit 0.1x), Opus 5.5 4/20 (rapid 8/40, cache 0.05x), Haiku 5.5 0.10/0.50 (cache 0.1x); scris în cache 1.25x (5 min) sau 2x (1 oră); căutare web $0.01`);
+  p(`- Prețuri folosite ($/milion tokeni, intrare/ieșire): Sonnet 5 2/10 (cache citit 0.1x), Sonnet 5.5 2/10 (cache 0.05x), Opus 5.5 4/20 (rapid 8/40, cache 0.05x), Haiku 5.5 0.10/0.50 (cache 0.1x); scris în cache 1.25x (5 min) sau 2x (1 oră); căutare web $0.01`);
   p();
 
   p(`## Rezumat`);

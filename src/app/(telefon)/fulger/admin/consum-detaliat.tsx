@@ -1,8 +1,6 @@
 import { isOwnerEmail } from "@/lib/auth";
 import { NUME_SISTEM, SISTEM, type Consum } from "@/lib/consum";
-import { MODELE } from "@/lib/fulger";
 import { MODEL as MODEL_ATELIER } from "@/lib/agent-runtime";
-import { LLM_APEL } from "@/lib/apel";
 
 // Pentru admin: cine, pe ce și cu ce model s-au dus banii de AI (ultimele 30 de zile).
 
@@ -30,7 +28,7 @@ function Bara({ v, max }: { v: number; max: number }) {
   );
 }
 
-export function ConsumDetaliat({ d }: { d: Consum | null }) {
+export function ConsumDetaliat({ d, modele }: { d: Consum | null; modele: [string, string][] }) {
   const maxCine = Math.max(0, ...(d?.perCine.map((g) => g.usd) ?? []));
   const maxCe = Math.max(0, ...(d?.perCe.map((g) => g.usd) ?? []));
   const total = d?.perCine.reduce((s, g) => s + g.usd, 0) ?? 0;
@@ -45,15 +43,7 @@ export function ConsumDetaliat({ d }: { d: Consum | null }) {
       <div className="mt-3 rounded-2xl border border-[#222220] bg-[#0F0F0E] p-3">
         <p className="text-[13px] font-semibold text-[#A3A39C]">Ce model rulează acum</p>
         <dl className="mt-2 grid gap-1.5 text-[13px]">
-          {[
-            ["Chat Fulger", MODELE.fulger],
-            ["Chat Fulger Pro", `${MODELE.pro} · rapid când merge`],
-            ["Chogni", MODELE.fulger],
-            ["Îți scrie singur, învață stilul, nucleu, paza mailului", MODELE.fundal],
-            ["Apel vocal Fulger (plătit din ElevenLabs)", LLM_APEL.fulger],
-            ["Apel vocal Fulger Pro (plătit din ElevenLabs)", LLM_APEL.pro],
-            ["Atelier", MODEL_ATELIER],
-          ].map(([k, v]) => (
+          {[...modele, ["Atelier", MODEL_ATELIER]].map(([k, v]) => (
             <div key={k} className="flex flex-wrap items-baseline justify-between gap-x-3">
               <dt className="text-[#A3A39C]">{k}</dt>
               <dd className="font-mono text-[12px] text-[#F4F4F1]">

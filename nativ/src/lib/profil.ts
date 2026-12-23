@@ -80,6 +80,9 @@ export const CHEIE_LIMBA = "fulger-limba";
 export const CHEIE_ANTRENARE = "fulger-antrenare";
 /** Abonamentul, cum l-a spus serverul ultima dată (valorile brute, ca datele să se judece din nou la citire). */
 export const CHEIE_PLAN = "fulger-plan-v1";
+/** „Consumul tău” (lib/consum.ts): procentul lunii și luna în care s-a arătat cardul de la 90%. */
+export const CHEIE_CONSUM = "fulger-consum";
+export const CHEIE_CARD90 = "fulger-consum-90";
 
 /** Emailul contului de acum, ca acordurile lui (lib/acord.ts) să se știe și la o pornire fără internet.
  *  Altă cheie decât „fulger-cont” (lib/conv.ts), care rămâne și după ieșire: după ea se șterg conversațiile când intră alt cont. */
@@ -110,6 +113,10 @@ export function tinePlan(p: PlanBrut, gen: number) {
   void AsyncStorage.setItem(CHEIE_PLAN, s).catch(() => {});
 }
 
+const deUitat = new Set<() => void>();
+/** Ce mai are de uitat cineva (din memorie) la ieșirea din cont. */
+export const laUitare = (f: () => void) => void deUitat.add(f);
+
 /** La ieșirea din cont (și la intrarea în altul): abonamentul, invitația și „Ajută-l să învețe” ale celui de dinainte
  *  nu mai apar nicăieri. Limba rămâne: e a telefonului. */
 export function uitaPlanul() {
@@ -118,7 +125,8 @@ export function uitaPlanul() {
   stiut.invita = null;
   stiut.antrenare = null;
   planScris = "";
-  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_ACORD_CONT]).catch(() => {});
+  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_ACORD_CONT, CHEIE_CONSUM, CHEIE_CARD90]).catch(() => {});
+  deUitat.forEach((f) => f());
 }
 
 /** Planul de pe disc, dacă nu l-am citit încă la pornire (citirea de mai jos n-a terminat). */

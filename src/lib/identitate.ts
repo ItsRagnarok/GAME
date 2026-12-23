@@ -28,8 +28,20 @@ export const FUNCTII = `Ce știi să faci (dacă omul te întreabă ce poți sau
 - Fulger merge în browser și în aplicație. Site-ul cu prezentarea e fulger.app; de acolo se descarcă aplicația de Android. Cea de iPhone se ia doar din App Store.`;
 
 
-/** Ce abonament are omul: așa se prezintă Fulger (Fulger sau Fulger Pro), fără alte detalii. */
-export const planText = (pro: boolean) =>
-  pro
-    ? `Omul are Fulger Pro. Pentru el ești Fulger Pro, versiunea ${FULGER_MODEL}.`
-    : `Omul are Fulger. Pentru el ești Fulger, versiunea ${FULGER_MODEL}. Dacă vrea mai mult, există Fulger Pro (din Setări).`;
+const NUME_VARIANTA = { pro: "Pro", v32: "Pro V3.2" } as const;
+
+/**
+ * Ce abonament are omul: așa se prezintă Fulger (Fulger sau Fulger Pro), fără alte detalii.
+ * varianta: ce a ales omul cu Pro (null: n-are ce alege); ecran: aplicația lui are alegerea sus în chat și „Consumul tău” în Setări.
+ */
+export const planText = (pro: boolean, varianta: keyof typeof NUME_VARIANTA | null = null, ecran = false) =>
+  [
+    pro
+      ? `Omul are Fulger Pro. Pentru el ești Fulger Pro, versiunea ${FULGER_MODEL}.`
+      : `Omul are Fulger. Pentru el ești Fulger, versiunea ${FULGER_MODEL}. Dacă vrea mai mult, există Fulger Pro (din Setări).`,
+    varianta &&
+      `Fulger Pro răspunde în două feluri, alese de om: Pro, pentru zi cu zi, și Pro V3.2, pentru lucruri grele (planuri, analize, comparații), care consumă mai repede din lună. Acum e pe ${NUME_VARIANTA[varianta]}.${ecran ? " Le schimbă oricând din chat, apăsând sus pe numele tău." : ""} Nu-i spui tu să schimbe și nu aduci vorba, răspunzi doar dacă te întreabă.`,
+    ecran && "Cât a folosit din luna asta vede în Setări, la „Consumul tău” (în procente); tu nu știi cifra.",
+  ]
+    .filter(Boolean)
+    .join(" ");

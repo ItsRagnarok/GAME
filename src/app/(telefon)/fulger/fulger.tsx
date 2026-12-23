@@ -8,6 +8,7 @@ import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger
 import { PRET, lei } from "@/lib/preturi";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
+import { CARD90_KEY, CONSUM_KEY } from "./consum-stare";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
@@ -194,7 +195,7 @@ const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const PROFILE_KEY = "fulger-profil-v1";
 /** Contul căruia îi aparțin datele din telefon. */
 const CONT_KEY = "fulger-cont";
-const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY];
+const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY, CONSUM_KEY, CARD90_KEY];
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
