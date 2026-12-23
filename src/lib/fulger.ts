@@ -455,6 +455,8 @@ export async function decideNudge(
   /** Telefonul gândește dinainte, de câteva ori la rând: conversația se citește o dată, apoi din cache. */
   serie = false,
 ): Promise<NudgeDecision> {
+  // Modelul primește doar conversații care încep cu omul; ultimele 40 de mesaje pot începe cu unul scris singur de Fulger.
+  history = history.slice(Math.max(0, history.findIndex((t) => t.role === "user")));
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,
     max_tokens: 5000,

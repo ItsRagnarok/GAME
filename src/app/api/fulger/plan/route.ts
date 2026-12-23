@@ -1,6 +1,6 @@
 import { apnsOn } from "@/lib/apns";
 import { fcmOn } from "@/lib/fcm";
-import { accountOf, fulgerAllowed } from "@/lib/auth";
+import { accountOf, dinIPhone, fulgerAllowed } from "@/lib/auth";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv } from "@/lib/memorie";
@@ -22,7 +22,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   try {
     const account = await accountOf(request.headers);
-    await cancelWakes(account);
+    // Site-ul deschis doar ca să citești nu oprește mesajul pregătit pentru iPhone (dacă scrii, trezirea vede singură).
+    await cancelWakes(account, dinIPhone(request.headers) ? "iphone" : "web");
     if (body?.cancel) return Response.json({ ok: true });
 
     const history = cleanHistory(body?.history).slice(-40);

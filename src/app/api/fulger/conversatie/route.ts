@@ -10,7 +10,8 @@ export async function DELETE(request: Request) {
   const account = await accountOf(request.headers);
   try {
     const sters = await deleteConv(account, cleanConv(body?.conv));
-    await cancelWakes(account).catch(() => {});
+    // Trezirea iPhone-ului poate fi pentru altă conversație: ea vede singură dacă a ei mai există.
+    await cancelWakes(account, "web").catch(() => {});
     return Response.json({ ok: true, sters });
   } catch (err) {
     console.error("Ștergere conversație:", err);

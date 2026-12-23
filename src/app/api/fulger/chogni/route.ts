@@ -2,7 +2,14 @@ import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { asiguraChogni, cleanSetari, loadChogni, PROGRAMAT_PE, saveChogni, scheduleChogni } from "@/lib/chogni";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { memoryOn, wipedAt } from "@/lib/memorie";
-import { curataSub, isPushSub, originOf } from "@/lib/push";
+import { cancelWakes, curataSub, isPushSub, originOf, type PushSub } from "@/lib/push";
+import { q } from "@/lib/d1";
+
+/** Pe un iPhone e intrat un singur cont: celelalte conturi care îl aveau nu mai trimit nimic pe el (ar citi altcineva mesajele lor). */
+async function doarAlMeu(account: string, sub: PushSub) {
+  if (!("apns" in sub)) return;
+  await q("UPDATE settings SET value = json_set(value, '$.sub', json('null')) WHERE key = 'chogni' AND account <> ? AND json_extract(value, '$.sub.apns') = ?", [account, sub.apns]).catch((err) => console.error("Telefon mutat:", err));
+}
 
 /** Setările lui Chogni pentru contul tău. */
 export async function GET(request: Request) {
@@ -48,10 +55,28 @@ export async function PUT(request: Request) {
   try {
     const old = await loadChogni(account);
     const sub = curataSub(body.sub);
-    if (JSON.stringify(old.sub) !== JSON.stringify(sub)) await saveChogni(account, { ...old, sub });
+    if (JSON.stringify(old.sub) !== JSON.stringify(sub)) await Promise.all([saveChogni(account, { ...old, sub }), doarAlMeu(account, sub)]);
     return Response.json({ ok: true });
   } catch (err) {
     console.error("Chogni abonament:", err);
+    return Response.json({ error: "Nu am putut salva acum." }, { status: 502 });
+  }
+}
+
+/** Ieși din cont pe iPhone: mesajele contului nu mai vin pe telefonul ăsta. Setările rămân; la următoarea intrare telefonul își trimite din nou adresa. */
+export async function DELETE(request: Request) {
+  if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
+  if (!memoryOn()) return Response.json({ ok: false });
+  const body = await request.json().catch(() => null);
+  const apns = typeof body?.apns === "string" ? body.apns : "";
+  if (!apns) return Response.json({ error: "Lipsește telefonul." }, { status: 400 });
+  const account = await accountOf(request.headers);
+  try {
+    const luat = await q("UPDATE settings SET value = json_set(value, '$.sub', json('null')) WHERE key = 'chogni' AND account = ? AND json_extract(value, '$.sub.apns') = ? RETURNING key", [account, apns]);
+    if (luat.length) await cancelWakes(account, "iphone").catch((err) => console.error(err));
+    return Response.json({ ok: true });
+  } catch (err) {
+    console.error("Chogni ieșire:", err);
     return Response.json({ error: "Nu am putut salva acum." }, { status: 502 });
   }
 }
