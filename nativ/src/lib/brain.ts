@@ -11,7 +11,8 @@ import { decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decisio
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
-export const MAX_UNANSWERED = 6;
+/** O dată cât taci, ca pe site: dacă nu-i răspunzi, așteaptă să revii tu. */
+export const MAX_UNANSWERED = 1;
 export const CHANNEL = "mesaje";
 const MAX_NOTIFS = 3;
 
@@ -39,7 +40,7 @@ export function applyDecision(x: Chat, d: Decision, at: number): Chat {
     unanswered,
     nextCheckAt: stop ? null : at + d.revino_peste_minute * 60_000,
     note: stop
-      ? `Ți-a scris de ${MAX_UNANSWERED} ori fără răspuns, așa că așteaptă să revii tu.`
+      ? "Ți-a scris o dată cât ai tăcut. Acum așteaptă să revii tu."
       : d.scrie
         ? `Ți-a scris pentru că: ${d.motiv}`
         : `A decis să mai aștepte: ${d.motiv}`,
