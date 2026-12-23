@@ -197,7 +197,12 @@ export async function syncServer(force = false) {
           ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
         }));
       if (!lipsa.length) continue;
-      const nx: Chat = { ...st, messages: [...st.messages, ...lipsa].sort((x, y) => x.at - y.at) };
+      const messages = [...st.messages, ...lipsa].sort((x, y) => x.at - y.at);
+      // Aici aștepta un răspuns la ce ți-a scris singur, iar tu ai răspuns de pe site sau de pe alt telefon: ai revenit.
+      const ultimaTa = Math.max(0, ...lipsa.filter((m) => m.role === "user").map((m) => m.at));
+      const p = get().settings.patience;
+      const revenit = st.unanswered > 0 && ultimaTa > Math.max(0, ...st.messages.filter((m) => m.nudge).map((m) => m.at));
+      const nx: Chat = { ...st, messages, ...(revenit ? { unanswered: 0, note: null, nextCheckAt: p > 0 ? Math.max(Date.now() + 60_000, ultimaTa + p * 1000) : null } : {}) };
       if (c === get().conv) set({ chat: nx });
       else {
         set((a) => ({ others: { ...a.others, [c]: nx }, unread: c }));

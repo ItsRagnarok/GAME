@@ -4,6 +4,7 @@ import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder }
 import { File } from "expo-file-system";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
+import * as Notifications from "expo-notifications";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import {
   AccessibilityInfo,
@@ -1678,9 +1679,14 @@ export default function Chat() {
         opresteCitirea();
       }
     });
+    // Cu aplicația deschisă, ce-ți scrie singur vine tot ca notificare de la server, dar fără banner: îl aducem pe loc în chat.
+    const venit = Notifications.addNotificationReceivedListener((n) => {
+      if (!(n.request.content.data as { apel?: unknown } | null)?.apel) void syncServer(true);
+    });
     return () => {
       unwatch();
       sub.remove();
+      venit.remove();
       flushSaves();
     };
   }, []);

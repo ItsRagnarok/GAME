@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
-import { decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
+import { cere, decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
@@ -288,6 +288,8 @@ let thinkingAhead: string | null = null;
 export async function thinkAhead() {
   const { chat, settings, ahead, streaming, conv } = get();
   if (!acordDat() || !settings.notif || streaming || !chat.nextCheckAt || chat.unanswered >= MAX_UNANSWERED || chat.messages.at(-1)?.asteapta) return;
+  // Momentul a venit deja: e treaba lui check(). Altfel întreabă amândouă și pot ieși două mesaje.
+  if (busy || chat.nextCheckAt <= Date.now()) return;
   const key = aheadKey(chat);
   if (ahead?.key === key || thinkingAhead === key) return;
   thinkingAhead = key;
@@ -368,6 +370,8 @@ export async function enableNotifications(): Promise<"ok" | "denied"> {
 export function disableNotifications() {
   set((a) => ({ settings: { ...a.settings, notif: false }, ahead: null }));
   void cancelScheduled();
+  // Pe iPhone mesajul de după tăcere îl trimite serverul: anulează și trezirea de acolo.
+  void cere("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
 }
 
 /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */
