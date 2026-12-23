@@ -7,7 +7,7 @@ import { chogniServer, deleteServerConv, eu, pozeAzi, serverConvs } from "./api"
 import { DEFAULT_PROFILE, generatiePlan, type Profile } from "./profil";
 import { primesteChogni } from "./chogni";
 import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
-import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type Chat, type ConvId, type Msg } from "./store";
+import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type All, type Chat, type ConvId, type Msg } from "./store";
 
 /** Până când a fost ștearsă fiecare conversație: ce e mai vechi nu mai apare. */
 const WIPED_KEY = "fulger-sters-v1";
@@ -34,10 +34,13 @@ export function titleOf(messages: Msg[]) {
 
 const chatOf = (c: ConvId): Chat => (c === get().conv ? get().chat : (get().others[c] ?? EMPTY));
 
+/** Răspunde, sau se gândește și un mesaj stă la rând (pleacă imediat, din conversația asta): până atunci nu trecem pe alta. */
+export const seScrie = (a: All) => a.streaming || (a.thinking && a.chat.messages.some((m) => m.rand));
+
 /** Deschide altă conversație. */
 export function switchConv(c: ConvId) {
   const a = get();
-  if (c === a.conv || a.streaming) return;
+  if (c === a.conv || seScrie(a)) return;
   if (isBusy()) stop();
   resetAhead();
   const others = { ...a.others, [a.conv]: a.chat };
@@ -48,7 +51,7 @@ export function switchConv(c: ConvId) {
   trimiteCoada();
 }
 
-export const canNewConv = () => get().convs.length < maxConv(get().pro) && !get().streaming;
+export const canNewConv = () => get().convs.length < maxConv(get().pro) && !seScrie(get());
 
 /** Începe o conversație nouă (Fulger: cel mult 2, Fulger Pro: 5). */
 export function newConv(): boolean {
@@ -68,7 +71,7 @@ export function newConv(): boolean {
 /** Șterge conversația de tot: dispare pe loc din ecran, iar serverul o uită în spate (fără să aștepți internetul). */
 export async function removeConv(c: ConvId) {
   const a = get();
-  if (a.streaming) return;
+  if (seScrie(a)) return;
   if (isBusy()) stop();
   const acum = Date.now();
   const rest = a.convs.filter((x) => x !== c);
@@ -112,6 +115,8 @@ export async function aleContului(cine: string) {
   const email = cine.toLowerCase();
   const fost = await AsyncStorage.getItem(CONT_KEY).catch(() => null);
   if (fost && fost !== email) {
+    // Ce stătea la rând e al celui de dinainte: nu pleacă din contul nou când se oprește răspunsul.
+    set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.filter((m) => !m.asteapta) } }));
     stop();
     resetAhead();
     await wipeConvs();
@@ -197,7 +202,12 @@ export async function syncServer(force = false) {
           ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
         }));
       if (!lipsa.length) continue;
-      const nx: Chat = { ...st, messages: [...st.messages, ...lipsa].sort((x, y) => x.at - y.at) };
+      const messages = [...st.messages, ...lipsa].sort((x, y) => x.at - y.at);
+      // Aici aștepta un răspuns la ce ți-a scris singur, iar tu ai răspuns de pe site sau de pe alt telefon: ai revenit.
+      const ultimaTa = Math.max(0, ...lipsa.filter((m) => m.role === "user").map((m) => m.at));
+      const p = get().settings.patience;
+      const revenit = st.unanswered > 0 && ultimaTa > Math.max(0, ...st.messages.filter((m) => m.nudge).map((m) => m.at));
+      const nx: Chat = { ...st, messages, ...(revenit ? { unanswered: 0, note: null, nextCheckAt: p > 0 ? Math.max(Date.now() + 60_000, ultimaTa + p * 1000) : null } : {}) };
       if (c === get().conv) set({ chat: nx });
       else {
         set((a) => ({ others: { ...a.others, [c]: nx }, unread: c }));

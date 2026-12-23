@@ -7,28 +7,33 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
-import { decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
-import { get, set, type CallResult, type Chat, type Msg } from "./store";
+import { cere, decide, FARA_ABONAMENT, FARA_ACORD, NetError, pozeAzi, streamReply, type Decision, type Turn } from "./api";
+import { get, saveConv, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
-export const MAX_UNANSWERED = 6;
+/** O dată cât taci, ca pe site: dacă nu-i răspunzi, așteaptă să revii tu. */
+export const MAX_UNANSWERED = 1;
 export const CHANNEL = "mesaje";
 const MAX_NOTIFS = 3;
 
 const pozeText = (n: number) => (n === 1 ? "o poză" : `${n} poze`);
 /** Ce vede el din conversație: pozele și mesajele vocale apar ca pe site. */
-export const toHistory = (messages: Msg[]): Turn[] =>
-  messages
-    .filter((m) => !m.error && !m.asteapta && (m.content.trim() || m.images?.length))
-    .map(({ role, content, images, voce }) => ({
-      role,
-      content: images?.length
-        ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}`
-        : voce != null
-          ? `(vocal) ${content}`
-          : content,
-    }));
+export function toHistory(messages: Msg[]): Turn[] {
+  const out: Turn[] = [];
+  for (const { role, content, images, voce, legat, error, asteapta } of messages) {
+    if (error || asteapta || !(content.trim() || images?.length)) continue;
+    const text = images?.length ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}` : voce != null ? `(vocal) ${content}` : content;
+    const prev = out.at(-1);
+    // Trimise la rând și răspunse o dată: pentru el sunt un singur mesaj.
+    if (legat && role === "user" && prev?.role === "user") prev.content += `\n${text}`;
+    else out.push({ role, content: text });
+  }
+  return out;
+}
 export const aheadKey = (c: Chat) => `${c.messages.length}:${c.unanswered}:${c.messages.at(-1)?.at ?? 0}:${c.nextCheckAt}`;
+
+/** Ultima oară când ai scris sau ai vorbit la telefon cu el. */
+const ultimaOaraTu = (messages: Msg[]) => [...messages].reverse().find((m) => m.role === "user" || m.call?.lines?.some((l) => l.who === "tu"));
 
 /** Aplică o decizie a lui (scrie sau așteaptă) la momentul „at”. */
 export function applyDecision(x: Chat, d: Decision, at: number): Chat {
@@ -39,7 +44,7 @@ export function applyDecision(x: Chat, d: Decision, at: number): Chat {
     unanswered,
     nextCheckAt: stop ? null : at + d.revino_peste_minute * 60_000,
     note: stop
-      ? `Ți-a scris de ${MAX_UNANSWERED} ori fără răspuns, așa că așteaptă să revii tu.`
+      ? "Ți-a scris o dată cât ai tăcut. Acum așteaptă să revii tu."
       : d.scrie
         ? `Ți-a scris pentru că: ${d.motiv}`
         : `A decis să mai aștepte: ${d.motiv}`,
@@ -54,7 +59,9 @@ export type Poza = { full: string; thumb: string };
 
 let abort: AbortController | null = null;
 let busy = false;
-/** Pozele mari ale mesajelor care așteaptă internetul (în chat rămân doar cele mici). */
+/** Când am deschis ultima oară alegerea abonamentului: mesajele de la rând nu o deschid încă o dată. */
+let plataLa = 0;
+/** Pozele mari ale mesajelor care așteaptă internetul sau stau la rând (în chat rămân doar cele mici). */
 const pozeInAsteptare = new Map<number, string[]>();
 
 export const isBusy = () => busy;
@@ -85,53 +92,110 @@ export const vazuteLive = new Set<number>();
 
 const vibra = (k: "raspuns" | "eroare") => void vibreaza(k);
 
-/** Fără internet: mesajul rămâne în chat cu „Așteaptă internetul” și pleacă singur când revine. */
-function pune(userMsg: Msg, base: Msg[], imgs?: Poza[]) {
-  if (imgs?.length) pozeInAsteptare.set(userMsg.at, imgs.map((p) => p.full));
-  set((a) => {
-    const asteapta = a.chat.messages.filter((m) => m.asteapta);
-    return { chat: { ...a.chat, messages: [...base, ...asteapta.filter((m) => !base.includes(m)), { ...userMsg, asteapta: true }], nextCheckAt: null } };
-  });
+/** Mesajul rămâne în chat și pleacă singur: când revine internetul („Așteaptă internetul”) sau când termină răspunsul („La rând”). */
+function pune(m: Msg, imgs?: Poza[]) {
+  if (imgs) pozeInAsteptare.set(m.at, imgs.map((p) => p.full));
+  set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, m], nextCheckAt: null } }));
+  salveaza();
+}
+/** Cât vine răspunsul, conversația nu se scrie pe disc singură; ce ai scris tu între timp da, ca să nu se piardă dacă închizi aplicația. */
+const salveaza = () => saveConv(get().conv, get().chat);
+
+/** Câte poze așteaptă să plece: serverul nu le-a numărat încă. */
+export const pozeLaRand = (messages: Msg[]) => messages.reduce((n, m) => n + (m.asteapta ? (m.images?.length ?? 0) : 0), 0);
+
+/** Cât din ce așteaptă pleacă odată: cel mult 4 poze și cât încape într-un mesaj. Restul, după răspunsul următor. */
+function odata(q: Msg[]): Msg[] {
+  let poze = 0, litere = 0, n = 0;
+  for (const m of q) {
+    poze += m.images?.length ?? 0;
+    litere += m.content.length;
+    if (n && (poze > 4 || litere > 7500 || n >= 20)) break;
+    n++;
+  }
+  return q.slice(0, n);
 }
 
-/** Trimite ce a așteptat internetul (mesajele de la final cu „Așteaptă internetul”, împreună). */
+/** Trimite ce s-a strâns (fără internet sau cât răspundea): un mesaj singur, mai multe împreună, fiecare cu bula lui. */
 export function trimiteCoada() {
   const { chat, online, streaming } = get();
-  if (busy || streaming || !online || !acordDat() || acordPeDrum()) return;
-  const msgs = chat.messages;
-  let i = msgs.length;
-  while (i > 0 && msgs[i - 1].role === "user" && msgs[i - 1].asteapta) i--;
-  if (i === msgs.length) return;
-  const q = msgs.slice(i);
-  const imgs: Poza[] = q.flatMap((m) => (m.images ?? []).map((thumb, k) => ({ thumb, full: pozeInAsteptare.get(m.at)?.[k] ?? thumb }))).slice(0, 4);
-  q.forEach((m) => pozeInAsteptare.delete(m.at));
-  const text = q.map((m) => m.content.trim()).filter(Boolean).join("\n");
-  void send(text, { base: msgs.slice(0, i), imgs: imgs.length ? imgs : undefined, voce: q.length === 1 ? q[0].voce : undefined });
+  if (busy || streaming || !acordDat() || acordPeDrum()) return;
+  const q = chat.messages.filter((m) => m.asteapta);
+  if (!q.length) return;
+  if (!online) {
+    // A picat internetul cât stăteau la rând: de acum îl așteaptă pe el.
+    if (q.some((m) => m.rand)) set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.map((m) => (m.rand ? { ...m, rand: undefined } : m)) } }));
+    return;
+  }
+  void trimite(chat.messages.filter((m) => !m.asteapta), odata(q));
 }
 
-export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?: number } = {}) {
+/** „Scoate”: mesajul de la rând nu mai pleacă. Întoarce ce era în el, ca să ajungă înapoi în câmpul de scris. */
+export function scoateDinRand(at: number): { text: string; imgs: Poza[] } | null {
+  const m = get().chat.messages.find((x) => x.rand && x.at === at);
+  if (!m) return null;
+  const mari = pozeInAsteptare.get(at);
+  pozeInAsteptare.delete(at);
+  set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.filter((x) => x !== m) } }));
+  salveaza();
+  return { text: m.voce == null ? m.content : "", imgs: (m.images ?? []).map((thumb, k) => ({ thumb, full: mari?.[k] ?? thumb })) };
+}
+
+export function send(text: string, o: { imgs?: Poza[]; voce?: number } = {}) {
   const content = text.trim();
   const imgs = o.imgs?.length ? o.imgs : undefined;
-  if ((!content && !imgs) || busy) return;
+  if (!content && !imgs) return;
   // Fără acordul pentru furnizorii de inteligență artificială nu pleacă nimic (ecranul de acord se ocupă).
   if (!acordDat()) return;
-  const start = Date.now();
-  const userMsg: Msg = { role: "user", content, at: start, ...(imgs ? { images: imgs.map((p) => p.thumb) } : {}), ...(o.voce != null ? { voce: o.voce } : {}) };
-  if (!get().online) return pune(userMsg, o.base ?? get().chat.messages, imgs);
-  // Mai sunt mesaje care așteaptă internetul: pleacă toate împreună, în ordine.
-  if (!o.base && get().chat.messages.some((m) => m.asteapta)) {
-    pune(userMsg, get().chat.messages, imgs);
+  const { chat, online } = get();
+  // Mereu după ultimul mesaj, și niciodată de două ori aceeași oră: după ea se găsesc pozele și bula care se scrie.
+  const at = Math.max(Date.now(), ...chat.messages.filter((m) => m.asteapta).map((m) => m.at + 1));
+  const m: Msg = { role: "user", content, at, ...(imgs ? { images: imgs.map((p) => p.thumb) } : {}), ...(o.voce != null ? { voce: o.voce } : {}) };
+  if (busy) {
+    // Încă răspunde (sau se gândește): stă la rând și pleacă imediat ce termină.
+    return pune({ ...m, asteapta: true, rand: true }, imgs);
+  }
+  if (imgs) pozeInAsteptare.set(at, imgs.map((p) => p.full));
+  if (!online || chat.messages.some((x) => x.asteapta)) {
+    // Fără internet sau cu altele care îl așteaptă: pleacă împreună, în ordine.
+    pune({ ...m, asteapta: true });
     return trimiteCoada();
   }
-  const base = o.base ?? get().chat.messages;
+  void trimite(chat.messages, [m]);
+}
+
+/** Trimite mesajele `ale` (de obicei unul) după conversația `base` și primește răspunsul. */
+async function trimite(base: Msg[], ale: Msg[]) {
+  if (!ale.length || busy) return;
   busy = true;
   const conv = get().conv;
-  const messages: Msg[] = [...base, userMsg];
+  // Cele de la rând au fost scrise înainte să termine răspunsul: primesc ora la care pleacă, ca ordinea din conversație să rămână.
+  const start = Math.max(Date.now(), (base.at(-1)?.at ?? 0) + ale.length);
+  const mari = ale.map((m) => pozeInAsteptare.get(m.at) ?? m.images ?? []);
+  ale.forEach((m) => pozeInAsteptare.delete(m.at));
+  const trimise = ale.map(({ asteapta: _a, rand, legat: _l, ...m }, k): Msg => {
+    const at = start - (ale.length - 1 - k);
+    // Bula de la rând e deja pe ecran: în listă intră pe loc, fără să mai apară animat.
+    if (rand) vazuteLive.add(at);
+    return { ...m, at, ...(k ? { legat: true } : {}) };
+  });
+  const messages: Msg[] = [...base, ...trimise];
   const history = toHistory(messages);
-  if (imgs) history[history.length - 1] = { role: "user", content, images: imgs.map((p) => p.full) };
-  set({ streaming: true, ahead: null, chat: { messages: [...messages, { role: "assistant", content: "", at: start }], nextCheckAt: null, unanswered: 0, note: null } });
+  const imgs = mari.flat();
+  if (imgs.length) history[history.length - 1] = { role: "user", content: trimise.length > 1 ? history[history.length - 1].content : trimise[0].content, images: imgs };
+  const mesaje = trimise.length > 1 ? trimise.map((m) => ({ content: m.voce != null && !m.images?.length ? `(vocal) ${m.content}` : m.content, poze: m.images?.length ?? 0 })) : undefined;
+  /** Ce mai stă la rând după cele care pleacă acum. */
+  const restul = (l: Msg[]) => l.filter((m) => m.asteapta && !ale.includes(m));
+  set((a) => ({
+    streaming: true,
+    ahead: null,
+    chat: { messages: [...messages, { role: "assistant", content: "", at: start }, ...restul(a.chat.messages).map((m) => ({ ...m, rand: true }))], nextCheckAt: null, unanswered: 0, note: null },
+  }));
   setLive({ conv, at: start, content: "" });
   void cancelScheduled();
+  // Serverul numără pozele când le primește, nu când termină de răspuns.
+  const numara = (n: number) => imgs.length && set((a) => (a.pozeInfo ? { pozeInfo: { ...a.pozeInfo, folosite: Math.max(0, a.pozeInfo.folosite + n) } } : {}));
+  numara(imgs.length);
   // Cât vine răspunsul, doar bula care se scrie se schimbă (vezi „live”).
   const update = (patch: Partial<Live>) => {
     if (!live || live.at !== start) return;
@@ -172,21 +236,28 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
         },
       },
       ctrl.signal,
+      mesaje,
     );
     if (later) clearTimeout(later);
     fin = { content: reply || "…", at: Date.now() };
-    if (reply && imgs) set((a) => ({ pozeInfo: a.pozeInfo ? { ...a.pozeInfo, folosite: a.pozeInfo.folosite + imgs.length } : a.pozeInfo }));
   } catch (e) {
     if (later) clearTimeout(later);
     if (ctrl.signal.aborted) fin = { content: reply || "(oprit)" };
     else if (e instanceof NetError && !reply) {
       // A picat internetul: mesajul rămâne și pleacă singur când revine.
-      if (get().conv === conv) pune(userMsg, base, imgs);
+      numara(-imgs.length);
+      if (get().conv === conv) {
+        trimise.forEach((m, k) => mari[k].length && pozeInAsteptare.set(m.at, mari[k]));
+        set((a) => ({ chat: { ...a.chat, messages: [...base, ...trimise.map((m) => ({ ...m, asteapta: true })), ...restul(a.chat.messages).map((m) => ({ ...m, rand: undefined }))], nextCheckAt: null } }));
+      }
     } else {
       vibra("eroare");
       fin = { content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true };
       // Pe iPhone, fără abonament: alegerea abonamentului (plata prin App Store).
-      if (Platform.OS === "ios" && e instanceof Error && e.message === FARA_ABONAMENT) setTimeout(() => router.push("/plata?din=chat"), 400);
+      if (Platform.OS === "ios" && e instanceof Error && e.message === FARA_ABONAMENT && Date.now() - plataLa > 10_000) {
+        plataLa = Date.now();
+        setTimeout(() => router.push("/plata?din=chat"), 400);
+      }
       if (e instanceof Error && e.message === FARA_ACORD) acordRefuzat();
     }
   } finally {
@@ -213,24 +284,40 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
       return { streaming: false, chat: { ...a.chat, messages, ...(asteapta ? {} : { nextCheckAt: p > 0 ? Date.now() + p * 1000 : null }) } };
     });
     if (live?.at === start) setLive(null);
+    // La o eroare serverul le dă înapoi: numărul adevărat îl știe el.
+    if (fin && imgs.length) void pozeAzi().then((p) => p && set({ pozeInfo: p }));
+    // Ce ai scris cât răspundea pleacă acum. Fără internet nu: îl trimite cine urmărește rețeaua.
+    if (fin) trimiteCoada();
   }
 }
 
 export const stop = () => abort?.abort();
 
-/** Mesajul cu eroare: îl trimite din nou pe cel de dinainte. */
+/** Trimite din nou mesajul la care a dat eroare (sau tot ce plecase odată cu el). Ce ați vorbit după rămâne: el vine la final. */
 export function retry(index: number) {
   const msgs = get().chat.messages;
-  const user = msgs[index - 1];
-  if (!user || user.role !== "user" || busy) return;
-  void send(user.content, { base: msgs.slice(0, index - 1), imgs: user.images?.map((t) => ({ full: t, thumb: t })), voce: user.voce });
+  if (msgs[index - 1]?.role !== "user" || busy || !acordDat()) return;
+  let de = index - 1;
+  while (de > 0 && msgs[de].legat && msgs[de - 1].role === "user") de--;
+  void trimite([...msgs.slice(0, de), ...msgs.slice(index + 1)].filter((m) => !m.asteapta), msgs.slice(de, index));
 }
 
 /** Apelul încheiat rămâne în chat, cu tot ce v-ați spus. */
 export function addCall(r: CallResult) {
   const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
   const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;
-  set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, { role: "assistant", content, at: Date.now(), call: r }] } }));
+  // Ați vorbit: ce gândise înainte de apel nu mai e la zi, iar „cât taci” se numără de la apel.
+  const vorbit = r.lines.some((l) => l.who === "tu");
+  const p = get().settings.patience;
+  if (vorbit) void cancelScheduled();
+  set((a) => ({
+    ...(vorbit ? { ahead: null } : {}),
+    chat: {
+      ...a.chat,
+      messages: [...a.chat.messages, { role: "assistant", content, at: Date.now(), call: r }],
+      ...(vorbit ? { unanswered: 0, note: null, nextCheckAt: p > 0 ? Date.now() + p * 1000 : null } : {}),
+    },
+  }));
 }
 
 /** S-a schimbat conversația: ce gândise dinainte pentru cealaltă nu mai e valabil. */
@@ -248,7 +335,7 @@ export async function check() {
     set({ chat: { ...chat, nextCheckAt: Date.now() + 30_000 } });
     return;
   }
-  const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
+  const lastUser = ultimaOaraTu(chat.messages);
   if (!lastUser) return;
   // Ce a gândit dinainte: aplică tot ce era de trimis până acum, restul rămâne programat.
   if (ahead?.key === aheadKey(chat) && ahead.steps[0]) {
@@ -267,7 +354,13 @@ export async function check() {
   set({ thinking: true });
   try {
     const d = await decide({ history: toHistory(chat.messages), minutesAway: (Date.now() - lastUser.at) / 60000, unanswered: chat.unanswered, profile, conv });
-    set((a) => (a.conv === conv ? { chat: applyDecision(a.chat, d, Date.now()), ahead: null } : {}));
+    // Intră în chat și dacă ai scris între timp: serverul l-a salvat deja. Ce stă la rând pleacă imediat după el.
+    set((a) => {
+      if (a.conv !== conv) return {};
+      const rand = a.chat.messages.filter((m) => m.asteapta);
+      const x = applyDecision({ ...a.chat, messages: a.chat.messages.filter((m) => !m.asteapta) }, d, Date.now());
+      return { chat: rand.length ? { ...x, messages: [...x.messages, ...rand], nextCheckAt: null } : x, ahead: null };
+    });
     if (d.scrie && AppState.currentState === "active") void vibreaza("singur");
   } catch (e) {
     set((a) =>
@@ -278,6 +371,7 @@ export async function check() {
   } finally {
     busy = false;
     set({ thinking: false });
+    trimiteCoada();
   }
 }
 
@@ -287,6 +381,8 @@ let thinkingAhead: string | null = null;
 export async function thinkAhead() {
   const { chat, settings, ahead, streaming, conv } = get();
   if (!acordDat() || !settings.notif || streaming || !chat.nextCheckAt || chat.unanswered >= MAX_UNANSWERED || chat.messages.at(-1)?.asteapta) return;
+  // Momentul a venit deja: e treaba lui check(). Altfel întreabă amândouă și pot ieși două mesaje.
+  if (busy || chat.nextCheckAt <= Date.now()) return;
   const key = aheadKey(chat);
   if (ahead?.key === key || thinkingAhead === key) return;
   thinkingAhead = key;
@@ -296,7 +392,7 @@ export async function thinkAhead() {
     for (let k = 0; k < 5 && sim.nextCheckAt && sim.unanswered < MAX_UNANSWERED; k++) {
       if (steps.filter((s) => s.d.scrie).length >= MAX_NOTIFS) break;
       const at = sim.nextCheckAt;
-      const lastUser = [...sim.messages].reverse().find((m) => m.role === "user");
+      const lastUser = ultimaOaraTu(sim.messages);
       if (!lastUser) break;
       const d = await decide({ history: toHistory(sim.messages), minutesAway: (at - lastUser.at) / 60000, unanswered: sim.unanswered, at, profile: get().profile, conv });
       // Ai scris între timp, ai trecut pe altă conversație sau ți-ai retras acordul.
@@ -367,6 +463,8 @@ export async function enableNotifications(): Promise<"ok" | "denied"> {
 export function disableNotifications() {
   set((a) => ({ settings: { ...a.settings, notif: false }, ahead: null }));
   void cancelScheduled();
+  // Pe iPhone mesajul de după tăcere îl trimite serverul: anulează și trezirea de acolo.
+  void cere("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
 }
 
 /** Android 12+: fără „alarme exacte”, telefonul poate întârzia notificările câteva minute. */

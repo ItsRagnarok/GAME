@@ -3,7 +3,7 @@
 //   node scripts/stare-apple.mjs
 //
 // Scrie un singur rând „STARE …” cu: versiunea iOS cea mai nouă, ultima trimitere la verificare
-// și fiecare abonament din grupul Fulger. Îl pune și în rezumatul rulării din GitHub Actions.
+// și fiecare abonament din grupul Fulger, apoi ultimele construcții din TestFlight. Rândul STARE îl pune și în rezumatul rulării din GitHub Actions.
 //
 // Variabile: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (conținutul fișierului .p8).
 import { createPrivateKey, sign } from "node:crypto";
@@ -62,6 +62,19 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 
 // Cum se lansează după aprobare: MANUAL (apasă omul „Release”) sau AFTER_APPROVAL (devine publică singură).
 if (ultima) console.log(`LANSARE ${ultima.versionString}: ${ultima.releaseType ?? "?"}${ultima.earliestReleaseDate ? ` din ${ultima.earliestReleaseDate}` : ""}`);
+
+// Construcțiile urcate: procesate de Apple (VALID) și gata de instalat din TestFlight (IN_BETA_TESTING la testerii interni).
+try {
+  const d = await citesteTot(`/builds?filter[app]=${APP_ID}&sort=-uploadedDate&limit=3&include=buildBetaDetail,preReleaseVersion`);
+  for (const b of d.data ?? []) {
+    const inclus = (tip, rel) => (d.included ?? []).find((x) => x.type === tip && x.id === b.relationships?.[rel]?.data?.id)?.attributes ?? {};
+    console.log(
+      `CONSTRUCTIA ${b.attributes?.version}: ${inclus("preReleaseVersions", "preReleaseVersion").version ?? "?"} ${b.attributes?.processingState} testflight=${inclus("buildBetaDetails", "buildBetaDetail").internalBuildState ?? "?"}`,
+    );
+  }
+} catch (e) {
+  console.log(`CONSTRUCTIA: necitită (${e.message})`);
+}
 
 // Prețurile puse în App Store Connect, în România și în SUA (pe rândul lor; o eroare aici nu oprește verificarea).
 for (const a of abonamente) {

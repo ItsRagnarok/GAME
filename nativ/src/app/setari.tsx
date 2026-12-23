@@ -441,7 +441,8 @@ function ContSectiune({ email, platit, apple, retragere }: { email: string | nul
   const sters = async () => {
     setGata(true);
     void vibreaza("succes");
-    // Tot ce era al contului dispare și din telefon.
+    // Tot ce era al contului dispare și din telefon (și ce stătea la rând: nu mai pleacă nimic).
+    set((x) => ({ chat: { ...x.chat, messages: x.chat.messages.filter((m) => !m.asteapta) } }));
     stop();
     opresteCitirea();
     resetAhead();

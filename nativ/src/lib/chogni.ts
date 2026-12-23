@@ -68,7 +68,7 @@ export function aplicaRabdare(v: number) {
     return {
       settings: { ...a.settings, patience: v },
       ahead: null,
-      chat: { ...a.chat, nextCheckAt: v > 0 && a.chat.messages.length && a.chat.unanswered < 6 ? Math.max(Date.now(), lastAt + v * 1000) : null },
+      chat: { ...a.chat, nextCheckAt: v > 0 && a.chat.messages.length && !a.chat.unanswered ? Math.max(Date.now(), lastAt + v * 1000) : null },
     };
   });
 }

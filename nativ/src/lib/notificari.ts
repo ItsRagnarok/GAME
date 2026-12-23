@@ -61,6 +61,22 @@ async function inregistreaza(fortat: boolean): Promise<void> {
   }
 }
 
+/** Înainte să ieși din cont: serverul nu mai trimite pe telefonul ăsta mesajele contului (le-ar citi cine intră după tine). */
+export async function scoateTelefonul(): Promise<void> {
+  // Și ce era pus deja în telefon (Android).
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+  if (Platform.OS !== "ios") return;
+  try {
+    await inZbor;
+    const t = await Notifications.getDevicePushTokenAsync();
+    if (typeof t.data !== "string") return;
+    await cere("/api/fulger/chogni", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ apns: t.data }) });
+    trimis = null;
+  } catch {
+    // Fără internet: dacă intră alt cont pe telefon, serverul mută singur adresa la el.
+  }
+}
+
 /** Ai ieșit din cont: următorul cont își trimite din nou adresa. */
 export function uitaInregistrarea() {
   trimis = null;

@@ -230,8 +230,9 @@ export default function Chogni() {
   const status = !f.on || !f.tacere
     ? null
     : [
-        note0,
-        nextCheckAt ? `Următoarea verificare: ${nextCheckAt <= Date.now() ? "acum" : `la ${new Date(nextCheckAt).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}`}.` : hasMsgs ? "Nu mai verifică până îi scrii tu." : "Începe după primul tău mesaj.",
+        note0 && tr(note0),
+        // peste mai mult de o zi, ora singură ar părea că e azi
+        nextCheckAt && nextCheckAt - Date.now() > 20 * 3600_000 ? null : tr(nextCheckAt ? `Următoarea verificare: ${nextCheckAt <= Date.now() ? "acum" : `la ${new Date(nextCheckAt).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}`}.` : hasMsgs ? "Nu mai verifică până îi scrii tu." : "Începe după primul tău mesaj."),
       ]
         .filter(Boolean)
         .join(" ");
