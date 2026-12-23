@@ -38,6 +38,13 @@ export async function demoAl(request: { headers: Headers }): Promise<{ email: st
   return { email: s.email.toLowerCase(), stare: deStare(r) };
 }
 
+/** Contul e în demo acum? (fără cerere: pentru ce pornește singur serverul) */
+export async function eInDemo(email: string): Promise<boolean> {
+  if (emailAllowed(email)) return false;
+  const r = await rand(email).catch(() => null);
+  return !!r?.demo_start && r.paid_until <= Date.now() && r.gift_until <= Date.now();
+}
+
 /** Ia un mesaj din demo; false dacă le-a folosit pe toate. */
 export async function iaMesajDemo(email: string): Promise<boolean> {
   const r = await q<{ demo_msgs: number }>("UPDATE users SET demo_msgs = demo_msgs + 1 WHERE email = ? AND demo_msgs < ? RETURNING demo_msgs", [email, DEMO.mesaje]);

@@ -109,8 +109,9 @@ export async function salveazaTacere(account: string, conv: Conv, mesaj: string,
     );
     return pus.length > 0;
   }
+  // Mai multe trimise la rând se salvează fiecare pe rândul lui, dar pentru el sunt un singur mesaj: fiecare bucată e tot ce știa deja.
   const pus = await q(
-    "INSERT INTO messages (account, conv, role, content, kind, created_at) SELECT ?1, ?2, 'assistant', ?3, 'nudge', ?4 WHERE NOT EXISTS (SELECT 1 FROM messages WHERE account = ?1 AND role = 'user' AND created_at > ?5 AND content <> ?6 AND content NOT LIKE '[a trimis%') RETURNING id",
+    "INSERT INTO messages (account, conv, role, content, kind, created_at) SELECT ?1, ?2, 'assistant', ?3, 'nudge', ?4 WHERE NOT EXISTS (SELECT 1 FROM messages WHERE account = ?1 AND role = 'user' AND created_at > ?5 AND instr(char(10) || ?6 || char(10), char(10) || content || char(10)) = 0 AND content NOT LIKE '[a trimis%') RETURNING id",
     [account, conv, mesaj.slice(0, 8000), at.toISOString(), iso(inceput.la), inceput.ultimul.slice(0, 8000)],
   );
   if (!pus.length) return false;

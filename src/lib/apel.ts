@@ -29,6 +29,11 @@ async function el<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { "xi-api-key": key(), "content-type": "application/json", ...init.headers },
     cache: "no-store",
+    // Dacă tace, nu așteptăm la nesfârșit: mementoul cu apel trebuie să ajungă la notificare.
+    signal: init.signal ?? AbortSignal.timeout(8000),
+  }).catch((err) => {
+    console.error("ElevenLabs", path, err);
+    throw new ApelError("Vocea nu răspunde acum. Mai încearcă peste un minut.");
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -125,7 +130,7 @@ ${FUNCTII}`;
 export function callTools(c: { gmail: boolean; calendar: boolean }) {
   return [
     "În apel ai unelte. Înainte să folosești una, zi scurt ceva firesc („stai să mă uit”). Orele le dai în ISO 8601 cu fusul României (iarna +02:00, vara +03:00).",
-    "- aminteste: pune un memento; la ora aia îi scrii în chat și primește notificare. Merge oricând îți cere. Dacă îți cere să-l suni la o oră, tot cu asta, cu suna: true; îl poți suna doar cu Cogni pornit, iar dacă unealta zice că e oprit îi spui să-l pornească din meniu.",
+    "- aminteste: pune un memento; la ora aia îi scrii în chat și primește notificare. Merge oricând îți cere. Dacă îți cere să-l suni la o oră, tot cu asta, cu suna: true; îl poți suna doar cu Cogni pornit, iar dacă unealta zice că e oprit îi spui să-l pornească din meniu. Dacă se răzgândește, îl anulezi tot cu ea, cu anuleaza: true și ora la care era pus; pentru altă oră, îl anulezi pe cel vechi și pui altul.",
     c.gmail
       ? "- gmail_cauta și gmail_citeste: îi cauți și îi citești mailurile. La telefon spui pe scurt de la cine e și despre ce, nu citești tot mailul."
       : "- Mailul nu e conectat. Dacă te întreabă de mailuri, spune-i că îl conectează din meniu, la Conexiuni (Gmail sau mailul de firmă), și după aia i le poți citi.",
@@ -198,7 +203,7 @@ export async function secundeApel(account: string, deLa: number): Promise<{ secu
     for (let i = 0; i < 10; i++) {
       const qs = new URLSearchParams({ agent_id: id, user_id: idApel(account), call_start_after_unix: String(Math.floor(deLa / 1000)), page_size: "100" });
       if (cursor) qs.set("cursor", cursor);
-      const r = await el<{ conversations?: { call_duration_secs?: number; status?: string; start_time_unix_secs?: number }[]; has_more?: boolean; next_cursor?: string | null }>(`/conversations?${qs}`);
+      const r = await el<{ conversations?: { call_duration_secs?: number; status?: string; start_time_unix_secs?: number }[]; has_more?: boolean; next_cursor?: string | null }>(`/conversations?${qs}`, { signal: AbortSignal.timeout(5000) });
       for (const c of r.conversations ?? []) {
         const d = Number(c.call_duration_secs ?? 0);
         // Un apel încă deschis (sau abia închis, încă neprocesat): cât a ținut până acum. ElevenLabs oprește orice apel după 10 minute.

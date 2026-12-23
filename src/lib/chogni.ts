@@ -2,7 +2,7 @@ import "server-only";
 import { acordRetras } from "./acord";
 import { limbaCont, pentruModel } from "./limba";
 import { cuScop } from "./consum";
-import { secundeRamase, stareBuget } from "./buget";
+import { deCeNuVorbeste, secundeRamase, stareBuget } from "./buget";
 import { isPro } from "./conturi";
 import { createHash } from "node:crypto";
 import { q } from "./d1";
@@ -200,11 +200,13 @@ async function eInAplicatie(account: string) {
 
 /** Trimite „Fulger te sună”: telefonul arată ecranul de apel; dacă atingi, apelul pornește cu motivul ăsta.
  *  cerut: apelul la ora cerută de om („sună-mă la 16:35”). Nu ține locul apelului pe care îl dă Chogni singur,
- *  iar dacă n-a putut pleca întoarce false, ca să-i scriem măcar. */
+ *  iar dacă n-a putut pleca întoarce false, ca să-i scriem măcar; altfel, pe ce cale a plecat. */
 export async function trimiteApel(account: string, s: Stored, motiv: string, conv: Conv, origin: string, cerut = false) {
   if (!s.sub) return false;
-  // Nu sună dacă omul n-a mai rămas cu minute de apel luna asta.
-  if (account !== "eu") {
+  // Nu sună dacă omul n-a mai rămas cu minute de apel luna asta (sau, la cel cerut, dacă răspunzând ar primi o eroare).
+  if (cerut) {
+    if (await deCeNuVorbeste(account).catch(() => null)) return false;
+  } else if (account !== "eu") {
     const m = await secundeRamase(account, await isPro(account).catch(() => false));
     if (m.ramas < 60 || m.deschis) return false;
   }
@@ -214,15 +216,22 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
     return null;
   });
   const alive = l?.viu ?? true;
-  // Citit din nou: `s` e de dinainte de gândire, iar între timp telefonul poate și-a trimis alt abonament (ex. cu VoIP).
-  const cur = await loadChogni(account);
-  const acelasi = JSON.stringify(cur.sub) === JSON.stringify(s.sub);
-  let sub = cur.sub;
-  // Abonamentul mort se scoate doar dacă e tot cel la care am trimis; tokenul VoIP mort se scoate, notificările rămân.
-  if (acelasi && !alive) sub = null;
-  else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = { apns: (cur.sub as { apns: string }).apns };
-  await saveChogni(account, { ...cur, sub, ...(alive && !cerut ? { ultimulApel: at } : {}) });
-  return cerut ? !!l?.viu : alive;
+  const cum = cerut ? !!l?.viu && l.canal : alive;
+  try {
+    // Citit din nou: `s` e de dinainte de gândire, iar între timp telefonul poate și-a trimis alt abonament (ex. cu VoIP).
+    const cur = await loadChogni(account);
+    const acelasi = JSON.stringify(cur.sub) === JSON.stringify(s.sub);
+    let sub = cur.sub;
+    // Abonamentul mort se scoate doar dacă e tot cel la care am trimis; tokenul VoIP mort se scoate, notificările rămân.
+    if (acelasi && !alive) sub = null;
+    else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = { apns: (cur.sub as { apns: string }).apns };
+    if (!cerut || sub !== cur.sub) await saveChogni(account, { ...cur, sub, ...(alive && !cerut ? { ultimulApel: at } : {}) });
+  } catch (err) {
+    // Telefonul sună deja: o scăpare a bazei de date nu înseamnă că apelul n-a plecat (altfel ar veni și notificarea, sau încă un apel).
+    if (!cerut) throw err;
+    console.error("Apel, după trimitere:", err);
+  }
+  return cum;
 }
 
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */

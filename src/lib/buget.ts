@@ -3,6 +3,7 @@ import { q } from "./d1";
 import { isPro } from "./conturi";
 import { inceput } from "./consum";
 import { secundeApel } from "./apel";
+import { eInDemo } from "./demo";
 import { PRET } from "./preturi";
 import { potrivestePro } from "./pro";
 import { baniSub, getSub, planulSub, stripeOn } from "./stripe";
@@ -132,4 +133,22 @@ export async function secundeRamase(account: string, pro: boolean): Promise<{ ra
   const limita = (pro ? MINUTE_APEL_LUNA.pro : MINUTE_APEL_LUNA.fulger) * 60;
   const { secunde, deschis } = await secundeApel(account, inceput(true));
   return { ramas: Math.max(0, limita - secunde), deschis };
+}
+
+/**
+ * De ce n-ar putea vorbi la telefon la ora `la`, dacă îl suni tu (null: poate). Aceleași reguli ca la pornirea apelului: altfel sună, omul răspunde și primește o eroare.
+ * Bugetul și minutele se socotesc pe lună, apelurile pe zi: pentru mai târziu le are din nou.
+ */
+export async function deCeNuVorbeste(account: string, la = Date.now()): Promise<"demo" | "buget" | "minute" | "azi" | "altul" | null> {
+  if (account === "eu") return null;
+  if (await eInDemo(account)) return "demo"; // cele două apeluri din demo sunt pentru tur
+  const acum = Date.now();
+  const zi = (t: number) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Bucharest" });
+  if (zi(la).slice(0, 7) !== zi(acum).slice(0, 7)) return null;
+  const pro = await isPro(account).catch(() => false);
+  const [b, min, azi] = await Promise.all([stareBuget(account, pro), secundeRamase(account, pro), !pro && zi(la) === zi(acum) ? apeluriAzi(account) : 0]);
+  if (b.peste) return "buget";
+  if (min.ramas < 60) return "minute";
+  if (azi >= APELURI_PE_ZI.fulger) return "azi";
+  return min.deschis && la - acum < 60_000 ? "altul" : null;
 }
