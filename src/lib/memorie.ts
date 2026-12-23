@@ -119,8 +119,8 @@ export async function markWiped(account: string, conv: Conv): Promise<number> {
 /** Salvează un schimb de mesaje. Întoarce câte mesaje sunt în total (ca să știm când să învețe). */
 export async function saveExchange(account: string, user: string, reply: string, kind = "chat", conv: Conv = "main"): Promise<number> {
   if (!memoryOn() || !reply.trim()) return 0;
-  // Omul a scris: ce gândise Fulger dinainte pentru mai târziu nu mai apare.
-  await q("DELETE FROM messages WHERE account = ? AND conv = ? AND kind = 'nudge' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [account, conv]).catch(() => {});
+  // Omul a scris: ce gândise Fulger dinainte pentru mai târziu nu mai apare, în nicio conversație.
+  await q("DELETE FROM messages WHERE account = ? AND kind = 'nudge' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [account]).catch(() => {});
   await q("INSERT INTO messages (account, conv, role, content, kind) VALUES (?, ?, 'user', ?, ?), (?, ?, 'assistant', ?, ?)", [
     account, conv, user.slice(0, 8000), kind, account, conv, reply.slice(0, 8000), kind,
   ]);

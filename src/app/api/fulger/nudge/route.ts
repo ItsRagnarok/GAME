@@ -6,12 +6,14 @@ import { stareBuget } from "@/lib/buget";
 import { cuScop } from "@/lib/consum";
 import { cleanHistory, decideNudge, explain } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
-import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
+import { cleanConv, memories, memoryText } from "@/lib/memorie";
+import { contextTacere, salveazaTacere, scoatePregatit } from "@/lib/tacere";
+import { notaTacere } from "@/lib/tacere-reguli";
 import { demoAl } from "@/lib/demo";
 
 export const maxDuration = 60;
 
-/** Omul n-a mai scris: Fulger decide dacă îi scrie și când se mai uită. */
+/** Omul n-a mai scris: întâi regulile (rar, nu unul după altul), apoi Fulger decide dacă are ce să-i scrie și când se mai uită. */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const inchis = await accesInchis(request);
@@ -31,10 +33,15 @@ export async function POST(request: Request) {
     // Peste bugetul lunii: nu mai scrie singur (ar consuma mai departe).
     if ((await stareBuget(account)).peste) return Response.json({ scrie: false, mesaj: "", motiv: "Bugetul lunii e consumat.", revino_peste_minute: 720 });
     if (await acordRetras(account)) return Response.json({ scrie: false, mesaj: "", motiv: "Fără acord.", revino_peste_minute: 720 });
+    const conv = cleanConv(body?.conv);
+    const dinainte = when.getTime() === at;
+    const ctx = await contextTacere(account, conv, history, { at: when.getTime(), dinainte, faraRaspuns: unanswered, minute: minutesAway });
+    if (ctx.asteapta) return Response.json({ scrie: false, mesaj: "", motiv: ctx.asteapta.motiv, revino_peste_minute: ctx.asteapta.minute });
     const profile = cleanProfile(body?.profile);
     const mem = [profile.invata ? memoryText(await memories(account)) : "", pentruModel(await limbaCont(account))].filter(Boolean).join("\n\n");
-    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem, at > 0), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
-    if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv), when).catch((err) => console.error(err));
+    const nota = notaTacere({ at: when.getTime(), minute: minutesAway, singur: ctx.singur, mementouri: ctx.mementouri });
+    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(ctx.istoric, nota, profile, mem, dinainte), { minute_fara_raspuns: Math.round(minutesAway), mesaje_trimise_modelului: history.length });
+    await (d.scrie ? salveazaTacere(account, conv, d.mesaj, when) : scoatePregatit(account, conv, when)).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {
     console.error(err);

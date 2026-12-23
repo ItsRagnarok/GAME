@@ -1,11 +1,13 @@
 import { acordRetras } from "@/lib/acord";
-import { decideNudge } from "@/lib/fulger";
+import { decideNudge, type NudgeDecision } from "@/lib/fulger";
 import { accountsOn, findUser } from "@/lib/conturi";
 import { limbaCont, pentruModel } from "@/lib/limba";
 import { cuScop } from "@/lib/consum";
 import { stareBuget } from "@/lib/buget";
 import { cleanProfile } from "@/lib/fulger-profil";
-import { cleanConv, memories, memoryText, saveOwn } from "@/lib/memorie";
+import { cleanConv, memories, memoryText } from "@/lib/memorie";
+import { contextTacere, salveazaTacere } from "@/lib/tacere";
+import { notaTacere } from "@/lib/tacere-reguli";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
 
 export const maxDuration = 60;
@@ -33,14 +35,21 @@ export async function POST(request: Request) {
   const now = Date.now();
   const profile = plan.profile ? cleanProfile(plan.profile) : undefined;
   const conv = cleanConv(plan.conv);
-  const memory = [profile?.invata === false ? "" : memoryText(await memories(plan.account ?? "eu")), pentruModel(await limbaCont(plan.account ?? "eu"))].filter(Boolean).join("\n\n");
-  const d = await cuScop(plan.account ?? "eu", "Îți scrie singur", () => decideNudge(plan.history, (now - plan.lastUserAt) / 60000, plan.unanswered, new Date(now), profile, memory));
+  const cine = plan.account ?? "eu";
+  const minute = (now - plan.lastUserAt) / 60000;
+  const ctx = await contextTacere(cine, conv, plan.history, { at: now, dinainte: false, faraRaspuns: plan.unanswered, minute });
+  let d: NudgeDecision;
+  if (ctx.asteapta) d = { scrie: false, mesaj: "", motiv: ctx.asteapta.motiv, revino_peste_minute: ctx.asteapta.minute };
+  else {
+    const memory = [profile?.invata === false ? "" : memoryText(await memories(cine)), pentruModel(await limbaCont(cine))].filter(Boolean).join("\n\n");
+    d = await cuScop(cine, "Îți scrie singur", () => decideNudge(ctx.istoric, notaTacere({ at: now, minute, singur: ctx.singur, mementouri: ctx.mementouri }), profile, memory));
+  }
   const origin = originOf(request);
 
   let next: WakePlan = { ...plan, wakes: (plan.wakes ?? 0) + 1 };
   if (d.scrie) {
     const alive = await sendPush(plan.sub, { title: "Fulger", body: d.mesaj, at: now, conv }, origin);
-    await saveOwn(plan.account ?? "eu", d.mesaj, "nudge", conv).catch((err) => console.error(err));
+    await salveazaTacere(cine, conv, d.mesaj, new Date(now)).catch((err) => console.error(err));
     if (!alive) return new Response("ok"); // telefonul nu mai primește notificări
     next = { ...next, history: [...plan.history, { role: "assistant", content: d.mesaj }], unanswered: plan.unanswered + 1 };
   }
