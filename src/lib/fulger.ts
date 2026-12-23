@@ -226,9 +226,9 @@ const unelteComune = (pro: boolean, ctx?: ToolCtx) => [
 const ALEGE_SINGUR = { type: "auto" as const };
 
 /** Ce hotărăște partea comună a unui om: cum răspunde chatul și ce are conectat (de aici ies uneltele). Nimic personal. */
-export type Comun = { fel: Fel; gmail: boolean; calendar: boolean; imap: boolean };
+export type Comun = { fel: Fel; gmail: boolean; calendar: boolean };
 const vitezaComuna = (v: Comun): Viteza => (areRapid(v.fel) ? "fast" : "standard");
-const unelteDin = (v: Comun) => unelteComune(eFelPro(v.fel), { account: "", conv: "main", origin: "", gmail: v.gmail, calendar: v.calendar, imap: v.imap });
+const unelteDin = (v: Comun) => unelteComune(eFelPro(v.fel), { account: "", conv: "main", origin: "", gmail: v.gmail, calendar: v.calendar });
 
 /** Amprenta părții comune: se schimbă dacă se schimbă orice din ce ține de ea (model, unelte, instrucțiuni). */
 export function amprentaComun(v: Comun): string {
@@ -619,14 +619,14 @@ const MailOut = z.object({
 });
 
 export async function mailImportant(
-  mails: { de: string; subiect: string; cand: string; fragment: string }[],
+  mails: { de: string; subiect: string; cand: string; fragment: string; pe?: string }[],
 ): Promise<{ important: boolean; titlu: string; mesaj: string }> {
-  const list = mails.map((m, i) => `${i + 1}. ${m.cand} · de la ${m.de} · ${m.subiect}\n   ${m.fragment}`).join("\n");
+  const list = mails.map((m, i) => `${i + 1}. ${m.cand}${m.pe ? ` · pe adresa ${m.pe}` : ""} · de la ${m.de} · ${m.subiect}\n   ${m.fragment}`).join("\n");
   const note = `[Notă de sistem, nu de la om. Omul ți-a dat voie să te uiți în mailul lui și să-i spui când vine ceva important. Acum e ${fmtNow(new Date())}. Au venit mailurile astea noi:
 ${list}
 
 Anunță-l DOAR dacă e chiar important pentru el: cineva care îi scrie personal și așteaptă răspuns, bani (facturi, plăți, rambursări, probleme la cont), termene, întâlniri sau programări, livrări de azi, documente oficiale, coduri de securitate sau alerte de cont pe care nu le-a cerut el. Newslettere, reclame, notificări obișnuite și confirmări banale: nu.
-Dacă anunți, scrie scurt, ca un prieten: de la cine e, despre ce e și ce ar avea de făcut. Nu spune că ai „analizat” sau „scanat” ceva.]`;
+Dacă anunți, scrie scurt, ca un prieten: de la cine e, despre ce e și ce ar avea de făcut.${mails.some((m) => m.pe) ? " Are mai multe adrese de mail, deci spui și pe care a venit." : ""} Nu spune că ai „analizat” sau „scanat” ceva.]`;
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,
     max_tokens: 3000,

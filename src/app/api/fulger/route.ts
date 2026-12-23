@@ -118,7 +118,7 @@ export async function POST(request: Request) {
           mesaje_trimise_modelului: history.length,
           invata: !!profile.invata,
           stil_invatat: known.length,
-          conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => !!v && typeof v !== "string").map(([k]) => k),
+          conexiuni: Object.entries(ctx ?? {}).filter(([, v]) => v === true).map(([k]) => k),
           ...(ruta ? { ruta: mic ? "mic" : "mare" } : {}),
           // Din ea se împarte consumul pe Pro și Pro V3.2 (consum-om.ts).
           ...(varianta ? { varianta } : {}),
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
     const c = comun as { scris: boolean; speed: string } | null;
     await Promise.all([
       c && (!areRapid(fel) || c.speed === "fast")
-        ? noteazaCald({ fel, gmail: ctx.gmail, calendar: ctx.calendar, imap: !!ctx.imap }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
+        ? noteazaCald({ fel, gmail: ctx.gmail, calendar: ctx.calendar }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
         : null,
       t0 && stil.id.length ? tineStil(account, stil.id, t0, oOra).catch((err) => console.error("Stil cald:", err)) : null,
     ]);
