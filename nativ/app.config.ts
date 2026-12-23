@@ -12,6 +12,7 @@ const POZE = "Ca să-i trimiți poze lui Fulger.";
 const CAMERA = "Ca să-i trimiți o poză făcută acum.";
 const FACE_ID = "Ca să deschizi Fulger doar tu, cu fața ta.";
 const AGENDA = "Ca Fulger să găsească numărul cuiva când îi ceri să-i trimită un SMS.";
+const MISCARE = "Lichidul din fulger se mișcă după cum ții telefonul.";
 
 const config: ExpoConfig = {
   name: "Fulger",
@@ -34,6 +35,7 @@ const config: ExpoConfig = {
       NSPhotoLibraryUsageDescription: POZE,
       NSCameraUsageDescription: CAMERA,
       NSFaceIDUsageDescription: FACE_ID,
+      NSMotionUsageDescription: MISCARE,
       // „voip”: apelul lui Fulger sună ca un apel adevărat (PushKit + CallKit), și cu aplicația închisă.
       UIBackgroundModes: ["audio", "voip"],
       // Animațiile (Nucleu, apelul) merg la 120 Hz pe iPhone-urile cu ProMotion.

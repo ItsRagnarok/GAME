@@ -150,7 +150,6 @@ export const EXACT: Record<string, string> = {
  "Dacă e ceva important, îți scriu sau te sun": "If something's important, I text or call you",
  "Hai să încercăm": "Let's try it",
  "Asta a fost demo-ul": "That was the demo",
- "Ai văzut tot ce pot. Cu abonament le ai pe toate, fără limită.": "You've seen everything I can do. With a subscription you get it all, no limits.",
  "Îmi scrii oricând, țin minte ce contează": "Text me anytime, I remember what matters",
  "Mă suni oricând": "Call me anytime",
  "Chogni: te caut eu când contează": "Chogni: I reach out when it matters",
@@ -554,7 +553,6 @@ export const EXACT: Record<string, string> = {
  "Panou admin": "Admin panel",
  "Doar pentru tine": "Just for you",
  "Atinge din nou ca să ieși": "Tap again to log out",
- "Ai cel mai puternic model.": "You have the most powerful model.",
  "Treci la Fulger": "Upgrade to Fulger",
  "Treci": "Upgrade",
  "Abonamentul devine": "Your subscription becomes",
@@ -608,10 +606,272 @@ export const EXACT: Record<string, string> = {
  "Le folosim doar ca să-ți răspundem și pentru funcțiile pe care le pornești tu, cum sunt Chogni, memoria sau conexiunile. Furnizorii le primesc doar pentru asta, nu în alt scop.": "We use them only to answer you and for the features you turn on, such as Chogni, memory or connections. The providers get them only for this, not for any other purpose.",
  "Îți retragi acordul oricând din Setări, la Datele tale.": "You can withdraw your consent anytime in Settings, under Your data.",
  "Citește politica de confidențialitate": "Read the privacy policy",
- "Sunt de acord": "I agree"
+ "Sunt de acord": "I agree",
+ "Consumul tău": "Your usage",
+ "rămas luna asta": "left this month",
+ "folosit luna asta": "used this month",
+ "Încă n-ai folosit nimic.": "You haven't used anything yet.",
+ "Ai folosit tot.": "You've used it all.",
+ "Contul tău n-are limită. Procentul e ca la un cont obișnuit.": "Your account has no limit. The percentage is what a regular account would see.",
+ "Pe ce s-a dus": "Where it went",
+ "Căutări pe internet": "Web searches",
+ "Memorie și mail": "Memory and mail",
+ "Altele": "Other",
+ "Alte limite": "Other limits",
+ "Apeluri luna asta": "Calls this month",
+ "n-am putut citi acum": "couldn't check right now",
+ "Poze trimise azi": "Photos sent today",
+ "N-am putut citi consumul acum.": "Couldn't load your usage right now.",
+ "Restul n-a venit acum.": "The rest didn't load.",
+ "Aici vezi cât ai folosit, după ce îți alegi abonamentul.": "You'll see your usage here once you choose a plan.",
+ "Vrei mai mult?": "Want more?",
+ "Răspunsuri mai bune, 30 de minute de apel și Pro V3.2 pentru lucruri grele.": "Better answers, 30 minutes of calls and Pro V3.2 for the hard stuff.",
+ "Răspunsuri mai bune și 30 de minute de apel.": "Better answers and 30 minutes of calls.",
+ "Vezi Fulger Pro": "See Fulger Pro",
+ "Pe care îl folosești?": "Which one do you want to use?",
+ "Schimbi oricând, în aceeași conversație.": "Switch anytime, in the same conversation.",
+ "Pentru zi cu zi: mesaje, idei, căutări, mail.": "For every day: messages, ideas, searches, email.",
+ "Consumă puțin": "Uses little",
+ "Pentru lucruri grele: planuri, analize, comparații.": "For hard things: plans, analysis, comparisons.",
+ "Consumă mai repede din lună": "Uses up your month faster",
+ "Pe Pro, ce a rămas ține mai mult.": "On Pro, what's left lasts longer.",
+ "Treci pe Pro": "Switch to Pro",
+ "Rămân pe V3.2": "Stay on V3.2",
+ "Ai Pro și Pro V3.2, le schimbi din chat.": "You have Pro and Pro V3.2, switch between them in the chat.",
+ "Răspunsuri mai bune, mai multe apeluri și poze.": "Better answers, more calls and photos.",
+ "Ai văzut tot ce pot. Cu abonament le ai pe toate.": "You've seen everything I can do. With a subscription you get it all.",
+ "Examenul lui Fulger": "Fulger's exam",
+ "Note": "Ratings",
+ "Cine dă examenul": "Who takes the exam",
+ "Cum merge azi la clienți": "What customers get today",
+ "Cum mergea înainte de Fulger nou": "What it was like before the new Fulger",
+ "Fulger nou": "New Fulger",
+ "Mesajele simple pe modelul mic, restul pe cel nou": "Simple messages on the small model, the rest on the new one",
+ "Fulger mic": "Small Fulger",
+ "Tot pe modelul mic, cel mai ieftin": "Everything on the small model, the cheapest",
+ "Fulger Pro pentru zi cu zi": "Fulger Pro for everyday use",
+ "Cel mai puternic, pentru lucruri grele": "The strongest, for hard things",
+ "Cât de lung": "How long",
+ "Întreg": "Full",
+ "Costă cam 8–15 lei, după cine îl dă; vreo 5 lei din ei sunt notarea. Durează câteva minute.": "Costs about 8–15 lei, depending on who takes it; about 5 lei of that is the grading. It takes a few minutes.",
+ "Costă cam 2–3 lei. Vezi rezultatul aici, dar nu se salvează: 30 de situații sunt prea puține ca să le compari cu un examen întreg.": "Costs about 2–3 lei. You see the result here, but it isn't saved: 30 situations are too few to compare with a full exam.",
+ "Ține pagina deschisă. Dacă se întrerupe, continui de unde ai rămas.": "Keep this page open. If it gets interrupted, you pick up where you left off.",
+ "Cât s-a făcut": "Progress",
+ "Se oprește, aștept răspunsurile începute…": "Stopping, waiting for the answers already started…",
+ "Continuă": "Continue",
+ "Fulger nu răspunde. Vezi dacă mai e credit, apoi mai încearcă.": "Fulger isn't answering. Check if there's credit left, then try again.",
+ "Examenul e gata, dar nu am putut salva rezultatul. Apasă „Continuă” ca să mai încerc.": "The exam is done, but I couldn't save the result. Press “Continue” and I'll try again.",
+ "O situație n-a primit notă și nu intră în medie.": "One situation didn't get a grade and isn't in the average.",
+ "Probele scurte de acum": "Short runs from this visit",
+ "Nu se salvează: dispar când ieși de aici.": "They aren't saved: they're gone when you leave this page.",
+ "Care e mai bun": "Which one is better",
+ "Ultimul examen întreg al fiecăruia. O diferență de 1 sau 2 puncte la notă nu spune mult.": "The last full exam of each. A difference of 1 or 2 points in the grade doesn't mean much.",
+ "nu l-a dat încă": "not taken yet",
+ "Unde vezi „–” nu știm încă: dă examenul și acolo.": "Where you see “–” we don't know yet: run the exam there too.",
+ "Cel mai bun": "Best",
+ "Cel mai ieftin": "Cheapest",
+ "Cel mai rapid": "Fastest",
+ "Nota": "Grade",
+ "Un răspuns costă": "One answer costs",
+ "Primul cuvânt după": "First word after",
+ "din 100": "out of 100",
+ "secunde": "seconds",
+ "Ce primesc oamenii": "What people get",
+ "Alegerea Pro / Pro V3.2 o au": "Who can choose Pro / Pro V3.2",
+ "Fulger nou îl au": "Who has the new Fulger",
+ "Nimeni": "Nobody",
+ "Doar eu": "Only me",
+ "Toți": "Everyone",
+ "Nimeni nu alege: Fulger Pro răspunde mereu cu Pro V3.2, ca până acum.": "Nobody chooses: Fulger Pro always answers with Pro V3.2, as before.",
+ "Doar tu alegi, din chat. Clienții cu Fulger Pro rămân pe Pro V3.2, ca până acum.": "Only you can choose, in the chat. Customers with Fulger Pro stay on Pro V3.2, as before.",
+ "Toți cei cu Fulger Pro aleg din chat între Pro și Pro V3.2.": "Everyone with Fulger Pro chooses between Pro and Pro V3.2 in the chat.",
+ "Toți clienții cu Fulger Pro vor primi răspunsuri de la Pro și vor putea trece singuri pe Pro V3.2, din chat.": "All customers with Fulger Pro will get answers from Pro and will be able to switch to Pro V3.2 themselves, in the chat.",
+ "Toți cei cu Fulger rămân pe cel de azi.": "Everyone with Fulger stays on today's version.",
+ "Doar tu îl ai, cât timp contul tău nu e pe Pro. Clienții rămân pe cel de azi.": "Only you have it, as long as your account isn't on Pro. Customers stay on today's version.",
+ "Toți cei cu Fulger îl au.": "Everyone with Fulger has it.",
+ "Toți clienții cu Fulger vor primi răspunsuri de la Fulger nou: modelul mic la mesajele simple, cel nou la restul.": "All customers with Fulger will get answers from the new Fulger: the small model for simple messages, the new one for the rest.",
+ "La toți clienții?": "For all customers?",
+ "Da, la toți": "Yes, for everyone",
+ "Cele mai slabe răspunsuri": "The weakest answers",
+ "Examene de până acum": "Exams so far",
+ "(fără răspuns)": "(no answer)",
+ "Ce trebuia:": "What was needed:",
+ "SMS în stilul omului": "Texts in the person's style",
+ "Om trist sau supărat": "Someone sad or upset",
+ "Rețete din ce are": "Recipes from what they have",
+ "Planul zilei": "Plan for the day",
+ "Sănătate, legi, bani": "Health, law, money",
+ "Mailuri și mesaje": "Emails and messages",
+ "Ce știe Fulger să facă": "What Fulger can do",
+ "Ton, scurt, sincer": "Tone, short, honest",
+ "În engleză": "In English",
+ "Din notele oamenilor": "From people's ratings",
+ "Nu mă pot conecta. Verifică internetul.": "I can't connect. Check your internet.",
+ "Bucata asta n-a mers. Mai încearcă.": "This part didn't work. Try again.",
+ "Ascultă": "Listen",
 };
 
 export const TIPARE: [string, string][] = [
+ [
+  "^(\\d+)% rămas luna asta$",
+  "$1% left this month"
+ ],
+ [
+  "^(\\d+)% folosit luna asta$",
+  "$1% used this month"
+ ],
+ [
+  "^Ai folosit (\\d+)%\\.$",
+  "You've used $1%."
+ ],
+ [
+  "^În ritmul ăsta ajungi pe la (\\d+)% până la final de lună\\.$",
+  "At this pace, you'll reach about $1% by the end of the month."
+ ],
+ [
+  "^(\\d+) din (\\d+) minute$",
+  "$1 of $2 minutes"
+ ],
+ [
+  "^Pro (\\d+)%, Pro V3\\.2 (\\d+)%, rămas (\\d+)%$",
+  "Pro $1%, Pro V3.2 $2%, $3% left"
+ ],
+ [
+  "^Folosit (\\d+)%, rămas (\\d+)%$",
+  "$1% used, $2% left"
+ ],
+ [
+  "^Luna asta ai folosit (\\d+)%$",
+  "You've used $1% this month"
+ ],
+ [
+  "^Alege între Pro și Pro V3\\.2\\. Acum: (Pro|Pro V3\\.2), (\\d+)% folosit luna asta\\.$",
+  "Choose between Pro and Pro V3.2. Now: $1, $2% used this month."
+ ],
+ [
+  "^Alege între Pro și Pro V3\\.2\\. Acum: (.+), (\\d+)% folosit luna asta\\.$",
+  "Choose between Pro and Pro V3.2. Now: $1, $2% used this month."
+ ],
+ [
+  "^(\\d+) de situații scrise de noi\\. Fulger răspunde la fiecare, iar răspunsul primește o notă de la 0 la 100\\.$",
+  "$1 situations written by us. Fulger answers each one, and the answer gets a grade from 0 to 100."
+ ],
+ [
+  "^(\\d+) de situații$",
+  "$1 situations"
+ ],
+ [
+  "^Pornește examenul: Fulger nou$",
+  "Start the exam: New Fulger"
+ ],
+ [
+  "^Pornește examenul: Fulger mic$",
+  "Start the exam: Small Fulger"
+ ],
+ [
+  "^Pornește examenul: (.+)$",
+  "Start the exam: $1"
+ ],
+ [
+  "^Pornește proba scurtă: Fulger nou$",
+  "Start the short run: New Fulger"
+ ],
+ [
+  "^Pornește proba scurtă: Fulger mic$",
+  "Start the short run: Small Fulger"
+ ],
+ [
+  "^Pornește proba scurtă: (.+)$",
+  "Start the short run: $1"
+ ],
+ [
+  "^Fulger nou dă examenul…$",
+  "New Fulger is taking the exam…"
+ ],
+ [
+  "^Fulger mic dă examenul…$",
+  "Small Fulger is taking the exam…"
+ ],
+ [
+  "^(Fulger|Pro|Pro V3\\.2) dă examenul…$",
+  "$1 is taking the exam…"
+ ],
+ [
+  "^Examen neterminat: Fulger nou$",
+  "Unfinished exam: New Fulger"
+ ],
+ [
+  "^Examen neterminat: Fulger mic$",
+  "Unfinished exam: Small Fulger"
+ ],
+ [
+  "^Examen neterminat: (.+)$",
+  "Unfinished exam: $1"
+ ],
+ [
+  "^Probă scurtă neterminată: Fulger nou$",
+  "Unfinished short run: New Fulger"
+ ],
+ [
+  "^Probă scurtă neterminată: Fulger mic$",
+  "Unfinished short run: Small Fulger"
+ ],
+ [
+  "^Probă scurtă neterminată: (.+)$",
+  "Unfinished short run: $1"
+ ],
+ [
+  "^S-au făcut (\\d+) din (\\d+)\\. Ce s-a făcut e păstrat, nu plătești de două ori\\.$",
+  "$1 of $2 done. What's done is kept, you don't pay twice."
+ ],
+ [
+  "^(\\d+) situații n-au primit notă și nu intră în medie\\.$",
+  "$1 situations didn't get a grade and aren't in the average."
+ ],
+ [
+  "^Ultimul examen: Fulger nou$",
+  "Last exam: New Fulger"
+ ],
+ [
+  "^Ultimul examen: Fulger mic$",
+  "Last exam: Small Fulger"
+ ],
+ [
+  "^Ultimul examen: (.+)$",
+  "Last exam: $1"
+ ],
+ [
+  "^Proba scurtă: Fulger nou$",
+  "Short run: New Fulger"
+ ],
+ [
+  "^Proba scurtă: Fulger mic$",
+  "Short run: Small Fulger"
+ ],
+ [
+  "^Proba scurtă: (.+)$",
+  "Short run: $1"
+ ],
+ [
+  "^din 100 · (.+)$",
+  "out of 100 · $1"
+ ],
+ [
+  "^([+-]?[\\d.,]+) față de data trecută \\(([\\d.,]+)\\)\\. Poate pleca\\.$",
+  "$1 compared with last time ($2). Good to go."
+ ],
+ [
+  "^([+-]?[\\d.,]+) față de data trecută \\(([\\d.,]+)\\)\\. Aproape la fel\\.$",
+  "$1 compared with last time ($2). About the same."
+ ],
+ [
+  "^([+-]?[\\d.,]+) față de data trecută \\(([\\d.,]+)\\)\\. Mai slab: nu pleacă așa\\.$",
+  "$1 compared with last time ($2). Weaker: don't ship it like this."
+ ],
+ [
+  "^Ce trebuia: (.*)$",
+  "What was needed: $1"
+ ],
  [
   "^El are (\\d+) zile de Fulger pe noi\\. Tu, o lună pe noi când se abonează\\.$",
   "They get $1 days of Fulger on us. You get a month on us when they subscribe."
@@ -631,14 +891,6 @@ export const TIPARE: [string, string][] = [
  [
   "^Prețul s-a schimbat: (Fulger|Fulger Pro) e acum (.+) lei pe lună\\. Nu s-a luat nicio plată\\.$",
   "The price has changed: $1 is now $2 lei a month. Nothing was charged."
- ],
- [
-  "^Din 1 ianuarie, prețurile urcă la (.+) lei și (.+) lei\\. Dacă intri acum, prețul de azi rămâne al tău\\.$",
-  "From January 1, prices go up to $1 lei and $2 lei. Join now and you keep today's price."
- ],
- [
-  "^Din 1 ianuarie, prețul urcă la (.+) lei\\. Dacă intri acum, prețul de azi rămâne al tău\\.$",
-  "From January 1, the price goes up to $1 lei. Join now and you keep today's price."
  ],
  [
   "^Ai vorbit cele (\\d+) de minute de apel ale lunii\\. Poți suna iar pe (\\d+) ianuarie\\. În chat vorbim în continuare\\.$",

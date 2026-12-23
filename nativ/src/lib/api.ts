@@ -100,7 +100,8 @@ export const EXPIRAT = "Sesiunea a expirat. Ieși și intră din nou.";
 
 /** La pornire, fără internet: e salvată o sesiune? Plus metodele de intrare de data trecută. Nu așteaptă serverul. */
 export async function sesiuneSalvata(): Promise<{ intrat: boolean; metode: Metode | null }> {
-  const [, metode] = await Promise.all([citeste(), metodeSalvate()]);
+  // Consumul știut intră și el în pornire: inelul din chat și alegerea sunt acolo din primul cadru.
+  const [, metode] = await Promise.all([citeste(), metodeSalvate(), import("./consum").then((m) => m.consumCitit).catch(() => {})]);
   return { intrat: !!sesiune, metode };
 }
 
@@ -281,6 +282,10 @@ export async function cere(path: string, init: { method?: string; headers?: Reco
   }
 }
 
+/** Ce e ales acum (Pro sau Pro V3.2; null: n-are ce alege). O pune lib/consum.ts, care importă de aici: invers ar fi un cerc. */
+let varianta: () => "pro" | "v32" | null = () => null;
+export const cuVarianta = (f: typeof varianta) => void (varianta = f);
+
 /** Răspunsul lui, cuvânt cu cuvânt. onText primește tot textul de până acum, onStep pașii (ce caută, unde se uită). */
 export async function streamReply(
   history: Turn[],
@@ -292,7 +297,7 @@ export async function streamReply(
   const res = await cere("/api/fulger", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ history, fast: true, profile, conv }),
+    body: JSON.stringify({ history, fast: true, profile, conv, varianta: varianta() }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(await refuz(res));

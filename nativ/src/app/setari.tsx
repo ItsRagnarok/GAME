@@ -32,6 +32,7 @@ import {
   type Limba,
   type Plan,
 } from "@/lib/cont";
+import { improspateaza as aduceConsumul, useConsum, type ConsumScurt } from "@/lib/consum";
 import { disponibil, numeLacat, setAscunde, setLacat, useSiguranta, type TipLacat } from "@/lib/lacat";
 import { opresteCitirea } from "@/lib/media";
 import { DEFAULT_PROFILE, stiut, tineMinteAntrenare } from "@/lib/profil";
@@ -39,16 +40,17 @@ import { dataText } from "@/lib/retragere";
 import { EMPTY, get, set, useStore, wipeConvs } from "@/lib/store";
 import { C, F, TEME, alfa, amesteca, useAccent } from "@/lib/theme";
 import { BOLT, Icon } from "@/ui/Bolt";
-import { Grup, Rand, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
+import { Chevron, Grup, Rand, RowIcon, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
-import { limbaUi, setLimbaUi, tr } from "@/lib/limba";
+import { limbaUi, setLimbaUi, tr, useLimbaUi } from "@/lib/limba";
 import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 
 const I = {
   bolt: "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0",
+  consum: "M4 17a8.5 8.5 0 1 1 16 0M12 15l3.6-4.6",
   clock: "M12 5a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM12 9v4l2 2M9 2h6",
   /** Tema (ca pe site): un cerc cu jumătatea din stânga plină. */
   tema: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z",
@@ -90,6 +92,32 @@ function RandSimplu({ title, sub, right }: { title: string; sub: string; right: 
       </View>
       {right}
     </View>
+  );
+}
+
+/** „Consumul tău”: procentul lunii și bara lui mică, împărțită pe Pro (stins) și Pro V3.2 (aprins) la cine are de ales. */
+function ConsumRand({ d }: { d: ConsumScurt }) {
+  const acc = useAccent();
+  const en = useLimbaUi() === "en";
+  const ziua = dataText(d.revine, en, false).replace(" ", "\u00a0"); // ziua nu se desparte de lună
+  const v32 = d.pro && d.alegere ? Math.min(d.v32, d.folosit) : 0;
+  const parti: [number, string][] = [[d.folosit - v32, d.pro && d.alegere ? amesteca(acc, 0.55) : acc], [v32, acc], [100 - d.folosit, C.edge]];
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push("/consum")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 58, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pressed ? "#1A1A19" : "transparent" })}>
+      <RowIcon d={I.consum} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T weight="medium" style={{ fontSize: 15.5 }}>
+          Consumul tău
+        </T>
+        <T style={{ marginTop: 2, fontSize: 13, lineHeight: 18, color: C.dim }}>
+          {en ? `${d.folosit}% used, starts over on ${ziua}` : `${d.folosit}% folosit, se reia pe ${ziua}`}
+        </T>
+        <View style={{ flexDirection: "row", gap: 2, height: 5, marginTop: 6 }}>
+          {parti.map(([p, cul], i) => (p > 0 ? <View key={i} style={{ flex: p, minWidth: 3, borderRadius: 3, backgroundColor: cul }} /> : null))}
+        </View>
+      </View>
+      <Chevron open={false} />
+    </Pressable>
   );
 }
 
@@ -552,6 +580,7 @@ export default function Setari() {
   const settings = useStore((a) => a.settings);
   const emailStiut = useStore((a) => a.email);
   const proStiut = useStore((a) => a.pro);
+  const consum = useConsum();
   const [denied, setDenied] = useState(false);
   const [exact, setExact] = useState(true);
   // Din primul cadru: abonamentul de data trecută (ținut în telefon, doar al contului intrat acum); serverul îl reînnoiește pe urmă.
@@ -578,6 +607,7 @@ export default function Setari() {
     const p = planStiut(get().email);
     if (p && (p.pro !== planAcum.current?.pro || formaPlan(p) !== formaPlan(planAcum.current))) ePlan(p);
     void planul().then((p) => (p ? ePlan(p) : setPlanErr(true)));
+    aduceConsumul();
   }, [ePlan]);
 
   useEffect(() => {
@@ -705,6 +735,7 @@ export default function Setari() {
               />
             </View>
           ) : null}
+          {consum ? <ConsumRand key="consum" d={consum} /> : null}
         </Grup>
         {nota ? (
           <T

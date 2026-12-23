@@ -3,7 +3,7 @@
 // Pe site: src/app/(telefon)/fulger/consum-stare.ts.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
-import { cere } from "./api";
+import { cere, cuVarianta } from "./api";
 import { CHEIE_CARD90, CHEIE_CONSUM, generatiePlan, laUitare } from "./profil";
 
 export type Varianta = "pro" | "v32";
@@ -93,6 +93,8 @@ async function ia<T extends ConsumScurt>(cale: string): Promise<T | null> {
 export function improspateaza(acumChiar = false) {
   if (!acumChiar && Date.now() - ultima < 60_000) return;
   ultima = Date.now();
+  // O alegere făcută fără internet: mai încercăm s-o salvăm.
+  if (deSalvat) void salveaza(deSalvat, salvari);
   void ia("/api/fulger/consum?scurt=1").catch(() => {});
 }
 
@@ -106,26 +108,32 @@ export async function consumLung(): Promise<ConsumLung | null> {
 /** Ecranul de data trecută, cât vine cel nou. */
 export const consumLungStiut = () => lung;
 
+async function salveaza(v: Varianta, n: number) {
+  for (const pauza of [0, 2_000, 10_000]) {
+    if (pauza) await new Promise((r) => setTimeout(r, pauza));
+    if (n !== salvari || !deSalvat) return;
+    const res = await cere("/api/fulger/consum", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ varianta: v }) }).catch(() => null);
+    if (!res || res.status >= 500) continue;
+    if (n !== salvari) return;
+    deSalvat = null;
+    salvari++; // și un răspuns pornit cât se salva poate fi cel vechi
+    return;
+  }
+}
+
 /** Alege Pro sau Pro V3.2. Se vede pe loc; pe server ajunge singur (și cu fiecare mesaj). */
 export function alegeVarianta(v: Varianta) {
   if (!stare?.pro || !stare.alegere) return;
   deSalvat = v;
-  const n = ++salvari;
-  tine({ ...stare, varianta: v });
+  salvari++;
   if (lung) lung = { ...lung, varianta: v };
-  void (async () => {
-    for (const pauza of [0, 2_000, 10_000]) {
-      if (pauza) await new Promise((r) => setTimeout(r, pauza));
-      if (n !== salvari) return;
-      const res = await cere("/api/fulger/consum", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ varianta: v }) }).catch(() => null);
-      if (res && res.status < 500) break;
-    }
-    if (n === salvari) deSalvat = null;
-  })();
+  tine({ ...stare, varianta: v });
+  void salveaza(v, salvari);
 }
 
 /** Ce trimite chatul cu fiecare mesaj; null când n-are ce alege. */
 export const variantaAcum = (): Varianta | null => stare?.varianta ?? null;
+cuVarianta(variantaAcum);
 
 /** Cardul de la 90%: doar pe Pro V3.2, o dată pe lună. */
 export const arataCard90 = (d: ConsumScurt | null) =>

@@ -34,12 +34,14 @@ import { useBlocat } from "@/lib/lacat";
 import { FARA_ACORD, transcrie } from "@/lib/api";
 import { isBusy, retry, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
 import { chogniEticheta } from "@/lib/chogni";
+import { arataCard90, improspateaza, useConsum } from "@/lib/consum";
 import { antrenareCerut, setAntrenare } from "@/lib/cont";
 import { incarcaLeg, trimiteLeg, trimiteNota, turGata, turVazut, type Leg, type Provocare } from "@/lib/legatura";
 import { loadPozeInfo, newConv, removeConv, switchConv, syncServer, titleOf, watchNetwork } from "@/lib/conv";
 import { POZE_PE_MESAJ, RECORDING, VOCAL_MAX_SEC, VOCAL_TIP, alegePoze, citeste, opresteCitirea, useCitire } from "@/lib/media";
 import { flushSaves, get, maxConv, set, useStore, type ConvId, type Msg } from "@/lib/store";
 import { C, F, alfa, amesteca, useAccent } from "@/lib/theme";
+import { AlegeVarianta, AntetVarianta, Card90 } from "@/ui/AlegeVarianta";
 import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { FaraAcord } from "@/ui/Acord";
 import { Actualizare } from "@/ui/Actualizare";
@@ -48,6 +50,7 @@ import { LegToast, NivelNou, ProvocareCard, RezumatDuminica } from "@/ui/Legatur
 import { AcordAntrenare, NotaBtn } from "@/ui/Nota";
 import { TUR_KEY, Tur } from "@/ui/Tur";
 import { Dust } from "@/ui/Dust";
+import { lin } from "@/ui/Grup";
 import { T } from "@/ui/kit";
 import { TextFulger, TextTau } from "@/ui/Mesaj";
 import { sunetOcupat, sunetPocnet } from "@/lib/sunete";
@@ -1508,6 +1511,12 @@ export default function Chat() {
   const [acordAntrenare, setAcordAntrenare] = useState<boolean | null | undefined>(undefined);
   const [cereAntrenare, setCereAntrenare] = useState<{ i: number; nota: 1 | -1 } | null>(null);
   const [turVazutCont, setTurVazutCont] = useState<boolean | null>(null);
+  // Cât s-a folosit din lună și, la Fulger Pro, alegerea dintre Pro și Pro V3.2 (null: n-are ce alege, antetul rămâne ca înainte).
+  const pro = useStore((a) => a.pro);
+  const consum = useConsum();
+  const varianta = consum?.pro && consum.alegere ? consum.varianta : null;
+  /** Foaia alegerii: sus, sau „abia” închisă (iOS nu deschide altă fereastră chiar atunci). */
+  const [foaie, setFoaie] = useState<"" | "sus" | "abia">("");
 
   const empty = loaded && faraMesaje;
   const chatGol = gol;
@@ -1552,6 +1561,7 @@ export default function Chat() {
   useFocusEffect(
     useCallback(() => {
       if (!authed) return;
+      improspateaza();
       let viu = true;
       let t: ReturnType<typeof setTimeout> | undefined;
       void incarcaLeg().then((d) => {
@@ -1571,10 +1581,10 @@ export default function Chat() {
 
   // Turul: doar la prima intrare pe cont, cu chatul gol și după acord.
   useEffect(() => {
-    if (tur || !loaded || !authed || acord !== true || menu || turVazutCont !== false || !empty) return;
+    if (tur || !loaded || !authed || acord !== true || menu || foaie || turVazutCont !== false || !empty) return;
     const t = setTimeout(() => set({ tur: "intreaba" }), 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, authed, acord, menu, turVazutCont, empty]);
+  }, [tur, loaded, authed, acord, menu, foaie, turVazutCont, empty]);
   const turTerminat = () => {
     void AsyncStorage.setItem(TUR_KEY, "1").catch(() => {});
     if (turVazutCont !== true) void turGata();
@@ -1662,6 +1672,7 @@ export default function Chat() {
       if (s === "active") {
         void syncServer();
         trimiteCoada();
+        improspateaza();
       } else {
         flushSaves();
         opresteCitirea();
@@ -1673,6 +1684,20 @@ export default function Chat() {
       flushSaves();
     };
   }, []);
+
+  // După fiecare răspuns, inelul crește (serverul trece costul la câteva clipe după ce termină de scris).
+  const scria = useRef(false);
+  useEffect(() => {
+    const era = scria.current;
+    scria.current = streaming;
+    if (!era || streaming) return;
+    const t = setTimeout(() => improspateaza(), 2500);
+    return () => clearTimeout(t);
+  }, [streaming]);
+  // Tocmai a trecut pe Pro (sau nu mai e): alegerea apare fără să aștepte minutul.
+  useEffect(() => {
+    if (consum && consum.pro !== pro) improspateaza(true);
+  }, [pro]);
 
   const laCapat = useCallback(() => {
     list.current?.scrollToOffset({ offset: 0, animated: !reduce });
@@ -1695,6 +1720,7 @@ export default function Chat() {
     if (!blocat) return;
     setMenu(false);
     setZoom(null);
+    setFoaie("");
   }, [blocat]);
   // După deblocare, ferestrele chatului revin abia după ce iOS a închis-o de tot pe cea de blocare: una cerută chiar atunci
   // e refuzată, iar RN o crede deschisă (căutarea, de exemplu, n-ar mai porni din buton).
@@ -1704,12 +1730,43 @@ export default function Chat() {
     const t = setTimeout(() => setLiber(true), 400);
     return () => clearTimeout(t);
   }, [blocat]);
+  useEffect(() => {
+    if (foaie === "sus" && !varianta) return setFoaie("abia"); // nu mai are ce alege
+    if (foaie !== "abia") return;
+    const t = setTimeout(() => setFoaie(""), 400);
+    return () => clearTimeout(t);
+  }, [foaie, varianta]);
+  const deschideAlegerea = () => {
+    if (foaie === "sus") return;
+    tap();
+    Keyboard.dismiss();
+    setFoaie("sus");
+  };
+  // Cardul de la 90% stă singur deasupra barei de scris: apare lin, când nu e nimic altceva deschis, și rămâne până răspunzi.
+  const poate90 = !!varianta && arataCard90(consum) && acord === true && !chatGol && !recording && !tur && !cadou.scade;
+  const acoperit = streaming || menu || !!foaie || cauta || !!zoom || !!cereAntrenare || !!nivelNou || rezumatDeschis || !liber;
+  const [aratat90, setAratat90] = useState(false);
+  useEffect(() => {
+    if (!poate90) return setAratat90(false);
+    if (acoperit) return;
+    lin();
+    setAratat90(true);
+  }, [poate90, acoperit]);
+  const card90 = poate90 && aratat90;
+  const card90Ref = useRef(card90);
+  card90Ref.current = card90;
+  const onRec = useCallback((r: boolean) => {
+    if (card90Ref.current) lin(); // la vocal, cardul se dă la o parte
+    setRecording(r);
+  }, []);
+  /** Cu numele și alegerea în antet, cronometrul de la cadou nu mai are loc lângă ele: stă pe rândul de dedesubt. */
+  const cadouJos = !!varianta && !chatGol && (cadou.activ || cadou.gata);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <Dust ascuns={reduce} />
-      <Animated.View style={{ opacity: intro }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: Math.max(12, insets.top), paddingBottom: 12, paddingLeft: 6, paddingRight: 16, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg }}>
+      <Animated.View style={{ opacity: intro, paddingTop: Math.max(12, insets.top), paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: varianta && !chatGol ? 6 : 8, paddingLeft: 6, paddingRight: varianta && !chatGol ? 10 : 16 }}>
           <Pressable
             ref={tMeniu}
             accessibilityRole="button"
@@ -1725,7 +1782,9 @@ export default function Chat() {
             {unread && <View style={{ position: "absolute", top: 6, right: 6, width: 14, height: 14, borderRadius: 7, backgroundColor: C.lime, borderWidth: 2, borderColor: C.bg }} />}
           </Pressable>
           {/* Ca în A.O.: cu chatul gol, sus rămân doar meniul și apelul; fulgerul mare e în mijloc. */}
-          {chatGol ? (
+          {consum && varianta ? (
+            <AntetVarianta d={consum} v={varianta} scrie={streaming} deschis={foaie === "sus"} doarPastila={chatGol} tinta={tFulger} onOpen={deschideAlegerea} />
+          ) : chatGol ? (
             <View style={{ flex: 1 }} />
           ) : (
             <>
@@ -1740,7 +1799,7 @@ export default function Chat() {
               </View>
             </>
           )}
-          <PastilaCadou s={cadou} />
+          {!cadouJos && <PastilaCadou s={cadou} />}
           {!faraMesaje && (
             <Pressable accessibilityRole="button" accessibilityLabel={tr("Caută în conversație")} onPress={() => setCauta(true)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
               <Icon d={ICONS.search} size={20} />
@@ -1763,10 +1822,15 @@ export default function Chat() {
             <Icon d={CALL_ICONS.phone} size={21} />
           </Pressable>
         </View>
+        {cadouJos && (
+          <View style={{ alignItems: "flex-end", paddingTop: 8, paddingRight: 16 }}>
+            <PastilaCadou s={cadou} />
+          </View>
+        )}
       </Animated.View>
       <FaraInternet still={reduce} />
       <Actualizare />
-      {leg?.azi && !provActiva && !tur && loaded && acord === true && (
+      {leg?.azi && !provActiva && !tur && loaded && acord === true && !card90 && (
         <ProvocareCard
           p={leg.azi}
           serie={leg.serie}
@@ -1818,8 +1882,9 @@ export default function Chat() {
         )}
       </View>
 
+      {card90 && consum && <Card90 d={consum} v="v32" />}
       <Animated.View style={urcaCompozitor}>
-        <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={setRecording} />
+        <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} />
       </Animated.View>
       <Menu open={menu} onClose={inchideMeniu} still={reduce} />
       {/* cât e blocat cu Face ID, nimic nu se deschide peste ecranul de blocare */}
@@ -1827,8 +1892,18 @@ export default function Chat() {
         <>
           <CautaChat visible={cauta} onClose={inchideCauta} onPick={laMesaj} />
           <AcordAntrenare visible={!!cereAntrenare} onAlege={alegeAntrenare} onClose={() => setCereAntrenare(null)} />
+          {foaie === "sus" && consum && varianta && (
+            <AlegeVarianta
+              d={consum}
+              v={varianta}
+              onGata={(spreConsum) => {
+                setFoaie("abia");
+                if (spreConsum) router.push("/consum");
+              }}
+            />
+          )}
           <NivelNou
-            leg={nivelNou}
+            leg={foaie ? null : nivelNou}
             onGata={() => {
               const n = nivelNou?.nivel ?? 0;
               setNivelNou(null);
@@ -1836,7 +1911,7 @@ export default function Chat() {
             }}
           />
           <RezumatDuminica
-            r={rezumatDeschis && acord === true ? (leg?.rezumat ?? null) : null}
+            r={rezumatDeschis && acord === true && !foaie ? (leg?.rezumat ?? null) : null}
             onClose={() => {
               setRezumatDeschis(false);
               setLeg((l) => (l ? { ...l, rezumat: null } : l));
@@ -1847,7 +1922,10 @@ export default function Chat() {
           {tur && acord === true && <Tur direct={tur === "direct"} tinte={{ meniu: tMeniu, mesaj: tMesaj, suna: tSuna, fulger: tFulger }} onDone={turTerminat} />}
         </>
       )}
-      <AnunturiCadou s={cadou} ascuns={blocat || !liber} sus={insets.top + 64} jos={insets.bottom + 76} />
+      {/* cu cronometrul pe rândul lui, anunțul coboară și el, ca să nu-l acopere */}
+      <View pointerEvents="box-none" style={{ position: "absolute", top: cadouJos ? 40 : 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}>
+        <AnunturiCadou s={cadou} ascuns={blocat || !liber || !!foaie} sus={insets.top + 64} jos={insets.bottom + 76} />
+      </View>
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide poza")} onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
           {zoom && <Image source={{ uri: zoom }} accessibilityLabel={tr("Poză")} resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}
