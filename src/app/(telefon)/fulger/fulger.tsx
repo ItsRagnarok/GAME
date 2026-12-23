@@ -11,7 +11,7 @@ import { Trasnet } from "./logo";
 import { CARD90_KEY, CONSUM_KEY, arataCard90, improspateaza, uitaConsum, useConsum, variantaAcum, type ConsumScurt } from "./consum-stare";
 import { AlegeVarianta, AntetVarianta, BaraConsum, ButonVarianta, Card90 } from "./alege-varianta";
 import { ConsumulTau } from "./consum-tau";
-import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
+import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, TACERE, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
@@ -2675,6 +2675,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               closePage();
               setTimeout(() => setTur("direct"), 350);
             }}
+            chogni={chogni}
+            onChogni={chogniSaved}
           />
         )}
         {page === "consum" && (
@@ -3318,6 +3320,71 @@ function LimbaAnunt({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** „Când taci” (Setări › Notificări): continuă discuția după o pauză, rar și doar cu un motiv. Merge cât e pornit Chogni.
+ *  Se vede pe loc; la salvat pleacă de la ce e pe server (restul setărilor puteau fi schimbate de pe alt telefon). */
+function CandTaci({ f, onSaved }: { f: ChogniForm; onSaved: (f: ChogniForm) => void }) {
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  /** Ultima alegere: la atingeri repezi, salvările merg pe rând și rămâne cea din urmă. */
+  const ultima = useRef(0);
+  const rand = useRef<Promise<void>>(Promise.resolve());
+  const alege = (tacere: number) => {
+    if (tacere === f.tacere) return;
+    const nr = ++ultima.current;
+    setErr("");
+    onSaved({ ...f, tacere });
+    rand.current = rand.current.then(async () => {
+      if (nr !== ultima.current) return;
+      const cere = (init?: RequestInit) => fetch("/api/fulger/chogni", init).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const acum = await cere();
+      const v = acum && { ...cleanChogniForm(acum), tacere };
+      const ok = v && (await cere({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) }));
+      if (nr !== ultima.current) return;
+      if (ok) return onSaved(v);
+      onSaved(acum ? cleanChogniForm(acum) : f);
+      setErr("Nu am putut salva acum. Mai încearcă.");
+    });
+  };
+  const eticheta = TACERE.find((x) => x.id === String(f.tacere))?.label;
+  return (
+    <div>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className={`${ROW} w-full text-left`}>
+        <RowIcon d={<path d="M20.5 12a8 8 0 0 1-8.2 7.8 8.6 8.6 0 0 1-3.6-.8L4 20l1.2-3.9A7.6 7.6 0 0 1 4 12a8 8 0 0 1 8.2-7.8A8 8 0 0 1 20.5 12z" />} />
+        <RowText title="Când taci" sub={!f.on ? "Nu scrie cât e oprit Chogni" : f.tacere ? `Scrie după ${eticheta}, dacă are un motiv` : "Nu scrie"} />
+        <span className={`transition-transform ${open ? "rotate-90" : ""}`}>
+          <Chev />
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <div role="radiogroup" aria-label="Când taci" className="flex flex-wrap gap-2">
+            {TACERE.map((x) => {
+              const on = String(f.tacere) === x.id;
+              return (
+                <button
+                  key={x.id}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => alege(Number(x.id))}
+                  className={`min-h-10 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-[color:var(--fg-acc)] bg-[color:var(--fg-acc)] text-[#0E0E0D]" : "border-[#2A2A28] bg-[#1C1C1B] text-[#CFCFC8]"}`}
+                >
+                  {x.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[12.5px] leading-snug text-[#8A8A83]">Continuă discuția cel mult de două ori pe zi și doar dacă are un motiv din ce ați vorbit. Merge cât e pornit Chogni.</p>
+          {err && (
+            <p role="alert" className="text-[12.5px] leading-snug text-[#FF9C8F]">
+              {err}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Settings(props: {
   onClose: () => void;
   notify: NotifyKind;
@@ -3345,6 +3412,9 @@ function Settings(props: {
   acord: { on: boolean; nesalvat: boolean; deschis: boolean; schimba: () => void } | null;
   /** Pornește din nou turul cu trăsnet. */
   onTur: () => void;
+  /** „Când taci”. */
+  chogni: ChogniForm;
+  onChogni: (f: ChogniForm) => void;
 }) {
   const { onClose } = props;
   const peste = !!props.acord?.deschis || props.acoperit;
@@ -3465,6 +3535,7 @@ function Settings(props: {
                 </button>
               </div>
             )}
+            <CandTaci f={props.chogni} onSaved={props.onChogni} />
           </div>
         </div>
 
