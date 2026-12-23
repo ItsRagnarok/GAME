@@ -8,7 +8,9 @@ import { DEFAULT_PROFILE, FOCUS, cleanProfile, type Profile } from "@/lib/fulger
 import { PRET, lei } from "@/lib/preturi";
 import { Nucleu } from "./nucleu";
 import { Trasnet } from "./logo";
-import { CARD90_KEY, CONSUM_KEY } from "./consum-stare";
+import { CARD90_KEY, CONSUM_KEY, arataCard90, improspateaza, uitaConsum, useConsum, variantaAcum, type ConsumScurt } from "./consum-stare";
+import { AlegeVarianta, AntetVarianta, BaraConsum, ButonVarianta, Card90 } from "./alege-varianta";
+import { ConsumulTau } from "./consum-tau";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
@@ -197,7 +199,7 @@ const PROFILE_KEY = "fulger-profil-v1";
 const CONT_KEY = "fulger-cont";
 const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY, CONSUM_KEY, CARD90_KEY];
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
-const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu" };
+const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu", consum: "/consum" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
 const MAX_UNANSWERED = 1;
 const ERROR_MARK = "\u0000";
@@ -429,6 +431,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const planned = useRef(false);
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState<Page | null>(null);
+  /** Pagina de sub cea deschisă (Setările, sub „Consumul tău”): înapoi duce la ea, nu în chat. */
+  const [subPage, setSubPage] = useState<Page | null>(null);
   const [calling, setCalling] = useState(false);
   /** Fulger te sună acum (ecranul de apel care intră). */
   const [incoming, setIncoming] = useState<Apel | null>(null);
@@ -443,28 +447,42 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const ownHost = () => location.hostname.replace(/^www\./, "").startsWith("fulger.");
   const pageFromPath = (): Page | null =>
     (Object.keys(PATHS) as Page[]).find((k) => PATHS[k] === location.pathname) ?? null;
-  const openPage = useCallback((p: Page) => {
+  const openPage = useCallback((p: Page, sub: Page | null = null) => {
     setMenu(false);
     setPage(p);
+    setSubPage(sub);
     if (ownHost() && location.pathname !== PATHS[p]) {
-      if (location.pathname === "/chat") history.pushState(null, "", PATHS[p]);
+      if (sub) history.pushState({ sub }, "", PATHS[p]);
+      else if (location.pathname === "/chat") history.pushState(null, "", PATHS[p]);
       else history.replaceState(null, "", PATHS[p]);
     }
   }, []);
   const closePage = useCallback(() => {
     setPage(null);
+    setSubPage(null);
     if (ownHost() && location.pathname !== "/chat") history.replaceState(null, "", "/chat");
   }, []);
-  const sheet = page === "setari";
+  /** Înapoi din „Consumul tău”: de unde a fost deschis. */
+  const inapoiConsum = useCallback(() => {
+    if (!subPage) return closePage();
+    setPage(subPage);
+    setSubPage(null);
+    if (ownHost()) history.back();
+  }, [subPage, closePage]);
+  const sheet = page === "setari" || subPage === "setari";
   const pasRetragere = useRef<PasRetragere>("");
   useEffect(() => {
-    if (ownHost()) setPage(pageFromPath());
+    const dinAdresa = () => {
+      setPage(pageFromPath());
+      setSubPage(history.state?.sub === "setari" && location.pathname === PATHS.consum ? "setari" : null);
+    };
+    if (ownHost()) dinAdresa();
     const onPop = () => {
       if (!ownHost()) return;
       // retragerea din contract: cât se trimite rămâne pe ecran, iar după ea aplicația se reîncarcă (s-a schimbat accesul)
       if (pasRetragere.current === "gata") return location.assign("/chat");
       if (pasRetragere.current === "trimite") return history.pushState(null, "", PATHS.setari);
-      setPage(pageFromPath());
+      dinAdresa();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -485,6 +503,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [canBuy, setCanBuy] = useState(false);
   /** E pe Fulger Pro. */
   const [pro, setPro] = useState(false);
+  /** Cât s-a folosit din lună și, la Fulger Pro, alegerea dintre Pro și Pro V3.2 (null: încă nu știm sau e în demo). */
+  const consum = useConsum();
+  const varianta = consum?.pro && consum.alegere ? consum.varianta : null;
+  const [alege, setAlege] = useState(false);
   /** Prețul Pro de acum (din server). */
   const [proPret, setProPret] = useState<ProPret>({ pret: lei(PRET.pro), bani: PRET.pro });
   /** Demo-ul gratuit: unde e în tur și ce ecran de tur se vede acum. */
@@ -583,7 +605,9 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   // Când revii pe pagină (alt tab, telefonul deblocat), vezi și ce ai scris între timp pe celălalt dispozitiv.
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastSync.current > 15_000) void syncServer();
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSync.current > 15_000) void syncServer();
+      if (!demoRef.current) improspateaza();
     };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", onVis);
@@ -600,6 +624,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if (localStorage.getItem(CONT_KEY) !== cont) {
         for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k)) localStorage.removeItem(k);
         localStorage.setItem(CONT_KEY, cont);
+        uitaConsum();
       }
     } catch {}
     try {
@@ -666,6 +691,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         if (typeof d.proPret === "string") setProPret({ pret: d.proPret, bani: Number(d.proBani) || 0 });
         if (typeof d.giftUntil === "number" && d.giftUntil > Date.now()) setGift(d.giftUntil);
         if (d.demo && typeof d.demo.pas === "number") setDemo(d.demo);
+        else improspateaza();
       })
       .catch(() => {});
     return () => {
@@ -1204,7 +1230,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history, fast: true, profile: profileRef.current, conv: convRef.current }),
+          body: JSON.stringify({ history, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum() }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -1275,6 +1301,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         busy.current = false;
         setStreaming(false);
         if (demoRef.current) void reloadDemo();
+        else improspateaza();
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
@@ -1601,6 +1628,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   ringRef.current = (a: Apel) => {
     if (calling || incoming) return;
     if (a.respins || Date.now() - a.at > 120_000) return leaveNote(a.conv, `Te-am sunat: ${a.motiv}`);
+    setAlege(false); // ecranul de apel intră sub foaie
     if (a.raspunde) return answer(a);
     setIncoming(a);
   };
@@ -1804,16 +1832,20 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, demo]);
   useEffect(() => {
-    if (tur || !loaded || !account || demo || menu || page || calling || incoming || !acordAI.poate) return;
+    if (tur || !loaded || !account || demo || menu || alege || page || calling || incoming || !acordAI.poate) return;
     const force = new URLSearchParams(location.search).has("tur");
     // doar la prima logare: contul n-a văzut turul și chatul e gol (pe admin, o dată, chiar cu conversații)
     if (!force && (turVazut !== false || !(empty || admin))) return;
     const t = setTimeout(() => setTur("intreaba"), force ? 1500 : 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, account, admin, demo, menu, page, calling, incoming, empty, turVazut, acordAI.poate]);
+  }, [tur, loaded, account, admin, demo, menu, alege, page, calling, incoming, empty, turVazut, acordAI.poate]);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
+  const deschideAlegerea = () => {
+    void vibreaza("gest");
+    setAlege(true);
+  };
   /** Meniul: pe telefon se deschide din stânga, pe calculator stă mereu lângă chat. */
   const menuProps = {
     onOpen: openPage,
@@ -1845,7 +1877,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         </div>
 
         {/* Antet: arată ca un contact, nu ca un produs. */}
-        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center gap-2 border-b border-[#222220] bg-[#0E0E0D] pt-[max(12px,env(safe-area-inset-top))] pr-4 pb-3 pl-1.5 lg:pl-5`}>
+        <header className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-intro " : ""}relative z-10 flex items-center border-b border-[#222220] bg-[#0E0E0D] pt-[max(12px,env(safe-area-inset-top))] pb-3 pl-1.5 lg:pl-5 ${varianta && !empty ? "gap-1.5 pr-2.5 max-[389px]:flex-wrap max-[374px]:gap-0.5" : "gap-2 pr-4"}`}>
           <button
             onClick={() => {
               void vibreaza("gest");
@@ -1859,7 +1891,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             </svg>
             {unread && <span aria-label="Mesaj nou în cealaltă conversație" className="absolute top-2 right-2 size-2.5 rounded-full bg-[color:var(--fg-acc)] ring-2 ring-[#0E0E0D]" />}
           </button>
-          {!empty && (
+          {consum && varianta && (empty ? <ButonVarianta d={consum} v={varianta} deschis={alege} onOpen={deschideAlegerea} /> : <AntetVarianta d={consum} v={varianta} scrie={streaming} deschis={alege} onOpen={deschideAlegerea} />)}
+          {!empty && !varianta && (
             <>
               <Avatar size={42} />
               <div className="min-w-0 flex-1">
@@ -1870,7 +1903,15 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               </div>
             </>
           )}
-          {gift > 0 && <Cadou until={gift} />}
+          {gift > 0 &&
+            (varianta && !empty ? (
+              // pe ecrane înguste ceasul stă pe rândul lui: altfel n-ar mai încăpea pe care ești
+              <div className="contents max-[389px]:order-last max-[389px]:flex max-[389px]:w-full max-[389px]:pt-1.5 max-[389px]:pr-1.5">
+                <Cadou until={gift} />
+              </div>
+            ) : (
+              <Cadou until={gift} />
+            ))}
           {!empty && (
             <button
               onClick={() => setSearching(true)}
@@ -2082,6 +2123,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           </div>
         )}
         {acordAI.cere && acordAI.acord === false && !demoTerminat && <FaraAcordAI onDinNou={acordAI.dinNou} />}
+        {consum && varianta && loaded && acordAI.poate && !demo && !tur && !alege && !cereAcord && arataCard90(consum) && <Card90 d={consum} v={varianta} />}
         <form
           hidden={(!!demo && demo.mesaje >= demo.max.mesaje) || (acordAI.cere && acordAI.acord === false)}
           className={`${!loaded ? "opacity-0 " : firstEmpty.current ? "fg-compose " : ""}relative z-10 flex flex-wrap items-end gap-2 border-t border-[#222220] bg-[#0E0E0D] px-3 pt-2.5 lg:px-[max(12px,calc((100%-780px)/2))] ${kb ? "pb-2.5" : "pb-[max(12px,calc(env(safe-area-inset-bottom)-8px))]"}`}
@@ -2373,6 +2415,17 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         {demoVede === "final" && !calling && <DemoFinal onPlata={() => location.assign("/plata?alege=1")} onLater={() => setDemoVede(null)} />}
 
         {menu && <Menu {...menuProps} onClose={() => setMenu(false)} />}
+        {alege && consum && varianta && (
+          <AlegeVarianta
+            d={consum}
+            v={varianta}
+            onClose={() => setAlege(false)}
+            onConsum={() => {
+              setAlege(false);
+              openPage("consum");
+            }}
+          />
+        )}
         {acordAI.deschis && (
           <EcranAcordAI
             onDa={() => {
@@ -2464,8 +2517,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             pro={pro}
             proPret={proPret}
             onProPret={setProPret}
-            onPro={() => setPro(true)}
+            onPro={() => {
+              setPro(true);
+              improspateaza(true); // apare și alegerea dintre Pro și Pro V3.2
+            }}
             admin={admin}
+            consum={consum}
+            onConsum={() => openPage("consum", "setari")}
+            acoperit={page === "consum"}
             acord={
               acordAI.inSetari
                 ? {
@@ -2486,6 +2545,18 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             onTur={() => {
               closePage();
               setTimeout(() => setTur("direct"), 350);
+            }}
+          />
+        )}
+        {page === "consum" && (
+          <ConsumulTau
+            onBack={inapoiConsum}
+            onPro={() => {
+              // Trecerea pe Pro e una singură: rândul din Setări (are abonament) sau pagina de plată.
+              if (!billing) return location.assign("/plata?alege=1");
+              if (subPage) inapoiConsum();
+              else openPage("setari");
+              setTimeout(() => document.getElementById("fg-treci-pro")?.scrollIntoView({ block: "center" }), 80);
             }}
           />
         )}
@@ -3134,13 +3205,18 @@ function Settings(props: {
   onProPret: (p: ProPret) => void;
   onPro: () => void;
   admin?: boolean;
+  /** Cât s-a folosit din lună; null = rândul „Consumul tău” nu apare. */
+  consum: ConsumScurt | null;
+  onConsum: () => void;
+  /** „Consumul tău” e deschis peste Setări. */
+  acoperit: boolean;
   /** Acordul pentru trimiterea datelor la furnizori; null = contul n-a fost întrebat, rândul nu apare. */
   acord: { on: boolean; nesalvat: boolean; deschis: boolean; schimba: () => void } | null;
   /** Pornește din nou turul cu trăsnet. */
   onTur: () => void;
 }) {
   const { onClose } = props;
-  const peste = !!props.acord?.deschis;
+  const peste = !!props.acord?.deschis || props.acoperit;
   const [confirmOut, setConfirmOut] = useState(false);
   const [teme, setTeme] = useState(false);
   const [retrag, setRetrag] = useState(false);
@@ -3201,7 +3277,7 @@ function Settings(props: {
           </span>
         </div>
 
-        {(props.billing || props.canBuy || props.retragere > 0) && (
+        {(props.billing || props.canBuy || props.retragere > 0 || props.consum) && (
           <div className={GRP}>
             {props.canBuy && (
               <a href="/plata?alege=1" className={ROW}>
@@ -3219,6 +3295,21 @@ function Settings(props: {
                 <RowText
                   title="Retrageți-vă din contract aici"
                   sub={<span data-en={`Only until ${dataText(props.retragere, true, false)}`}>Doar până pe {dataText(props.retragere, false, false)}</span>}
+                />
+                <Chev />
+              </button>
+            )}
+            {props.consum && (
+              <button onClick={props.onConsum} className={`${ROW} w-full text-left`}>
+                <RowIcon d={<path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l3.6-4.6" />} />
+                <RowText
+                  title="Consumul tău"
+                  sub={
+                    <>
+                      <span data-en={`${props.consum.folosit}% used, starts over on ${dataText(props.consum.revine, true, false).replace(" ", "\u00a0")}`}>{`${props.consum.folosit}% folosit, se reia pe ${dataText(props.consum.revine, false, false).replace(" ", "\u00a0")}`}</span>
+                      <BaraConsum d={props.consum} />
+                    </>
+                  }
                 />
                 <Chev />
               </button>
@@ -3378,6 +3469,7 @@ function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onP
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState("");
+  const alegere = useConsum()?.alegere;
   if (pro)
     return (
       <div className={ROW}>
@@ -3385,12 +3477,12 @@ function ProRow({ pro, pret, onPret, onPro }: { pro: boolean; pret: ProPret; onP
           <p className="flex items-center gap-2 font-medium">
             Fulger <span className="rounded-md border border-[color:var(--fg-acc)] px-1.5 text-[11px] leading-[18px] font-bold tracking-wide text-[color:var(--fg-acc)]">PRO</span>
           </p>
-          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || "Ai cel mai puternic model."}</p>
+          <p className="mt-0.5 text-[13px] text-[#A3A39C]">{msg || (alegere ? "Ai Pro și Pro V3.2, le schimbi din chat." : "Răspunsuri mai bune, mai multe apeluri și poze.")}</p>
         </div>
       </div>
     );
   return (
-    <div className="px-4 py-3">
+    <div id="fg-treci-pro" className="px-4 py-3">
       <div className="flex min-h-[34px] items-center gap-3.5">
         <RowIcon lime d={<path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z" />} />
         <div className="min-w-0 flex-1">

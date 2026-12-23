@@ -48,6 +48,15 @@ function tine(d: ConsumScurt | null) {
   anunta();
 }
 
+/** Alt cont pe același telefon: ce era al celui dinainte nu mai apare nicio clipă. */
+export function uitaConsum() {
+  lung = null;
+  deSalvat = null;
+  salvari++;
+  ultima = 0;
+  tine(null);
+}
+
 /** Alegerea făcută pe ecran și încă nesalvată pe server: un răspuns pornit înainte n-o dă înapoi. */
 let deSalvat: Varianta | null = null;
 let salvari = 0;
@@ -75,6 +84,8 @@ async function ia<T extends ConsumScurt>(url: string): Promise<T | null> {
 export function improspateaza(acumChiar = false) {
   if (!acumChiar && Date.now() - ultima < 60_000) return;
   ultima = Date.now();
+  // O alegere făcută fără internet: mai încercăm s-o salvăm.
+  if (deSalvat) void salveaza(deSalvat, salvari);
   void ia("/api/fulger/consum?scurt=1").catch(() => {});
 }
 
@@ -88,23 +99,28 @@ export async function consumLung(): Promise<ConsumLung | null> {
 /** Ecranul de data trecută, cât vine cel nou. */
 export const consumLungStiut = () => lung;
 
+async function salveaza(v: Varianta, n: number) {
+  for (const pauza of [0, 2_000, 10_000]) {
+    if (pauza) await new Promise((r) => setTimeout(r, pauza));
+    if (n !== salvari || !deSalvat) return;
+    const res = await fetch("/api/fulger/consum", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ varianta: v }), keepalive: true }).catch(() => null);
+    if (!res || res.status >= 500) continue;
+    if (n !== salvari) return;
+    deSalvat = null;
+    salvari++; // și un răspuns pornit cât se salva poate fi cel vechi
+    return;
+  }
+}
+
 /** Alege Pro sau Pro V3.2. Se vede pe loc; pe server ajunge singur (și cu fiecare mesaj). */
 export function alegeVarianta(v: Varianta) {
   const d = acum();
   if (!d?.pro || !d.alegere) return;
   deSalvat = v;
-  const n = ++salvari;
-  tine({ ...d, varianta: v });
+  salvari++;
   if (lung) lung = { ...lung, varianta: v };
-  void (async () => {
-    for (const pauza of [0, 2_000, 10_000]) {
-      if (pauza) await new Promise((r) => setTimeout(r, pauza));
-      if (n !== salvari) return;
-      const res = await fetch("/api/fulger/consum", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ varianta: v }), keepalive: true }).catch(() => null);
-      if (res && res.status < 500) break;
-    }
-    if (n === salvari) deSalvat = null;
-  })();
+  tine({ ...d, varianta: v });
+  void salveaza(v, salvari);
 }
 
 /** Ce trimite chatul cu fiecare mesaj; null când n-are ce alege. */
