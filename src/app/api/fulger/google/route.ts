@@ -1,4 +1,4 @@
-import { adrese, schimbaAdresa } from "@/lib/adrese";
+import { adrese, paza, schimbaAdresa } from "@/lib/adrese";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { calendarul, googleOn, scoateCalendar, scoateGmail } from "@/lib/google";
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const body = await request.json().catch(() => null);
-  for (const a of await gmailuri(await accountOf(request.headers))) await schimbaAdresa(a, { watch: body?.paza === true });
+  for (const a of await gmailuri(await accountOf(request.headers))) await schimbaAdresa(a, paza(a, body?.paza === true));
   return Response.json({ ok: true });
 }
 

@@ -3,7 +3,7 @@
 // Google se deschide în browserul din aplicație; întrebăm serverul cum s-a terminat și îl închidem singuri.
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Pressable, TextInput, View } from "react-native";
+import { Alert, AppState, Platform, Pressable, TextInput, View } from "react-native";
 import { conecteazaMail, conexiuni, conexiuniStiute, googleGata, linkGoogle, pazaAdresa, scoateAdresa, scoateCalendarul, tineConexiuni, type Adresa, type Conex } from "@/lib/cont";
 import { C, F, useAccent } from "@/lib/theme";
 import { Grup, Nota, Rand, Sectiune, lin } from "@/ui/Grup";
@@ -49,7 +49,12 @@ function Scoate({ onPress }: { onPress: () => void }) {
 }
 
 /** Mailul de firmă: adresă și parolă, pe serverul firmei. `fix`: adresa e deja legată, îi trebuie doar parola nouă. */
-function MailForm({ email: dat, fix, onGata, onRenunta }: { email?: string; fix?: boolean; onGata: () => void; onRenunta?: () => void }) {
+function MailForm({ email: dat, fix, onGata, onPicat, onRenunta }: { email?: string; fix?: boolean; onGata: () => void; /** N-a mers, iar formularul nu mai e pe ecran ca s-o spună el. */ onPicat: (mesaj: string) => void; onRenunta?: () => void }) {
+  const viu = useRef(true);
+  useEffect(() => {
+    viu.current = true;
+    return () => void (viu.current = false);
+  }, []);
   const [email, setEmail] = useState(dat ?? "");
   const [parola, setParola] = useState("");
   const [server, setServer] = useState("");
@@ -64,6 +69,7 @@ function MailForm({ email: dat, fix, onGata, onRenunta }: { email?: string; fix?
     setBusy(false);
     if (!r.ok) {
       setMsg(r.mesaj ?? "N-a mers. Mai încearcă.");
+      if (!viu.current) return onPicat(r.mesaj ?? "N-a mers. Mai încearcă.");
       if (/server/i.test(r.mesaj ?? "")) {
         lin();
         setAvansat(true);
@@ -126,17 +132,21 @@ export default function Conexiuni() {
   const schimbari = useRef(0);
   /** Cum era înainte de prima schimbare care n-a mers. */
   const bun = useRef<Conex | null>(null);
+  /** O listă venită cât se schimba ceva a fost aruncată: o cerem iar după ultima schimbare. */
+  const reia = useRef(false);
 
-  /** Întreabă serverul ce e legat; false = n-a răspuns. */
-  const load = useCallback(async () => {
+  /** Întreabă serverul ce e legat; false = n-a răspuns. Ce a răspuns se ține minte și dacă ecranul s-a închis între timp. */
+  const load = useCallback(async function cere(): Promise<boolean> {
     const inainte = schimbari.current;
     const x = await conexiuni();
-    if (!viu.current) return true;
-    setPica(!x);
+    if (viu.current) setPica(!x);
     if (!x) return false;
-    if (!pleaca.current && inainte === schimbari.current) {
+    reia.current = pleaca.current > 0 || inainte !== schimbari.current;
+    if (reia.current) {
+      if (!pleaca.current) void cere();
+    } else {
       tineConexiuni(x);
-      setC(x);
+      if (viu.current) setC(x);
     }
     return true;
   }, []);
@@ -175,9 +185,11 @@ export default function Conexiuni() {
     pleaca.current--;
     if (!r.ok) bun.current ??= c;
     const era = bun.current;
-    if (pleaca.current || !era) return;
+    if (pleaca.current) return;
+    if (!era) return void (reia.current && load());
     bun.current = null;
     if (viu.current) spune("N-a mers. Mai încearcă.");
+    else Alert.alert(tr("Conexiuni"), tr("Schimbarea de la Conexiuni n-a mers. Mai încearcă."));
     // Fără internet nu putem întreba serverul: punem la loc ce era.
     if (await load()) return;
     tineConexiuni(era);
@@ -194,10 +206,11 @@ export default function Conexiuni() {
     setDeschis("");
     void schimba((v) => ({ ...v, calendarul: null }), scoateCalendarul);
   };
-  const legat = () => {
+  /** Verificarea parolei poate ține câteva zeci de secunde: între timp omul poate a deschis alt rând, pe care nu-l închidem. */
+  const legat = (k: string) => {
     lin();
-    setDeschis("");
-    setPropus("");
+    setDeschis((d) => (d === k ? "" : d));
+    if (k === NOU) setPropus("");
     setMsg("Gata, mailul e conectat.");
     void load();
   };
@@ -213,8 +226,13 @@ export default function Conexiuni() {
       return spune(GOOGLE_MSG.eroare);
     }
     let inchis = false;
-    void WebBrowser.openBrowserAsync(l.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: acc, toolbarColor: C.bg, dismissButtonStyle: "cancel" })
-      .then(() => (inchis = true))
+    // Pe Android răspunde pe loc („opened”): browserul s-a închis abia când omul se întoarce în aplicație. createTask: false = stă peste aplicație, nu rămâne deschis separat.
+    let intors: { remove: () => void } | undefined;
+    void WebBrowser.openBrowserAsync(l.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: acc, toolbarColor: C.bg, dismissButtonStyle: "cancel", createTask: false })
+      .then((x) => {
+        if (x.type !== WebBrowser.WebBrowserResultType.OPENED) return void (inchis = true);
+        intors = AppState.addEventListener("change", (s) => s === "active" && (inchis = true));
+      })
       .catch(() => (inchis = true));
     // Până la 15 minute, cât e valabilă cererea. După ce închizi browserul mai întrebăm puțin (poate ai terminat chiar atunci).
     const pana = Date.now() + 15 * 60_000;
@@ -225,7 +243,8 @@ export default function Conexiuni() {
       g = await googleGata(l.n);
       if (g.r) break;
     }
-    if (!inchis) void WebBrowser.dismissBrowser();
+    intors?.remove();
+    if (!inchis && Platform.OS === "ios") void WebBrowser.dismissBrowser();
     if (!viu.current) return;
     setAstept("");
     spune(GOOGLE_MSG[g.r ?? "anulat"] ?? GOOGLE_MSG.eroare);
@@ -266,7 +285,7 @@ export default function Conexiuni() {
           ) : a.fel === "gmail" ? (
             <DinNou astept={astept === "gmail"} onPress={() => void laGoogle("gmail", a.email)} />
           ) : (
-            <MailForm email={a.email} fix onGata={legat} />
+            <MailForm email={a.email} fix onGata={() => legat(a.email)} onPicat={spune} />
           )}
           <Scoate onPress={() => scoate(a)} />
         </Sub>
@@ -308,7 +327,7 @@ export default function Conexiuni() {
                     {adauga(firma.length ? "Adaugă altă adresă de firmă" : "Conectează mailul de firmă", () => comuta(NOU), { expanded: deschis === NOU })}
                     {deschis === NOU && !plin && (
                       <Sub>
-                        <MailForm key={propus} email={propus} onGata={legat} onRenunta={() => comuta(NOU)} />
+                        <MailForm key={propus} email={propus} onGata={() => legat(NOU)} onPicat={spune} onRenunta={() => comuta(NOU)} />
                       </Sub>
                     )}
                   </View>

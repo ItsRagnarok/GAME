@@ -20,7 +20,12 @@ export async function POST(request: Request) {
   const email = cleanEmail(eu ? me : body?.email);
   if (!email || (eu ? isOwnerEmail(email) : emailAllowed(email))) return Response.json({ error: "Contul ăsta nu se poate șterge." }, { status: 400 });
   const u = await findUser(email);
-  if (!u) return Response.json({ ok: true });
+  if (!u) {
+    // Șters deja, dar un telefon rămas intrat a mai putut lega ceva între timp: nu rămâne nicio parolă la noi.
+    await scoateTot(email);
+    for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);
+    return Response.json({ ok: true });
+  }
   // abonamentul se oprește pe loc, ca să nu mai fie taxat
   if (u.stripe_sub && stripeOn()) {
     try {

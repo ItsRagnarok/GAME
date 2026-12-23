@@ -2,6 +2,8 @@
 // Cheia = textul românesc exact, cum apare pe ecran.
 
 export const EXACT: Record<string, string> = {
+  // conexiunile
+  "Schimbarea de la Conexiuni n-a mers. Mai încearcă.": "The change in Connections didn't work. Try again.",
   // apelul
   "Pornește microfonul pentru Fulger din setările telefonului. Apoi sună din nou.": "Turn on the microphone for Fulger in your phone's settings. Then call again.",
   "Deschide setările": "Open settings",

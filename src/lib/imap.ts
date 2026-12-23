@@ -1,7 +1,7 @@
 import "server-only";
 import { ImapFlow, type SearchObject } from "imapflow";
 import { simpleParser } from "mailparser";
-import { AccesPierdut, puneAdresa, type Adresa } from "./adrese";
+import { AccesPierdut, adrese, puneAdresa, type Adresa } from "./adrese";
 import { d1On } from "./d1";
 import { TIME_ZONE } from "./format";
 import { openText, sealText, type MailPe } from "./google";
@@ -66,12 +66,23 @@ type EroareImap = { authenticationFailed?: boolean; serverResponseCode?: string;
 const OCUPAT = /^(UNAVAILABLE|INUSE|LIMIT|SERVERBUG|CONTACTADMIN)$/i;
 const parolaGresita = (e: EroareImap) => !!e.authenticationFailed || /auth|login|credentials|password/i.test(`${e.responseText ?? ""} ${e.message ?? ""}`);
 
-async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+/** Cât așteptăm cel mult o adresă, cu tot cu intrat: un server care tace nu le ține pe loc pe celelalte. */
+const CEL_MULT = 25_000;
+
+/** Intră pe adresă, face ce are de făcut în Inbox și iese. */
+async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, ms = CEL_MULT): Promise<T> {
   const c = client(a.host, a.port, a.user, openText(a.cheie));
+  try {
+    return await withTimeout(inauntru(c, fn), ms);
+  } finally {
+    c.close(); // după logout nu mai face nimic; dacă a trecut timpul, oprește ce a rămas în lucru
+  }
+}
+
+async function inauntru<T>(c: ImapFlow, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
   try {
     await withTimeout(c.connect(), 20_000);
   } catch (e) {
-    c.close();
     // Doar când serverul chiar refuză parola; o cădere de rețea nu înseamnă că trebuie legată din nou.
     const r = e as EroareImap;
     if (r.authenticationFailed && !OCUPAT.test(r.serverResponseCode ?? "")) throw new AccesPierdut("Parola nu mai merge. Omul leagă din nou adresa din meniu › Conexiuni.");
@@ -90,7 +101,8 @@ async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<T>((_, no) => (t = setTimeout(() => no(new Error("timeout")), ms)))]).finally(() => clearTimeout(t));
 }
 
 // ---------- conexiunea ----------
@@ -101,23 +113,25 @@ export type ConnectErr = "google" | "microsoft" | "parola" | "server" | "date" |
 export async function imapConnect(account: string, emailIn: string, pass: string, hostIn?: string, portIn?: number): Promise<{ ok: true; email: string; host: string } | { ok: false; err: ConnectErr }> {
   const email = emailIn.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !pass || pass.length > 300) return { ok: false, err: "date" };
+  // „Conectează din nou”: parola nouă merge la serverul pe care îl știm, nu la altele ghicite.
+  const stiuta = hostIn?.trim() ? undefined : (await adrese(account)).find((a) => a.email === email && a.fel === "firma" && a.host);
   let hosts: string[];
   try {
-    hosts = hostIn?.trim() ? [hostIn.trim().toLowerCase()] : await guessHosts(email);
+    hosts = hostIn?.trim() ? [hostIn.trim().toLowerCase()] : stiuta ? [stiuta.host] : await guessHosts(email);
   } catch (e) {
     const m = e instanceof Error ? e.message : "";
     return { ok: false, err: m === "google" || m === "microsoft" ? m : "server" };
   }
-  const port = portIn && portIn > 0 && portIn < 65536 ? portIn : 993;
+  const port = portIn && portIn > 0 && portIn < 65536 ? portIn : (stiuta?.port ?? 993);
   let auth = false;
   for (const host of hosts) {
     const c = client(host, port, email, pass);
     try {
       await withTimeout(c.connect(), 15_000);
-      const st = await c.status("INBOX", { uidNext: true });
+      const st = await c.status("INBOX", { uidNext: true, uidValidity: true });
       await c.logout().catch(() => c.close());
       const last = Math.max(0, Number((st && st.uidNext) || 1) - 1);
-      const pus = await puneAdresa(account, { fel: "firma", email, cheie: sealText(pass), host, port, user: email, lastUid: last });
+      const pus = await puneAdresa(account, { fel: "firma", email, cheie: sealText(pass), host, port, user: email, lastUid: last, uidv: Number((st && st.uidValidity) || 0) });
       if (pus === "plin") return { ok: false, err: "plin" };
       return { ok: true, email, host };
     } catch (e) {
@@ -133,7 +147,7 @@ export async function imapConnect(account: string, emailIn: string, pass: string
 const when = (d: Date | string | undefined) =>
   new Date(d ?? Date.now()).toLocaleString("ro-RO", { timeZone: TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-type Pe = MailPe & { uid: number };
+type Pe = MailPe & { uid: number; /** Când a ajuns. */ la: number };
 
 /** Sintaxa simplă: „is:unread” / „necitite”, „from:ana”, „subject:factură”, „newer_than:2d”, restul = text liber. */
 function criteriu(text: string): SearchObject {
@@ -173,6 +187,7 @@ async function lista(c: ImapFlow, uids: number[]): Promise<Pe[]> {
       de: f ? (f.name ? `${f.name} <${f.address}>` : f.address ?? "") : "",
       subiect: m.envelope?.subject || "(fără subiect)",
       cand: when(m.internalDate ?? m.envelope?.date),
+      la: new Date(m.internalDate ?? m.envelope?.date ?? Date.now()).getTime(),
       fragment,
       necitit: !m.flags?.has("\\Seen"),
     });
@@ -199,11 +214,21 @@ export async function imapCiteste(a: Adresa, id: string) {
   });
 }
 
-/** Mailurile venite de la ultima verificare (pentru paza de la 15 minute) și până la care am ajuns. Când omul repornește anunțurile, nu-i aducem înapoi mailuri de acum o săptămână. */
-export async function imapNoi(a: Adresa): Promise<{ noi: MailPe[]; lastUid: number }> {
-  const noi = await cu(a, async (c) => {
-    const uids = ((await c.search({ uid: `${a.lastUid + 1}:*`, ...(a.lastCheck ? { since: new Date(a.lastCheck - 24 * 3600_000) } : {}) }, { uid: true })) || []).filter((u) => u > a.lastUid).slice(-15);
-    return lista(c, uids);
-  });
-  return { noi, lastUid: noi.reduce((m, x) => Math.max(m, x.uid), a.lastUid) };
+/** Mailurile venite de la ultima verificare (pentru paza de la 15 minute) și până la care am ajuns.
+ *  Ce a venit înainte (cât anunțurile erau oprite, de pildă) nu mai anunțăm; zece minute în plus, fiindcă ceasul serverului lor nu e al nostru. */
+export async function imapNoi(a: Adresa): Promise<{ noi: MailPe[]; lastUid: number; uidv: number }> {
+  return cu(
+    a,
+    async (c) => {
+      const b = c.mailbox || null;
+      const uidv = Number(b?.uidValidity ?? 0);
+      // Căsuță mutată sau refăcută: numerotarea a luat-o de la capăt, deci ne luăm doar după dată.
+      const altaNumerotare = a.uidv ? uidv !== a.uidv : !!b && b.uidNext <= a.lastUid;
+      const de = altaNumerotare ? 0 : a.lastUid;
+      const uids = ((await c.search({ uid: `${de + 1}:*`, ...(a.lastCheck ? { since: new Date(a.lastCheck - 24 * 3600_000) } : {}) }, { uid: true })) || []).filter((u) => u > de).slice(-15);
+      const toate = await lista(c, uids);
+      return { noi: toate.filter((m) => m.la >= a.lastCheck - 10 * 60_000), lastUid: Math.max(altaNumerotare ? (b?.uidNext ?? 1) - 1 : a.lastUid, ...uids), uidv };
+    },
+    40_000,
+  );
 }

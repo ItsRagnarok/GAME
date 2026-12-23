@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { adrese, MAX_ADRESE, schimbaAdresa, scoateAdresa } from "@/lib/adrese";
+import { adrese, MAX_ADRESE, paza, schimbaAdresa, scoateAdresa } from "@/lib/adrese";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { connStatus } from "@/lib/conexiuni";
 import { calendarul, googleOn, scoateCalendar, scoateGmail } from "@/lib/google";
@@ -41,9 +41,7 @@ export async function PATCH(request: Request) {
   const b = await request.json().catch(() => null);
   const a = (await adrese(await accountOf(request.headers))).find((x) => x.email === b?.email);
   if (!a) return Response.json({ error: "Adresa asta nu mai e conectată." }, { status: 404 });
-  const paza = b?.paza === true;
-  // Pornit din nou: anunțăm ce vine de acum înainte.
-  await schimbaAdresa(a, { watch: paza, ...(paza && !a.watch ? { lastCheck: Date.now() } : {}) });
+  await schimbaAdresa(a, paza(a, b?.paza === true));
   return Response.json({ ok: true });
 }
 

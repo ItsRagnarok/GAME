@@ -36,11 +36,18 @@ const platit = async (account: string) => account === "eu" || emailAllowed(accou
 async function unul(account: string, origin: string): Promise<string> {
   if (!(await platit(account))) return "neplătit";
   if (await acordRetras(account)) return "fără acord";
-  const noi = await mailuriNoi(account);
-  if (!noi.length) return "nimic";
-  const d = await cuScop(account, "Paza mail", () => mailImportant(noi));
+  const { noi, vazute } = await mailuriNoi(account);
+  let d: Awaited<ReturnType<typeof mailImportant>> | null = null;
+  try {
+    if (noi.length) d = await cuScop(account, "Paza mail", () => mailImportant(noi));
+    if (d?.important) await saveOwn(account, d.mesaj, "mail", "main");
+  } catch (err) {
+    await vazute(true);
+    throw err;
+  }
+  await vazute();
+  if (!d) return "nimic";
   if (!d.important) return `${noi.length} fără importanță`;
-  await saveOwn(account, d.mesaj, "mail", "main");
   const s = await loadChogni(account);
   if (s.sub) {
     const alive = await sendPush(s.sub, { title: d.titlu || "Fulger · mail important", body: d.mesaj.slice(0, 140), content: d.mesaj, at: Date.now(), conv: "main" }, origin).catch(() => true);

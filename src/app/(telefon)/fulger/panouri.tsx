@@ -513,9 +513,14 @@ const CONN_BTN = "grid min-h-11 place-items-center self-start rounded-full bg-[c
 function Desface({ open, children }: { open: boolean; children: ReactNode }) {
   const [viu, setViu] = useState(open);
   if (open && !viu) setViu(true);
+  // După timp, nu la sfârșitul animației: cu mișcarea redusă nu există animație, iar parola scrisă ar rămâne înăuntru.
+  useEffect(() => {
+    if (open) return;
+    const t = setTimeout(() => setViu(false), 220);
+    return () => clearTimeout(t);
+  }, [open]);
   return (
     <div
-      onTransitionEnd={(e) => e.target === e.currentTarget && !open && setViu(false)}
       className={`grid transition-[grid-template-rows,visibility] duration-200 ease-in-out starting:grid-rows-[0fr] motion-reduce:transition-none ${open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}
     >
       <div className="min-h-0 overflow-hidden">{(open || viu) && <div className="flex flex-col gap-3 pt-0.5 pr-3.5 pb-3.5 pl-[60px]">{children}</div>}</div>
@@ -587,6 +592,8 @@ export function Connections(props: { onBack: () => void }) {
   const schimbari = useRef(0);
   /** Cum era înainte de prima schimbare care n-a mers. */
   const bun = useRef<Conex | null>(null);
+  /** O listă venită cât se schimba ceva a fost aruncată: o cerem iar după ultima schimbare. */
+  const reia = useRef(false);
 
   /** Întreabă serverul ce e legat; false = n-a răspuns. */
   const load = async () => {
@@ -595,7 +602,11 @@ export function Connections(props: { onBack: () => void }) {
       .then((x) => (x.ok ? (x.json() as Promise<Conex>) : null))
       .catch(() => null);
     setPica(!r);
-    if (r && !pleaca.current && inainte === schimbari.current) setC(r);
+    if (r) {
+      reia.current = pleaca.current > 0 || inainte !== schimbari.current;
+      if (!reia.current) setC(r);
+      else if (!pleaca.current) void load();
+    }
     return !!r;
   };
   useEffect(() => {
@@ -625,7 +636,8 @@ export function Connections(props: { onBack: () => void }) {
     pleaca.current--;
     if (!ok) bun.current ??= c;
     const era = bun.current;
-    if (pleaca.current || !era) return;
+    if (pleaca.current) return;
+    if (!era) return void (reia.current && load());
     bun.current = null;
     setMsg("N-a mers. Mai încearcă.");
     // Fără internet nu putem întreba serverul: punem la loc ce era.
@@ -637,8 +649,9 @@ export function Connections(props: { onBack: () => void }) {
     setDeschis("");
     void schimba((v) => ({ ...v, adrese: v.adrese.filter((x) => x.email !== a.email) }), "DELETE", { email: a.email });
   };
-  const legat = () => {
-    setDeschis("");
+  /** Verificarea parolei poate ține câteva zeci de secunde: între timp omul poate a deschis alt rând, pe care nu-l închidem. */
+  const legat = (k: string) => {
+    setDeschis((d) => (d === k ? "" : d));
     setMsg("Gata, mailul e conectat.");
     void load();
   };
@@ -666,7 +679,7 @@ export function Connections(props: { onBack: () => void }) {
           Conectează din nou
         </LaGoogle>
       ) : (
-        <MailForm email={a.email} onGata={legat} />
+        <MailForm email={a.email} onGata={() => legat(a.email)} onPicat={setMsg} />
       )}
       <button type="button" onClick={() => scoate(a)} className={scoateCls}>
         Deconectează
@@ -726,7 +739,7 @@ export function Connections(props: { onBack: () => void }) {
                         <Plus text={firma.length ? "Adaugă altă adresă de firmă" : "Conectează mailul de firmă"} />
                       </button>
                       <Desface open={deschis === DESCHIS_NOU}>
-                        <MailForm onGata={legat} onRenunta={() => setDeschis("")} />
+                        <MailForm onGata={() => legat(DESCHIS_NOU)} onPicat={setMsg} onRenunta={() => setDeschis("")} />
                       </Desface>
                     </div>
                   ))}
@@ -779,8 +792,10 @@ export function Connections(props: { onBack: () => void }) {
   );
 }
 
-/** Mailul de firmă (IMAP): adresă și parolă, pe serverul firmei. Cu `email` dat: doar parola nouă, pentru adresa aia. */
-function MailForm({ email: dat, onGata, onRenunta }: { email?: string; onGata: () => void; onRenunta?: () => void }) {
+/** Mailul de firmă (IMAP): adresă și parolă, pe serverul firmei. Cu `email` dat: doar parola nouă, pentru adresa aia.
+ *  onPicat: n-a mers, iar formularul nu mai e pe ecran ca s-o spună el. */
+function MailForm({ email: dat, onGata, onPicat, onRenunta }: { email?: string; onGata: () => void; onPicat: (mesaj: string) => void; onRenunta?: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState(dat ?? "");
   const [parola, setParola] = useState("");
   const [server, setServer] = useState("");
@@ -801,6 +816,7 @@ function MailForm({ email: dat, onGata, onRenunta }: { email?: string; onGata: (
     setBusy(false);
     if (!r?.ok) {
       setMsg(r?.mesaj ?? "N-a mers. Mai încearcă.");
+      if (!form.current) onPicat(r?.mesaj ?? "N-a mers. Mai încearcă.");
       if (/server/i.test(r?.mesaj ?? "")) setAvansat(true);
       return;
     }
@@ -808,7 +824,7 @@ function MailForm({ email: dat, onGata, onRenunta }: { email?: string; onGata: (
     onGata();
   };
   return (
-    <form onSubmit={conecteaza} className="flex flex-col gap-2.5">
+    <form ref={form} onSubmit={conecteaza} className="flex flex-col gap-2.5">
       {!dat && <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@firma.ro" aria-label="Adresa de mail" className={fieldCls} />}
       <input type="password" required autoComplete="current-password" value={parola} onChange={(e) => setParola(e.target.value)} placeholder={dat ? "Parola nouă a mailului" : "Parola mailului"} aria-label="Parola mailului" className={fieldCls} />
       {avansat ? (

@@ -127,9 +127,10 @@ async function areGmail(token: string): Promise<boolean> {
 }
 
 /** Îi dăm înapoi lui Google accesul. La Google se scoate pe tot contul, deci doar când nu-l mai folosește nicio altă legătură. */
-async function scoateAcces(email: string, refresh: string) {
+async function scoateAcces(adresa: string, refresh: string) {
   try {
-    const [cal] = await q("SELECT 1 AS da FROM google WHERE email = ? LIMIT 1", [email]);
+    const email = curat(adresa); // legăturile vechi pot avea litere mari
+    const [cal] = await q("SELECT 1 AS da FROM google WHERE lower(email) = ? LIMIT 1", [email]);
     if (cal || (await gmailFolosit(email))) return;
     await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(open(refresh))}`, { method: "POST", signal: AbortSignal.timeout(10_000) });
   } catch (err) {
@@ -184,7 +185,7 @@ async function api(refresh: string, url: string, init: RequestInit = {}) {
     signal: AbortSignal.timeout(30_000),
   });
   const text = await res.text();
-  if ((res.status === 403 && /insufficient|scope/i.test(text)) || FARA_GMAIL.test(text)) throw new AccesPierdut("Lipsește permisiunea pentru asta. Omul leagă din nou contul Google din meniu › Conexiuni.");
+  if (!res.ok && ((res.status === 403 && /insufficient|scope/i.test(text)) || FARA_GMAIL.test(text))) throw new AccesPierdut("Lipsește permisiunea pentru asta. Omul leagă din nou contul Google din meniu › Conexiuni.");
   if (!res.ok) throw new Error(`Google a răspuns ${res.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : {};
 }

@@ -1,4 +1,4 @@
-import { adrese, MAX_ADRESE, schimbaAdresa, scoateAdresa } from "@/lib/adrese";
+import { adrese, MAX_ADRESE, paza, schimbaAdresa, scoateAdresa } from "@/lib/adrese";
 import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { pornestePaza } from "@/lib/gmail-paza";
 import { imapConnect, imapOn } from "@/lib/imap";
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const b = await request.json().catch(() => null);
   const a = await prima(await accountOf(request.headers));
-  if (a) await schimbaAdresa(a, { watch: b?.paza === true });
+  if (a) await schimbaAdresa(a, paza(a, b?.paza === true));
   return Response.json({ ok: true });
 }
 
