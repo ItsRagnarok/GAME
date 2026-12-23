@@ -13,8 +13,11 @@ import type { Profile } from "./fulger-profil";
 export const MAX_UNANSWERED = 1;
 const LABEL = "fulger-trezire";
 
-/** Fiecare cont are trezirile lui (ca să le anulăm doar pe ale lui). „eu” păstrează eticheta veche. */
-async function labelFor(account?: string): Promise<string> {
+/** Fiecare cont are trezirile lui (ca să le anulăm doar pe ale lui). „eu” păstrează eticheta veche.
+ *  Cele pentru iPhone au eticheta lor: site-ul doar deschis (care își anulează trezirile) nu le atinge. */
+type Unde = "iphone" | "web";
+async function labelFor(account: string | undefined, unde: Unde): Promise<string> {
+  if (unde === "iphone") return `${await labelFor(account, "web")}-iphone`;
   if (!account || account === "eu") return LABEL;
   const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(account))), (b) => b.toString(16).padStart(2, "0")).join("");
   return `${LABEL}-${h.slice(0, 16)}`;
@@ -48,6 +51,8 @@ export type WakePlan = {
   programat?: number;
   /** Al cui e (emailul contului sau „eu”), pentru memorie. */
   account?: string;
+  /** Mesajul e deja în chat, dar notificarea n-a plecat (Apple n-a răspuns): trezirea asta doar o trimite din nou. */
+  retrimite?: { mesaj: string; at: number };
 };
 
 /** După atâtea treziri (sau 3 zile de tăcere) se oprește și așteaptă să revii tu. */
@@ -99,7 +104,7 @@ export async function scheduleWake(destination: string, plan: WakePlan, delaySec
       authorization: `Bearer ${process.env.QSTASH_TOKEN}`,
       "content-type": "application/json",
       "Upstash-Delay": `${delay}s`,
-      "Upstash-Label": await labelFor(plan.account),
+      "Upstash-Label": await labelFor(plan.account, isApns(plan.sub) ? "iphone" : "web"),
       "Upstash-Retries": "2",
     },
     body: JSON.stringify({ ...plan, programat: plan.programat ?? Date.now() } satisfies WakePlan),
@@ -125,13 +130,17 @@ export async function publishLater(destination: string, body: unknown, delaySec:
   if (!res.ok) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
-/** Anulează toate trezirile programate (ai revenit în aplicație). */
-export async function cancelWakes(account?: string): Promise<void> {
-  const res = await fetch(`${qstashBase()}/v2/messages?label=${await labelFor(account)}`, {
-    method: "DELETE",
-    headers: { authorization: `Bearer ${process.env.QSTASH_TOKEN}` },
-  });
-  if (!res.ok && res.status !== 404) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
+/** Anulează trezirile programate ale contului: ale iPhone-ului, ale celorlalte sau (fără „unde”) pe toate. */
+export async function cancelWakes(account?: string, unde?: Unde): Promise<void> {
+  await Promise.all(
+    (unde ? [unde] : (["iphone", "web"] as const)).map(async (u) => {
+      const res = await fetch(`${qstashBase()}/v2/messages?label=${await labelFor(account, u)}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${process.env.QSTASH_TOKEN}` },
+      });
+      if (!res.ok && res.status !== 404) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    }),
+  );
 }
 
 /** Verifică semnătura cu care QStash își semnează cererile (JWT HS256). */

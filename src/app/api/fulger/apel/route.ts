@@ -14,6 +14,7 @@ import { preturiPentru } from "@/lib/preturi-cont";
 import { noteazaEveniment } from "@/lib/consum";
 import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
 import { APELURI_PE_ZI, apeluriAzi, mesajBuget, mesajMinute, secundeRamase, stareBuget } from "@/lib/buget";
+import { noteazaScris } from "@/lib/tacere";
 
 export const maxDuration = 30;
 
@@ -70,6 +71,8 @@ export async function POST(request: Request) {
       if (!pro && azi >= APELURI_PE_ZI.fulger)
         return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna de oricâte ori pe zi; altfel, de mâine poți iar.` }, { status: 429 });
     }
+    // Vorbiți acum: mesajul de după tăcere pregătit înainte de apel nu mai e la zi.
+    if (!demo) after(() => noteazaScris(account));
     after(() => noteazaEveniment(account, pro ? "Apel vocal Pro" : "Apel vocal", `elevenlabs · ${pro ? LLM_APEL.pro : LLM_APEL.fulger}`, {
       pornit_de: typeof body?.motiv === "string" && body.motiv.trim() ? "Fulger" : "om",
       mesaje_istoric: history.length,

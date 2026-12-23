@@ -8,6 +8,7 @@ import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, areRapid, cleanHistory, cuDispecer, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memoryText, saveExchange, stilPentruChat, tineStil, updateMemories } from "@/lib/memorie";
+import { noteazaScris } from "@/lib/tacere";
 import { noteazaCald } from "@/lib/cald";
 import { cleanProfile } from "@/lib/fulger-profil";
 import { toolCtx } from "@/lib/conexiuni";
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
     if (history.at(-1)!.images?.length) return new Response("În demo nu poți trimite poze. Cu abonament poți.", { status: 402 });
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
+  // Fără așteptare, ca răspunsul să nu întârzie: cât i se răspunde, nu-i mai scrie și singur.
+  if (!demo) void noteazaScris(account);
   // Aplicațiile noi trimit mereu cheia: au alegerea pe ecran și „Consumul tău” în Setări (în demo, nu).
   const ecran = !demo && !!body && typeof body === "object" && "varianta" in body;
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.

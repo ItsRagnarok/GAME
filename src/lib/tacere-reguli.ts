@@ -11,6 +11,8 @@ export const PAUZA_MS = 3 * ORA_MS;
 export const PE_ZI = 2;
 /** Omul tocmai a scris în altă parte (alt telefon, site, altă conversație): atâta liniște trebuie să treacă și de acolo. */
 const LINISTE_MS = 10 * MIN;
+/** Dacă Chogni se uită la conversație în mai puțin de atât, mesajul de după tăcere îl lasă întâi pe el: altfel ar ieși două la câteva minute. */
+const CHOGNI_APROAPE_MS = 30 * MIN;
 /** Cât poate întârzia salvarea unui răspuns față de ora de pe telefon: sub atât, e același mesaj, nu altul. */
 const TOLERANTA_MS = 3 * MIN;
 
@@ -31,6 +33,8 @@ export type Reguli = {
   mementouri: number[];
   /** Ce știe aplicația: de câte ori i-a scris fără răspuns în conversația asta. */
   faraRaspuns: number;
+  /** Când se uită Chogni (ms): data trecută și data viitoare. */
+  chogni?: { ultima: number; urmatoarea: number } | null;
 };
 export type Asteapta = { motiv: string; minute: number };
 type Tura = { role: "user" | "assistant"; content: string };
@@ -64,7 +68,32 @@ export function deAsteptat(r: Reguli): Asteapta | null {
   if (aproape) return { motiv: "Ți-a scris de curând.", minute: pana(r.at, aproape + PAUZA_MS + 20 * MIN) };
   const memento = Math.max(0, ...r.mementouri.filter((t) => t > r.at - PAUZA_MS && t - r.at < ORA_MS));
   if (memento) return { motiv: "Vine un memento.", minute: pana(r.at, memento + PAUZA_MS) };
+  // Chogni are ora lui și nu se mută după nimeni: dacă e pe cale să se uite (sau tocmai se uită), așteptăm să vedem dacă scrie el.
+  if (r.chogni) {
+    if (r.chogni.urmatoarea - r.at < CHOGNI_APROAPE_MS) return { motiv: "Se uită întâi Chogni.", minute: pana(r.at, r.chogni.urmatoarea + 4 * MIN) };
+    if (r.at - r.chogni.ultima < 2 * MIN) return { motiv: "Se uită întâi Chogni.", minute: 5 };
+  }
   return null;
+}
+
+/**
+ * Când se uită Chogni, după setările lui și ultima dată când s-a uitat (ora exactă o știe doar programarea din QStash).
+ * null = nu se știe sau e oprit.
+ */
+export function candChogni(s: { on: boolean; mod: string; ora: string; ore: number; ultimaRulare?: number }, at: number) {
+  if (!s.on) return null;
+  if (s.mod === "ora") {
+    const [h, m] = s.ora.split(":").map(Number);
+    let t = Math.floor(at / MIN) * MIN;
+    for (let i = 0; i < 24 * 60 + 60; i++, t += MIN) if (new Date(t).getUTCMinutes() === m && ora(t) === h) return { ultima: t - 24 * ORA_MS, urmatoarea: t };
+    return null;
+  }
+  if (!s.ultimaRulare || !(s.ore > 0)) return null;
+  const pas = s.ore * ORA_MS;
+  const urmatoarea = s.ultimaRulare + Math.ceil((at - s.ultimaRulare) / pas) * pas;
+  // Din oră în oră se uită doar între 8 și 22.
+  const treaz = (t: number) => s.ore !== 1 || (ora(t) >= 8 && ora(t) <= 22);
+  return { ultima: treaz(urmatoarea - pas) ? urmatoarea - pas : 0, urmatoarea: treaz(urmatoarea) ? urmatoarea : Infinity };
 }
 
 const faraSemne = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -72,7 +101,9 @@ const cuvinte = (s: string) => faraSemne(s).split(/[^a-z0-9]+/).filter((c) => c.
 
 /** Vorbele de la care spune că pornește chiar sunt ale omului? (cele mai multe cuvinte se găsesc în ce a scris el; formele pot diferi) */
 export function eDinVorbeleLui(citat: string, istoric: Tura[]) {
-  const stiute = new Set(cuvinte(istoric.filter((t) => t.role === "user").map((t) => t.content).join(" ")).map((x) => x.slice(0, 4)));
+  // Ce a zis la telefon stă în mesajul apelului („Omul: …”), care e al lui Fulger.
+  const zise = istoric.map((t) => (t.role === "user" ? t.content : t.content.startsWith("[Apel vocal") ? (t.content.match(/^Omul: .*$/gm) ?? []).map((r) => r.slice(6)).join("\n") : ""));
+  const stiute = new Set(cuvinte(zise.join(" ")).map((x) => x.slice(0, 4)));
   const parte = (text: string) => {
     const c = cuvinte(text);
     return { n: c.length, din: c.length ? c.filter((x) => stiute.has(x.slice(0, 4))).length / c.length : 0 };
@@ -86,12 +117,13 @@ const GENERICE = new Set(["amin", "adu", "zis", "zice", "azi", "acum", "aste", "
 export function desprece(mesaj: string): string[] {
   return [...new Set(cuvinte(mesaj).filter((c) => !/^\d+$/.test(c)).map((c) => c.slice(0, 4)).filter((c) => !GENERICE.has(c)))].sort();
 }
-/** Același memento, poate spus altfel („sună la bancă” / „ai de sunat la bancă”), nu altul pus la aceeași oră. */
+/** Același memento, poate spus altfel („sună la bancă” / „ai de sunat la bancă”), nu altul pus la aceeași oră („pastila de tensiune” / „pastila de colesterol”):
+ *  unul dintre ele nu are nimic în plus față de celălalt. Rădăcini de 3 litere, ca „sună” și „suni” să fie tot una. */
 export function acelasiMemento(a: string, b: string) {
-  const x = desprece(a), y = desprece(b);
+  const scurt = (m: string) => [...new Set(desprece(m).map((c) => c.slice(0, 3)))];
+  const x = scurt(a), y = scurt(b);
   if (!x.length || !y.length) return true;
-  const comune = x.filter((c) => y.includes(c)).length;
-  return comune >= Math.min(x.length, y.length) * 0.5;
+  return x.filter((c) => y.includes(c)).length === Math.min(x.length, y.length);
 }
 
 const dataScurta = (ms: number) => new Date(ms).toLocaleString("ro-RO", { timeZone: FUS, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -122,6 +154,7 @@ const MOTIVE_EN: Record<string, string> = {
   "Ți-a scris destul pe azi.": "That's enough messages for today.",
   "Ți-a scris de curând.": "He wrote to you recently.",
   "Vine un memento.": "A reminder is coming.",
+  "Se uită întâi Chogni.": "Chogni looks first.",
   "Nu am putut verifica acum.": "Couldn't check right now.",
   "Îți scrie doar dacă are un motiv bun.": "He only writes if he has a good reason.",
   "Bugetul lunii e consumat.": "This month's budget is used up.",
