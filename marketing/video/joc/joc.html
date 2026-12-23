@@ -1,0 +1,33 @@
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><style>
+@font-face{font-family:J;src:url(j-latin.woff2)}@font-face{font-family:J;src:url(j-ext.woff2);unicode-range:U+0100-024F,U+0218-021B}
+*{margin:0}html,body{width:540px;height:960px;overflow:hidden;background:#000}canvas{width:540px;height:960px;image-rendering:pixelated;display:block}</style></head><body><canvas id="c" width="360" height="640"></canvas>
+<script>
+// Joc vechi cu pixeli: totul se desenează pe o lume de 180 x 320 puncte (pânza e dublă, ca literele să fie clare), apoi se mărește fără netezire.
+const W=180,H=320,cv=document.getElementById("c"),g=cv.getContext("2d"),baza=(x=0,y=0)=>{g.setTransform(2,0,0,2,x*2,y*2);g.imageSmoothingEnabled=false};let sd=5;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
+const L={lime:"#C6FF4A",lime2:"#8FCB2A",n:"#16141F",alb:"#F6F4EC",gri:"#8D8AA3",r:"#FF5A5A",g:"#FFC83D",p:"#5B4BD6",p2:"#3A2F8F",c:"#4AC6FF",b:"#B9854F"};
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,k)=>a+(b-a)*k,itr=(t,a,b)=>cl((t-a)/(b-a)),R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+const EV=[],fx=(n,t,v=1)=>EV.push({n,t,v});
+// text tăiat pe pixeli, fără margini netede
+const TC=new Map(),oc=document.createElement("canvas"),og=oc.getContext("2d",{willReadFrequently:true});
+function sir(s,f,m,c){m*=2;const k=s+f+m+c;if(TC.has(k))return TC.get(k);oc.width=1;og.font=`${m}px ${f}`;const w=Math.ceil(og.measureText(s).width)+2,h=Math.ceil(m*1.3);oc.width=w;oc.height=h;og.font=`${m}px ${f}`;og.textBaseline="alphabetic";og.fillStyle=c;og.fillText(s,1,Math.round(m*.98));const d=og.getImageData(0,0,w,h);for(let i=3;i<d.data.length;i+=4)d.data[i]=d.data[i]>118?255:0;const q=document.createElement("canvas");q.width=w;q.height=h;q.getContext("2d").putImageData(d,0,0);TC.set(k,q);return q}
+const lat=(s,m,f="J")=>sir(s,f,m,L.alb).width/2;
+/** Text: al = 0 stânga, .5 mijloc, 1 dreapta; um = umbră/contur. */
+function T(s,x,y,o={}){const {f="J",m=20,c=L.alb,al=0,um,con}=o;const q=sir(s,f,m,c),w=q.width/2,h=q.height/2,X=Math.round(x-w*al),Y=Math.round(y-m*.98);if(con){const z=sir(s,f,m,con),r=o.gr||1;for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1],[1,1],[-1,1],[1,-1],[-1,-1]])g.drawImage(z,X+a*r,Y+b*r,w,h)}if(um)g.drawImage(sir(s,f,m,um),X+(o.ux??1),Y+(o.uy??1),w,h);g.drawImage(q,X,Y,w,h);return w}
+/** Caseta de dialog, cu text scris literă cu literă. */
+function cas(x,y,w,h){R(x+1,y,w-2,h,L.n);R(x,y+1,w,h-2,L.n);R(x+2,y+1,w-4,h-2,L.alb);R(x+1,y+2,w-2,h-4,L.alb);R(x+4,y+3,w-8,h-6,L.n);R(x+3,y+4,w-6,h-8,L.n)}
+const rup=(s,m,w,f="J")=>{const o=[];let l="";for(const q of s.split(" ")){const n=l?l+" "+q:q;if(lat(n,m,f)>w&&l){o.push(l);l=q}else l=n}o.push(l);return o};
+const spr=(M,P)=>{const h=M.length,w=Math.max(...M.map(r=>r.length)),q=document.createElement("canvas");q.width=w;q.height=h;const x=q.getContext("2d");M.forEach((r,j)=>[...r].forEach((c,i)=>{if(P[c]){x.fillStyle=P[c];x.fillRect(i,j,1,1)}}));return q};
+const D=(q,x,y,s=1,fl)=>{g.save();g.imageSmoothingEnabled=false;g.translate(Math.round(x),Math.round(y));if(fl)g.scale(-1,1);g.drawImage(q,fl?-q.width*s:0,0,q.width*s,q.height*s);g.restore()};
+const BM=["....###","...###.","..###..",".######","....##.","...##..","..##...","..#...."],FUL=(c,c2)=>spr(["......lll.",".....lll..","....lll...","...lll....","..llllllL.",".lllllllL.","....lllL..","....llL...","...llL....","...lL.....","..lL......","..L......."],{l:c,L:c2});const fulg=FUL(L.lime,L.lime2),fulA=FUL(L.alb,L.alb),fulN=FUL(L.n,L.n);
+const zig=(x0,y0,x1,y1,c,w,s)=>{let r=s;const q=()=>((r=(r*16807)%2147483647)/2147483647);let x=x0,y=y0;const n=9;for(let i=1;i<=n;i++){const X=lerp(x0,x1,i/n)+(i<n?(q()-.5)*22:0),Y=lerp(y0,y1,i/n);const k=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)));for(let j=0;j<=k;j++)R(lerp(x,X,j/k)-w/2,lerp(y,Y,j/k)-w/2,w,w,c);x=X;y=Y}};
+const inima=spr([".rr.rr.","rrrrrrr","rarrrrr","rrrrrrr",".rrrrr.","..rrr..","...r..."],{r:L.r,a:"#FFC0C0"}),inimaG=spr([".rr.rr.","r..r..r","r.....r","r.....r",".r...r.","..r.r..","...r..."],{r:"#6A6580"});
+/** Finalul comun: k = secunde de la început; fundalul intră pe pătrățele. */
+function final(k,l1,l2,bg,bg2){const d=itr(k,0,.4);for(let y=0;y<H;y+=10)for(let x=0;x<W;x+=10){const h=Math.sin(x*12.99+y*7.823)*43758.5;if(h-Math.floor(h)<d*1.02)R(x,y,10,10,bg)}
+ if(d>=1)for(let y=-20;y<H+20;y+=20)for(let x=-20;x<W+20;x+=20){const o=Math.floor(k*12)%20;R(x+o,y+o,10,10,bg2);R(x+o+10,y+o+10,10,10,bg2)}
+ const a=itr(k,.15,.35),b=itr(k,.42,.62);if(a>0)T(l1,90,66-(1-a)*50,{m:36,c:L.alb,al:.5,con:L.n,gr:2});if(b>0)T(l2,90,100+(1-b)*(1-b)*240,{m:36,c:L.lime,al:.5,con:L.n,gr:2});
+ const q=itr(k,.55,.8),j=k>.8?Math.abs(Math.sin((k-.8)*7))*Math.exp(-(k-.8)*2)*12:0,yy=lerp(-130,116,q*q)-j;if(k>.5){for(const [a,b] of [[3,3],[-3,3],[0,6],[0,-3],[5,5]])D(fulN,40+a,yy+b,10);D(fulg,40,yy,10)}
+ if(k>.8){const u=Math.min(1,(k-.8)/.2);R(24,246+(1-u)*80,132,30,L.n);R(22,248+(1-u)*80,136,26,L.n);T("fulger.app",90,269+(1-u)*80,{m:30,c:L.lime,al:.5})}
+ if(k>.78&&k<.98)R(0,0,W,H,"rgba(255,255,255,"+(1-itr(k,.78,.98)).toFixed(2)+")");if(k>1)for(let i=0;i<12;i++){const p=(k*.7+i*.377)%1;R(90+Math.cos(i*2.4)*82*(.55+p*.5),176+Math.sin(i*2.4)*66*(.55+p*.5),i%3?2:3,i%3?2:3,i%2?L.lime:L.alb)}}
+</script><script src="clipuri.js"></script><script>
+(async()=>{await Promise.all(["40px J","72px J"].map(f=>document.fonts.load(f,"Aăîșț")));const C=CLIPURI[new URLSearchParams(location.search).get("s")];C.pre&&C.pre();window.seek=t=>{baza();g.globalAlpha=1;C.f(t)};window.INFO={dur:20,fps:30,gen:C.gen,bpm:C.bpm,fis:C.fis,fin:C.fin,tr:C.tr,mut:C.mut||[],ev:EV.sort((a,b)=>a.t-b.t)};seek(0);window.GATA=true})();
+</script></body></html>

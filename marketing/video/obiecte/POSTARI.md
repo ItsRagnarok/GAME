@@ -253,7 +253,7 @@ Câte haine are a ta acum? Numără.
 
 Îl rogi pe Fulger să te sune la ora la care ai zis că te miști. Zece minute și atât.
 
-Dă-i tag celui cu umerașul de o mie de lei. Link în bio.
+Dă-i tag celui cu umerașul cu pedale. Link în bio.
 
 #fulgerapp #fitness #sportacasa #asistentpersonal #romania
 ```
