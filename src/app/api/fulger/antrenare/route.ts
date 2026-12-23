@@ -48,8 +48,8 @@ export async function POST(request: Request) {
     const account = await accountOf(request.headers);
     const [da, pro] = await Promise.all([acord(account), sessionEmail(request.headers).then(isPro)]);
     // Din mailurile și calendarul omului nu se învață nimic, nici cu acordul lui (așa scrie la Confidențialitate): rămâne doar nota.
-    // Aplicațiile mai vechi nu spun dacă a umblat în ele: atunci ajunge să fie legate.
-    const casuta = typeof b.casuta === "boolean" ? b.casuta : da === true && (await Promise.all([adrese(account), calendarul(account)])).flat().some(Boolean);
+    // Ajunge să fie legate: un răspuns de acum o săptămână, adus pe alt telefon, nu mai spune că a fost scris după un mail.
+    const casuta = b.casuta === true || (da === true && (await Promise.all([adrese(account), calendarul(account)])).flat().some(Boolean));
     const cuText = da === true && !casuta && ![{ content: n.intrebare }, { content: n.raspuns }, ...n.context].some(dinCasuta);
     await salveaza(n, cuText, pro);
     return Response.json({ ok: true, cuText });

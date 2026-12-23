@@ -168,7 +168,7 @@ export async function syncServer(force = false) {
         if (!t || t <= (wiped[c] ?? 0)) continue;
         wiped[c] = t;
         schimbat = true;
-        mailuri.sterge(c);
+        mailuri.sterge(c, t);
         if (c === get().conv && get().streaming) continue;
         const st = chatOf(c);
         const kept = st.messages.filter((m) => m.at > t || m.asteapta);

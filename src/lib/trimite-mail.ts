@@ -242,6 +242,8 @@ export async function trimiteMail(account: string, c: Cerere, iar: boolean, dupa
     if (scris?.n !== n) {
       // Dacă totuși s-a scris și n-am putut afla, să nu rămână „Se trimite…”: apăsarea asta se oprește aici.
       if (!scris) await sigur(() => ramane(account, c, n), "Trimis mail:");
+      // Poate scrierea încă e pe drum și ajunge după ce am citit: o mai oprim o dată, puțin mai târziu.
+      dupa(() => somn(6000).then(() => ramane(account, c, n)));
       await daLoc(account, zi);
       throw err;
     }

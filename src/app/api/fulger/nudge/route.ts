@@ -1,3 +1,4 @@
+import { maxRaspuns } from "@/lib/mail-bloc";
 import { acordRetras } from "@/lib/acord";
 import { accesInchis } from "@/lib/abonament";
 import { accountOf, dinIPhone, fulgerAllowed } from "@/lib/auth";
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
         await cancelWakes(account, "iphone");
         await scheduleWake(
           `${originOf(request)}/api/fulger/trezire`,
-          { sub: peServer, history: history.slice(-40).map((t) => ({ role: t.role, content: t.content.slice(0, 4000) })), lastUserAt: at - minutesAway * 60_000, unanswered: 0, profile, account, conv },
+          { sub: peServer, history: history.slice(-40).map((t) => ({ role: t.role, content: t.content.slice(0, t.content.includes("<mail") ? maxRaspuns(t.content) : 4000) })), lastUserAt: at - minutesAway * 60_000, unanswered: 0, profile, account, conv },
           (at - acum) / 1000,
         );
       }

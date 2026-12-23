@@ -49,7 +49,7 @@ const inDrum = (s: MailStiut) => s.stare === "pleaca" || s.stare === "trimite";
 const inMana = (s: MailStiut | undefined) => !s || s.stare === "ciorna" || s.stare === "renuntat";
 
 /** Ceva ce a schimbat omul și serverul încă n-a confirmat. */
-type Nespus = { m: MailDeTrimis; stare: "ciorna" | "renuntat"; /** Când, după ceasul serverului. */ at: number; /** Rămasă de data trecută, când aplicația s-a închis înainte să afle serverul. */ veche?: true };
+type Nespus = { m: MailDeTrimis; stare: "ciorna" | "renuntat"; /** Când, după ceasul serverului. */ at: number; /** N-a ajuns din prima (fără internet, aplicația închisă): între timp poate l-a schimbat de pe alt telefon. */ veche?: true };
 /** Unde ținem pe telefon ce n-a aflat încă serverul (null = nimic de ținut). */
 export type Depozit = { citeste: () => string | null | Promise<string | null>; scrie: (v: string | null) => unknown };
 
@@ -71,6 +71,9 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
   const seSpune = new Set<string>();
   /** De câte ori am încercat singuri să i le spunem. */
   const incercari = new Map<string, number>();
+  /** Ce ne-a confirmat serverul și când, ca un răspuns pornit dinainte și ajuns abia acum să nu pună la loc ce era. */
+  const confirmate = new Map<string, number>();
+  let pas = 0;
   /** Cu cât e ceasul serverului înaintea telefonului. */
   let decalaj = 0;
   /** Cei care așteaptă să încerce din nou: „Mai încearcă” și întoarcerea internetului îi trezesc. */
@@ -113,7 +116,7 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
           if (nespuse.has(k)) continue;
           nespuse.set(k, { ...n, veche: true });
           const conv = k.slice(0, k.lastIndexOf(":"));
-          if (!vazut(conv).stari?.[n.m.id]) scrie(conv, n.m.id, cuNespuse(conv, n.m.id, undefined)!);
+          if (!vazut(conv).stari?.[n.m.id]) arata(conv, n);
         }
       } catch {}
     })());
@@ -130,8 +133,10 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
     const n = nespuse.get(`${conv}:${id}`);
     return n && inMana(s) ? { at: Date.now(), ...s, ...cumEraInCard(n.m), stare: n.stare } : s;
   };
+  const arata = (conv: string, n: Nespus) => scrie(conv, n.m.id, cuNespuse(conv, n.m.id, undefined)!);
   /** Ce a zis serverul. Dacă pleacă chiar acum (apăsat pe alt telefon, sau cererea a ajuns de două ori), ne uităm din nou până aflăm cum s-a terminat. */
   const deLaServer = (conv: string, id: string, s: RaspunsMail) => {
+    confirmate.set(`${conv}:${id}`, ++pas);
     scrie(conv, id, cuNespuse(conv, id, s)!);
     if (inDrum(s)) maiTarziu(conv, 3000);
   };
@@ -155,6 +160,7 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
     const deja = inLucru.get(conv);
     if (deja) return deja;
     const inainte = new Map(apasari);
+    const deLa = pas;
     const c = cont;
     const p = incarca()
       .then(() => cere(`/api/fulger/mail/trimite?conv=${encodeURIComponent(conv)}`))
@@ -167,7 +173,7 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
         // Ce a apăsat omul cât așteptam e mai nou decât răspunsul ăsta.
         for (const [id, s] of Object.entries(vazut(conv).stari ?? {})) {
           const k = `${conv}:${id}`;
-          if (peDrum.has(k) || apasari.get(k) !== inainte.get(k)) stari[id] = s;
+          if (peDrum.has(k) || apasari.get(k) !== inainte.get(k) || (confirmate.get(k) ?? 0) > deLa) stari[id] = s;
         }
         for (const [k, n] of nespuse) {
           if (!k.startsWith(`${conv}:`) || peDrum.has(k)) continue;
@@ -227,16 +233,27 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
         seSpune.delete(k);
         if (r?.respins) return uitaNespus(k);
         if (!r?.ok) {
-          // Rămâne pe card. Mai încercăm de câteva ori, tot mai rar; apoi când răspunde serverul la altceva.
-          const i = incercari.get(k) ?? 0;
-          if (i < 6) setTimeout(() => c === cont && spune(conv, k), 2000 * 2 ** i);
-          return void incercari.set(k, i + 1);
+          n.veche = true;
+          return reia(conv, k);
         }
         if (nespuse.get(k) !== n) return spune(conv, k);
+        confirmate.set(k, ++pas);
         uitaNespus(k);
         // Între timp plecase, de pe alt telefon: cardul arată ce s-a întâmplat de fapt.
         if (r.j!.stare !== n.stare && !peDrum.has(k)) deLaServer(conv, n.m.id, r.j!);
       });
+  }
+
+  /** N-a ajuns la server: rămâne pe card și mai încercăm de câteva ori, tot mai rar; apoi când răspunde serverul la altceva.
+   *  Întâi citim: dacă între timp l-a schimbat de pe alt telefon, rămâne aceea (intreaba le compară, apoi îi spune serverului). */
+  function reia(conv: string, k: string) {
+    const c = cont;
+    const i = incercari.get(k) ?? 0;
+    incercari.set(k, i + 1);
+    if (i < 6)
+      setTimeout(() => {
+        if (c === cont && nespuse.has(k)) void intreaba(conv).then((st) => void (st || c !== cont || !nespuse.has(k) || reia(conv, k)));
+      }, 2000 * 2 ** i);
   }
 
   return {
@@ -284,14 +301,15 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
         }
       } catch {
         // S-a pierdut legătura: poate cererea a ajuns, poate nu. Serverul știe; întrebăm până răspunde.
+        // Prea mult „Se trimite…”: îi spunem că nu putem afla. Alt Trimite n-are voie până nu știm ce s-a întâmplat cu ăsta.
+        const nuAflam = (i: number) => void (i >= 9 && scrie(conv, m.id, { stare: "pleaca", at: Date.now(), ...inCard, pierdut: true }));
         for (let i = 0; eTot(); i++) {
           await asteapta(i === 0 ? 1500 : i < 10 ? 3000 : 15_000);
           if (!eTot()) return;
           const st = await intreaba(conv);
           if (!eTot()) return;
           if (!st) {
-            // Prea mult „Se trimite…”: îi spunem că nu putem afla. Alt Trimite n-are voie până nu știm ce s-a întâmplat cu ăsta.
-            if (i === 9) scrie(conv, m.id, { stare: "pleaca", at: Date.now(), ...inCard, pierdut: true });
+            nuAflam(i);
             continue;
           }
           const s = st[m.id];
@@ -300,7 +318,10 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
           // Serverul nu știe de ea. O oprim, ca să nu plece dacă ajunge abia acum, după ce i-am spus omului că n-a plecat.
           const o = await post({ fac: "opreste", conv, ...m, ap }).catch(() => null);
           if (!eTot()) return;
-          if (!o?.ok) continue;
+          if (!o?.ok) {
+            nuAflam(i);
+            continue;
+          }
           if (!nuStieDeEa(o.j!)) return gata(o.j!);
           peDrum.delete(k);
           // Apăsarea asta sigur n-a trimis nimic. „Nu știu sigur” rămâne doar dacă o știe și serverul, de la una dinainte.
@@ -344,11 +365,19 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
       spune(conv, k);
     },
 
-    /** A șters conversația: ce n-a aflat încă serverul nu mai pleacă de aici, iar cardurile scrise după întreabă din nou. */
-    sterge(conv: string) {
+    /** A șters conversația: ce n-a aflat încă serverul nu mai pleacă de aici, iar cardurile scrise după întreabă din nou.
+     *  „pana” = când a șters-o, dacă a șters-o de pe alt telefon: ce a schimbat după rămâne. */
+    sterge(conv: string, pana = Infinity) {
       void incarca().then(() => {
-        for (const k of [...nespuse.keys()]) if (k.startsWith(`${conv}:`)) uitaNespus(k);
-        pune(conv, NIMIC);
+        const raman: Nespus[] = [];
+        for (const [k, n] of nespuse)
+          if (k.startsWith(`${conv}:`)) {
+            if (n.at > pana) raman.push(n);
+            else uitaNespus(k);
+          }
+        // Cardul întreabă singur când nu mai știe adresele; dacă nici înainte nu le știa, îi rămâne „Mai încearcă”.
+        pune(conv, vazut(conv).adrese ? NIMIC : { ...vazut(conv), stari: null });
+        for (const n of raman) arata(conv, n);
       });
     },
 
@@ -362,6 +391,7 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
       incarcat = Promise.resolve();
       tineMinte();
       incercari.clear();
+      confirmate.clear();
       decalaj = 0;
       seSpune.clear();
       trimiteri.clear();

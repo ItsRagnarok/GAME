@@ -17,7 +17,7 @@ import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { CardMail, mailuri } from "./card-mail";
-import { cereRaspuns, desparteMail, dinCasuta, faraCopii, faraRaspunde, lipsesc, mailCaText } from "@/lib/mail-bloc";
+import { cereRaspuns, desparteMail, dinCasuta, faraCopii, faraRaspunde, idMail, lipsesc, mailCaText } from "@/lib/mail-bloc";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
@@ -750,7 +750,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           const t = Number(d.sters?.[c]) || 0;
           if (!t || t <= (seen[c] ?? 0)) continue;
           seen[c] = t;
-          mailuri.sterge(c);
+          mailuri.sterge(c, t);
           const st = readState(c);
           const kept = st.messages.filter((m) => m.at > t);
           if (kept.length !== st.messages.length) {
@@ -2210,8 +2210,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                     </div>
                     )}
                     {b?.mailuri.map((x, k) => (
-                      // Cheia ține de conversație și de mesaj: ce scrii într-un card nu trece în altul, din altă conversație.
-                      <div key={`${conv}:${m.at}:${k}`} className="my-1.5 w-full">
+                      // Cheia ține de conversație și de mail: ce scrii într-un card nu trece în altul, din altă conversație, și nu se pierde când se termină de scris răspunsul.
+                      <div key={`${conv}:${k}:${x.gata ? idMail(x) : ""}`} className="my-1.5 w-full">
                         <CardMail bloc={x} conv={conv} onConexiuni={() => openPage("conexiuni")} />
                       </div>
                     ))}
