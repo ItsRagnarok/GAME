@@ -44,6 +44,8 @@ export type WakePlan = {
   conv?: string;
   /** De câte ori s-a trezit deja, ca lanțul să nu meargă la nesfârșit. */
   wakes?: number;
+  /** Când s-a programat prima oară (ms, ceasul serverului): dacă omul a scris după, planul e vechi și se oprește. */
+  programat?: number;
   /** Al cui e (emailul contului sau „eu”), pentru memorie. */
   account?: string;
 };
@@ -100,7 +102,7 @@ export async function scheduleWake(destination: string, plan: WakePlan, delaySec
       "Upstash-Label": await labelFor(plan.account),
       "Upstash-Retries": "2",
     },
-    body: JSON.stringify(plan),
+    body: JSON.stringify({ ...plan, programat: plan.programat ?? Date.now() } satisfies WakePlan),
   });
   if (!res.ok) throw new Error(`QStash ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return ((await res.json()) as { messageId: string }).messageId;

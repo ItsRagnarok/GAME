@@ -3,6 +3,7 @@ import { loadChogni, saveChogni } from "./chogni";
 import { q } from "./d1";
 import { saveOwn, type Conv } from "./memorie";
 import { publishLater, sendPush } from "./push";
+import { acelasiMemento, desprece } from "./tacere-reguli";
 
 // Mementouri: „amintește-mi mâine la 9 să…”. QStash ne trezește la ora aia; atunci Fulger scrie în chat
 // și trimite notificare. QStash ține cel mult 7 zile, așa că pentru mai târziu ne trezim și reprogramăm.
@@ -29,10 +30,21 @@ export async function mementouriCont(account: string): Promise<Pus[]> {
   return (await lista(account)).filter((m) => m.at > Date.now() - 3600_000).sort((a, b) => a.at - b.at);
 }
 
-/** Pune mementoul, dacă nu e deja unul la aceeași oră (±10 minute). Întoarce cel existent, dacă era. */
-export async function puneMemento(m: Memento, origin: string): Promise<{ deja: Pus | null }> {
+// Fulger poate pune două mementouri deodată (din același mesaj): pe rând pentru fiecare cont, altfel al doilea ar scrie lista peste primul.
+const laRand = new Map<string, Promise<unknown>>();
+
+/** Pune mementoul, dacă nu e deja același la aceeași oră (±10 minute). Întoarce cel existent, dacă era. */
+export function puneMemento(m: Memento, origin: string): Promise<{ deja: Pus | null }> {
+  const eu = (laRand.get(m.account) ?? Promise.resolve()).catch(() => {}).then(() => pune(m, origin));
+  laRand.set(m.account, eu);
+  return eu.finally(() => {
+    if (laRand.get(m.account) === eu) laRand.delete(m.account);
+  });
+}
+
+async function pune(m: Memento, origin: string): Promise<{ deja: Pus | null }> {
   const l = await mementouriCont(m.account);
-  const deja = l.find((x) => Math.abs(x.at - m.at) <= 10 * 60_000) ?? null;
+  const deja = l.find((x) => Math.abs(x.at - m.at) <= 10 * 60_000 && acelasiMemento(x.mesaj, m.mesaj)) ?? null;
   if (deja) return { deja };
   const id = Math.random().toString(36).slice(2, 10);
   await programeazaMemento({ ...m, id }, origin);
@@ -57,15 +69,23 @@ export async function trimiteMemento(m: Memento, origin: string): Promise<string
   // Același memento pus de mai multe ori (înainte de lista de mai sus): îl trimitem o singură dată.
   const l = await lista(m.account);
   if (m.id && l.length && !l.some((x) => x.id === m.id)) return "scos";
-  // Într-un singur pas (scrie doar dacă nu e deja cam ora asta): copiile vin în aceeași secundă, deci „întâi citesc, apoi scriu” le lăsa pe toate.
+  const s = await loadChogni(m.account);
+  // Într-un singur pas (scrie doar dacă nu e deja cam ora asta, cu același text): copiile vin în aceeași secundă,
+  // deci „întâi citesc, apoi scriu” le lăsa pe toate. Două mementouri diferite la aceeași oră trec amândouă.
+  const semn = `${m.at}|${desprece(m.mesaj).join(" ").slice(0, 200)}`;
   const luat = await q(
-    "INSERT INTO settings (account, key, value) VALUES (?, 'memento_trimis', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value WHERE ABS(CAST(settings.value AS INTEGER) - CAST(excluded.value AS INTEGER)) > 600000 RETURNING value",
-    [m.account, String(m.at)],
+    "INSERT INTO settings (account, key, value) VALUES (?, 'memento_trimis', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value WHERE ABS(CAST(settings.value AS INTEGER) - CAST(excluded.value AS INTEGER)) > 600000 OR (instr(settings.value, '|') > 0 AND substr(settings.value, instr(settings.value, '|')) <> substr(excluded.value, instr(excluded.value, '|'))) RETURNING value",
+    [m.account, semn],
   ).catch(() => null);
   if (luat && !luat.length) return "dublură";
   if (m.id) await scrieLista(m.account, l.filter((x) => x.id !== m.id)).catch(() => {});
-  await saveOwn(m.account, m.mesaj, "memento", m.conv);
-  const s = await loadChogni(m.account);
+  try {
+    await saveOwn(m.account, m.mesaj, "memento", m.conv);
+  } catch (err) {
+    // N-a intrat în chat: eliberăm semnul, ca încercarea următoare (o face QStash) să nu fie luată drept dublură.
+    await q("DELETE FROM settings WHERE account = ? AND key = 'memento_trimis' AND value = ?", [m.account, semn]).catch(() => {});
+    throw err;
+  }
   if (!s.sub) return "fără notificări";
   const alive = await sendPush(s.sub, { title: "Fulger", body: m.mesaj.slice(0, 140), content: m.mesaj, at: Date.now(), conv: m.conv }, origin).catch((err) => {
     console.error("Memento push:", err);
