@@ -431,6 +431,9 @@ export const EXACT: Record<string, string> = {
  "Idei": "Ideas",
  "Întrebări": "Questions",
  "Amândouă": "Both",
+ "idei": "ideas",
+ "întrebări": "questions",
+ "idei și întrebări": "ideas and questions",
  "La o oră": "At a set time",
  "Din când în când": "Every now and then",
  "Nu": "No",
@@ -478,9 +481,12 @@ export const EXACT: Record<string, string> = {
  "Când taci": "When you go quiet",
  "după 1 oră": "after 1 hour",
  "nu scrie": "doesn't write",
- "Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie.": "If you don't reply for that long, he decides on his own if it's worth writing to you.",
+ "Nu scrie": "Doesn't write",
+ "Nu scrie cât e oprit Chogni": "Doesn't write while Chogni is off",
+ "Scrie după 1 oră, dacă are un motiv": "Writes after 1 hour, if he has a reason",
+ "Continuă discuția cel mult de două ori pe zi și doar dacă are un motiv din ce ați vorbit. Merge cât e pornit Chogni.": "He continues the conversation at most twice a day, and only if he has a reason from what you talked about. Works while Chogni is on.",
  "Te poate suna": "Can call you",
- "Doar când chiar contează, între 9 și 21, cel mult o dată pe zi.": "Only when it really matters, between 9 and 21, at most once a day.",
+ "Doar când chiar contează, între 9 și 21, cel mult o dată pe zi. Când îi ceri tu, te sună la orice oră.": "Only when it really matters, between 9 and 21, at most once a day. When you ask him to, he calls at any time.",
  "Se salvează…": "Saving…",
  "Se salvează singur.": "Saves on its own.",
  "mâine, 08:00": "tomorrow, 08:00",
@@ -720,6 +726,10 @@ export const EXACT: Record<string, string> = {
 };
 
 export const TIPARE: [string, string][] = [
+ [
+  "^Scrie după (\\d+ min), dacă are un motiv$",
+  "Writes after $1, if he has a reason"
+ ],
  [
   "^(\\d+)% rămas luna asta$",
   "$1% left this month"

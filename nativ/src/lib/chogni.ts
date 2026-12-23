@@ -5,6 +5,7 @@ import { cere } from "./api";
 import { EMPTY, esteConv, get, saveConv, set, type Chat, type ConvId } from "./store";
 
 export const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
+/** „Când taci” (Setări › Notificări): după cât timp de liniște se gândește dacă are de ce să-ți scrie. */
 export const TACERE = [
   { v: 0, label: "Nu" },
   { v: 120, label: "2 min" },
@@ -12,9 +13,9 @@ export const TACERE = [
   { v: 3600, label: "1 oră" },
 ] as const;
 export const FEL = [
-  { id: "idei", label: "Idei" },
-  { id: "intrebari", label: "Întrebări" },
-  { id: "amandoua", label: "Amândouă" },
+  { id: "idei", label: "Idei", vine: "idei" },
+  { id: "intrebari", label: "Întrebări", vine: "întrebări" },
+  { id: "amandoua", label: "Amândouă", vine: "idei și întrebări" },
 ] as const;
 
 export type ChogniForm = {
@@ -108,6 +109,26 @@ export async function salveazaChogni(f: ChogniForm): Promise<Raspuns<{ notificar
   set({ chogni: f });
   aplicaRabdare(f.on ? f.tacere : 0);
   return { ok: true, d: { notificari: !!r.d.notificari } };
+}
+
+let ultimaTacere = 0;
+let randTacere: Promise<unknown> = Promise.resolve();
+/** „Când taci” din Setări: se vede pe loc; la salvat pleacă de la ce e pe server (restul setărilor puteau fi schimbate de pe alt telefon).
+ *  La atingeri repezi, salvările merg pe rând și rămâne ultima. Întoarce eroarea, dacă a fost. */
+export function schimbaTacere(tacere: number): Promise<string | null> {
+  const fost = get().chogni ?? CHOGNI_DEFAULT;
+  const nr = ++ultimaTacere;
+  primesteChogni({ ...fost, tacere });
+  const r = randTacere.then(async () => {
+    if (nr !== ultimaTacere) return null;
+    const acum = await json<Record<string, unknown>>("/api/fulger/chogni");
+    const pus = acum.ok ? await salveazaChogni({ ...cleanChogni(acum.d), tacere }) : acum;
+    if (pus.ok || nr !== ultimaTacere) return null;
+    primesteChogni(acum.ok ? acum.d : fost);
+    return pus.error;
+  });
+  randTacere = r;
+  return r;
 }
 
 /** „Încearcă acum”: se uită pe loc, cu setările din ecran. */

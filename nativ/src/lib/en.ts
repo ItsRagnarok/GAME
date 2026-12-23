@@ -12,6 +12,14 @@ export const EXACT: Record<string, string> = {
   "Notificările tale sunt legate acum de alt dispozitiv (site sau Android). Pornește notificările lui Fulger pe acest iPhone și încearcă din nou.":
     "Your notifications are now tied to another device (website or Android). Turn on Fulger's notifications on this iPhone and try again.",
   "A plecat ca notificare, nu ca apel. Apple n-a primit apelul:": "It went out as a notification, not as a call. Apple didn't accept the call:",
+  "Difuzor": "Speaker",
+  "Text": "Text",
+  "Text: ce vorbiți": "Text: what you say",
+  "Taie sunetul": "Mute",
+  "Încheie": "End",
+  "Încheie apelul": "End call",
+  "Aici apare ce vorbiți.": "What you two say shows up here.",
+  "TU": "YOU",
 
   // pașii lui Fulger în chat
   "Caut pe internet": "Searching the web",

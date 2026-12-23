@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Animated, Platform, Pressable, TextInput, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-import { CHOGNI_DEFAULT, FEL, ORE, TACERE, incarcaChogni, incearcaAcum, salveazaChogni, type ChogniForm } from "@/lib/chogni";
+import { CHOGNI_DEFAULT, FEL, ORE, incarcaChogni, incearcaAcum, salveazaChogni, type ChogniForm } from "@/lib/chogni";
 import { titleOf } from "@/lib/conv";
 import { get, useStore, type ConvId } from "@/lib/store";
 import { C, F, useAccent } from "@/lib/theme";
@@ -15,7 +15,7 @@ import { vibreaza } from "@/lib/vibratii";
 import { tr } from "@/lib/limba";
 
 type Citeste = "tot" | "subiect" | "conv";
-type Rand = "" | "cand" | "cit" | "fel" | "tac";
+type Rand = "" | "cand" | "cit" | "fel";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const oreText = (n: number) => (n === 1 ? "oră" : "ore");
@@ -121,9 +121,6 @@ export default function Chogni() {
   const convs = useStore((a) => a.convs);
   const activeConv = useStore((a) => a.conv);
   const titluri = useStore((a) => a.convs.map((c) => (c === a.conv ? titleOf(a.chat.messages) : titleOf(a.others[c]?.messages ?? []))).join("\u0000"));
-  const nextCheckAt = useStore((a) => a.chat.nextCheckAt);
-  const note0 = useStore((a) => a.chat.note);
-  const hasMsgs = useStore((a) => a.chat.messages.length > 0);
   const [saved, setSaved] = useState<ChogniForm>(salvat ?? CHOGNI_DEFAULT);
   const [f, setF] = useState<ChogniForm>(salvat ?? CHOGNI_DEFAULT);
   const [gata, setGata] = useState(!!salvat);
@@ -225,24 +222,13 @@ export default function Chogni() {
     return h >= 8 && h <= 22 ? `${pad(h)}:00` : "mâine, 08:00";
   })();
   const citLabel = cit === "subiect" ? f.subiect.trim() || "un subiect" : cit === "conv" && two ? titlu(f.conv || activeConv) : "tot ce ați vorbit";
-  const tacLabel = f.tacere ? `după ${TACERE.find((x) => x.v === f.tacere)?.label}` : "nu scrie";
-  // Ce face „când taci” chiar acum, în telefon (ca în Setări înainte).
-  const status = !f.on || !f.tacere
-    ? null
-    : [
-        note0 && tr(note0),
-        // peste mai mult de o zi, ora singură ar părea că e azi
-        nextCheckAt && nextCheckAt - Date.now() > 20 * 3600_000 ? null : tr(nextCheckAt ? `Următoarea verificare: ${nextCheckAt <= Date.now() ? "acum" : `la ${new Date(nextCheckAt).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}`}.` : hasMsgs ? "Nu mai verifică până îi scrii tu." : "Începe după primul tău mesaj."),
-      ]
-        .filter(Boolean)
-        .join(" ");
 
   const comuta = (k: Rand) => {
     lin();
     setOpen((o) => (o === k ? "" : k));
   };
   const row = (k: Rand, title: string, value: string, body: ReactNode) => (
-    <View key={k} style={k !== "cand" ? { borderTopWidth: 1, borderTopColor: C.line } : undefined}>
+    <View key={k} style={{ borderTopWidth: 1, borderTopColor: C.line }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open === k }}
@@ -299,6 +285,13 @@ export default function Chogni() {
         <>
           <Sectiune>Cum lucrează</Sectiune>
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: "#1F1F1E", backgroundColor: "#151514", overflow: "hidden" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 }}>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontSize: 15.5 }}>Te poate suna</T>
+                <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 17, color: C.dim }}>Doar când chiar contează, între 9 și 21, cel mult o dată pe zi. Când îi ceri tu, te sună la orice oră.</T>
+              </View>
+              <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna" />
+            </View>
             {row(
               "cand",
               "Se trezește",
@@ -352,32 +345,12 @@ export default function Chogni() {
             {row(
               "fel",
               "Vine cu",
-              FEL.find((x) => x.id === f.fel)?.label ?? "",
+              FEL.find((x) => x.id === f.fel)?.vine ?? "",
               chips(
                 "Cu ce vine",
                 FEL.map((x) => <Chip key={x.id} on={f.fel === x.id} label={x.label} onPress={() => set({ fel: x.id })} />),
               ),
             )}
-            {row(
-              "tac",
-              "Când taci",
-              tacLabel,
-              <>
-                {chips(
-                  "Când taci",
-                  TACERE.map((x) => <Chip key={x.v} on={f.tacere === x.v} label={x.label} onPress={() => set({ tacere: x.v })} />),
-                )}
-                {mic("Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie.")}
-                {status ? mic(status) : null}
-              </>,
-            )}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line }}>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontSize: 15.5 }}>Te poate suna</T>
-                <T style={{ marginTop: 2, fontSize: 12.5, lineHeight: 17, color: C.dim }}>Doar când chiar contează, între 9 și 21, cel mult o dată pe zi.</T>
-              </View>
-              <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna" />
-            </View>
           </View>
           <T style={{ marginTop: 12, paddingHorizontal: 4, fontSize: 12.5, color: "#6E6E68" }}>{!gata ? "Se încarcă…" : busy === "save" ? "Se salvează…" : "Se salvează singur."}</T>
         </>

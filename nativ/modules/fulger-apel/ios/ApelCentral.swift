@@ -75,6 +75,10 @@ final class ApelCentral: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
       let p = CXProvider(configuration: ApelCentral.configuratie())
       p.setDelegate(self, queue: nil)
       furnizor = p
+      let centru = NotificationCenter.default
+      centru.addObserver(self, selector: #selector(sunetulSaMutat), name: AVAudioSession.routeChangeNotification, object: nil)
+      centru.addObserver(self, selector: #selector(aplicatiaSaMutat), name: UIApplication.didBecomeActiveNotification, object: nil)
+      centru.addObserver(self, selector: #selector(aplicatiaSaMutat), name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
     if registru == nil {
       let r = PKPushRegistry(queue: DispatchQueue.main)
@@ -239,6 +243,42 @@ final class ApelCentral: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     #endif
   }
 
+  // MARK: - Difuzor și ureche
+
+  /// Sunetul iese prin difuzor (nu la ureche, nu în căști).
+  var peDifuzor: Bool {
+    return iese(prin: .builtInSpeaker)
+  }
+
+  private func iese(prin port: AVAudioSession.Port) -> Bool {
+    return AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == port }
+  }
+
+  /// iOS anunță de pe alt fir.
+  @objc private func sunetulSaMutat() {
+    DispatchQueue.main.async {
+      self.potrivesteEcranul()
+      guard let a = self.apel, a.raspuns, !a.seIncheie else { return }
+      self.trimite("difuzor", ["pornit": self.peDifuzor])
+    }
+  }
+
+  @objc private func aplicatiaSaMutat() {
+    potrivesteEcranul()
+  }
+
+  /// Ca la telefon: cât vorbiți cu telefonul la ureche și cu Fulger în față, ecranul se stinge lângă obraz.
+  /// Cu telefonul blocat, de asta are grijă ecranul de apel al telefonului.
+  private func potrivesteEcranul() {
+    let vorbesc = apel.map { $0.raspuns && !$0.seIncheie } ?? false
+    let v = vorbesc && UIApplication.shared.applicationState != .background && iese(prin: .builtInReceiver)
+    if UIDevice.current.isProximityMonitoringEnabled != v {
+      UIDevice.current.isProximityMonitoringEnabled = v
+      // La ureche nu atingi ecranul: telefonul nu se blochează singur în timpul apelului.
+      UIApplication.shared.isIdleTimerDisabled = v
+    }
+  }
+
   // MARK: - Pentru aplicație
 
   /// Apelul răspuns, o singură dată (cine îl ia pornește vocea).
@@ -261,6 +301,7 @@ final class ApelCentral: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     guard var a = apel, !a.seIncheie, id.isEmpty || a.uuid.uuidString == id else { return }
     a.seIncheie = true
     apel = a
+    potrivesteEcranul()
     let uuid = a.uuid
     control.request(CXTransaction(action: CXEndCallAction(call: uuid))) { [weak self] eroare in
       guard eroare != nil else { return }
@@ -285,6 +326,7 @@ final class ApelCentral: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     guard var a = apel, a.raspuns, !a.anuntat, !a.seIncheie else { return }
     a.anuntat = true
     apel = a
+    potrivesteEcranul()
     raspunsAsteptat = a.valori
     trimite("raspuns", a.valori)
     // Dacă aplicația nu-l preia (n-a pornit încă, nu ești intrat în cont), nu lăsăm apelul agățat.
@@ -309,6 +351,7 @@ final class ApelCentral: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
     anuleazaCeasuri()
     apel = nil
     raspunsAsteptat = nil
+    potrivesteEcranul()
   }
 
   private func programeaza(_ secunde: Double, _ fa: @escaping () -> Void) {

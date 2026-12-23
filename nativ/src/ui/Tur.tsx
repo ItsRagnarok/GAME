@@ -262,14 +262,14 @@ const PASI: Pas[] = [
   { tinta: "chogni", text: "Acum e rândul tău: <b>apasă pe Chogni.</b>", apasa: true },
   { tinta: "comutator", text: "Ăsta e întrerupătorul. <b>Pornit,</b> Chogni e treaz și îți scrie singur când are ceva util. <b>Oprit,</b> doarme." },
   {
-    tinta: "cand",
-    text: "Alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
-    alt: "Când îl pornești, alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
-  },
-  {
     tinta: "suna-el",
     text: "Dacă vrei, <b>te sună el.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi.",
     alt: "Tot de aici îi dai voie să <b>te sune.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi.",
+  },
+  {
+    tinta: "cand",
+    text: "Alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
+    alt: "Când îl pornești, alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
   },
 ];
 const N = PASI.length;
@@ -486,6 +486,13 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
                 </View>
                 {treaz ? (
                   <>
+                    <View ref={mock["suna-el"]} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: "#151514", padding: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <T style={{ fontSize: 15.5 }}>Te poate suna</T>
+                        <T style={{ fontSize: 12.5, color: C.dim }}>Doar când chiar contează.</T>
+                      </View>
+                      <ComutatorMic acc={acc} on />
+                    </View>
                     <View ref={mock.cand} collapsable={false} style={{ borderRadius: 16, backgroundColor: "#151514", padding: 8 }}>
                       <T style={{ fontSize: 12.5, color: C.dim, marginBottom: 8 }}>Când se trezește</T>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -497,13 +504,6 @@ export function Tur({ direct, tinte, onDone }: { direct: boolean; tinte: { meniu
                           </View>
                         ))}
                       </View>
-                    </View>
-                    <View ref={mock["suna-el"]} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: "#151514", padding: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <T style={{ fontSize: 15.5 }}>Te poate suna</T>
-                        <T style={{ fontSize: 12.5, color: C.dim }}>Doar când chiar contează.</T>
-                      </View>
-                      <ComutatorMic acc={acc} on />
                     </View>
                   </>
                 ) : null}

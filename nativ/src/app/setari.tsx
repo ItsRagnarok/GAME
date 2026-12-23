@@ -10,6 +10,7 @@ import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Lin
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cereDinNouAcord, retrageAcord, trimiteInainteDeIesire, uitaAcordul, useAcord } from "@/lib/acord";
 import { logout } from "@/lib/api";
+import { CHOGNI_DEFAULT, TACERE, schimbaTacere } from "@/lib/chogni";
 import { doarEcranul } from "@/lib/navigare";
 import { NIMIC_GASIT, arePlataApple, gestioneaza, restaureaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
@@ -40,7 +41,7 @@ import { dataText } from "@/lib/retragere";
 import { EMPTY, get, set, useStore, wipeConvs } from "@/lib/store";
 import { C, F, TEME, alfa, amesteca, useAccent } from "@/lib/theme";
 import { BOLT, Icon } from "@/ui/Bolt";
-import { Chevron, Grup, Rand, RowIcon, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
+import { Chevron, Chip, Grup, Rand, RowIcon, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
@@ -50,6 +51,8 @@ import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibrea
 const I = {
   bolt: "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0",
+  /** „Când taci”: un balon de mesaj. */
+  taci: "M20.5 12a8 8 0 0 1-8.2 7.8 8.6 8.6 0 0 1-3.6-.8L4 20l1.2-3.9A7.6 7.6 0 0 1 4 12a8 8 0 0 1 8.2-7.8A8 8 0 0 1 20.5 12z",
   consum: "M4 17a8.5 8.5 0 1 1 16 0M12 15l3.6-4.6",
   clock: "M12 5a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM12 9v4l2 2M9 2h6",
   /** Tema (ca pe site): un cerc cu jumătatea din stânga plină. */
@@ -118,6 +121,72 @@ function ConsumRand({ d }: { d: ConsumScurt }) {
       </View>
       <Chevron open={false} />
     </Pressable>
+  );
+}
+
+/** „Când taci”: continuă discuția după o pauză, rar și doar cu un motiv. Merge cât e pornit Chogni. */
+function CandTaci() {
+  const f = useStore((a) => a.chogni) ?? CHOGNI_DEFAULT;
+  const nextCheckAt = useStore((a) => a.chat.nextCheckAt);
+  const nota = useStore((a) => a.chat.note);
+  const areMesaje = useStore((a) => a.chat.messages.length > 0);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  // Ce face chiar acum, în telefon.
+  const stare = !f.on || !f.tacere
+    ? ""
+    : [
+        nota && tr(nota),
+        // peste mai mult de o zi, ora singură ar părea că e azi
+        nextCheckAt && nextCheckAt - Date.now() > 20 * 3600_000 ? null : tr(nextCheckAt ? `Următoarea verificare: ${nextCheckAt <= Date.now() ? "acum" : `la ${new Date(nextCheckAt).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}`}.` : areMesaje ? "Nu mai verifică până îi scrii tu." : "Începe după primul tău mesaj."),
+      ]
+        .filter(Boolean)
+        .join(" ");
+  const alege = (v: number) => {
+    if (v === f.tacere) return;
+    void vibreaza("atingere");
+    setErr("");
+    void schimbaTacere(v).then((e) => {
+      if (!e) return;
+      void vibreaza("eroare");
+      lin();
+      setErr(e);
+    });
+  };
+  return (
+    <View>
+      <Rand
+        icon={I.taci}
+        title="Când taci"
+        sub={!f.on ? "Nu scrie cât e oprit Chogni" : f.tacere ? `Scrie după ${TACERE.find((x) => x.v === f.tacere)?.label}, dacă are un motiv` : "Nu scrie"}
+        chevron={open ? "down" : true}
+        expanded={open}
+        onPress={() => {
+          lin();
+          setOpen(!open);
+        }}
+      />
+      {open ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={tr("Când taci")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {TACERE.map((x) => (
+              <Chip key={x.v} on={f.tacere === x.v} label={x.label} onPress={() => alege(x.v)} />
+            ))}
+          </View>
+          <T style={{ fontSize: 12.5, lineHeight: 18, color: C.dim }}>Continuă discuția cel mult de două ori pe zi și doar dacă are un motiv din ce ați vorbit. Merge cât e pornit Chogni.</T>
+          {stare ? (
+            <T brut style={{ fontSize: 12.5, lineHeight: 18, color: C.dim }}>
+              {stare}
+            </T>
+          ) : null}
+          {err ? (
+            <T accessibilityRole="alert" style={{ fontSize: 12.5, lineHeight: 18, color: "#FF9C8F" }}>
+              {err}
+            </T>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -773,6 +842,7 @@ export default function Setari() {
               }
             />
           ) : null}
+          <CandTaci key="taci" />
         </Grup>
       </Bloc>
 

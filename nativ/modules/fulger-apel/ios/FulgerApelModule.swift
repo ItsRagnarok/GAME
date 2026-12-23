@@ -6,7 +6,7 @@ public class FulgerApelModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FulgerApel")
 
-    Events("token", "raspuns", "inchis", "ratat", "mut")
+    Events("token", "raspuns", "inchis", "ratat", "mut", "difuzor")
 
     OnCreate {
       DispatchQueue.main.async {
@@ -30,6 +30,11 @@ public class FulgerApelModule: Module {
     // Apelul cu id-ul dat e încă în curs (gol = oricare).
     AsyncFunction("activ") { (id: String) -> Bool in
       return ApelCentral.shared.esteActiv(id)
+    }.runOnQueue(.main)
+
+    // Sunetul apelului iese prin difuzor.
+    AsyncFunction("peDifuzor") { () -> Bool in
+      return ApelCentral.shared.peDifuzor
     }.runOnQueue(.main)
 
     // Închide apelul cu id-ul dat (gol = cel în curs).
