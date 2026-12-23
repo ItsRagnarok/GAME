@@ -1,5 +1,6 @@
 // Conversațiile, ca pe site: le aduce de pe server, le schimbă, începe una nouă, o șterge.
 // Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
+import { mailCaText } from "./mail-bloc";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { trimiteAcordul } from "./acord";
@@ -96,7 +97,7 @@ export async function removeConv(c: ConvId) {
 // Același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele.
 const VOCAL = /^\(vocal\)\s*/;
 const cheie = (role: string, t: string) =>
-  `${role}|${t
+  `${role}|${mailCaText(t)
     .replace(VOCAL, "")
     .replace(/^\[a trimis [^\]]*\]\s*/, "")
     .toLowerCase()

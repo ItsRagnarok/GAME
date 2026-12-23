@@ -15,12 +15,16 @@ import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
+import { notaMailuri } from "@/lib/trimite-mail";
 import { asiguraChogni } from "@/lib/chogni";
 import { pregatesteNucleu } from "@/lib/nucleu";
 import { daMesajDemo, demoAl, iaMesajDemo } from "@/lib/demo";
 import { eVarianta, felulChatului, pornit, variantaAleasa } from "@/lib/variante";
 
 export const maxDuration = 120;
+
+/** Aplicațiile de până la construcția 69 nu știu să arate cardul cu mailul: ar vedea blocul scris cu etichete. */
+const FARA_CARD_MAIL = `\n\n(Tot notă de sistem. Aplicația lui e mai veche și nu poate arăta cardul de mail: dacă îți cere un mail, scrii textul simplu, fără blocul <mail>, și îi spui scurt că îl poate copia, iar ca să-l trimită direct din Fulger are nevoie de aplicația la zi sau de site, fulger.app.)`;
 
 /** Răspunsul lui Fulger, ca text simplu trimis pe bucăți, imediat ce apare. */
 export async function POST(request: Request) {
@@ -47,8 +51,9 @@ export async function POST(request: Request) {
   if (!demo) void noteazaScris(account);
   // Aplicațiile noi trimit mereu cheia: au alegerea pe ecran și „Consumul tău” în Setări (în demo, nu).
   const ecran = !demo && !!body && typeof body === "object" && "varianta" in body;
+  const cardMail = body?.mail === 1;
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa] = await Promise.all([
+  const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa, mailuri] = await Promise.all([
     profile.invata ? stilPentruChat(account) : Promise.resolve({ toate: [], fix: [], noi: [], id: [] }),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
@@ -58,6 +63,8 @@ export async function POST(request: Request) {
     pornit(),
     // Aplicațiile noi trimit ce e ales pe ecran. Cele vechi n-au de unde alege: ce e ales pe cont, altfel Pro V3.2, ca până acum.
     eVarianta(body?.varianta) ? body.varianta : variantaAleasa(account, ecran ? "pro" : "v32"),
+    // Dacă a scris mailuri în conversația asta: au plecat sau nu. (Fără răspuns de la baza de date, răspunde fără să știe.)
+    notaMailuri(account, conv, history).catch((err) => (console.error("Nota despre mailuri:", err), "")),
   ]);
   const { fel, varianta } = felulChatului(account, pro, aleasa, porn);
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
@@ -107,7 +114,7 @@ export async function POST(request: Request) {
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
         t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, laCache: (x) => (comun = x) })) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : ""), laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }

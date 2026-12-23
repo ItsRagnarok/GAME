@@ -4,11 +4,11 @@ import { simpleParser } from "mailparser";
 import { AccesPierdut, adrese, puneAdresa, type Adresa } from "./adrese";
 import { d1On } from "./d1";
 import { TIME_ZONE } from "./format";
-import { openText, sealText, type MailPe } from "./google";
+import { openText, sealText, type LaCeRaspunde, type MailPe } from "./google";
 import { serverSecret } from "./auth";
 
 // Mailul de firmă (IMAP): adrese pe serverul firmei (cPanel, Zoho, Yahoo, iCloud...). Unde stau adresele: adrese.ts.
-// Parola stă criptată în baza de date și nu pleacă niciodată spre telefon. Fulger doar citește: nu trimite, nu șterge, nu marchează.
+// Parola stă criptată în baza de date și nu pleacă niciodată spre telefon. Fulger nu șterge și nu marchează nimic; mailurile pleacă doar când apasă omul Trimite (trimite-mail.ts), iar aici punem copia lor în „Trimise”.
 
 export const imapOn = () => !!(serverSecret() && d1On());
 
@@ -69,17 +69,17 @@ const parolaGresita = (e: EroareImap) => !!e.authenticationFailed || /auth|login
 /** Cât așteptăm cel mult o adresă, cu tot cu intrat: un server care tace nu le ține pe loc pe celelalte. */
 const CEL_MULT = 25_000;
 
-/** Intră pe adresă, face ce are de făcut în Inbox și iese. */
-async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, ms = CEL_MULT): Promise<T> {
+/** Intră pe adresă, face ce are de făcut în Inbox și iese. Cu „inbox: false” nu deschide niciun dosar: și-l deschide singur cine are nevoie de altul. */
+async function cu<T>(a: Adresa, fn: (c: ImapFlow) => Promise<T>, ms = CEL_MULT, inbox = true): Promise<T> {
   const c = client(a.host, a.port, a.user, openText(a.cheie));
   try {
-    return await withTimeout(inauntru(c, fn), ms);
+    return await withTimeout(inauntru(c, fn, inbox), ms);
   } finally {
     c.close(); // după logout nu mai face nimic; dacă a trecut timpul, oprește ce a rămas în lucru
   }
 }
 
-async function inauntru<T>(c: ImapFlow, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+async function inauntru<T>(c: ImapFlow, fn: (c: ImapFlow) => Promise<T>, inbox: boolean): Promise<T> {
   try {
     await withTimeout(c.connect(), 20_000);
   } catch (e) {
@@ -89,6 +89,7 @@ async function inauntru<T>(c: ImapFlow, fn: (c: ImapFlow) => Promise<T>): Promis
     throw e;
   }
   try {
+    if (!inbox) return await fn(c);
     const lock = await c.getMailboxLock("INBOX", { readOnly: true });
     try {
       return await fn(c);
@@ -210,7 +211,8 @@ export async function imapCiteste(a: Adresa, id: string) {
     const p = await simpleParser(m.source);
     const addr = (x: unknown) => (x && typeof x === "object" && "text" in x ? String((x as { text: string }).text) : "");
     const body = (p.text || (typeof p.html === "string" ? p.html.replace(/<[^>]+>/g, " ") : "") || "").replace(/\n{3,}/g, "\n\n").trim();
-    return `De la: ${addr(p.from)}\nCătre: ${addr(p.to)}\nData: ${when(p.date)}\nSubiect: ${p.subject ?? ""}\n\n${body.slice(0, 12000)}`;
+    const inapoi = addr(p.replyTo);
+    return `De la: ${addr(p.from)}${inapoi && inapoi !== addr(p.from) ? `\nRăspunsul se trimite la: ${inapoi}` : ""}\nCătre: ${addr(p.to)}\nData: ${when(p.date)}\nSubiect: ${p.subject ?? ""}\n\n${body.slice(0, 12000)}`;
   });
 }
 
@@ -232,3 +234,63 @@ export async function imapNoi(a: Adresa): Promise<{ noi: MailPe[]; lastUid: numb
     40_000,
   );
 }
+
+// ---------- pentru trimis ----------
+
+export async function imapOriginal(a: Adresa, id: string): Promise<LaCeRaspunde> {
+  const uid = Number(id);
+  if (!Number.isInteger(uid) || uid <= 0) throw new Error("Id de mail greșit.");
+  return cu(a, async (c) => {
+    const m = await c.fetchOne(String(uid), { uid: true, envelope: true, headers: ["references"] }, { uid: true });
+    if (!m) throw new Error("Mailul la care răspunde nu mai există.");
+    // Un antet lung vine pe mai multe rânduri.
+    const references = (m.headers?.toString("utf8") ?? "").replace(/\r?\n[ \t]+/g, " ").match(/^references:\s*(.*)$/im)?.[1]?.trim() ?? "";
+    return { messageId: m.envelope?.messageId ?? "", references };
+  });
+}
+
+/** Dosarul „Trimise”, cum îl numește serverul lor. */
+async function trimise(c: ImapFlow): Promise<string | null> {
+  const toate = await c.list();
+  return (toate.find((f) => f.specialUse === "\\Sent") ?? toate.find((f) => /(^|[./])(sent( items| messages| mail)?|trimise)$/i.test(f.path)))?.path ?? null;
+}
+
+/** Numele cu care trimite omul, din ultimul mail din „Trimise”. */
+export const imapNume = (a: Adresa): Promise<string> =>
+  cu(
+    a,
+    async (c) => {
+      const unde = await trimise(c);
+      if (!unde) return "";
+      const lock = await c.getMailboxLock(unde, { readOnly: true });
+      try {
+        const n = c.mailbox ? c.mailbox.exists : 0;
+        const m = n ? await c.fetchOne(String(n), { envelope: true }) : false;
+        const f = m ? m.envelope?.from?.[0] : undefined;
+        return f?.address?.toLowerCase() === a.email ? (f.name ?? "").trim() : "";
+      } finally {
+        lock.release();
+      }
+    },
+    15_000,
+    false,
+  );
+
+/** Copia mailului trimis, în „Trimise”. Unele servere o pun singure: atunci n-o mai punem. */
+export const imapTrimise = (a: Adresa, raw: Buffer, messageId: string): Promise<void> =>
+  cu(
+    a,
+    async (c) => {
+      const unde = await trimise(c);
+      if (!unde) return;
+      const lock = await c.getMailboxLock(unde);
+      try {
+        const este = (await c.search({ header: { "message-id": messageId } }, { uid: true })) || [];
+        if (!este.length) await c.append(unde, raw, ["\\Seen"]);
+      } finally {
+        lock.release();
+      }
+    },
+    CEL_MULT,
+    false,
+  );

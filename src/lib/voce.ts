@@ -1,4 +1,5 @@
 import "server-only";
+import { mailCaText } from "./mail-bloc";
 import { smsCaText } from "./sms";
 
 // Mesajele vocale din chat: vocea omului devine text (ElevenLabs Scribe),
@@ -57,7 +58,7 @@ export async function transcrie(audio: Blob, nume: string): Promise<string> {
 
 /** Textul de citit: fără poze, linkuri lungi sau semne de formatare. */
 export function deCitit(text: string): string {
-  return smsCaText(text)
+  return smsCaText(mailCaText(text))
     .replace(/!\[[^\]]*]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")

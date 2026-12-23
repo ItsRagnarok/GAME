@@ -7,6 +7,8 @@ import { originOf } from "@/lib/push";
 const MSG: Record<string, string> = {
   ok: "Gata, Gmail și Calendar sunt conectate.",
   gmail: "Gata, Gmail e conectat.",
+  trimite: "Gata, acum poate și trimite mailuri, după ce apeși tu Trimite.",
+  faratrimis: "N-ai bifat trimiterea de mailuri, așa că le poate doar citi. Mai încearcă din Fulger și las-o bifată.",
   calendar: "Gata, calendarul e conectat.",
   partial: "S-a conectat, dar n-ai bifat tot. Conectează din nou din Fulger și lasă bifate Gmail și Calendar.",
   nebifat: "Nu s-a conectat, pentru că accesul n-a fost bifat. Mai încearcă din Fulger și lasă-l bifat.",
@@ -24,9 +26,10 @@ export async function GET(request: Request) {
   // Pornit de pe site: înapoi în Conexiuni. Pornit din aplicație (în browserul telefonului): o pagină scurtă, aplicația merge mai departe singură.
   const inApp = await fulgerAllowed(request);
   let dinAplicatie = false;
+  let dinChat = false;
   const back = (r: string) =>
     inApp && !dinAplicatie
-      ? Response.redirect(`${origin}/conexiuni?google=${r}`, 303)
+      ? Response.redirect(dinChat && r === "trimite" ? `${origin}/chat` : `${origin}/conexiuni?google=${r}`, 303)
       : new Response(
           `<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fulger</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0E0E0D;color:#F4F4F1;font:500 17px/1.45 system-ui,sans-serif;text-align:center;padding:24px"><div style="max-width:340px"><svg width="56" height="56" viewBox="0 0 24 24" fill="#C6FF4A" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg><p style="margin:18px 0 6px;font-size:20px;font-weight:700">${MSG[r] ?? MSG.eroare}</p><p style="margin:0;color:#A3A39C">Te poți întoarce în Fulger.</p></div></body></html>`,
           { headers: { "content-type": "text/html; charset=utf-8" } },
@@ -35,11 +38,12 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code");
   const [payload, sig] = (url.searchParams.get("state") ?? "").split(".");
   if (!payload || !(await linkOk(`google:${payload}`, sig ?? null))) return back("anulat");
-  let s: { a?: unknown; e?: unknown; n?: unknown; f?: unknown; p?: unknown } = {};
+  let s: { a?: unknown; e?: unknown; n?: unknown; f?: unknown; p?: unknown; c?: unknown } = {};
   try {
     s = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   } catch {}
   dinAplicatie = s.p === 1;
+  dinChat = s.c === 1;
   if (typeof s.a !== "string" || !(Number(s.e) > Date.now())) return back("anulat");
   const account = s.a;
   // Dacă e logat aici cu alt cont decât cel care a cerut, nu amestecăm.
@@ -53,7 +57,7 @@ export async function GET(request: Request) {
   if (!code) return gata("anulat");
   try {
     const { r, email } = await connect(account, code, origin, felGoogle(s.f));
-    if (r === "ok" || r === "gmail" || r === "partial") await pornestePaza(origin).catch(() => {});
+    if (r === "ok" || r === "gmail" || r === "trimite" || r === "faratrimis" || r === "partial") await pornestePaza(origin).catch(() => {});
     return gata(r, email);
   } catch (err) {
     console.error("Conectare Google:", err);

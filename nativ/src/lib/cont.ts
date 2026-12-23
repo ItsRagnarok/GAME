@@ -184,7 +184,8 @@ export async function setAntrenare(acord: boolean) {
 
 // ---------- Conexiuni ----------
 
-export type Adresa = { email: string; fel: "gmail" | "firma"; paza: boolean; expirat: boolean };
+/** trimite = pot pleca mailuri de pe ea, după ce apasă omul Trimite; voie = avem dreptul (la Gmail îl dă Google). */
+export type Adresa = { email: string; fel: "gmail" | "firma"; paza: boolean; trimite?: boolean; voie?: boolean; expirat: boolean };
 /** Adresele de mail legate, calendarul și ce se poate lega acum (google, imap). „expirat” = Fulger nu mai are acces, trebuie legat din nou. */
 export type Conex = { google: boolean; imap: boolean; max: number; adrese: Adresa[]; calendarul: { email: string; expirat: boolean } | null };
 
@@ -219,11 +220,14 @@ export async function conexiuni(): Promise<Conex | null> {
   return r.ok && Array.isArray(r.d.adrese) && rand === conexRand ? r.d : null;
 }
 export const pazaAdresa = (email: string, paza: boolean) => json("/api/fulger/conexiuni", { method: "PATCH", body: { email, paza } });
+export const trimiteAdresa = (email: string, trimite: boolean) => json("/api/fulger/conexiuni", { method: "PATCH", body: { email, trimite } });
 export const scoateAdresa = (email: string) => json("/api/fulger/conexiuni", { method: "DELETE", body: { email } });
 export const scoateCalendarul = () => json("/api/fulger/conexiuni", { method: "DELETE", body: { calendar: true } });
 
+/** gmail = doar citește; trimite = citește și poate trimite. */
+export type FelGoogle = "gmail" | "trimite" | "calendar";
 /** Pagina Google unde omul îi dă voie lui Fulger, doar la mail sau doar la calendar. `n`: cu el întrebăm cum s-a terminat. */
-export async function linkGoogle(fel: "gmail" | "calendar", email?: string): Promise<{ url: string; n: string } | null> {
+export async function linkGoogle(fel: FelGoogle, email?: string): Promise<{ url: string; n: string } | null> {
   try {
     const res = await cere(`/api/fulger/google/conecteaza?json=1&fel=${fel}${email ? `&email=${encodeURIComponent(email)}` : ""}`);
     // Dacă nu e pornit, serverul trimite înapoi la o pagină (nu JSON).
@@ -234,7 +238,7 @@ export async function linkGoogle(fel: "gmail" | "calendar", email?: string): Pro
   }
 }
 
-/** Cum s-a terminat la Google (gmail, calendar, nebifat, faragmail, plin, anulat, eroare); fără `r` = încă nu. */
+/** Cum s-a terminat la Google (gmail, trimite, faratrimis, calendar, nebifat, faragmail, plin, anulat, eroare); fără `r` = încă nu. */
 export async function googleGata(n: string): Promise<{ r?: string; email?: string }> {
   const r = await json<{ r?: string; email?: string }>(`/api/fulger/google/conecteaza?gata=${encodeURIComponent(n)}`);
   return r.ok ? r.d : {};

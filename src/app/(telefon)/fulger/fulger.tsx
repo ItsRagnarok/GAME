@@ -16,6 +16,8 @@ import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 import { Call, CallIcon, type CallResult } from "./apel";
+import { CardMail, mailuri } from "./card-mail";
+import { desparteMail, mailCaText } from "@/lib/mail-bloc";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
@@ -642,13 +644,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const syncServer = useCallback(async () => {
     if (streamingRef.current) return; // răspunsul încă vine: îl comparăm data viitoare, întreg
     lastSync.current = Date.now();
-    const d: { conv?: Record<string, { role: string; content: string; kind: string; at: number }[]> } | null = await fetch("/api/fulger/conversatie", { cache: "no-store" })
+    const d: { conv?: Record<string, { role: string; content: string; kind: string; at: number }[]> } | null = await fetch("/api/fulger/conversatie?mail=1", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     if (!d?.conv) return;
     // același mesaj poate fi scris puțin diferit (spații, „[a trimis o poză]” pe server): comparăm doar literele
     const cheie = (role: string, t: string) =>
-      `${role}|${t.replace(VOCAL, "").replace(/^\[a trimis [^\]]*\]\s*/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 120)}`;
+      `${role}|${mailCaText(t).replace(VOCAL, "").replace(/^\[a trimis [^\]]*\]\s*/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 120)}`;
     const wiped = readWiped();
     let list = [...convsRef.current];
     let goTo: ConvId | null = null;
@@ -690,6 +692,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if (document.visibilityState !== "visible") return;
       if (Date.now() - lastSync.current > 15_000) void syncServer();
       if (!demoRef.current) improspateaza();
+      mailuri.reciteste();
     };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", onVis);
@@ -707,6 +710,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         for (const k of Object.keys(localStorage)) if (k.startsWith(STATE_KEY) || DATE_CONT.includes(k)) localStorage.removeItem(k);
         localStorage.setItem(CONT_KEY, cont);
         uitaConsum();
+        mailuri.uita();
       }
     } catch {}
     try {
@@ -1346,7 +1350,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history, mesaje, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum() }),
+          body: JSON.stringify({ history, mesaje, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum(), mail: 1 }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -2164,11 +2168,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 const newBlock = m.nudge && !prev?.nudge;
                 if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos (cu pașii, dacă sunt)
                 if (m.call) return <CallCard key={i} call={m.call} onAgain={() => (acordAI.poate ? setCalling(true) : acordAI.dinNou())} />;
+                const b = mine || m.error ? null : desparteMail(m.content);
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
                   <div key={i} id={`fg-m-${i}`} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>
                     {newBlock && <Divider label={`Mesaje noi · ${clock(m.at)}`} />}
                     {!mine && !!m.pasi?.length && <Pasi pasi={m.pasi} lucreaza={false} />}
+                    {(!b || b.text || !b.mailuri.length) && (
                     <div
                       style={{ borderRadius: radius }}
                       className={`max-w-[80%] px-3.5 py-2.5 text-[15px] leading-[1.45] transition-shadow duration-500 ${flash === i ? "shadow-[0_0_0_3px_var(--fg-acc)]" : ""} ${
@@ -2183,8 +2189,27 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                     >
                       {mine ? (
                         <CeAiScris m={m} onZoom={setZoom} />
-                      ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
+                      ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(b ? b.text : m.content, { imageSrc: viaServer })}</div>}
+                      {b?.raspunde && (
+                        <button
+                          type="button"
+                          disabled={streaming}
+                          onClick={() => {
+                            if (!acordAI.poate) return acordAI.acord === false ? acordAI.dinNou() : undefined;
+                            void send(limbaCookie() === "en" ? `Write a reply to the email from ${b.raspunde!.nume || "them"}` : `Scrie un răspuns la mailul${b.raspunde!.nume ? ` de la ${b.raspunde!.nume}` : ""}`);
+                          }}
+                          className="mt-2 mb-0.5 min-h-11 rounded-full bg-[color:color-mix(in_srgb,var(--fg-acc)_16%,#0E0E0D)] px-4 text-[15px] font-semibold text-[color:var(--fg-acc)] transition active:scale-[0.97] disabled:opacity-50"
+                        >
+                          Scrie-i un răspuns
+                        </button>
+                      )}
                     </div>
+                    )}
+                    {b?.mailuri.map((x, k) => (
+                      <div key={k} className="my-1.5 w-full">
+                        <CardMail bloc={x} conv={conv} onConexiuni={() => openPage("conexiuni")} />
+                      </div>
+                    ))}
                     {mine && m.asteapta && inCoada && (
                       <span className="fg-in mx-1.5 mt-1 mb-1.5 flex items-center gap-1 text-[11px] text-[#8A8A83]">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
@@ -2206,7 +2231,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                           <>
                             <Nota sus on={m.nota === 1} onClick={() => noteaza(i, 1)} />
                             <Nota on={m.nota === -1} onClick={() => noteaza(i, -1)} />
-                            {!!m.content.trim() && <Asculta text={m.content} />}
+                            {!!m.content.trim() && <Asculta text={mailCaText(m.content, limbaCookie() === "en")} />}
                           </>
                         )}
                       </span>
@@ -2618,7 +2643,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             }}
           />
         )}
-        {page === "conexiuni" && <Connections onBack={closePage} />}
+        {page === "conexiuni" && <Connections onBack={closePage} onInchis={mailuri.reciteste} />}
         {page === "nucleu" && (
           <Nucleu
             onBack={closePage}
@@ -2714,7 +2739,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const needle = fold(q.trim());
-  const hits = needle.length < 2 ? [] : messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.error && m.content && fold(m.content).includes(needle)).reverse().slice(0, 40);
+  const hits = needle.length < 2 ? [] : messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.error && m.content && fold(mailCaText(m.content)).includes(needle)).reverse().slice(0, 40);
   const snippet = (text: string) => {
     const at = fold(text).indexOf(needle);
     const from = Math.max(0, at - 40);
@@ -2761,7 +2786,7 @@ function Search({ messages, onClose, onPick }: { messages: Msg[]; onClose: () =>
                   <p className="mb-1 text-[12px] font-medium text-[#8C8C85]">
                     {m.role === "user" ? "Tu" : "Fulger"} · {day(m.at)}
                   </p>
-                  <p className="text-[14px] leading-snug break-words text-[#E4E4DF]">{snippet(m.content)}</p>
+                  <p className="text-[14px] leading-snug break-words text-[#E4E4DF]">{snippet(mailCaText(m.content))}</p>
                 </button>
               </li>
             ))}

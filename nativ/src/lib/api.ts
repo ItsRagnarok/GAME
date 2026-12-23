@@ -299,7 +299,7 @@ export async function streamReply(
   const res = await cere("/api/fulger", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta() }),
+    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta(), mail: 1 }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(await refuz(res));
@@ -353,7 +353,7 @@ export type ServerMsg = { role: string; content: string; kind: string; at: numbe
 
 /** Mesajele de pe server, pe conversații (scrise pe alt telefon, pe site, sau pierdute la o reinstalare). */
 export async function serverConvs(): Promise<Record<string, ServerMsg[]> | null> {
-  const res = await cere("/api/fulger/conversatie").catch(() => null);
+  const res = await cere("/api/fulger/conversatie?mail=1").catch(() => null);
   if (!res?.ok) return null;
   const d = (await res.json().catch(() => null)) as { conv?: Record<string, ServerMsg[]> } | null;
   return d?.conv ?? null;

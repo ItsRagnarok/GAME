@@ -402,7 +402,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "upd",
    "s": [
     {
-     "text": "Ultima actualizare: 22 decembrie 2026"
+     "text": "Ultima actualizare: 23 decembrie 2026"
     }
    ]
   },
@@ -564,7 +564,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "h2",
    "s": [
     {
-     "text": "3. Gmail și Google Calendar"
+     "text": "3. Mailul tău și Google Calendar"
     }
    ]
   },
@@ -572,7 +572,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "p",
    "s": [
     {
-     "text": "Poți conecta, dacă vrei, contul tău Google, ca Fulger să-ți poată citi emailurile și să-ți vadă sau să-ți adauge evenimente în calendar, doar când i-o ceri tu sau când pornești explicit asta."
+     "text": "Poți conecta, dacă vrei, contul tău Google sau un mail de firmă, ca Fulger să-ți poată citi emailurile, să-ți scrie emailuri pe care le trimiți tu și să-ți vadă sau să-ți adauge evenimente în calendar, doar când i-o ceri tu sau când pornești explicit asta."
     }
    ]
   },
@@ -580,7 +580,23 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Cerem doar: citirea emailurilor (fără trimitere și fără ștergere) și citirea și adăugarea de evenimente în calendar."
+     "text": "Cerem doar: citirea emailurilor (fără ștergere), trimiterea de emailuri, dacă îi dai voie, și citirea și adăugarea de evenimente în calendar."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Un email scris de Fulger pleacă doar după ce apeși tu Trimite. Păstrăm cui i l-ai trimis, subiectul și textul cât timp păstrezi conversația, ca să știi dacă a plecat."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "La mailul de firmă păstrăm adresa, serverul și parola, criptată. Le folosim doar ca să-ți citim emailurile și să le trimitem pe cele la care apeși tu Trimite. Le ștergem când deconectezi adresa."
     }
    ]
   },
@@ -731,7 +747,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "Accesul la Gmail și Calendar: până îl deconectezi."
+     "text": "Accesul la Gmail, la mailul de firmă și la Calendar: până îl deconectezi."
     }
    ]
   },

@@ -2,6 +2,54 @@
 // Folosit doar când contul e pe engleză; vezi traducere.tsx.
 
 export const EXACT: Record<string, string> = {
+ "Modifică": "Edit",
+ "Trimis": "Sent",
+ "Trimite din nou": "Send again",
+ "Subiect": "Subject",
+ "Către": "To",
+ "De pe": "From",
+ "Lasă cum era": "Discard changes",
+ "Mailul e gol.": "The email is empty.",
+ "Textul mailului": "Email text",
+ "Încă fără adresă": "No address yet",
+ "Fără subiect": "No subject",
+ "Scrie adresa la care îl trimit.": "Enter the address to send it to.",
+ "Pot să-l trimit la cel mult 5 adrese odată.": "I can send it to at most 5 addresses at once.",
+ "Verifică adresa la care îl trimiți.": "Check the address you're sending it to.",
+ "Verifică adresa la care îl trimiți (cel mult 5).": "Check the addresses you're sending it to (at most 5).",
+ "Ca să-l trimit de pe adresa asta, Google trebuie să-mi dea voie. O singură dată.": "To send it from this address, I need permission from Google. Just once.",
+ "Dă-mi voie să trimit": "Allow sending",
+ "Ai oprit trimisul de pe adresa asta. Îl pornești din Conexiuni.": "You turned off sending from this address. Turn it on in Connections.",
+ "Nu mai am acces la adresa asta. O legi din nou din Conexiuni.": "I no longer have access to this address. Reconnect it in Connections.",
+ "Ca să-l trimit, leagă-ți adresa de mail din Conexiuni.": "To send it, connect your email address in Connections.",
+ "N-a ajuns la": "Didn't reach",
+ "Nu l-am trimis.": "I didn't send it.",
+ "Adu-l înapoi": "Bring it back",
+ "Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Uită-te în „Trimise” înainte să-l trimiți din nou.": "I'm not sure it went out: the mail server didn't confirm. Check your Sent folder before sending it again.",
+ "Scrie-i un răspuns": "Write a reply",
+ "N-ai internet. Mailul n-a plecat.": "You're offline. The email wasn't sent.",
+ "Nu merge acum. Mai încearcă.": "It's not working right now. Try again.",
+ "Nu merge acum. Mai încearcă puțin mai târziu.": "It's not working right now. Try again a little later.",
+ "Mailul nu mai e bun. Cere-i lui Fulger să-l scrie din nou.": "This email is no longer valid. Ask Fulger to write it again.",
+ "N-ai nicio adresă de mail conectată. O legi din meniu › Conexiuni.": "You don't have an email address connected. Connect one in menu › Connections.",
+ "Google trebuie să-mi dea voie să trimit de pe adresa asta.": "I need Google's permission to send from this address.",
+ "Nu l-am putut trimite acum. Mai încearcă.": "I couldn't send it right now. Try again.",
+ "Serverul de mail răspunde prea greu acum. Mailul n-a plecat. Mai încearcă puțin mai târziu.": "The mail server is too slow right now. The email wasn't sent. Try again a little later.",
+ "Serverul de mail nu răspunde acum. Mailul n-a plecat. Mai încearcă puțin mai târziu.": "The mail server isn't responding right now. The email wasn't sent. Try again a little later.",
+ "Gmail nu răspunde acum. Mailul n-a plecat. Mai încearcă puțin mai târziu.": "Gmail isn't responding right now. The email wasn't sent. Try again a little later.",
+ "Gmail zice că ai trimis prea multe mailuri acum. Mai încearcă peste o oră.": "Gmail says you've sent too many emails. Try again in an hour.",
+ "Gmail n-a primit mailul. Verifică adresa la care îl trimiți.": "Gmail didn't accept the email. Check the address you're sending it to.",
+ "Serverul de mail n-a primit parola pentru trimis. Mailul n-a plecat. Leagă din nou adresa din meniu › Conexiuni.": "The mail server didn't accept the password for sending. The email wasn't sent. Reconnect the address in menu › Connections.",
+ "Serverul de mail zice că nu mai e loc în căsuță. Mailul n-a plecat.": "The mail server says the mailbox is full. The email wasn't sent.",
+ "Serverul de mail te roagă să mai aștepți. Mailul n-a plecat. Mai încearcă peste câteva minute.": "The mail server asks you to wait. The email wasn't sent. Try again in a few minutes.",
+ "N-am găsit serverul de pe care pleacă mailurile firmei. Mailul n-a plecat.": "I couldn't find your company's outgoing mail server. The email wasn't sent.",
+ "Citește și poate trimite": "Reads and can send",
+ "Doar citește": "Only reads",
+ "Poate trimite mailuri, după ce apăs eu Trimite": "Can send emails, after I press Send",
+ "Nu șterge nimic și nu trimite nimic fără să apeși tu.": "It doesn't delete anything and doesn't send anything unless you press Send.",
+ "Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile și să le trimită când apeși tu.": "Your password stays encrypted and only Fulger uses it, to read your emails and send them when you press Send.",
+ "Gata, acum poate și trimite mailuri, după ce apeși tu Trimite.": "Done, now it can also send emails, after you press Send.",
+ "N-ai bifat trimiterea de mailuri, așa că le poate doar citi. Mai încearcă și las-o bifată.": "You didn't tick sending emails, so it can only read them. Try again and leave it ticked.",
  "Gata": "Done",
  "Mai încearcă": "Try again",
  "Se încarcă": "Loading",
@@ -731,6 +779,30 @@ export const EXACT: Record<string, string> = {
 };
 
 export const TIPARE: [string, string][] = [
+ [
+  "^Adresa (\\S+) nu mai e conectată\\. O legi din meniu › Conexiuni\\.$",
+  "The address $1 is no longer connected. Connect it in menu › Connections."
+ ],
+ [
+  "^Ai oprit trimisul de pe (\\S+)\\. Îl pornești din meniu › Conexiuni\\.$",
+  "You turned off sending from $1. Turn it on in menu › Connections."
+ ],
+ [
+  "^Nu mai am acces la (\\S+)\\. O legi din nou din meniu › Conexiuni\\.$",
+  "I no longer have access to $1. Reconnect it in menu › Connections."
+ ],
+ [
+  "^Ai trimis (\\d+) de mailuri în ultima zi\\. Mâine poți trimite iar\\.$",
+  "You've sent $1 emails in the last day. You can send again tomorrow."
+ ],
+ [
+  "^Serverul de mail n-a primit adresa la care îl trimiți\\. Verific-o\\.(.*)$",
+  "The mail server didn't accept the address you're sending to. Check it.$1"
+ ],
+ [
+  "^Serverul de mail a refuzat mailul\\.(.*)$",
+  "The mail server rejected the email.$1"
+ ],
  [
   "^Scrie după (\\d+ min), dacă are un motiv$",
   "Writes after $1, if he has a reason"

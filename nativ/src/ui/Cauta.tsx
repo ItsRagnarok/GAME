@@ -2,6 +2,7 @@
 import { memo, useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { mailCaText } from "@/lib/mail-bloc";
 import type { Msg } from "@/lib/store";
 import { C, F, alfa, useAccent } from "@/lib/theme";
 import { Icon, ICONS } from "./Bolt";
@@ -30,7 +31,7 @@ export const Cauta = memo(function Cauta({ visible, messages, onClose, onPick }:
         ? []
         : messages
             .map((m, i) => ({ m, i }))
-            .filter(({ m }) => !m.error && m.content && fold(m.content).includes(needle))
+            .filter(({ m }) => !m.error && m.content && fold(mailCaText(m.content)).includes(needle))
             .reverse()
             .slice(0, 40),
     [messages, needle],
@@ -101,7 +102,7 @@ export const Cauta = memo(function Cauta({ visible, messages, onClose, onPick }:
                 <T weight="medium" style={{ fontSize: 12, color: "#8C8C85", marginBottom: 4 }}>
                   {`${m.role === "user" ? "Tu" : "Fulger"} · ${zi(m.at)}`}
                 </T>
-                {bucata(m.content)}
+                {bucata(mailCaText(m.content))}
               </Pressable>
             )}
           />

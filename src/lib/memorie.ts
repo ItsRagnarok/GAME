@@ -87,6 +87,8 @@ export const cleanConv = convDin;
 export async function deleteConv(account: string, conv: Conv): Promise<number> {
   if (!memoryOn()) return 0;
   await q("DELETE FROM messages WHERE account = ? AND conv = ?", [account, conv]);
+  // Și ce s-a întâmplat cu mailurile scrise în ea (trimite-mail.ts).
+  await q("DELETE FROM settings WHERE account = ? AND key >= ? AND key < ?", [account, `trimis:${conv}:`, `trimis:${conv};`]).catch(() => {});
   // Nucleul de memorie se reface fără ea (stilul rămâne).
   await q("DELETE FROM settings WHERE account = ? AND key = 'nucleu'", [account]).catch(() => {});
   return markWiped(account, conv);
