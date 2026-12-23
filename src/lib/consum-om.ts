@@ -42,6 +42,7 @@ export type ConsumLung = ConsumScurt & {
 
 type Rand = { k: Categorie; v: number; usd: number; prima: number };
 
+/** v = 1: pe Pro V3.2. Un „Chat Pro” fără variantă e de dinainte de alegere (sau cu ea oprită), deci tot V3.2. */
 const citeste = (account: string) =>
   q<Rand>(
     `SELECT CASE
@@ -50,7 +51,7 @@ const citeste = (account: string) =>
         WHEN ce LIKE 'Chogni%' OR ce = 'Îți scrie singur' THEN 'chogni'
         WHEN ce IN ('Nucleu memorie','Învață stilul','Paza mail') THEN 'memorie'
         ELSE 'altele' END AS k,
-      CASE WHEN det LIKE '%"varianta":"v32"%' THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, MIN(ts) AS prima
+      CASE WHEN det LIKE '%"varianta":"v32"%' OR (ce = 'Chat Pro' AND COALESCE(det, '') NOT LIKE '%"varianta":"pro"%') THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, MIN(ts) AS prima
      FROM consum_ai WHERE cine = ? AND ts >= ? AND usd > 0 AND COALESCE(ce, '') <> 'examen' GROUP BY 1, 2`,
     [account, inceput(true)],
   );
@@ -87,7 +88,7 @@ export function ritmul(cheltuit: number, limita: number, prima: number, revine: 
 }
 
 async function baza(account: string, pro: boolean) {
-  const [rows, limita, porn, aleasa] = await Promise.all([citeste(account), limitaAdevarata(account, pro), pornit(), pro ? variantaAleasa(account) : null]);
+  const [rows, limita, porn, aleasa] = await Promise.all([citeste(account), limitaAdevarata(account, pro), pornit(true), pro ? variantaAleasa(account, "pro", true) : null]);
   const alegere = are(porn.alegere, account);
   const cheltuit = rows.reduce((a, r) => a + Number(r.usd), 0);
   const folosit = procent(cheltuit, limita);

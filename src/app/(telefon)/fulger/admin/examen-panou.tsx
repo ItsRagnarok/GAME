@@ -211,7 +211,7 @@ export function ExamenPanou() {
 
   async function incarca() {
     const s = schimbari.current;
-    const r = await cere<{ situatii: Sit[]; istoric: (Runda & { fel: Fel })[]; ultime: PeFel; pornit: Pornit }>();
+    const r = await cere<{ situatii: Sit[]; istoric: (Runda & { fel: Fel })[]; ultime: PeFel; pornit: Pornit | null }>();
     if (!r.d) return setErr(r.error);
     setSit(r.d.situatii);
     setIstoric(r.d.istoric);
@@ -288,7 +288,7 @@ export function ExamenPanou() {
       if (!oprit.current) setErr(motiv);
       if (!l.rez.length) tine(null);
     } else {
-      const r = l.scurt ? null : await cere("PUT", { rez: l.rez, fel: l.fel });
+      const r = l.scurt ? null : await cere("PUT", { rez: l.rez, fel: l.fel, at: l.at });
       if (r?.error) setErr("Examenul e gata, dar nu am putut salva rezultatul. Apasă „Continuă” ca să mai încerc.");
       else {
         if (l.scurt) setProbe((p) => ({ ...p, [l.fel]: rezumat(l) }));
@@ -309,9 +309,11 @@ export function ExamenPanou() {
     setErrCui("");
     setPornit({ ...pornit, [care]: cui });
     salvez.current = true;
-    const r = await cere<{ pornit: Pornit }>("PATCH", { care, cui });
-    if (r.d) setPornit(r.d.pornit);
-    else {
+    const r = await cere<{ pornit: Pornit | null }>("PATCH", { care, cui });
+    if (r.d) {
+      const nou = r.d.pornit;
+      setPornit((p) => nou ?? p);
+    } else {
       setPornit(inainte);
       setErrCui(r.error);
     }
@@ -425,7 +427,7 @@ export function ExamenPanou() {
           <p className="mt-3 text-[13px] leading-snug text-[#CFCFC8]">
             {scurt
               ? "Costă cam 2–3 lei. Vezi rezultatul aici, dar nu se salvează: 30 de situații sunt prea puține ca să le compari cu un examen întreg."
-              : "Costă cam 8–15 lei, după cine îl dă; vreo 5 lei din ei sunt notarea. Durează câteva minute."}
+              : "Costă cam 5–25 lei, după cine îl dă (cel mai scump e Pro V3.2); vreo 4 lei din ei sunt notarea. Durează câteva minute."}
           </p>
           <button onClick={() => ruleaza({ fel, scurt, ids: scurt ? alegeScurt(sit) : sit.map((s) => s.id), rez: [], at: Date.now() })} disabled={!sit.length} className={`mt-3 ${plin}`}>
             {`${scurt ? "Pornește proba scurtă" : "Pornește examenul"}: ${NUME[fel]}`}

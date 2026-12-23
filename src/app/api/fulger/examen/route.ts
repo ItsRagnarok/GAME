@@ -1,7 +1,7 @@
 import { isOwnerEmail, sessionEmail } from "@/lib/auth";
 import { felulRundei, istoricExamen, pregatesteExamen, salveazaRunda, toateSituatiile, treceBucata, ultimulExamen, type Rezultat } from "@/lib/examen";
 import { eFel, type Fel } from "@/lib/fulger";
-import { eCui, pornit, schimbaPornit } from "@/lib/variante";
+import { citestePornit, eCui, schimbaPornit } from "@/lib/variante";
 
 // Examenul lui Fulger, doar pentru admin. Pagina îl trece pe bucăți (câteva situații pe cerere),
 // apoi trimite tot rezultatul să fie salvat.
@@ -18,14 +18,14 @@ const interzis = () => Response.json({ error: "Doar adminul poate face asta." },
 
 export async function GET(request: Request) {
   if (!(await admin(request))) return interzis();
-  const [sit, istoric, porn, ...ultime] = await Promise.all([toateSituatiile(), istoricExamen(), pornit(true), ...FELURI.map((f) => ultimulExamen(f))]);
+  const [sit, istoric, porn, ...ultime] = await Promise.all([toateSituatiile(), istoricExamen(), citestePornit().catch(() => null), ...FELURI.map((f) => ultimulExamen(f))]);
   const pe = Object.fromEntries(FELURI.map((f, i) => [f, ultime[i]])) as Record<Fel, (typeof ultime)[number]>;
   return Response.json({
     situatii: sit.map((s) => ({ id: s.id, cat: s.cat, m: Array.isArray(s.m) ? s.m.at(-1) : s.m, c: s.c })),
     istoric: istoric.map((r) => ({ ...r, fel: felulRundei(r) })),
     /** Ultimul examen al fiecărui fel de a răspunde. */
     ultime: pe,
-    /** Cine are alegerea Pro / Pro V3.2 și Fulger cel nou. */
+    /** Cine are alegerea Pro / Pro V3.2 și Fulger cel nou; null: nu s-a putut citi acum. */
     pornit: porn,
     // pentru aplicațiile mai vechi
     ultim: pe.fulger,
@@ -73,7 +73,7 @@ export async function PUT(request: Request) {
     : [];
   if (!rez.length) return Response.json({ error: "Nu e nimic de salvat." }, { status: 400 });
   try {
-    return Response.json({ runda: await salveazaRunda(rez, felul(b)) });
+    return Response.json({ runda: await salveazaRunda(rez, felul(b), Number(b.at) || undefined) });
   } catch (err) {
     console.error("Examen, salvare:", err);
     return Response.json({ error: "Nu am putut salva rezultatul." }, { status: 502 });
@@ -87,7 +87,8 @@ export async function PATCH(request: Request) {
   if ((b?.care !== "alegere" && b?.care !== "standard") || !eCui(b?.cui)) return Response.json({ error: "Lipsește ce schimb." }, { status: 400 });
   try {
     await schimbaPornit(b.care, b.cui);
-    return Response.json({ pornit: await pornit(true) });
+    // s-a salvat: dacă recitirea nu merge, ecranul păstrează ce a ales
+    return Response.json({ pornit: await citestePornit().catch(() => null) });
   } catch (err) {
     console.error("Variante, schimbare:", err);
     return Response.json({ error: "Nu am putut salva." }, { status: 502 });
