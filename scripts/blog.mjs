@@ -34,12 +34,37 @@ const ZI = [
   { ora: "21:30", cand: "Seara", t: "Îți scrie el", m: "Ai aflat ceva la interviu? Ziceai că te sună azi." },
 ];
 
+// Același mail, cum îți vine și cum îl trimiți.
+const MAILTON = {
+  a: "salut, iar nu mi-a venit factura si dupa ma taxati cu penalizari!! rezolvati odata ca m-am saturat",
+  b: "Bună ziua,\n\nnu am primit factura pe luna noiembrie pentru contractul 48213 și văd că mi s-au calculat penalizări.\n\nVă rog să-mi trimiteți factura și să anulați penalizările până vineri, 8 ianuarie.\n\nVă mulțumesc,\nAna Marin\n07xx xxx xxx",
+};
+// Modelele de mail din articolul „email-formal”, cu buton de copiat.
+const MODELE = {
+  cerere: ["Cerere către o instituție sau o firmă", "Solicitare [document], [numele tău]", "Bună ziua,\n\nvă rog să-mi eliberați [documentul], necesar pentru [motivul].\n\nDatele mele:\n- nume: [nume și prenume]\n- număr de contract sau dosar: [număr]\n\nDacă mai aveți nevoie de ceva, vă rog să-mi scrieți la această adresă sau să mă sunați la [telefon].\n\nCu stimă,\n[Nume și prenume]"],
+  reclamatie: ["Reclamație pentru un produs sau un serviciu", "Reclamație, comanda [număr]", "Bună ziua,\n\npe [data] am primit comanda [număr]. Produsul [denumire] are următoarea problemă: [pe scurt, ce nu merge].\n\nVă rog să-l reparați sau să-l înlocuiți ori, dacă nu se poate, să-mi returnați banii. Aștept un răspuns scris până pe [data].\n\nAm atașat factura și [2] poze.\n\nCu stimă,\n[Nume și prenume]\n[telefon]"],
+  concediu: ["Cerere de concediu", "Cerere concediu, [perioada]", "Bună ziua, [nume],\n\nvă rog să-mi aprobați [5] zile de concediu de odihnă, în perioada [data] – [data].\n\nÎn lipsa mea, de [proiectul sau clienții] se ocupă [coleg]. Las totul la zi până [ziua].\n\nVă mulțumesc,\n[Nume și prenume]"],
+  demisie: ["Demisie", "Demisie, [nume și prenume]", "Bună ziua,\n\nsubsemnatul/subsemnata [nume și prenume], având funcția de [funcția], vă aduc la cunoștință demisia mea.\n\nPreavizul de [număr] zile lucrătoare, prevăzut în contractul meu, începe la [data], iar ultima zi de lucru este [data].\n\nVă rog să-mi confirmați primirea și numărul de înregistrare.\n\nCu stimă,\n[Nume și prenume]"],
+  amanare: ["Când trebuie să amâni ceva", "Întâlnirea de [ziua], propun altă dată", "Bună ziua, [nume],\n\ndin păcate nu pot ajunge la întâlnirea de [ziua și ora]. Îmi cer scuze că vă anunț târziu.\n\nPot [ziua] la [ora] sau [ziua] la [ora]. Vă este bine una dintre ele?\n\nO zi bună,\n[Nume și prenume]"],
+  multumire: ["Mulțumire după interviu", "Mulțumesc pentru discuția de [ziua]", "Bună ziua, [nume],\n\nvă mulțumesc pentru timpul acordat [ieri]. Mi-a plăcut ce mi-ați povestit despre [un lucru concret din discuție].\n\nRămân interesat(ă) de rolul de [post]. Dacă vă mai ajută ceva din partea mea, vă răspund cu drag.\n\nO zi bună,\n[Nume și prenume]"],
+};
+// „Ce vrei să faci, de fapt?”, din articolul despre Siri.
+const VOCE = [
+  { q: "Să scriu un mesaj fără să tastez", a: "Dictarea de pe tastatură. Pe iPhone și pe Android merge în română: apeși pe microfon și vorbești. Spui și „virgulă” sau „punct” unde ai nevoie." },
+  { q: "Să pun o alarmă", a: "Siri sau asistentul Google, pe engleză: „Set an alarm for seven”. Sunt câteva comenzi scurte, le înveți într-o zi." },
+  { q: "Să nu uit ceva", a: "Un memento, în română. Lui Fulger îi scrii sau îi spui „amintește-mi joi la zece să sun la service” și îți scrie joi la zece." },
+  { q: "Să vorbesc cu cineva, pe bune", a: "Aici ai nevoie de un asistent care ascultă și răspunde în română. Pe Fulger îl suni ca pe un om. Poți încerca și Gemini, cu limitele din tabel." },
+  { q: "Să aprind lumina", a: "Google sau Siri, pe engleză, plus becuri care se leagă la ele. Fulger nu face asta." },
+];
+
 // Câte o fotografie pe articol (mare în articol, mică pe cardurile din listă).
 const FOTO = {
   "asistent-ai-personal": "Telefon cu un apel primit, pe o masă de bucătărie seara, lângă o cană de ceai",
   "chatgpt-in-romana": "Mâini care scriu la un laptop, la lumina unei lămpi, cu luminile orașului în spate",
   "chat-gpt-gratis": "Monede, un bon și un telefon întors pe o masă de cafenea, lângă un espresso",
   "chat-inteligenta-artificiala": "Mâinile unei femei în vârstă care ține un telefon, deasupra unei fețe de masă brodate",
+  "siri-in-romana": "Un telefon negru ținut în mână, lângă o fereastră cu câmp verde în spate",
+  "email-formal": "Două mâini care scriu la un laptop pe o masă de lemn, cu o cană de ceai alături",
   "ai-gratis-sau-platit": "O clepsidră, un teanc de monede și un caiet, văzute de sus",
 };
 const foto = (slug, { mic = false, grabit = false } = {}) => `<img class="foto" src="/blog/img/${slug}${mic ? "-mic" : ""}.jpg" alt="${esc(FOTO[slug] || "")}" width="${mic ? 640 : 1400}" height="${mic ? 360 : 788}"${grabit ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
@@ -48,7 +73,11 @@ const foto = (slug, { mic = false, grabit = false } = {}) => `<img class="foto" 
 const PLAN = 99.99;
 const scris = (n) => String(n).replace(".", ",");
 const calcRez = (h, v) => { const c = Math.round(h * v), r = Math.round(c - PLAN); return r >= 0 ? `<b id="c-num">+${r} lei pe lună</b><span id="c-tx">Timpul scutit valorează ${c} lei, Fulger costă ${scris(PLAN)}. Ieși pe plus.${Math.floor(c / PLAN) >= 2 ? ` Primești de ${Math.floor(c / PLAN)} ori cât dai.` : ""}</span>` : `<b id="c-num">−${-r} lei pe lună</b><span id="c-tx">Timpul scutit valorează ${c} lei, mai puțin decât abonamentul. Deocamdată varianta gratuită îți ajunge.</span>`; };
+const model = (k) => { const [t, s, c] = MODELE[k]; return `<div class="w model"><h3 class="wh">${esc(t)}</h3><p class="sub">Subiect: <b>${esc(s)}</b></p><div class="mt">${esc(c)}</div><button type="button" class="cop" data-copiaza="${k}">Copiază textul</button></div>`; };
 const W = {
+  mailton: () => `<div class="w"><h3 class="wh">Factura care n-a venit</h3><div class="tabs"><button type="button" id="m-a" aria-pressed="false">Cum îți vine</button><button type="button" id="m-b" aria-pressed="true">Cum îl trimiți</button></div><div class="mt" id="m-out" aria-live="polite">${esc(MAILTON.b)}</div></div>`,
+  voce: () => `<div class="w"><h3 class="wh">Alege și îți spunem cu ce</h3><div class="chips">${VOCE.map((d, i) => `<button type="button" data-v="${i}" aria-pressed="${i === 0}">${esc(d.q)}</button>`).join("")}</div><div class="msg" id="v-out" aria-live="polite">${esc(VOCE[0].a)}</div></div>`,
+  ...Object.fromEntries(Object.keys(MODELE).map((k) => [`m_${k}`, () => model(k)])),
   ton: () => `<div class="w"><h3 class="wh">Aceeași întrebare, două răspunsuri</h3><p class="sub">Tu scrii: „Mă doare capul de atâta muncă azi.”</p><div class="tabs"><button type="button" id="t-a" aria-pressed="false">Un AI obișnuit</button><button type="button" id="t-b" aria-pressed="true">${boltIc(15)} Fulger</button></div><div class="msg me">Mă doare capul de atâta muncă azi.</div><div class="cine fu" id="t-cine">${boltIc(14)} Fulger îți răspunde așa</div><div class="msg fu" id="t-out" aria-live="polite">${esc(TON.b)}</div><p class="ex">Exemplu scris de noi, ca să se vadă diferența.</p></div>`,
   preturi: () => `<div class="w"><h3 class="wh">Pe lună, la data scrierii</h3><div class="bars">${[["ChatGPT Free", 0, "0 lei"], ["Fulger", 99.99, "99,99 lei"], ["Fulger Pro", 249.99, "249,99 lei"], ["ChatGPT Plus", 100, "20 $, cam 100 lei"]].map(([n, v, t]) => `<div class="bar${n.startsWith("Fulger") ? " f" : ""}"><span>${n}</span><span class="t"><i style="width:${Math.max(Math.round(v / 3.6), 3)}%"></i><b>${t}</b></span></div>`).join("")}</div></div>`,
   demo: () => `<div class="w"><h3 class="wh">Încearcă: alege o întrebare</h3><div class="chips">${DEMO.map((d, i) => `<button type="button" data-d="${i}">${esc(d.q)}</button>`).join("")}</div><div id="d-out" aria-live="polite"></div><p class="ex">Răspunsuri de exemplu, scrise de noi.</p></div>`,
@@ -61,7 +90,7 @@ const v = (s) => createHash("sha1").update(s).digest("hex").slice(0, 8);
 const css = readFileSync("blog/stil.css", "utf8");
 const text = (h) => h.replace(/<\/h[2-4]>/g, ". ").replace(/<div data-w="\w+"><\/div>/g, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const CAUTA = [...ARTICOLE].sort((a, b) => b.data.localeCompare(a.data)).map((a) => ({ s: a.slug, t: a.titlu, c: a.cuvant, d: a.descriere, p: a.pescurt, x: text(a.corp), z: zi(a.data), m: a.minute }));
-const js = readFileSync("blog/viu.js", "utf8").replace("/*DATE*/", `const TON = ${JSON.stringify(TON)};\nconst DEMO = ${JSON.stringify(DEMO)};\nconst ZI = ${JSON.stringify(ZI)};\nconst CAUTA = ${JSON.stringify(CAUTA)};`);
+const js = readFileSync("blog/viu.js", "utf8").replace("/*DATE*/", `const TON = ${JSON.stringify(TON)};\nconst DEMO = ${JSON.stringify(DEMO)};\nconst ZI = ${JSON.stringify(ZI)};\nconst CAUTA = ${JSON.stringify(CAUTA)};\nconst MAILTON = ${JSON.stringify(MAILTON)};\nconst VOCE = ${JSON.stringify(VOCE.map((v) => v.a))};`);
 for (const f of readdirSync(OUT)) if (/^(stil|viu)\.[0-9a-f]{8}\.(css|js)$/.test(f)) unlinkSync(`${OUT}/${f}`);
 const CSS = `/blog/stil.${v(css)}.css`, JS = `/blog/viu.${v(js)}.js`;
 writeFileSync(`public${CSS}`, css);
@@ -138,7 +167,7 @@ ${subsol}`,
 // Câte o pagină pe articol.
 for (const a of ARTICOLE) {
   const corp = a.corp.replace(/<div data-w="(\w+)"><\/div>/g, (_, k) => (W[k] ? W[k]() : "")).replace(/<table>/g, '<div class="tb"><table>').replace(/<\/table>/g, "</table></div>");
-  const marca = /ChatGPT/.test(a.corp + a.titlu) ? `<p class="mark">ChatGPT este marcă înregistrată a OpenAI. Fulger nu este afiliat cu OpenAI.</p>` : "";
+  const marca = /ChatGPT/.test(a.corp + a.titlu) ? `<p class="mark">ChatGPT este marcă înregistrată a OpenAI. Fulger nu este afiliat cu OpenAI.</p>` : /Siri/.test(a.titlu) ? `<p class="mark">Siri și iPhone sunt mărci ale Apple, Gemini este marcă a Google, iar Alexa este marcă a Amazon. Fulger nu este afiliat cu ele.</p>` : "";
   writeFileSync(`${OUT}/${a.slug}.html`, pagina({
     titlu: a.titlu, descriere: a.descriere, url: urlArt(a), tip: "article", img: `${SITE}/blog/img/${a.slug}.jpg`, imgW: 1400, imgH: 788,
     ld: [ORG, { "@type": "BlogPosting", "@id": `${urlArt(a)}#articol`, headline: a.titlu, description: a.descriere, url: urlArt(a), mainEntityOfPage: urlArt(a), inLanguage: "ro", datePublished: iso(a.data), dateModified: iso(a.data), keywords: a.cuvant, image: { "@type": "ImageObject", url: `${SITE}/blog/img/${a.slug}.jpg`, width: 1400, height: 788 }, author: { "@type": "Organization", name: "Echipa Fulger", url: `${SITE}/` }, publisher: { "@id": `${SITE}/#org` }, isPartOf: { "@id": `${SITE}/blog#blog` } },

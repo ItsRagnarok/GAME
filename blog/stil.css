@@ -195,3 +195,11 @@ input[type=range]{width:100%;accent-color:#C6FF4A;height:32px}
 .body .gasit{background:rgba(198,255,74,.09);box-shadow:-14px 0 0 rgba(198,255,74,.09),14px 0 0 rgba(198,255,74,.09);border-radius:6px;transition:background 1.6s,box-shadow 1.6s}
 .body .gasit.gata{background:transparent;box-shadow:none}
 .hd nav .cb:focus-visible,.cs-r a.rz:focus-visible,.cs-x:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* modelele de mail */
+.mt{white-space:pre-line;padding:16px 18px;border-radius:16px;background:#0B0B0A;border:1px solid var(--ln);font-size:16px;line-height:1.5;color:#E8E8E2;overflow-wrap:anywhere}
+.model .sub b{color:var(--ink);font-weight:600}
+.cop{margin-top:12px;font:600 15px Geist,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #4A5A22;background:#1C2410;color:var(--acc);cursor:pointer}
+.cop:hover{border-color:var(--acc)}
+.chips button[aria-pressed=true]{background:#1C2410;border-color:var(--acc);color:var(--ink)}
+.chips+.msg{margin-top:14px;max-width:100%}
+.wh+.tabs,.wh+.chips{margin-top:14px}

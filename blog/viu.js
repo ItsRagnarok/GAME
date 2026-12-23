@@ -23,6 +23,21 @@ if ($("t-out")) {
   $("t-a").onclick = () => set("a"); $("t-b").onclick = () => set("b");
 }
 
+// Același mail, înainte și după; modelele de copiat.
+if ($("m-out")) {
+  const set = (k) => { $("m-out").textContent = MAILTON[k]; $("m-a").setAttribute("aria-pressed", String(k === "a")); $("m-b").setAttribute("aria-pressed", String(k === "b")); };
+  $("m-a").onclick = () => set("a"); $("m-b").onclick = () => set("b");
+}
+document.querySelectorAll("[data-copiaza]").forEach((b) => (b.onclick = async () => {
+  const t = b.parentElement.querySelector(".mt");
+  try { await navigator.clipboard.writeText(t.textContent); b.textContent = "Copiat"; }
+  catch { const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Text selectat, copiază-l"; }
+  setTimeout(() => (b.textContent = "Copiază textul"), 2200);
+}));
+
+// Ce vrei să faci cu vocea.
+if ($("v-out")) document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { document.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("v-out").textContent = VOCE[+b.dataset.v]; }));
+
 // Întrebări de încercat, cu răspunsul scris pe loc.
 if ($("d-out")) {
   let gen = 0;
