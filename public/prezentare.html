@@ -104,32 +104,9 @@ html.lenis,html.lenis body{height:auto}
 .shadow3{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.4),0 18px 40px -12px rgba(0,0,0,.75),0 60px 120px -40px rgba(0,0,0,.9)}
 @media (max-width:760px){.stagewrap{height:480px!important}.stage{transform:scale(.62);transform-origin:top center}.hide-s{display:none!important}}
 @media (max-width:420px){.stagewrap{height:430px!important}.stage{transform:scale(.55)}}
-/* Prețul și ce primești. */
-.pl-in{margin:26px 0 0;max-width:620px;font-size:19px;line-height:1.55;color:#A3A39C}
-.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px;margin-top:44px;align-items:stretch}
-.pl{position:relative;display:flex;flex-direction:column;padding:clamp(26px,3.4vw,40px);border-radius:32px;background:#161615;border:1px solid #2A2A28;color:#F4F4F1}
-.pl.pro{background:#151A0A;border:2px solid #C6FF4A;box-shadow:0 0 70px -24px rgba(198,255,74,.55)}
-.pl-n{display:flex;align-items:center;gap:9px;margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
-.pl-n i{font-style:normal;font-size:12px;line-height:20px;letter-spacing:.05em;padding:0 7px;border:1px solid #C6FF4A;border-radius:7px;color:#C6FF4A}
-.pl-e{margin:4px 0 0;font-size:15px;color:#A3A39C}
-.pl-p{margin:22px 0 0;font-size:clamp(52px,6vw,72px);font-weight:700;line-height:1;letter-spacing:-.045em}
-.pl-p span+span{font-size:18px;font-weight:600;letter-spacing:0;color:#A3A39C;margin-left:2px}
-.pl-p span{white-space:nowrap}
-@media(max-width:430px){.pl-p{font-size:clamp(34px,11.2vw,46px)}}
-.pl-plus{margin:24px 0 -8px;font-size:15px;font-weight:600;color:#C6FF4A}
-.pl ul{list-style:none;margin:24px 0 30px;padding:0;display:grid;gap:13px;font-size:16.5px;line-height:1.42;color:#CFCFC8}
-.pl li{display:grid;grid-template-columns:18px 1fr;gap:12px}
-.pl li svg{margin-top:3px;color:#8C8C85}.pl.pro li svg{color:#C6FF4A}
-.pl li b{color:#F4F4F1;font-weight:600}
-.pl-b{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:9px;height:58px;border-radius:999px;font-size:17px;font-weight:700;text-decoration:none;border:1.5px solid #4A4A46;color:#F4F4F1;transition:transform .15s,background .2s,border-color .2s}
-@media(max-width:760px){#pret{padding-top:48px!important}.pl-in{margin-top:16px;font-size:17px}.pl-g{gap:14px;margin-top:24px}.pl{padding:22px 22px 20px;border-radius:26px}.pl-e{margin-top:2px}.pl .pl-p{margin-top:14px}.pl-plus{margin:16px 0 -6px}.pl ul{margin:16px 0 20px;gap:9px;font-size:16px;line-height:1.35}.pl li svg{margin-top:2px}.pl .pl-b{height:52px}}
-.pl-b:hover{transform:translateY(-2px);border-color:#C6FF4A;color:#F4F4F1}
-.pl.pro .pl-b{background:#C6FF4A;border-color:#C6FF4A;color:#0E0E0D}.pl.pro .pl-b:hover{background:#D8FF85}
-.pl-m{margin:18px 0 0;max-width:760px;font-size:14px;line-height:1.55;color:#8C8C85}.pl-m a{color:#CFCFC8}
 /* titlurile animate: masca lasă loc literelor care coboară sub rând (ț, y, g) */
 .ln-in{padding-bottom:.16em;margin-bottom:-.16em}
 [hidden]{display:none!important}
-@media (max-width:640px){.sep{display:none}.pr-sus{display:block}#pret{padding-top:56px!important}.pl-in{font-size:17px;margin-top:20px}.pl-g{margin-top:30px;gap:16px}.pl{border-radius:28px}.pl li{font-size:16px}.pl-t{padding:18px;font-size:16px}}
 
 .foot{border-top:1px solid #1E1E1D}
 .foot-in{max-width:1240px;margin:0 auto;padding:28px 24px 32px;display:grid;grid-template-columns:1fr auto;gap:18px 24px;align-items:center;font-size:13px;color:#8C8C85}
@@ -193,7 +170,6 @@ html.lenis,html.lenis body{height:auto}
       <a href="/en" lang="en" aria-label="English" style="padding: 10px 12px; color: #8A8A83; text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: .04em"><span style="color: #C6FF4A">RO /</span> EN</a>
       <a href="#ce-face" class="hide-s" style="padding: 10px 14px; color: #CFCFC8; text-decoration: none; font-size: 15px; font-weight: 500">Ce face</a>
       <a href="#urmeaza" class="hide-s" style="padding: 10px 14px; color: #CFCFC8; text-decoration: none; font-size: 15px; font-weight: 500">Ce urmează</a>
-      <a href="#pret" class="hide-s" style="padding: 10px 14px; color: #CFCFC8; text-decoration: none; font-size: 15px; font-weight: 500">Preț</a>
       <a href="/blog" class="hide-s" style="padding: 10px 14px; color: #CFCFC8; text-decoration: none; font-size: 15px; font-weight: 500">Blog</a>
       <a href="/login" style="padding: 10px 18px; border-radius: 999px; background: #1A1A19; border: 1px solid #333331; color: #F4F4F1; text-decoration: none; font-size: 15px; font-weight: 600">Intră</a>
     </nav>
@@ -201,7 +177,7 @@ html.lenis,html.lenis body{height:auto}
 
   <section id="sus" style="position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; display: flex; flex-wrap: wrap; align-items: center; gap: 40px">
     <div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
-      <p class="h1" style="margin: 0; font-size: 15px; font-weight: 500; color: #A3A39C">Model Fulger <span class="fv">v0.3.1</span><span class="sep"> · </span><span class="pr-sus">99,99 lei pe lună</span></p>
+      <p class="h1" style="margin: 0; font-size: 15px; font-weight: 500; color: #A3A39C">Model Fulger <span class="fv">v0.3.1</span></p>
       <h1 class="h1" style="margin: 0; font-size: clamp(50px, 7vw, 96px); font-weight: 700; line-height: .98; letter-spacing: -0.045em; animation-delay: .08s">Vorbește<br>ca tine.<br><span style="color: #C6FF4A">Scrie primul.</span></h1>
       <p class="h1" style="margin: 0; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.55; color: #A3A39C; max-width: 470px; animation-delay: .16s">Îi scrii, îl suni sau îl lași să revină el. Ține minte ce v-ați spus și învață cum vorbești tu.</p>
       <div class="h1" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; animation-delay: .24s">
@@ -424,50 +400,13 @@ html.lenis,html.lenis body{height:auto}
     </div>
   </section>
 
-  <section id="pret" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 24px">
-    <h2 class="rv" style="margin: 0; font-size: clamp(40px, 5.6vw, 76px); font-weight: 700; line-height: 1; letter-spacing: -0.045em; max-width: 900px"><span>Cam trei lei pe zi.</span><br><span style="color: #55554F">Pentru un asistent care te ține minte.</span></h2>
-    <p class="pl-in">Răspunde oricând și îți scrie primul.</p>
-    <div class="pl-g">
-      <article class="pl">
-        <h3 class="pl-n">Fulger</h3>
-        <p class="pl-e">Pentru zi cu zi</p>
-        <p class="pl-p"><span>99,99 lei</span> <span>pe lună</span></p>
-        <ul>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Te ține minte</b> și vorbește ca tine</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>10 minute</b> de apel pe lună</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Îți scrie primul</b>, te și sună</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Mementouri</b>, mail și calendar</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>5 poze</b> pe zi, caută pe internet</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>2 conversații</b> separate</span></li>
-        </ul>
-        <a class="pl-b" href="/login?cont=nou" data-plan="fulger">Ia Fulger <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </article>
-      <article class="pl pro">
-        <h3 class="pl-n">Fulger <i>PRO</i></h3>
-        <p class="pl-e">Când contează mai mult</p>
-        <p class="pl-p"><span>249,99 lei</span> <span>pe lună</span></p>
-        <p class="pl-plus">Tot ce are Fulger, plus:</p>
-        <ul>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Te înțelege mai adânc</b></span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Sfaturi mai bune</b> când contează</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>Greșește mai rar</b></span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>30 de minute</b> de apel pe lună</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>30 de poze</b> pe zi</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg><span><b>5 conversații</b> separate</span></li>
-        </ul>
-        <a class="pl-b" href="/login?cont=nou" data-plan="pro">Ia Fulger Pro <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </article>
-    </div>
-    <p class="pl-m">Plătești lună de lună, cu cardul, și te oprești oricând din Setări. Luna plătită nu se rambursează, în afară de cazurile prevăzute de lege; ai acces până la capătul ei. La folosire foarte intensă există o limită lunară, mai mare la Pro. <a href="/termeni">Vezi termenii</a></p>
-  </section>
-
   <section class="cta-sec" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 80px 24px 96px">
     <div class="rv shadow3" style="position: relative; border-radius: 40px; background: #C6FF4A; color: #0E0E0D; padding: clamp(36px, 7vw, 96px) clamp(28px, 6vw, 80px); overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 22px">
       <span aria-hidden="true" style="position: absolute; right: -60px; bottom: -120px; color: rgba(14,14,13,.08); transform: rotate(12deg)"><svg width="420" height="420" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z"/></svg></span>
       <h2 style="position: relative; margin: 0; font-size: clamp(42px, 6vw, 84px); font-weight: 700; line-height: .98; letter-spacing: -0.045em">Gata?<br>Pornește-l.</h2>
       <p style="position: relative; margin: 0; font-size: 19px; line-height: 1.5; max-width: 460px; color: #2B3A05">Merge pe telefon și pe calculator. Îți faci cont, plătești 99,99 lei pe lună și intri. Te oprești oricând, dintr-un clic.</p>
       <p style="position: relative; margin: -6px 0 0; font-size: 15px; line-height: 1.5; max-width: 520px; color: #2B3A05; font-weight: 600">Fulger Pro, cu limite mai mari: 249,99 lei pe lună.</p>
-      <a href="/login?cont=nou" class="go" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a href="/login?cont=nou" class="go" data-plan="fulger" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Pornește <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
         <a href="/descarca/android" id="apk" class="store" aria-label="Descarcă aplicația Fulger pentru Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Descarcă pentru</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
         <a href="/descarca/iphone" id="ios" class="store" aria-label="Fulger pentru iPhone, în curând în App Store" data-gata="Descarcă pentru" data-gata-aria="Descarcă Fulger pentru iPhone din App Store"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4F4F1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Pe iPhone</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">În curând</b></span></a>
@@ -620,8 +559,8 @@ html.lenis,html.lenis body{height:auto}
   (function loop(){if(!document.hidden){strike();if(Math.random()<.35)setTimeout(strike,120+Math.random()*260);}setTimeout(loop,900+Math.random()*1900);})();
 })();
 </script>
-<div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b> · <span>99,99 lei</span>/lună</span><a href="/login?cont=nou" tabindex="-1">Pornește <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-<script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);var pret=document.getElementById('pret'),laPret=false,laFinal=false;if(pret)new IntersectionObserver(function(e){laPret=e[0].isIntersecting;end=laPret||laFinal;upd()}).observe(pret);if(cta)new IntersectionObserver(function(e){laFinal=e[0].isIntersecting;end=laPret||laFinal;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
+<div class="sbar" id="sbar" aria-hidden="true"><span><b>Fulger</b></span><a href="/login?cont=nou" tabindex="-1">Pornește <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<script>(function(){var b=document.getElementById('sbar');if(!b||!('IntersectionObserver' in window))return;var heroGo=document.querySelector('#sus a.go'),cta=document.querySelector('.cta-sec'),past=false,end=false;function upd(){var on=past&&!end;b.classList.toggle('on',on);b.setAttribute('aria-hidden',on?'false':'true');b.querySelector('a').tabIndex=on?0:-1}if(heroGo)new IntersectionObserver(function(e){past=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(heroGo);if(cta)new IntersectionObserver(function(e){end=e[0].isIntersecting;upd()},{rootMargin:'0px 0px -20% 0px'}).observe(cta)})();</script>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
@@ -658,7 +597,7 @@ html.lenis,html.lenis body{height:auto}
         }),
       });
     };
-    document.querySelectorAll('#ce-face > h2, #urmeaza > h2, #pret > h2').forEach((h) => titlu(h));
+    document.querySelectorAll('#ce-face > h2, #urmeaza > h2').forEach((h) => titlu(h));
 
     // Începutul: textul și telefoanele se retrag în adâncime când pornești în jos.
     const stage = document.querySelector('.stage');
@@ -726,9 +665,6 @@ html.lenis,html.lenis body{height:auto}
     mm.add('(max-width: 899px)', () => {
       decks.forEach((d) => gsap.from(d, { y: 80, opacity: 0, rotation: 3, duration: 1.1, ease, scrollTrigger: { trigger: d, start: 'top 88%', once: true } }));
     });
-
-    // Prețul: cele două carduri urcă unul după altul.
-    gsap.from('.pl', { y: 70, opacity: 0, duration: 1.1, ease, stagger: 0.14, scrollTrigger: { trigger: '.pl-g', start: 'top 84%', once: true } });
 
     // Finalul: cardul mare crește spre tine, apoi textul lui urcă din mască.
     const cta = document.querySelector('.cta-sec .rv');
