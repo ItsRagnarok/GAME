@@ -239,7 +239,8 @@ function porneste(cutie: HTMLElement, sticla: HTMLCanvasElement, halou: HTMLCanv
   const misca = (dt: number) => {
     t += dt;
     const lin = (x: number, spre: number, viteza: number) => x + (spre - x) * Math.min(1, dt * viteza);
-    if (performance.now() - senzor < 1500) {
+    // telefonul nemișcat nu mai trimite nimic: ținem ultima înclinare
+    if (senzor >= 0) {
       gx = lin(gx, sx, 14);
       gy = lin(gy, sy, 14);
     } else {
@@ -487,7 +488,7 @@ function porneste(cutie: HTMLElement, sticla: HTMLCanvasElement, halou: HTMLCanv
   };
 
   // ---- când merge: doar cât se vede ----
-  let raf = 0, ultim = 0, merge = false, vazut = false;
+  let raf = 0, ultim = 0, merge = false, vazut = false, pauza = false;
   const ruleaza = (acum: number) => {
     raf = requestAnimationFrame(ruleaza);
     const dt = ultim ? Math.min(0.05, (acum - ultim) / 1000) : 1 / 60;
@@ -495,7 +496,7 @@ function porneste(cutie: HTMLElement, sticla: HTMLCanvasElement, halou: HTMLCanv
     cadru(dt);
   };
   const verifica = () => {
-    const da = !linistit && vazut && document.visibilityState === "visible";
+    const da = !linistit && vazut && !pauza && document.visibilityState === "visible";
     if (da === merge) return;
     merge = da;
     ultim = 0;
@@ -574,6 +575,10 @@ function porneste(cutie: HTMLElement, sticla: HTMLCanvasElement, halou: HTMLCanv
       plin = n;
       if (linistit) cadru(0);
     },
+    pauza: (p: boolean) => {
+      pauza = p;
+      verifica();
+    },
     opreste: () => {
       oprit = true;
       cancelAnimationFrame(raf);
@@ -588,8 +593,8 @@ function porneste(cutie: HTMLElement, sticla: HTMLCanvasElement, halou: HTMLCanv
   };
 }
 
-/** `plin`: cât a mai rămas (0–1). `laProcent`: numărul de lângă sticlă, cât se golește. */
-export function FulgerLichid({ plin, className, laProcent }: { plin: number; className?: string; laProcent?: (n: number) => void }) {
+/** `plin`: cât a mai rămas (0–1). `laProcent`: numărul de lângă sticlă, cât se golește. `pauza`: nu desenează (e ceva deasupra). */
+export function FulgerLichid({ plin, className, laProcent, pauza = false }: { plin: number; className?: string; laProcent?: (n: number) => void; pauza?: boolean }) {
   const cutie = useRef<HTMLDivElement>(null);
   const sticla = useRef<HTMLCanvasElement>(null);
   const halou = useRef<HTMLCanvasElement>(null);
@@ -609,6 +614,7 @@ export function FulgerLichid({ plin, className, laProcent }: { plin: number; cla
       m.opreste();
     };
   }, []);
+  useEffect(() => motor.current?.pauza(pauza), [pauza]);
   return (
     <div ref={cutie} aria-hidden className={`relative cursor-pointer ${className ?? ""}`} style={{ aspectRatio: `${LAT} / ${INALT}` }}>
       <canvas ref={halou} className="pointer-events-none absolute max-w-none mix-blend-screen" />

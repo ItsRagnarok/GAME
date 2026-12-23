@@ -22,19 +22,26 @@ const CA_INAINTE: Pornit = { alegere: "nimeni", standard: "nimeni" };
 
 let tinut: { v: Pornit; t: number } | null = null;
 
-export async function pornit(proaspat = false): Promise<Pornit> {
+/** Direct din baza de date; aruncă dacă nu se poate citi (adminul nu trebuie să vadă altceva decât e). */
+export async function citestePornit(): Promise<Pornit> {
+  const rows = await q<{ k: string; v: string }>("SELECT k, v FROM setari WHERE k IN (?, ?)", [CHEI.alegere, CHEI.standard]);
+  const m = new Map(rows.map((r) => [r.k, r.v]));
+  const din = (care: keyof Pornit): Cui => {
+    const x = m.get(CHEI[care]);
+    return eCui(x) ? x : IMPLICIT[care];
+  };
+  tinut = { v: { alegere: din("alegere"), standard: din("standard") }, t: Date.now() };
+  return tinut.v;
+}
+
+/** `strict`: aruncă dacă nu se poate citi și nici nu știm de dinainte. */
+export async function pornit(strict = false): Promise<Pornit> {
   if (!d1On()) return CA_INAINTE;
-  if (!proaspat && tinut && Date.now() - tinut.t < 30_000) return tinut.v;
+  if (tinut && Date.now() - tinut.t < 30_000) return tinut.v;
   try {
-    const rows = await q<{ k: string; v: string }>("SELECT k, v FROM setari WHERE k IN (?, ?)", [CHEI.alegere, CHEI.standard]);
-    const m = new Map(rows.map((r) => [r.k, r.v]));
-    const din = (care: keyof Pornit): Cui => {
-      const x = m.get(CHEI[care]);
-      return eCui(x) ? x : IMPLICIT[care];
-    };
-    tinut = { v: { alegere: din("alegere"), standard: din("standard") }, t: Date.now() };
-    return tinut.v;
+    return await citestePornit();
   } catch (err) {
+    if (strict && !tinut) throw err;
     console.error("Variante:", err);
     return tinut?.v ?? CA_INAINTE;
   }
@@ -47,11 +54,14 @@ export async function schimbaPornit(care: keyof Pornit, cui: Cui) {
 
 export const are = (cui: Cui, account: string) => cui === "toti" || (cui === "eu" && account === "eu");
 
-/** Ce a ales contul (Pro, dacă n-a ales nimic). E pe server, ca să fie la fel pe toate telefoanele. */
-export async function variantaAleasa(account: string): Promise<Varianta> {
-  if (!d1On()) return "pro";
-  const [r] = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND key = 'varianta'", [account]).catch(() => []);
-  return r?.value === "v32" ? "v32" : "pro";
+/** Ce a ales contul (`lipsa`, dacă n-a ales nimic). E pe server, ca să fie la fel pe toate telefoanele. `strict`: aruncă dacă nu se poate citi. */
+export async function variantaAleasa(account: string, lipsa: Varianta = "pro", strict = false): Promise<Varianta> {
+  if (!d1On()) return lipsa;
+  const [r] = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND key = 'varianta'", [account]).catch((err) => {
+    if (strict) throw err;
+    return [];
+  });
+  return eVarianta(r?.value) ? r.value : lipsa;
 }
 
 export const puneVarianta = (account: string, v: Varianta) =>

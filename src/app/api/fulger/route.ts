@@ -42,6 +42,8 @@ export async function POST(request: Request) {
     if (history.at(-1)!.images?.length) return new Response("În demo nu poți trimite poze. Cu abonament poți.", { status: 402 });
     if (!(await iaMesajDemo(demo.email))) return new Response("DEMO_GATA", { status: 402 });
   }
+  // Aplicațiile noi trimit mereu cheia: au alegerea pe ecran și „Consumul tău” în Setări (în demo, nu).
+  const ecran = !demo && !!body && typeof body === "object" && "varianta" in body;
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
   const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa] = await Promise.all([
     profile.invata ? stilPentruChat(account) : Promise.resolve({ toate: [], fix: [], noi: [], id: [] }),
@@ -51,11 +53,10 @@ export async function POST(request: Request) {
     accesInchis(request),
     acord,
     pornit(),
-    // Aplicațiile noi trimit ce e ales pe ecran; la cele vechi, ce a rămas ales pe cont.
-    eVarianta(body?.varianta) ? body.varianta : variantaAleasa(account),
+    // Aplicațiile noi trimit ce e ales pe ecran. Cele vechi n-au de unde alege: ce e ales pe cont, altfel Pro V3.2, ca până acum.
+    eVarianta(body?.varianta) ? body.varianta : variantaAleasa(account, ecran ? "pro" : "v32"),
   ]);
   const { fel, varianta } = felulChatului(account, pro, aleasa, porn);
-  const ecran = !!body && typeof body === "object" && "varianta" in body;
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const known = stil.toate;
   const limba = await limbaCont(account);

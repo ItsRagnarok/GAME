@@ -11,7 +11,7 @@ import { CATEGORII, SITUATII, type Categorie, type Situatie } from "./examen-sit
 // iar rezultatul rămâne în admin, ca o versiune nouă să plece doar dacă nu iese mai slab.
 
 export type Rezultat = { id: string; cat: Categorie; scor: number; raspuns: string; greseli: string[]; motiv: string; /** Cât a durat răspunsul întreg (la examenele vechi, cu tot cu notarea lui). */ ms: number; /** Până la primul cuvânt. */ prim?: number; /** Cât a costat răspunsul, în dolari, fără evaluator. */ usd?: number };
-export type Runda = { at: number; model: string; pro: boolean; /** Lipsește la examenele de dinainte de alegerea Pro / Pro V3.2 (vezi felulRundei). */ fel?: Fel; prim?: number; usd?: number; scor: number; n: number; pe: Partial<Record<Categorie, number>> };
+export type Runda = { at: number; model: string; pro: boolean; /** Când a pornit examenul. */ inceput?: number; /** Lipsește la examenele de dinainte de alegerea Pro / Pro V3.2 (vezi felulRundei). */ fel?: Fel; prim?: number; usd?: number; scor: number; n: number; pe: Partial<Record<Categorie, number>> };
 
 /** Ce s-a dat la un examen mai vechi, când erau doar Fulger și Pro. */
 export const felulRundei = (r: Runda): Fel => r.fel ?? (r.pro ? "v32" : "fulger");
@@ -83,8 +83,8 @@ export async function treceBucata(ids: string[], fel: Fel): Promise<Rezultat[]> 
 /** Înainte de prima bucată: pune partea comună în cache o singură dată, ca situațiile să coste cât costă un mesaj adevărat. */
 export const pregatesteExamen = (fel: Fel) => cuScop("eu", "examen", () => incalzesteExamen(fel), { fel });
 
-/** Rezultatul întreg: media, media pe categorii, și ce a ieșit cel mai prost. */
-export async function salveazaRunda(rez: Rezultat[], fel: Fel): Promise<Runda> {
+/** Rezultatul întreg: media, media pe categorii, și ce a ieșit cel mai prost. `inceput`: când a pornit, ca o salvare repetată să nu-l pună de două ori. */
+export async function salveazaRunda(rez: Rezultat[], fel: Fel, inceput?: number): Promise<Runda> {
   const med = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 0);
   const pe: Partial<Record<Categorie, number>> = {};
   for (const c of Object.keys(CATEGORII) as Categorie[]) {
@@ -96,8 +96,8 @@ export async function salveazaRunda(rez: Rezultat[], fel: Fel): Promise<Runda> {
     return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : undefined;
   };
   const prim = media(rez.map((r) => r.prim));
-  const runda: Runda = { at: Date.now(), model: FULGER_MODEL, pro: eFelPro(fel), fel, ...(prim ? { prim: Math.round(prim) } : {}), usd: media(rez.map((r) => r.usd)), scor: med(rez.map((r) => r.scor)), n: rez.length, pe };
-  const ist = await istoricExamen();
+  const runda: Runda = { at: Date.now(), ...(inceput ? { inceput } : {}), model: FULGER_MODEL, pro: eFelPro(fel), fel, ...(prim ? { prim: Math.round(prim) } : {}), usd: media(rez.map((r) => r.usd)), scor: med(rez.map((r) => r.scor)), n: rez.length, pe };
+  const ist = (await istoricExamen()).filter((r) => !inceput || r.inceput !== inceput || r.fel !== fel);
   await pune("examen-istoric", JSON.stringify([...ist, runda].slice(-60)));
   // Detaliile (răspuns, greșeli) doar la cele mai slabe 40, ca rândul să rămână mic; restul doar cu nota.
   const sortat = [...rez].sort((a, b) => a.scor - b.scor).map((r, i) =>

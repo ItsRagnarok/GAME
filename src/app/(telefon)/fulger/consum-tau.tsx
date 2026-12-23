@@ -117,13 +117,13 @@ function Sectiune({ titlu, children }: { titlu: string; children: ReactNode }) {
 }
 
 /** Sticla și procentul de lângă ea: scad împreună. */
-function Sticla({ d }: { d: ConsumScurt }) {
+function Sticla({ d, pauza }: { d: ConsumScurt; pauza?: boolean }) {
   const ramas = 100 - d.folosit;
   const [vazut, setVazut] = useState(() => (linistit() ? ramas : 100));
   const pana = d.folosit >= 100 && !d.faraLimita;
   return (
     <div className="flex items-center gap-2 pt-4 pb-3 pl-1">
-      <FulgerLichid plin={ramas / 100} laProcent={setVazut} className="w-[min(186px,52%)] shrink-0" />
+      <FulgerLichid plin={ramas / 100} laProcent={setVazut} pauza={pauza} className="w-[min(186px,52%)] shrink-0" />
       <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
         <p className="sr-only">{`${ramas}% rămas luna asta`}</p>
         <span aria-hidden className="text-[clamp(44px,14.8vw,58px)] leading-none font-bold tracking-[-.05em] tabular-nums">
@@ -215,7 +215,8 @@ const Asteapta = ({ randuri }: { randuri: number }) => (
   </div>
 );
 
-export function ConsumulTau({ onBack, onPro }: { onBack: () => void; onPro: () => void }) {
+/** `pauza`: un apel acoperă ecranul, deci lichidul stă. */
+export function ConsumulTau({ onBack, onPro, pauza }: { onBack: () => void; onPro: () => void; pauza?: boolean }) {
   const box = useRef<HTMLElement>(null);
   const d = useConsum();
   const [lung, setLung] = useState<ConsumLung | null>(() => {
@@ -267,7 +268,7 @@ export function ConsumulTau({ onBack, onPro }: { onBack: () => void; onPro: () =
       </div>
 
       <div className="mx-auto w-full max-w-[480px] flex-1 px-4 pt-1 pb-[max(28px,env(safe-area-inset-bottom))]">
-        {d && (d.pro ? <Sticla d={d} /> : <Simplu d={d} />)}
+        {d && (d.pro ? <Sticla d={d} pauza={pauza} /> : <Simplu d={d} />)}
         {d?.pro && d.folosit > 0 && <Impartire d={d} ritm={lung?.ritm ?? null} />}
         {d?.faraLimita && <p className="mx-1 mt-3 text-[13px] leading-[18px] text-[#8A8A83]">Contul tău n-are limită. Procentul e ca la un cont obișnuit.</p>}
 
@@ -289,7 +290,7 @@ export function ConsumulTau({ onBack, onPro }: { onBack: () => void; onPro: () =
               {lung.apel.min === null ? (
                 <Rand icoana={ICOANE.apel} nume="Apeluri luna asta" valoare="n-am putut citi acum" lipsa />
               ) : (
-                <Rand icoana={ICOANE.apel} nume="Apeluri luna asta" valoare={`${lung.apel.min} din ${lung.apel.din} minute`}>
+                <Rand icoana={ICOANE.apel} nume="Apeluri luna asta" valoare={`${lung.apel.min} din ${lung.apel.din} ${lung.apel.din >= 20 ? "de " : ""}minute`}>
                   <Bara parti={[[(lung.apel.min / lung.apel.din) * 100, ALB]]} />
                 </Rand>
               )}

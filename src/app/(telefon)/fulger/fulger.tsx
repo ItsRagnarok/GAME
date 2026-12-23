@@ -1301,7 +1301,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         busy.current = false;
         setStreaming(false);
         if (demoRef.current) void reloadDemo();
-        else improspateaza();
+        // serverul trece costul la câteva clipe după ce termină; cine are inelul îl vede crescând după fiecare răspuns
+        else setTimeout(() => improspateaza(!!variantaAcum()), 2500);
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
@@ -2550,10 +2551,12 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         )}
         {page === "consum" && (
           <ConsumulTau
+            pauza={calling || !!incoming}
             onBack={inapoiConsum}
             onPro={() => {
               // Trecerea pe Pro e una singură: rândul din Setări (are abonament) sau pagina de plată.
-              if (!billing) return location.assign("/plata?alege=1");
+              // Cât nu știm încă dacă are abonament: în Setări, unde rândul potrivit apare singur.
+              if (canBuy) return location.assign("/plata?alege=1");
               if (subPage) inapoiConsum();
               else openPage("setari");
               setTimeout(() => document.getElementById("fg-treci-pro")?.scrollIntoView({ block: "center" }), 80);
