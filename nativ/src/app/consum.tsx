@@ -8,7 +8,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { NUME_VARIANTA, consumLung, consumLungStiut, useConsum, type Categorie, type ConsumLung, type ConsumScurt } from "@/lib/consum";
 import { planStiut } from "@/lib/cont";
 import { tr, useLimbaUi } from "@/lib/limba";
-import { arePlataApple } from "@/lib/plata";
+import { arePlataApple, gestioneaza } from "@/lib/plata";
 import { dataText } from "@/lib/retragere";
 import { useStore } from "@/lib/store";
 import { C, amesteca, useAccent } from "@/lib/theme";
@@ -205,8 +205,10 @@ function Cifre({ d, nivel, marime }: { d: ConsumScurt; nivel: SharedValue<number
 function Simplu({ d, lung, eroare }: { d: ConsumScurt; lung: ConsumLung | null; eroare: ReactNode }) {
   const acc = useAccent();
   const en = useLimbaUi() === "en";
-  // Butonul apare exact când apare și în Setări.
-  const alege = arePlataApple && !planStiut(useStore((a) => a.email))?.platit;
+  // Unde duce butonul: abonatul din App Store schimbă planul acolo, cine n-are abonament alege unul. Cine a plătit pe site
+  // (și pe Android) n-are ce apăsa în aplicație, deci nu vede cardul.
+  const plan = planStiut(useStore((a) => a.email));
+  const spre = !arePlataApple ? null : plan?.apple ? () => void gestioneaza() : plan?.platit ? null : () => router.push("/plata?din=setari");
   return (
     <>
       <Grup>
@@ -229,22 +231,24 @@ function Simplu({ d, lung, eroare }: { d: ConsumScurt; lung: ConsumLung | null; 
       </Grup>
       {d.faraLimita ? <FaraLimita /> : null}
       {eroare ?? <Limite lung={lung} />}
-      <Bloc titlu="Vrei mai mult?">
-        <View style={{ padding: 16, gap: 14 }}>
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <Bolt size={24} color={acc} />
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <T weight="semibold" style={{ fontSize: 16, lineHeight: 22 }}>
-                Fulger Pro
-              </T>
-              <T style={{ fontSize: 15, lineHeight: 21, color: C.soft }}>
-                {d.alegere ? "Răspunsuri mai bune, 30 de minute de apel și Pro V3.2 pentru lucruri grele." : "Răspunsuri mai bune și 30 de minute de apel."}
-              </T>
+      {spre ? (
+        <Bloc titlu="Vrei mai mult?">
+          <View style={{ padding: 16, gap: 14 }}>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Bolt size={24} color={acc} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T weight="semibold" style={{ fontSize: 16, lineHeight: 22 }}>
+                  Fulger Pro
+                </T>
+                <T style={{ fontSize: 15, lineHeight: 21, color: C.soft }}>
+                  {d.alegere ? "Răspunsuri mai bune, 30 de minute de apel și Pro V3.2 pentru lucruri grele." : "Răspunsuri mai bune și 30 de minute de apel."}
+                </T>
+              </View>
             </View>
+            <Button onPress={spre}>Vezi Fulger Pro</Button>
           </View>
-          {alege ? <Button onPress={() => router.push("/plata?din=setari")}>Vezi Fulger Pro</Button> : null}
-        </View>
-      </Bloc>
+        </Bloc>
+      ) : null}
     </>
   );
 }
@@ -258,7 +262,7 @@ function Limite({ lung }: { lung: ConsumLung | null }) {
       <Linie
         nume="Apeluri luna asta"
         ic={CALL_ICONS.phone}
-        val={!lung ? "" : min == null ? "n-am putut citi acum" : `${min} din ${lung.apel.din} minute`}
+        val={!lung ? "" : min == null ? "n-am putut citi acum" : `${min} din ${lung.apel.din} ${lung.apel.din >= 20 ? "de " : ""}minute`}
         stins={min == null}
         parti={lung && min == null ? undefined : din(min ?? 0, lung?.apel.din ?? 0)}
       />

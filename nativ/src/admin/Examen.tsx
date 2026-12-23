@@ -35,7 +35,7 @@ type Rez = { id: string; cat: Categorie; scor: number; raspuns: string; greseli:
 type Runda = { at: number; model: string; fel: Fel; scor: number; n: number; pe: Partial<Record<Categorie, number>>; prim?: number; usd?: number };
 type Ultim = { runda: Runda; rez: Rez[] };
 type PeFel = Partial<Record<Fel, Ultim | null>>;
-type Date_ = { situatii: Sit[]; istoric: Runda[]; ultime: PeFel; pornit: Pornit };
+type Date_ = { situatii: Sit[]; istoric: Runda[]; ultime: PeFel; pornit: Pornit | null };
 /** Un examen în lucru: ce s-a notat până acum rămâne în telefon, ca să poată continua dacă se întrerupe. */
 type Lucru = { fel: Fel; scurt: boolean; ids: string[]; rez: Rez[]; at: number };
 
@@ -370,7 +370,7 @@ export function Examen() {
       if (!oprit.current) setErr(motiv);
       if (!l.rez.length) tine(null);
     } else {
-      const r = l.scurt ? null : await cereJson(API, { method: "PUT", body: { rez: l.rez, fel: l.fel } });
+      const r = l.scurt ? null : await cereJson(API, { method: "PUT", body: { rez: l.rez, fel: l.fel, at: l.at } });
       if (r && !r.ok) setErr("Examenul e gata, dar nu am putut salva rezultatul. Apasă „Continuă” ca să mai încerc.");
       else {
         void vibreaza("succes");
@@ -391,9 +391,11 @@ export function Examen() {
     salvez.current = true;
     setErrCui("");
     setPornit({ ...pornit, [care]: cui });
-    const r = await cereJson<{ pornit: Pornit }>(API, { method: "PATCH", body: { care, cui } });
-    if (r.ok) setPornit(r.d.pornit);
-    else {
+    const r = await cereJson<{ pornit: Pornit | null }>(API, { method: "PATCH", body: { care, cui } });
+    if (r.ok) {
+      const nou = r.d.pornit;
+      setPornit((p) => nou ?? p);
+    } else {
       setPornit(inainte);
       setErrCui(r.error);
     }
@@ -529,7 +531,7 @@ export function Examen() {
           <T style={{ marginTop: 12, fontSize: 13, lineHeight: 18, color: C.soft }}>
             {scurt
               ? "Costă cam 2–3 lei. Vezi rezultatul aici, dar nu se salvează: 30 de situații sunt prea puține ca să le compari cu un examen întreg."
-              : "Costă cam 8–15 lei, după cine îl dă; vreo 5 lei din ei sunt notarea. Durează câteva minute."}
+              : "Costă cam 5–25 lei, după cine îl dă (cel mai scump e Pro V3.2); vreo 4 lei din ei sunt notarea. Durează câteva minute."}
           </T>
           <Button disabled={!sit.length} style={{ ...buton, marginTop: 12 }} onPress={() => void ruleaza({ fel, scurt, ids: scurt ? alegeScurt(sit) : sit.map((s) => s.id), rez: [], at: Date.now() })}>
             {`${scurt ? "Pornește proba scurtă" : "Pornește examenul"}: ${NUME[fel]}`}

@@ -653,7 +653,7 @@ export const EXACT: Record<string, string> = {
  "Cel mai puternic, pentru lucruri grele": "The strongest, for hard things",
  "Cât de lung": "How long",
  "Întreg": "Full",
- "Costă cam 8–15 lei, după cine îl dă; vreo 5 lei din ei sunt notarea. Durează câteva minute.": "Costs about 8–15 lei, depending on who takes it; about 5 lei of that is the grading. It takes a few minutes.",
+ "Costă cam 5–25 lei, după cine îl dă (cel mai scump e Pro V3.2); vreo 4 lei din ei sunt notarea. Durează câteva minute.": "Costs about 5–25 lei, depending on who takes it (Pro V3.2 costs the most); about 4 lei of that is the grading. It takes a few minutes.",
  "Costă cam 2–3 lei. Vezi rezultatul aici, dar nu se salvează: 30 de situații sunt prea puține ca să le compari cu un examen întreg.": "Costs about 2–3 lei. You see the result here, but it isn't saved: 30 situations are too few to compare with a full exam.",
  "Ține pagina deschisă. Dacă se întrerupe, continui de unde ai rămas.": "Keep this page open. If it gets interrupted, you pick up where you left off.",
  "Cât s-a făcut": "Progress",
@@ -729,7 +729,7 @@ export const TIPARE: [string, string][] = [
   "At this pace, you'll reach about $1% by the end of the month."
  ],
  [
-  "^(\\d+) din (\\d+) minute$",
+  "^(\\d+) din (\\d+) (?:de )?minute$",
   "$1 of $2 minutes"
  ],
  [

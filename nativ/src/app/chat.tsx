@@ -1691,7 +1691,7 @@ export default function Chat() {
     const era = scria.current;
     scria.current = streaming;
     if (!era || streaming) return;
-    const t = setTimeout(() => improspateaza(), 2500);
+    const t = setTimeout(() => improspateaza(!!varianta), 2500);
     return () => clearTimeout(t);
   }, [streaming]);
   // Tocmai a trecut pe Pro (sau nu mai e): alegerea apare fără să aștepte minutul.
