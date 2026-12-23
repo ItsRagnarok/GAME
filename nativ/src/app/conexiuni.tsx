@@ -1,10 +1,10 @@
-// Conexiuni: Gmail și Google Calendar (prin Google) și mailul de firmă (IMAP). Ca pe site.
-// Google se deschide în browserul din aplicație; când îl închizi (sau revii în aplicație), starea se reîncarcă.
-import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Pressable, TextInput, View } from "react-native";
-import { conecteazaMail, conexiuni, google, linkGoogle, mail, pazaGoogle, pazaMail, scoateGoogle, scoateMail, type GoogleSt, type MailSt, type Status } from "@/lib/cont";
-import { C, F, alfa, useAccent } from "@/lib/theme";
+// Conexiuni: adresele de Gmail, adresele de firmă (IMAP) și Google Calendar, fiecare la locul ei. Ca pe site.
+// Ce știm din ultima dată apare pe loc; schimbările se văd imediat și pleacă la server în spate.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, AppState, Pressable, TextInput, View } from "react-native";
+import { conecteazaMail, conexiuni, conexiuniStiute, pazaAdresa, scoateAdresa, scoateCalendarul, tineConexiuni, trimiteAdresa, type Adresa, type Conex, type FelGoogle } from "@/lib/cont";
+import { laGoogle } from "@/lib/google-voie";
+import { C, F, useAccent } from "@/lib/theme";
 import { Grup, Nota, Rand, Sectiune, lin } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
 import { Button, T, Toggle } from "@/ui/kit";
@@ -12,57 +12,52 @@ import { tr } from "@/lib/limba";
 
 const ICON_MAIL = "M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5zM3.5 6.5 12 13l8.5-6.5";
 const ICON_FIRMA = "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4";
+const ICON_CAL = "M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5zM4 10h16M9 3v4M15 3v4";
+const ICON_PLUS = "M12 5v14M5 12h14";
 
-const GOOGLE_MSG = {
-  ok: "Gata, Gmail și Calendar sunt conectate.",
-  partial: "S-a conectat, dar n-ai bifat tot. Conectează din nou și lasă bifate Gmail și Calendar.",
+/** Cum s-a terminat la Google. */
+const GOOGLE_MSG: Record<string, string> = {
+  gmail: "Gata, Gmail e conectat.",
+  trimite: "Gata, acum poate și trimite mailuri, după ce apeși tu Trimite.",
+  faratrimis: "N-ai bifat trimiterea de mailuri, așa că le poate doar citi. Mai încearcă și las-o bifată.",
+  calendar: "Gata, calendarul e conectat.",
+  nebifat: "Nu s-a conectat, pentru că accesul n-a fost bifat. Mai încearcă și lasă-l bifat.",
+  faragmail: "Contul ăsta Google n-are Gmail. Leagă adresa la „Mail de firmă”, cu parola mailului.",
+  plin: "Ai deja 5 adrese de mail. Deconectează una ca să adaugi alta.",
   anulat: "Conectarea a fost anulată.",
   eroare: "N-a mers conectarea. Mai încearcă.",
-  oprit: "Conectarea cu Google nu e pornită încă.",
 };
+const INTREABA = "Spune-mi când vine un mail important";
+const TRIMITE = "Poate trimite mailuri, după ce apăs eu Trimite";
+const CALENDAR = "calendar";
+const NOU = "nou";
 
 const field = { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: "#171716", paddingHorizontal: 14, paddingVertical: 12, color: C.text, fontFamily: F.regular, fontSize: 16 } as const;
 /** Grupurile din Conexiuni (ca pe site): colțuri de 18, margini și linii #222220. */
 const GRUP = { borderRadius: 18, borderColor: C.line } as const;
 
-/** Punctul „conectat”: în culoarea temei, cu un inel slab în jur (ca pe site). */
-function Conectat() {
-  const acc = useAccent();
-  return (
-    <View accessible accessibilityLabel={tr("Conectat")} style={{ width: 8, height: 8, margin: 3 }}>
-      <View style={{ position: "absolute", left: -3, top: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: alfa(acc, 0.18) }} />
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: acc }} />
-    </View>
-  );
-}
-
-/** O opțiune cu comutator, în interiorul unui rând deschis. */
-function Optiune({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <T style={{ fontSize: 13.5, lineHeight: 18 }}>{title}</T>
-        <T style={{ fontSize: 12, lineHeight: 16, color: C.dim }}>{hint}</T>
-      </View>
-      <Toggle on={on} onChange={() => onChange(!on)} label={title} />
-    </View>
-  );
-}
+/** Ce se vede sub un rând deschis. */
+const Sub = ({ children }: { children: ReactNode }) => <View style={{ gap: 12, paddingLeft: 60, paddingRight: 14, paddingTop: 2, paddingBottom: 14 }}>{children}</View>;
 
 /** „Deconectează”: un link roșu simplu (ca pe site), cu loc de atins mai mare decât se vede. */
-function Scoate({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+function Scoate({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} onPress={onPress} disabled={disabled} hitSlop={{ top: 10, bottom: 10, left: 6, right: 16 }} style={({ pressed }) => ({ alignSelf: "flex-start", paddingVertical: 4, opacity: disabled ? 0.5 : pressed ? 0.6 : 1 })}>
-      <T weight="semibold" style={{ fontSize: 13.5, color: "#FF9C8F" }}>
-        {label}
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={{ top: 4, bottom: 4, left: 6, right: 16 }} style={({ pressed }) => ({ alignSelf: "flex-start", minHeight: 36, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <T weight="semibold" style={{ fontSize: 14, color: "#FF9C8F" }}>
+        Deconectează
       </T>
     </Pressable>
   );
 }
 
-/** Mailul de firmă: adresă și parolă, pe serverul firmei. */
-function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => void }) {
-  const [email, setEmail] = useState("");
+/** Mailul de firmă: adresă și parolă, pe serverul firmei. `fix`: adresa e deja legată, îi trebuie doar parola nouă. */
+function MailForm({ email: dat, fix, onGata, onPicat, onRenunta }: { email?: string; fix?: boolean; onGata: () => void; /** N-a mers, iar formularul nu mai e pe ecran ca s-o spună el. */ onPicat: (mesaj: string) => void; onRenunta?: () => void }) {
+  const viu = useRef(true);
+  useEffect(() => {
+    viu.current = true;
+    return () => void (viu.current = false);
+  }, []);
+  const [email, setEmail] = useState(dat ?? "");
   const [parola, setParola] = useState("");
   const [server, setServer] = useState("");
   const [avansat, setAvansat] = useState(false);
@@ -76,6 +71,7 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
     setBusy(false);
     if (!r.ok) {
       setMsg(r.mesaj ?? "N-a mers. Mai încearcă.");
+      if (!viu.current) return onPicat(r.mesaj ?? "N-a mers. Mai încearcă.");
       if (/server/i.test(r.mesaj ?? "")) {
         lin();
         setAvansat(true);
@@ -87,8 +83,8 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
   };
   return (
     <View style={{ gap: 10 }}>
-      <TextInput value={email} onChangeText={setEmail} placeholder={tr("nume@firma.ro")} placeholderTextColor={C.dim} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" accessibilityLabel={tr("Adresa de mail")} style={field} />
-      <TextInput value={parola} onChangeText={setParola} placeholder={tr("Parola mailului")} placeholderTextColor={C.dim} secureTextEntry autoCapitalize="none" autoComplete="password" textContentType="password" accessibilityLabel={tr("Parola mailului")} style={field} />
+      {fix ? null : <TextInput value={email} onChangeText={setEmail} placeholder={tr("nume@firma.ro")} placeholderTextColor={C.dim} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" accessibilityLabel={tr("Adresa de mail")} style={field} />}
+      <TextInput value={parola} onChangeText={setParola} placeholder={tr(fix ? "Parola nouă a mailului" : "Parola mailului")} placeholderTextColor={C.dim} secureTextEntry autoCapitalize="none" autoComplete="password" textContentType="password" accessibilityLabel={tr("Parola mailului")} style={field} />
       {avansat ? (
         <TextInput value={server} onChangeText={setServer} placeholder={tr("Server (ex. mail.firma.ro)")} placeholderTextColor={C.dim} autoCapitalize="none" autoCorrect={false} keyboardType="url" accessibilityLabel={tr("Serverul de mail")} style={field} />
       ) : (
@@ -104,16 +100,18 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
         </T>
       )}
       {msg ? <T style={{ fontSize: 13, lineHeight: 18, color: "#FF9C8F" }}>{msg}</T> : null}
-      <T style={{ fontSize: 12, lineHeight: 17, color: C.dim }}>Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile.</T>
+      <T style={{ fontSize: 12.5, lineHeight: 17, color: C.muted }}>Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile și să le trimită când apeși tu.</T>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Button onPress={() => void conecteaza()} disabled={busy} style={{ minHeight: 44 }}>
-          <T weight="bold" style={{ fontSize: 14, color: C.onLime }}>
-            {busy ? "Verific…" : "Conectează"}
+          <T weight="bold" style={{ fontSize: 15, color: C.onLime }}>
+            {busy ? "Verific…" : fix ? "Conectează din nou" : "Conectează"}
           </T>
         </Button>
-        <Pressable accessibilityRole="button" onPress={onRenunta} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
-          <T style={{ fontSize: 13, color: C.dim }}>Renunță</T>
-        </Pressable>
+        {onRenunta ? (
+          <Pressable accessibilityRole="button" onPress={onRenunta} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontSize: 14, color: C.muted }}>Renunță</T>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -121,222 +119,257 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
 
 export default function Conexiuni() {
   const acc = useAccent();
-  const [st, setSt] = useState<Status | null>(null);
-  const [g, setG] = useState<GoogleSt | null>(null);
-  const [m, setM] = useState<MailSt | null>(null);
+  const [c, setC] = useState<Conex | null>(null);
+  const [pica, setPica] = useState(false);
   const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [incarc, setIncarc] = useState(true);
-  const [deschis, setDeschis] = useState<"google" | "mail" | "mailNou" | null>(null);
-  /** Așteptăm să se întoarcă de la Google (ca să-i spunem dacă a mers). */
-  const asteapta = useRef(false);
+  /** Rândul deschis: o adresă, calendarul sau formularul de adresă nouă. */
+  const [deschis, setDeschis] = useState("");
+  /** Adresa pusă deja în formular (când contul Google ales n-are Gmail). */
+  const [propus, setPropus] = useState("");
+  /** Așteptăm să termine la Google (ce leagă). */
+  const [astept, setAstept] = useState<"" | FelGoogle>("");
+  const viu = useRef(true);
+  /** Schimbări plecate spre server; cât timp e vreuna pe drum, lista cerută între timp e deja veche. */
+  const pleaca = useRef(0);
+  const schimbari = useRef(0);
+  /** Cum era înainte de prima schimbare care n-a mers. */
+  const bun = useRef<Conex | null>(null);
+  /** O listă venită cât se schimba ceva a fost aruncată: o cerem iar după ultima schimbare. */
+  const reia = useRef(false);
 
-  const loadG = useCallback(async () => {
-    const x = await google();
-    if (x) setG(x);
-    if (asteapta.current && x?.conectat) {
-      asteapta.current = false;
-      lin();
-      setMsg(x.gmail === false || x.calendar === false ? GOOGLE_MSG.partial : GOOGLE_MSG.ok);
+  /** Întreabă serverul ce e legat; false = n-a răspuns. Ce a răspuns se ține minte și dacă ecranul s-a închis între timp. */
+  const load = useCallback(async function cere(): Promise<boolean> {
+    const inainte = schimbari.current;
+    const x = await conexiuni();
+    if (viu.current) setPica(!x);
+    if (!x) return false;
+    reia.current = pleaca.current > 0 || inainte !== schimbari.current;
+    if (reia.current) {
+      if (!pleaca.current) void cere();
+    } else {
+      tineConexiuni(x);
+      if (viu.current) setC(x);
     }
-    return x;
-  }, []);
-  const loadM = useCallback(async () => {
-    const x = await mail();
-    if (x) setM(x);
+    return true;
   }, []);
 
   useEffect(() => {
-    void Promise.all([conexiuni().then((x) => x && setSt(x)), loadG(), loadM()]).finally(() => setIncarc(false));
-    // Pe Android, browserul se închide fără să ne spună: când revii în aplicație, reîncărcăm.
-    const sub = AppState.addEventListener("change", (s) => s === "active" && void loadG());
-    return () => sub.remove();
-  }, [loadG, loadM]);
+    viu.current = true;
+    void conexiuniStiute().then((x) => x && viu.current && setC((v) => v ?? x));
+    void load();
+    const sub = AppState.addEventListener("change", (s) => s === "active" && void load());
+    return () => {
+      viu.current = false;
+      sub.remove();
+    };
+  }, [load]);
 
-  const gOn = !!g?.conectat;
-  const mOn = !!m?.conectat;
-  const comuta = (k: "google" | "mail" | "mailNou") => {
+  const comuta = (k: string) => {
     lin();
-    setDeschis((d) => (d === k ? null : k));
+    setPropus("");
+    setDeschis((d) => (d === k ? "" : k));
+  };
+  const spune = (m: string) => {
+    lin();
+    setMsg(m);
   };
 
-  const conecteazaGoogle = async () => {
-    setBusy(true);
+  /** Schimbă pe loc ce se vede și abia apoi cere serverului; dacă n-a mers, spune și arată din nou ce e de fapt. */
+  const schimba = async (nou: (v: Conex) => Conex, cere: () => Promise<{ ok: boolean }>) => {
+    if (!c) return;
+    const v = nou(c);
     setMsg("");
-    const url = await linkGoogle();
-    if (!url) {
-      setBusy(false);
-      setMsg(g?.pornit === false ? GOOGLE_MSG.oprit : GOOGLE_MSG.eroare);
-      return;
-    }
-    asteapta.current = true;
-    const r = await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: acc, toolbarColor: C.bg, dismissButtonStyle: "done" }).catch(() => null);
-    // iPhone: ne întoarcem aici când închizi pagina.
-    const x = await loadG();
-    setBusy(false);
-    // Ai închis pagina fără să termini: îți spunem (ca pe site) și nu mai așteptăm.
-    if (!x?.conectat && (r?.type === "cancel" || r?.type === "dismiss")) {
-      asteapta.current = false;
-      lin();
-      setMsg(GOOGLE_MSG.anulat);
-    }
+    setC(v);
+    tineConexiuni(v);
+    schimbari.current++;
+    pleaca.current++;
+    const r = await cere();
+    pleaca.current--;
+    if (!r.ok) bun.current ??= c;
+    const era = bun.current;
+    if (pleaca.current) return;
+    if (!era) return void (reia.current && load());
+    bun.current = null;
+    if (viu.current) spune("N-a mers. Mai încearcă.");
+    else Alert.alert(tr("Conexiuni"), tr("Schimbarea de la Conexiuni n-a mers. Mai încearcă."));
+    // Fără internet nu putem întreba serverul: punem la loc ce era.
+    if (await load()) return;
+    tineConexiuni(era);
+    setC(era);
   };
-  const setPazaG = (on: boolean) => {
-    setG((v) => (v ? { ...v, paza: on } : v));
-    void pazaGoogle(on);
-  };
-  const setPazaM = (on: boolean) => {
-    setM((x) => (x ? { ...x, paza: on } : x));
-    void pazaMail(on);
-  };
-  const scoate = async (ce: "google" | "mail") => {
-    setBusy(true);
-    await (ce === "google" ? scoateGoogle() : scoateMail());
-    await (ce === "google" ? loadG() : loadM());
-    setBusy(false);
+  const paza = (a: Adresa, on: boolean) => void schimba((v) => ({ ...v, adrese: v.adrese.map((x) => (x.email === a.email ? { ...x, paza: on } : x)) }), () => pazaAdresa(a.email, on));
+  const trimite = (a: Adresa) =>
+    !a.trimite && !a.voie
+      ? void deschideGoogle("trimite", a.email)
+      : void schimba((v) => ({ ...v, adrese: v.adrese.map((x) => (x.email === a.email ? { ...x, trimite: !a.trimite } : x)) }), () => trimiteAdresa(a.email, !a.trimite));
+  const scoate = (a: Adresa) => {
     lin();
-    setDeschis(null);
-    setMsg(ce === "google" ? "Google a fost deconectat." : "Mailul a fost deconectat.");
+    setDeschis("");
+    void schimba((v) => ({ ...v, adrese: v.adrese.filter((x) => x.email !== a.email) }), () => scoateAdresa(a.email));
+  };
+  const scoateCal = () => {
+    lin();
+    setDeschis("");
+    void schimba((v) => ({ ...v, calendarul: null }), scoateCalendarul);
+  };
+  /** Verificarea parolei poate ține câteva zeci de secunde: între timp omul poate a deschis alt rând, pe care nu-l închidem. */
+  const legat = (k: string) => {
+    lin();
+    setDeschis((d) => (d === k ? "" : d));
+    if (k === NOU) setPropus("");
+    setMsg("Gata, mailul e conectat.");
+    void load();
   };
 
-  const deAdaugat = (!gOn && g?.pornit) || (!mOn && m?.pornit);
-  // „În curând”: doar ce omul își va conecta singur. Fără nume de modele.
-  // Pe iPhone nu arătăm ce nu e gata încă: Apple respinge aplicațiile cu funcții „în curând”.
-  const curand = Platform.OS !== "ios" && st && !st.notion ? ["Notion"] : [];
+  const deschideGoogle = async (fel: FelGoogle, email?: string) => {
+    if (astept) return;
+    setAstept(fel);
+    setMsg("");
+    const g = await laGoogle(fel, email, acc, () => viu.current);
+    if (!g) return;
+    setAstept("");
+    spune(GOOGLE_MSG[g.r] ?? GOOGLE_MSG.eroare);
+    if (g.r === "faragmail") {
+      setPropus(g.email ?? "");
+      setDeschis(NOU);
+    } else if (g.r !== "anulat" && g.r !== "eroare" && fel !== "trimite") setDeschis("");
+    void load();
+  };
+
+  const plin = !!c && c.adrese.length >= c.max;
+  const adauga = (titlu: string, onPress: () => void, e?: { expanded?: boolean; asteapta?: boolean }) =>
+    plin ? (
+      <Rand conn icon={ICON_PLUS} title={`Ai ajuns la ${c?.max ?? 5} adrese`} culoare={C.muted} />
+    ) : (
+      <Rand conn icon={ICON_PLUS} title={e?.asteapta ? "Aștept…" : titlu} culoare={acc} expanded={e?.expanded} onPress={onPress} />
+    );
+  const rand = (a: Adresa) => (
+    <View key={a.email}>
+      <Rand
+        conn
+        on
+        icon={a.fel === "gmail" ? ICON_MAIL : ICON_FIRMA}
+        title={a.email}
+        sub={a.expirat ? "Nu mai are acces" : a.trimite ? "Citește și poate trimite" : "Doar citește"}
+        subRosu={a.expirat}
+        chevron={deschis === a.email ? "down" : true}
+        expanded={deschis === a.email}
+        onPress={() => comuta(a.email)}
+      />
+      {deschis === a.email && (
+        <Sub>
+          {!a.expirat ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <T style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>{INTREABA}</T>
+                <Toggle on={a.paza} onChange={() => paza(a, !a.paza)} label={INTREABA} />
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <T style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>{TRIMITE}</T>
+                <Toggle on={!!a.trimite} onChange={() => trimite(a)} label={TRIMITE} />
+              </View>
+            </>
+          ) : a.fel === "gmail" ? (
+            <DinNou astept={astept === "gmail"} onPress={() => void deschideGoogle("gmail", a.email)} />
+          ) : (
+            <MailForm email={a.email} fix onGata={() => legat(a.email)} onPicat={spune} />
+          )}
+          <Scoate onPress={() => scoate(a)} />
+        </Sub>
+      )}
+    </View>
+  );
+  const gmail = c?.adrese.filter((a) => a.fel === "gmail") ?? [];
+  const firma = c?.adrese.filter((a) => a.fel === "firma") ?? [];
 
   return (
     <Page title="Conexiuni">
-      {msg ? <Nota style={{ marginTop: 0, marginBottom: 4 }}>{msg}</Nota> : null}
-      {incarc && !g && !m ? <T style={{ marginTop: 4, color: C.dim, fontSize: 14 }}>Se încarcă…</T> : null}
-      {!incarc && !g && !m ? <Nota eroare style={{ marginTop: 0 }}>Nu am putut încărca conexiunile. Verifică internetul și deschide din nou.</Nota> : null}
+      {msg ? <Nota style={{ marginTop: 0, marginBottom: 14 }}>{msg}</Nota> : null}
+      {!c && !pica ? <T style={{ color: C.dim, fontSize: 14 }}>Se încarcă…</T> : null}
+      {!c && pica ? <Nota eroare style={{ marginTop: 0 }}>Nu am putut încărca conexiunile. Verifică internetul și deschide din nou.</Nota> : null}
 
-      {(gOn || mOn) && (
+      {c ? (
         <>
-          <Sectiune mic>Conectate</Sectiune>
-          <Grup style={GRUP} lineColor={C.line}>
-            {gOn && (
-              <View key="google">
-                <Rand
-                  conn
-                  icon={ICON_MAIL}
-                  on
-                  title="Gmail și Google Calendar"
-                  sub={`${g?.email ?? "Contul Google"}${g?.gmail === false ? " · doar Calendar" : ""}`}
-                  right={<Conectat />}
-                  chevron={deschis === "google" ? "down" : true}
-                  expanded={deschis === "google"}
-                  onPress={() => comuta("google")}
-                />
-                {deschis === "google" && (
-                  <View style={{ gap: 10, paddingLeft: 60, paddingRight: 14, paddingBottom: 14 }}>
-                    {g?.gmail !== false && <Optiune title="Spune-mi când vine un mail important" hint="Se uită la 15 minute, fără reclame" on={!!g?.paza} onChange={setPazaG} />}
-                    <Scoate label="Deconectează Google" disabled={busy} onPress={() => void scoate("google")} />
-                  </View>
-                )}
-              </View>
-            )}
-            {mOn && (
-              <View key="mail">
-                <Rand
-                  conn
-                  icon={ICON_FIRMA}
-                  on
-                  title="Mail de firmă"
-                  sub={m?.email ?? ""}
-                  right={<Conectat />}
-                  chevron={deschis === "mail" ? "down" : true}
-                  expanded={deschis === "mail"}
-                  onPress={() => comuta("mail")}
-                />
-                {deschis === "mail" && (
-                  <View style={{ gap: 10, paddingLeft: 60, paddingRight: 14, paddingBottom: 14 }}>
-                    <Optiune title="Spune-mi când vine un mail important" hint="Se uită la 15 minute, fără reclame" on={!!m?.paza} onChange={setPazaM} />
-                    <Scoate label="Deconectează mailul" disabled={busy} onPress={() => void scoate("mail")} />
-                  </View>
-                )}
-              </View>
-            )}
-          </Grup>
-        </>
-      )}
+          {(c.google || gmail.length > 0) && (
+            <View style={{ marginBottom: 18 }}>
+              <Sectiune mic style={{ marginTop: 0 }}>
+                Gmail
+              </Sectiune>
+              <Grup style={GRUP} lineColor={C.line}>
+                {gmail.map(rand)}
+                {c.google ? <View key="adauga">{adauga(gmail.length ? "Adaugă alt Gmail" : "Conectează Gmail", () => void deschideGoogle("gmail"), { asteapta: astept === "gmail" })}</View> : null}
+              </Grup>
+            </View>
+          )}
 
-      {deAdaugat && (
-        <>
-          <Sectiune mic>Adaugă</Sectiune>
-          <Grup style={GRUP} lineColor={C.line}>
-            {!gOn && g?.pornit && (
-              <Rand
-                key="google"
-                conn
-                icon={ICON_MAIL}
-                title="Gmail și Google Calendar"
-                sub="Mailuri, program, întâlniri"
-                label="Conectează Gmail și Google Calendar"
-                disabled={busy}
-                onPress={() => void conecteazaGoogle()}
-                right={
-                  <T weight="semibold" style={{ fontSize: 13.5, color: acc }}>
-                    {busy && asteapta.current ? "Aștept…" : "Conectează"}
-                  </T>
-                }
-              />
-            )}
-            {!mOn && m?.pornit && (
-              <View key="mailNou">
-                <Rand
-                  conn
-                  icon={ICON_FIRMA}
-                  title="Mail de firmă"
-                  sub="nume@firma.ro, cu parola"
-                  chevron={deschis === "mailNou" ? "down" : true}
-                  expanded={deschis === "mailNou"}
-                  onPress={() => comuta("mailNou")}
-                  right={
-                    deschis === "mailNou" ? undefined : (
-                      <T weight="semibold" style={{ fontSize: 13.5, color: acc }}>
-                        Conectează
-                      </T>
-                    )
-                  }
-                />
-                {deschis === "mailNou" && (
-                  <View style={{ paddingLeft: 60, paddingRight: 14, paddingBottom: 14 }}>
-                    <MailForm
-                      onGata={() => {
-                        lin();
-                        setDeschis(null);
-                        setMsg("Gata, mailul e conectat.");
-                        void loadM();
-                      }}
-                      onRenunta={() => comuta("mailNou")}
+          {(c.imap || firma.length > 0) && (
+            <View style={{ marginBottom: 18 }}>
+              <Sectiune mic style={{ marginTop: 0 }}>
+                Mail de firmă
+              </Sectiune>
+              <Grup style={GRUP} lineColor={C.line}>
+                {firma.map(rand)}
+                {c.imap ? (
+                  <View key="adauga">
+                    {adauga(firma.length ? "Adaugă altă adresă de firmă" : "Conectează mailul de firmă", () => comuta(NOU), { expanded: deschis === NOU })}
+                    {deschis === NOU && !plin && (
+                      <Sub>
+                        <MailForm key={propus} email={propus} onGata={() => legat(NOU)} onPicat={spune} onRenunta={() => comuta(NOU)} />
+                      </Sub>
+                    )}
+                  </View>
+                ) : null}
+              </Grup>
+            </View>
+          )}
+
+          {(c.google || c.calendarul) && (
+            <View style={{ marginBottom: 18 }}>
+              <Sectiune mic style={{ marginTop: 0 }}>
+                Google Calendar
+              </Sectiune>
+              <Grup style={GRUP} lineColor={C.line}>
+                {c.calendarul ? (
+                  <View key="calendar">
+                    <Rand
+                      conn
+                      on
+                      icon={ICON_CAL}
+                      title={c.calendarul.email}
+                      sub={c.calendarul.expirat ? "Nu mai are acces" : "Vede programul și pune întâlniri"}
+                      subRosu={c.calendarul.expirat}
+                      chevron={deschis === CALENDAR ? "down" : true}
+                      expanded={deschis === CALENDAR}
+                      onPress={() => comuta(CALENDAR)}
                     />
+                    {deschis === CALENDAR && (
+                      <Sub>
+                        {c.calendarul.expirat ? <DinNou astept={astept === "calendar"} onPress={() => void deschideGoogle("calendar", c.calendarul?.email)} /> : null}
+                        <Scoate onPress={scoateCal} />
+                      </Sub>
+                    )}
                   </View>
+                ) : (
+                  <Rand key="adauga" conn icon={ICON_PLUS} title={astept === "calendar" ? "Aștept…" : "Conectează Google Calendar"} culoare={acc} onPress={() => void deschideGoogle("calendar")} />
                 )}
-              </View>
-            )}
-          </Grup>
-        </>
-      )}
+              </Grup>
+            </View>
+          )}
 
-      {curand.length > 0 && (
-        <>
-          <Sectiune mic>În curând</Sectiune>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {curand.map((n) => (
-              <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: "#141413", paddingHorizontal: 12, paddingVertical: 8 }}>
-                <T style={{ fontSize: 13.5, color: C.soft }}>{n}</T>
-                <T weight="semibold" style={{ fontSize: 11, color: "#FFB547" }}>
-                  urmează
-                </T>
-              </View>
-            ))}
-          </View>
+          <T style={{ paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: C.muted }}>Nu șterge nimic și nu trimite nimic fără să apeși tu.</T>
         </>
-      )}
-
-      <T style={{ marginTop: 20, paddingHorizontal: 6, fontSize: 12.5, lineHeight: 17, color: "#6E6E68" }}>
-        Fulger folosește singur aplicațiile conectate când îi ceri ceva, în chat sau la telefon. Mailurile doar le citește: nu trimite și nu șterge nimic.
-      </T>
+      ) : null}
     </Page>
+  );
+}
+
+/** Accesul la Google s-a pierdut: îl dă din nou, pe același cont. */
+function DinNou({ astept, onPress }: { astept: boolean; onPress: () => void }) {
+  return (
+    <Button onPress={onPress} disabled={astept} style={{ minHeight: 44, alignSelf: "flex-start" }}>
+      <T weight="bold" style={{ fontSize: 15, color: C.onLime }}>
+        {astept ? "Aștept…" : "Conectează din nou"}
+      </T>
+    </Button>
   );
 }

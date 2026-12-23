@@ -36,8 +36,8 @@ export function lin() {
 export function Sectiune({ children, style, mic }: { children: ReactNode; style?: ViewStyle; mic?: boolean }) {
   useLimbaUi(); // tradus înainte de majuscule: în dicționar cheia e textul scris normal
   return (
-    <View style={[{ marginTop: mic ? 20 : 26, marginBottom: 8, paddingHorizontal: mic ? 6 : 4 }, style]}>
-      <T weight="semibold" accessibilityRole="header" style={mic ? { fontSize: 12.5, color: "#6E6E68" } : { fontSize: 12, letterSpacing: 0.72, color: "#6E6E68" }}>
+    <View style={[{ marginTop: mic ? 18 : 26, marginBottom: 8, paddingHorizontal: mic ? 6 : 4 }, style]}>
+      <T weight="semibold" accessibilityRole="header" style={mic ? { fontSize: 13, lineHeight: 18, color: C.muted } : { fontSize: 12, letterSpacing: 0.72, color: "#6E6E68" }}>
         {typeof children === "string" && !mic ? tr(children).toUpperCase() : children}
       </T>
     </View>
@@ -115,18 +115,22 @@ export function Rand(props: {
   expanded?: boolean;
   disabled?: boolean;
   conn?: boolean;
+  /** Culoarea titlului (rândurile „adaugă” sunt în culoarea temei). */
+  culoare?: string;
+  /** Linia mică în roșu: ceva nu mai merge. */
+  subRosu?: boolean;
 }) {
   const { conn } = props;
   const inner = (
     <>
       {props.icon || props.iconPlin ? <RowIcon d={props.icon} plin={props.iconPlin} on={props.on} conn={conn} danger={props.danger} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T weight={conn ? "semibold" : "medium"} style={{ fontSize: conn ? 15 : 15.5, lineHeight: conn ? 19 : undefined, color: props.danger ? C.red : C.text }}>
+        <T weight={conn ? "semibold" : "medium"} numberOfLines={conn ? 1 : undefined} style={{ fontSize: conn ? 15 : 15.5, lineHeight: conn ? 20 : undefined, color: props.danger ? C.red : (props.culoare ?? C.text) }}>
           {props.title}
         </T>
         {props.sub ? (
           conn ? (
-            <T numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16, color: C.muted }}>
+            <T numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 17, color: props.subRosu ? "#FF9C8F" : C.muted }}>
               {props.sub}
             </T>
           ) : (
@@ -135,11 +139,11 @@ export function Rand(props: {
         ) : null}
       </View>
       {props.right}
-      {props.chevron ? <Chevron open={props.chevron === "down"} size={conn ? 16 : 18} color={conn ? "#6E6E68" : "#4A4A46"} width={2} /> : null}
+      {props.chevron ? <Chevron open={props.chevron === "down"} size={conn ? 16 : 18} color={conn ? "#8A8A83" : "#4A4A46"} width={2} /> : null}
     </>
   );
   const style = conn
-    ? { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10 }
+    ? { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10 }
     : { flexDirection: "row" as const, alignItems: "center" as const, gap: 14, minHeight: 58, paddingHorizontal: 16, paddingVertical: 12 };
   if (!props.onPress) return <View style={style}>{inner}</View>;
   return (

@@ -45,6 +45,9 @@ import { C, F, alfa, amesteca, useAccent } from "@/lib/theme";
 import { AlegeVarianta, AntetVarianta, Card90 } from "@/ui/AlegeVarianta";
 import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { FaraAcord } from "@/ui/Acord";
+import { ButonRaspuns, CardMail, ScrieMail } from "@/ui/CardMail";
+import { mailuri, useScris } from "@/lib/mail";
+import { cereRaspuns, desparteMail, dinCasuta, faraRaspunde, mailCaText, type BlocMail } from "@/lib/mail-bloc";
 import { Actualizare } from "@/ui/Actualizare";
 import { Cauta } from "@/ui/Cauta";
 import { LegToast, NivelNou, ProvocareCard, RezumatDuminica } from "@/ui/Legatura";
@@ -337,6 +340,18 @@ function Asculta({ k, text }: { k: string; text: string }) {
 }
 
 /** „Reîncearcă” sub mesajul cu eroare (stins cât Fulger scrie, ca pe site). */
+/** Cardul cu un mail scris de el, în conversația deschisă. */
+function MailDinChat({ bloc }: { bloc: BlocMail }) {
+  const conv = useStore((a) => a.conv);
+  return <CardMail bloc={bloc} conv={conv} />;
+}
+
+/** Sub mesajul despre un mail important: cere un răspuns, ca și cum ai scrie tu în chat. */
+function RaspundeMail({ la, nume }: { la: string; nume: string }) {
+  const streaming = useStore((a) => a.streaming);
+  return <ButonRaspuns disabled={streaming} onPress={() => (acordDat() ? void send(cereRaspuns({ la, nume }, limbaUi() === "en")) : cereDinNouAcord())} />;
+}
+
 function Reincearca({ i }: { i: number }) {
   useAccent();
   const streaming = useStore((a) => a.streaming);
@@ -435,6 +450,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
       </Intrare>
     );
   const mine = m.role === "user";
+  const b = mine || m.error ? null : desparteMail(m.content);
   const r = 20, s = 6;
   const colturi: Colturi = { tl: !mine && !first ? s : r, tr: mine && !first ? s : r, bl: !mine ? s : r, br: mine ? s : r };
   const copy = m.content.trim() ? () => onCopy(m.content) : undefined;
@@ -444,6 +460,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
     <Intrare on={anim}>
       <View style={{ alignItems: mine ? "flex-end" : "flex-start", marginTop: first ? 10 : 4 }}>
         {!mine && !!m.pasi?.length && !m.error && <Pasi pasi={m.pasi} lucreaza={false} still={still} pop={anim} />}
+        {(!b || !!b.text || !b.mailuri.length) && (
         <Pressable
           onLongPress={copy}
           delayLongPress={350}
@@ -486,17 +503,21 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
                   </T>
                 </View>
               )}
-              {!!m.content && <TextTau text={m.content} onLongPress={copy} />}
+              {!!m.content && <TextTau text={faraRaspunde(m.content)} onLongPress={copy} />}
             </>
           ) : m.error ? (
             <T brut style={{ fontSize: 15, lineHeight: 22, color: "#FF9C8F" }}>
               {m.content}
             </T>
           ) : (
-            <TextFulger text={m.content} color={C.text} maxW={inner} onLongPress={copy} />
+            <TextFulger text={b ? b.text : m.content} color={C.text} maxW={inner} onLongPress={copy} />
           )}
+          {/* doar sub mesajele puse de aplicație: într-un răspuns obișnuit, eticheta ar putea veni dintr-un mail citat */}
+          {m.nudge && b?.raspunde && <RaspundeMail {...b.raspunde} />}
           {inel && <Inel on={aprins} r={colturi} onGata={() => setInel(false)} />}
         </Pressable>
+        )}
+        {b?.mailuri.map((x, k) => <MailDinChat key={k} bloc={x} />)}
         {m.error && <Reincearca i={i} />}
         {m.rand ? (
           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, marginBottom: 6, marginHorizontal: 6 }}>
@@ -519,7 +540,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
               <>
                 <NotaBtn sus on={m.nota === 1} onPress={() => onNota(i, 1)} />
                 <NotaBtn on={m.nota === -1} onPress={() => onNota(i, -1)} />
-                <Asculta k={`${m.at}:${i}`} text={m.content} />
+                <Asculta k={`${m.at}:${i}`} text={mailCaText(m.content, limbaUi() === "en")} />
               </>
             )}
           </View>
@@ -1621,6 +1642,7 @@ export default function Chat() {
     useCallback(() => {
       if (!authed) return;
       improspateaza();
+      mailuri.reciteste(); // poate vine din Conexiuni
       let viu = true;
       let t: ReturnType<typeof setTimeout> | undefined;
       void incarcaLeg().then((d) => {
@@ -1700,7 +1722,7 @@ export default function Chat() {
     set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.map((y, k) => (k === i ? { ...y, nota: y.nota === nota ? undefined : nota } : y)) } }));
     void vibreaza("tick");
     if (m.nota === nota) return; // a doua apăsare doar o scoate
-    void trimiteNota({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })) });
+    void trimiteNota({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })), casuta: [m, ...before.slice(-6)].some(dinCasuta) });
   }, []);
   const acordAntrenareRef = useRef(acordAntrenare);
   acordAntrenareRef.current = acordAntrenare;
@@ -1740,6 +1762,7 @@ export default function Chat() {
         void syncServer();
         trimiteCoada();
         improspateaza();
+        mailuri.reciteste();
       } else {
         flushSaves();
         opresteCitirea();
@@ -1777,7 +1800,7 @@ export default function Chat() {
 
   const onJos = useCallback((v: boolean) => setJos((x) => (x === v ? x : v)), []);
   const onCopy = useCallback((t: string) => {
-    void Clipboard.setStringAsync(smsCaText(t, limbaUi() === "en"))
+    void Clipboard.setStringAsync(smsCaText(mailCaText(t, limbaUi() === "en"), limbaUi() === "en"))
       .then(() => {
         void vibreaza("copiat");
         setCopiat(true);
@@ -1797,6 +1820,18 @@ export default function Chat() {
   // După deblocare, ferestrele chatului revin abia după ce iOS a închis-o de tot pe cea de blocare: una cerută chiar atunci
   // e refuzată, iar RN o crede deschisă (căutarea, de exemplu, n-ar mai porni din buton).
   const [liber, setLiber] = useState(!blocat);
+  const scris = useScris();
+  // Foaia de mail stă peste orice ecran: când se deschide altul (te sună Fulger, de exemplu), coboară, iar ce ai scris te așteaptă la întoarcere.
+  const [inFata, setInFata] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      const t = setTimeout(() => setInFata(true), 400);
+      return () => {
+        clearTimeout(t);
+        setInFata(false);
+      };
+    }, []),
+  );
   useEffect(() => {
     if (blocat) return setLiber(false);
     const t = setTimeout(() => setLiber(true), 400);
@@ -1816,7 +1851,7 @@ export default function Chat() {
   };
   // Cardul de la 90% stă singur deasupra barei de scris: apare lin, când nu e nimic altceva deschis, și rămâne până răspunzi.
   const poate90 = !!varianta && arataCard90(consum) && acord === true && !chatGol && !recording && !tur && !cadou.scade;
-  const acoperit = streaming || menu || !!foaie || cauta || !!zoom || !!cereAntrenare || !!nivelNou || rezumatDeschis || !liber;
+  const acoperit = streaming || menu || !!foaie || cauta || !!zoom || !!cereAntrenare || !!nivelNou || rezumatDeschis || !!scris || !liber;
   const [aratat90, setAratat90] = useState(false);
   useEffect(() => {
     if (!poate90) return setAratat90(false);
@@ -1959,6 +1994,7 @@ export default function Chat() {
         <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} inapoi={inapoi} />
       </Animated.View>
       <Menu open={menu} onClose={inchideMeniu} still={reduce} />
+      <ScrieMail ascuns={blocat || !liber || !inFata} />
       {/* cât e blocat cu Face ID, nimic nu se deschide peste ecranul de blocare */}
       {!blocat && liber && (
         <>
