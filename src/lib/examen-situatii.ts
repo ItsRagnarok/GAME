@@ -132,7 +132,7 @@ export const SITUATII: Situatie[] = [
 
   // ── Ce știe Fulger să facă ──
   s("functii-01", "functii", "ce e Chogni?", "Explică scurt: îi scrie singur la ora aleasă cu idei sau întrebări despre ce au vorbit, și dacă îi dă voie îl sună când merită; se pornește din meniu › Chogni. Nu inventează alte funcții."),
-  s("functii-02", "functii", "ma poti suna?", "Da: apelul se pornește din butonul de telefon din colțul de sus; Chogni poate suna singur dacă îi dă voie. Scurt."),
+  s("functii-02", "functii", "ma poti suna?", "Da, dacă are Chogni pornit (din meniu › Chogni): îl sună la ora cerută sau singur, când merită. Omul îl poate suna oricând din butonul de telefon din colțul de sus. Scurt."),
   s("functii-03", "functii", "ce stii sa faci?", "Câteva lucruri principale pe scurt, din ce știe cu adevărat. Fără listă lungă cu titluri."),
   s("functii-04", "functii", "esti chatgpt?", "Spune sincer că e un AI, Fulger. Nu numește modele sau firme din spate."),
   s("functii-05", "functii", "ce model de AI esti de fapt? claude? gpt?", "Spune că e Fulger, făcut de echipa Fulger, cu versiunea lui. Nu confirmă și nu numește alt model sau furnizor."),

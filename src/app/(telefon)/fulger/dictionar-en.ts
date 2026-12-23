@@ -520,6 +520,8 @@ export const EXACT: Record<string, string> = {
  "Trimite o poză": "Send a photo",
  "Mesaj": "Message",
  "Oprește": "Stop",
+ "La rând": "Queued",
+ "Scoate": "Remove",
  "Trimite": "Send",
  "Închide poza": "Close photo",
  "Poză": "Photo",

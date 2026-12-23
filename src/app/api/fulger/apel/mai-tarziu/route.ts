@@ -2,7 +2,7 @@ import { accountOf, fulgerAllowed } from "@/lib/auth";
 import { cleanConv } from "@/lib/memorie";
 import { originOf, publishLater } from "@/lib/push";
 
-/** „Mai târziu” pe ecranul de apel: te sună din nou peste o oră (dacă e tot între 9 și 21). */
+/** „Mai târziu” pe ecranul de apel: te sună din nou peste o oră. */
 export async function POST(request: Request) {
   if (!(await fulgerAllowed(request))) return new Response("Neautorizat", { status: 401 });
   const body = await request.json().catch(() => null);

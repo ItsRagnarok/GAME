@@ -51,7 +51,13 @@ type Msg = {
   voce?: number;
   /** Scris fără internet: pleacă singur când revine. */
   asteapta?: boolean;
+  /** A plecat împreună cu mesajul de dinainte (scrise la rând): Fulger le vede ca pe unul singur. */
+  legat?: boolean;
+  /** Doar în ce se salvează în telefon: stătea la rând când s-a închis pagina, deci nu a plecat. */
+  laRand?: boolean;
 };
+/** Un mesaj scris cât Fulger încă răspunde: stă la rând și pleacă singur după răspuns. */
+type LaRand = { at: number; content: string; imgs?: Poza[]; voce?: number };
 
 /** Pașii lui Fulger, cum îi vede omul: în timp ce lucrează și după. */
 const PAS: Record<string, [string, string]> = {
@@ -101,6 +107,17 @@ function Pasi({ pasi, lucreaza }: { pasi: string[]; lucreaza: boolean }) {
 /** O poză aleasă: varianta de trimis și una mică, de ținut în chat. */
 type Poza = { full: string; thumb: string };
 const POZE_PE_MESAJ = 4;
+/** Cât din ce stă la rând pleacă odată: cel mult 4 poze și cât încape într-un mesaj. Restul, după răspunsul următor. */
+function odata(rand: LaRand[]): LaRand[] {
+  let poze = 0, litere = 0, n = 0;
+  for (const r of rand) {
+    poze += r.imgs?.length ?? 0;
+    litere += r.content.length;
+    if (n && (poze > POZE_PE_MESAJ || litere > 7500 || n >= 20)) break;
+    n++;
+  }
+  return rand.slice(0, n);
+}
 
 /** Micșorează o poză în browser (JPEG), ca să plece repede și să nu umple telefonul. */
 async function shrink(file: Blob, max: number, quality: number): Promise<string> {
@@ -289,18 +306,47 @@ function useOnline() {
 
 const LIME = "var(--fg-acc)";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] =>
-  messages
-    .filter((m) => !m.error && (m.content.trim() || m.images?.length))
-    .map(({ role, content, images, voce }) => ({
-      role,
-      content: images?.length
-        ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}`
-        : voce != null
-          ? `(vocal) ${content}`
-          : content,
-    }));
+const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; images?: string[] }[] => {
+  const out: { role: Msg["role"]; content: string; images?: string[] }[] = [];
+  for (const { role, content, images, voce, legat, error } of messages) {
+    if (error || !(content.trim() || images?.length)) continue;
+    const text = images?.length ? `[ți-a trimis ${pozeText(images.length)}]${content.trim() ? ` ${content}` : ""}` : voce != null ? `(vocal) ${content}` : content;
+    const prev = out.at(-1);
+    if (legat && role === "user" && prev?.role === "user") prev.content += `\n${text}`;
+    else out.push({ role, content: text });
+  }
+  return out;
+};
+/** Mesajul tău, cum stă în conversație. */
+const mesajulTau = (r: LaRand): Msg => ({ role: "user", content: r.content, at: r.at, ...(r.imgs?.length ? { images: r.imgs.map((p) => p.thumb) } : {}), ...(r.voce != null ? { voce: r.voce } : {}) });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Ce e în bula ta: pozele, semnul de mesaj vocal și textul. */
+function CeAiScris({ m, onZoom }: { m: Msg; onZoom: (src: string) => void }) {
+  return (
+    <>
+      {!!m.images?.length && (
+        <div className={`-mx-1.5 -mt-1 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""} ${m.content ? "mb-2" : "-mb-1"}`}>
+          {m.images.map((src, k) => (
+            <button key={k} type="button" onClick={() => onZoom(src)} aria-label="Mărește poza" className="overflow-hidden rounded-[14px]">
+              <img src={src} alt="Poză trimisă" className={`block w-full object-cover ${m.images!.length > 1 ? "aspect-square" : "max-h-72"}`} />
+            </button>
+          ))}
+        </div>
+      )}
+      {m.voce != null && (
+        <span className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold opacity-70">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+          {m.voce > 0 ? `Mesaj vocal · ${durata(m.voce)}` : "Mesaj vocal"}
+        </span>
+      )}
+      {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
+    </>
+  );
+}
 
 /** Generator pseudo-aleator cu seed, ca particulele să fie la fel pe server și în browser. */
 function rng(seed: number) {
@@ -542,6 +588,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const stateRef = useRef(state);
   stateRef.current = state;
   const busy = useRef(false);
+  /** Ce ai scris cât încă răspundea (sau se gândea): pleacă singur, împreună, imediat ce termină. */
+  const [rand, setRand] = useState<LaRand[]>([]);
+  const randRef = useRef(rand);
+  randRef.current = rand;
   /** Mesajul scris fără internet, care pleacă singur când revine (cu ce era înainte în conversație). */
   const coada = useRef<{ text: string; base: Msg[]; imgs?: Poza[]; voce?: number } | null>(null);
   const [inCoada, setInCoada] = useState(false);
@@ -635,7 +685,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       convRef.current = act;
       setConvs(all);
       setConv(act);
-      setState(readState(act));
+      const st = readState(act);
+      const nepuse = st.messages.filter((m) => m.laRand);
+      setState(nepuse.length ? { ...st, messages: st.messages.filter((m) => !m.laRand) } : st);
+      // Scrise la rând, dar pagina s-a închis înainte să plece: sunt din nou în câmpul de scris, le trimite omul.
+      if (nepuse.length) {
+        setInput((t) => t || nepuse.map((m) => m.content).filter(Boolean).join("\n"));
+        setAttach(nepuse.flatMap((m) => m.images ?? []).slice(0, POZE_PE_MESAJ).map((src) => ({ full: src, thumb: src })));
+      }
       const ch = localStorage.getItem(CHOGNI_KEY);
       if (ch) setChogni(cleanChogniForm(JSON.parse(ch)));
       const pr = localStorage.getItem(PROFILE_KEY);
@@ -1065,7 +1122,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   useEffect(() => {
     if (!loaded) return;
     const k = stateKey(convRef.current);
-    const s = state;
+    // Ce stă încă la rând se salvează și el: dacă închizi pagina acum, se întoarce în câmpul de scris.
+    const s = rand.length ? { ...state, messages: [...state.messages, ...rand.map((r) => ({ ...mesajulTau(r), laRand: true }))] } : state;
     const scrie = () => {
       deSalvat.current = null;
       try {
@@ -1075,7 +1133,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     deSalvat.current = scrie;
     const id = setTimeout(scrie, streaming ? 1200 : 150);
     return () => clearTimeout(id);
-  }, [state, loaded, streaming]);
+  }, [state, loaded, streaming, rand]);
   useEffect(() => {
     const acum = () => deSalvat.current?.();
     const ascuns = () => document.visibilityState === "hidden" && acum();
@@ -1099,7 +1157,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     cateMesaje.current = state.messages.length;
     if (nou || thinking) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
-  }, [state.messages, thinking]);
+  }, [state.messages, thinking, rand.length]);
 
   // Când apare tastatura (sau se schimbă înălțimea chatului), rămânem jos la ultimele mesaje,
   // dacă erai deja jos sau tocmai ai apăsat pe câmpul de scris.
@@ -1184,9 +1242,20 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   }, []);
 
   const send = useCallback(
-    async (text: string, base?: Msg[], imgs?: Poza[], voce?: number) => {
+    async (text: string, base?: Msg[], imgs?: Poza[], voce?: number, lot?: LaRand[]) => {
       const content = text.trim();
-      if ((!content && !imgs?.length) || busy.current || !poateAI.current) return;
+      if ((!content && !imgs?.length) || !poateAI.current) return;
+      // Încă răspunde: mesajul stă la rând, sub răspunsul care vine, și pleacă imediat ce termină.
+      if (busy.current) {
+        if (base || lot || demoRef.current) return;
+        setRand((r) => [...r, { at: Date.now(), content, ...(imgs?.length ? { imgs } : {}), ...(voce != null ? { voce } : {}) }]);
+        setInput("");
+        void vibreaza("trimite");
+        return;
+      }
+      /** Mesajele care pleacă acum: unul sau, dacă au stat la rând, câte s-au strâns (fiecare cu bula lui). */
+      const ale = (la: number): Msg[] =>
+        (lot ?? [{ at: 0, content, imgs, voce }]).map((r, k, l) => ({ ...mesajulTau(r), at: la - (l.length - 1 - k), ...(k ? { legat: true } : {}) }));
       // Fără internet: îl arătăm în chat și îl ținem minte; pleacă singur când revine.
       if (navigator.onLine === false) {
         const prev = coada.current;
@@ -1196,8 +1265,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setInCoada(true);
         setInput("");
         void vibreaza("trimite");
-        const um: Msg = { role: "user", content, at: Date.now(), asteapta: true, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}), ...(voce != null ? { voce } : {}) };
-        setState((st) => ({ ...st, messages: [...(prev ? st.messages : baza), um] }));
+        const um = ale(Date.now()).map((m) => ({ ...m, asteapta: true }));
+        setState((st) => ({ ...st, messages: [...(prev ? st.messages : baza), ...um] }));
         return;
       }
       busy.current = true;
@@ -1205,11 +1274,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       setInput("");
       setBurst((n) => n + 1);
       void vibreaza("trimite");
-      const start = Date.now();
-      const userMsg: Msg = { role: "user", content, at: start, ...(imgs?.length ? { images: imgs.map((p) => p.thumb) } : {}), ...(voce != null ? { voce } : {}) };
-      const messages: Msg[] = [...(base ?? stateRef.current.messages), userMsg];
+      const inainte = base ?? stateRef.current.messages;
+      // Cele de la rând au fost scrise înainte să termine răspunsul: primesc ora la care pleacă, ca ordinea din conversație să rămână.
+      const start = Math.max(Date.now(), lot ? (inainte.at(-1)?.at ?? 0) + lot.length : 0);
+      const trimise = ale(start);
+      const messages: Msg[] = [...inainte, ...trimise];
       const history = toHistory(messages);
-      if (imgs?.length) history[history.length - 1] = { role: "user", content, images: imgs.map((p) => p.full) };
+      if (imgs?.length) history[history.length - 1] = { role: "user", content: trimise.length > 1 ? history[history.length - 1].content : content, images: imgs.map((p) => p.full) };
+      const mesaje = trimise.length > 1 ? trimise.map((m) => ({ content: m.voce != null && !m.images?.length ? `(vocal) ${m.content}` : m.content, poze: m.images?.length ?? 0 })) : undefined;
       setState({ messages: [...messages, { role: "assistant", content: "", at: start }], nextCheckAt: null, unanswered: 0, note: null });
 
       const update = (patch: Partial<Msg>) =>
@@ -1230,7 +1302,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum() }),
+          body: JSON.stringify({ history, mesaje, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum() }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -1291,7 +1363,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           const baza = base ?? messages.slice(0, -1);
           coada.current = { text: content, base: baza, imgs, voce };
           setInCoada(true);
-          setState((st) => ({ ...st, messages: [...baza, { ...userMsg, asteapta: true }] }));
+          setState((st) => ({ ...st, messages: [...baza, ...trimise.map((m) => ({ ...m, asteapta: true }))] }));
         } else {
           void vibreaza("eroare");
           update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
@@ -1308,6 +1380,22 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     },
     [patience, acordRefuzat, acordAjuns],
   );
+
+  // A terminat de răspuns (sau de gândit): pleacă ce s-a strâns la rând. Un mesaj pleacă singur, mai multe pleacă împreună.
+  useEffect(() => {
+    if (streaming || thinking || !rand.length || busy.current || !poateAI.current) return;
+    const lot = odata(rand);
+    setRand((r) => r.slice(lot.length));
+    const imgs = lot.flatMap((r) => r.imgs ?? []);
+    void send(lot.map((r) => r.content).filter(Boolean).join("\n"), undefined, imgs.length ? imgs : undefined, lot.length === 1 ? lot[0].voce : undefined, lot);
+  }, [rand, streaming, thinking, send, acordAI.poate]);
+  /** „Scoate”: mesajul de la rând nu mai pleacă; textul se întoarce în câmpul de scris, dacă e gol. */
+  const scoateDinRand = (r: LaRand) => {
+    setRand((l) => l.filter((x) => x.at !== r.at));
+    if (!inputRef.current.trim() && r.voce == null) setInput(r.content);
+    if (r.imgs?.length && !attach.length) setAttach(r.imgs);
+    void vibreaza("tick");
+  };
 
   // Revine internetul: trimitem ce a scris omul între timp. Reîncercăm și din 8 în 8 secunde.
   useEffect(() => {
@@ -1396,7 +1484,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     }
   };
   const incepeVocal = async () => {
-    if (recRef.current || ascult || busy.current) return;
+    if (recRef.current || ascult || (demo && busy.current)) return;
     if (!poateAI.current) return acordAI.acord === false ? acordAI.dinNou() : undefined;
     setPozeNote("");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
@@ -1458,7 +1546,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   };
 
   const submit = () => {
-    if (busy.current || thinking || (!input.trim() && !attach.length)) return;
+    if ((!input.trim() && !attach.length) || (demo && (busy.current || thinking))) return;
     if (!acordAI.poate) return acordAI.acord === false ? acordAI.dinNou() : undefined;
     if (provActiva && input.trim()) {
       const p = provActiva;
@@ -1507,6 +1595,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current, conv: convRef.current }),
       }).then((r) => r.json());
       if ("error" in d) throw new Error(d.error);
+      // A scris între timp (mesajul stă la rând): îi răspunde la el, nu mai vine și din proprie inițiativă.
+      if (randRef.current.length) return;
       const now = Date.now();
       setState((x) => applyDecision(x, d, now));
       if (d.scrie && !document.hidden) void vibreaza("singur");
@@ -2048,27 +2138,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                       }`}
                     >
                       {mine ? (
-                        <>
-                          {!!m.images?.length && (
-                            <div className={`-mx-1.5 -mt-1 grid gap-1 ${m.images.length > 1 ? "grid-cols-2" : ""} ${m.content ? "mb-2" : "-mb-1"}`}>
-                              {m.images.map((src, k) => (
-                                <button key={k} type="button" onClick={() => setZoom(src)} aria-label="Mărește poza" className="overflow-hidden rounded-[14px]">
-                                  <img src={src} alt="Poză trimisă" className={`block w-full object-cover ${m.images!.length > 1 ? "aspect-square" : "max-h-72"}`} />
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {m.voce != null && (
-                            <span className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold opacity-70">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                                <rect x="9" y="3" width="6" height="11" rx="3" />
-                                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                              </svg>
-                              {m.voce > 0 ? `Mesaj vocal · ${durata(m.voce)}` : "Mesaj vocal"}
-                            </span>
-                          )}
-                          {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
-                        </>
+                        <CeAiScris m={m} onZoom={setZoom} />
                       ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(m.content, { imageSrc: viaServer })}</div>}
                     </div>
                     {mine && m.asteapta && inCoada && (
@@ -2108,6 +2178,19 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   <span className="fg-typing" />
                 </div>
               )}
+              {rand.map((r, k) => (
+                <div key={r.at} className={`fg-in flex flex-col items-end ${k ? "" : "mt-1.5"}`}>
+                  <div style={{ borderRadius: `20px ${k ? 6 : 20}px 6px 20px` }} className="max-w-[80%] bg-[color:var(--fg-acc)] px-3.5 py-2.5 text-[15px] leading-[1.45] font-medium text-[#0E0E0D] opacity-60">
+                    <CeAiScris m={mesajulTau(r)} onZoom={setZoom} />
+                  </div>
+                  <span className="mx-1.5 mt-1 mb-1.5 flex items-center gap-1 text-[11px] text-[#8A8A83]">
+                    La rând
+                    <button type="button" onClick={() => scoateDinRand(r)} className="-my-2 min-h-9 px-1.5 font-medium text-[#CFCFC8] hover:text-[#F4F4F1]">
+                      Scoate
+                    </button>
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -2159,7 +2242,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   )}
                 </div>
               )}
-              {attach.length > 0 && !input.trim() && !streaming && (
+              {attach.length > 0 && !input.trim() && !(demo && streaming) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2222,7 +2305,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               void loadPozeInfo();
               pickRef.current?.click();
             }}
-            disabled={streaming || attach.length >= POZE_PE_MESAJ}
+            disabled={(!!demo && streaming) || attach.length >= POZE_PE_MESAJ}
             aria-label="Trimite o poză"
             className="grid size-[46px] shrink-0 place-items-center rounded-full text-[#A3A39C] transition-colors hover:bg-white/5 hover:text-[#F4F4F1] disabled:opacity-40"
           >
@@ -2232,6 +2315,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               <path d="m4 18 5.5-5.5 3.5 3.5 2.5-2.5L20 18" />
             </svg>
           </button>
+          <div className="relative flex min-w-0 flex-1">
           <textarea
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
@@ -2258,21 +2342,21 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             enterKeyHint="send"
             aria-label="Mesaj"
             placeholder="Mesaj"
-            className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[23px] border border-[#2A2A28] bg-[#171716] px-[18px] py-[11px] text-base leading-6 text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[color:var(--fg-acc)] focus:outline-none"
+            className={`min-h-[46px] min-w-0 flex-1 resize-none rounded-[23px] border border-[#2A2A28] bg-[#171716] py-[11px] pl-[18px] text-base leading-6 text-[#F4F4F1] placeholder:text-[#8A8A83] focus:border-[color:var(--fg-acc)] focus:outline-none ${streaming ? "pr-[50px]" : "pr-[18px]"}`}
           />
+          {/* Oprirea stă în câmp, ca butonul din dreapta să rămână pentru mesajul următor. */}
+          {streaming && (
+            <button type="button" onClick={() => abort.current?.abort()} aria-label="Oprește" className="absolute right-px bottom-px grid size-11 place-items-center rounded-full text-[color:var(--fg-acc)]">
+              <span className="grid size-[30px] place-items-center rounded-full border border-current">
+                <span className="size-2.5 rounded-[2px] bg-current" />
+              </span>
+            </button>
+          )}
+          </div>
           </>
           )}
           <div className="relative size-[46px] shrink-0">
-            {streaming ? (
-              <button
-                type="button"
-                onClick={() => abort.current?.abort()}
-                aria-label="Oprește"
-                className="grid size-[46px] place-items-center rounded-full border border-[color:var(--fg-acc)] text-[color:var(--fg-acc)]"
-              >
-                <span className="size-3.5 rounded-[3px] bg-current" />
-              </button>
-            ) : rec != null ? (
+            {rec != null ? (
               <button
                 type="button"
                 onClick={() => opresteVocal(false)}
@@ -2288,7 +2372,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
               <button
                 type="button"
                 onClick={() => void incepeVocal()}
-                disabled={thinking || ascult}
+                disabled={ascult || (!!demo && (streaming || thinking))}
                 aria-label="Trimite un mesaj vocal"
                 className="grid size-[46px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
               >
@@ -2300,7 +2384,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
             ) : (
               <button
                 type="submit"
-                disabled={(!input.trim() && !attach.length) || thinking}
+                disabled={(!input.trim() && !attach.length) || (!!demo && (streaming || thinking))}
                 aria-label="Trimite"
                 className="grid size-[46px] place-items-center rounded-full bg-[color:var(--fg-acc)] text-[#0E0E0D] transition-colors disabled:bg-[#242422] disabled:text-[#8A8A83]"
               >
