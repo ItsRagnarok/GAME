@@ -15,6 +15,7 @@ import { noteazaEveniment } from "@/lib/consum";
 import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
 import { APELURI_PE_ZI, apeluriAzi, mesajBuget, mesajMinute, secundeRamase, stareBuget } from "@/lib/buget";
 import { noteazaScris } from "@/lib/tacere";
+import { cuMailuriSpuse } from "@/lib/trimite-mail";
 
 export const maxDuration = 30;
 
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord, istoric] = await Promise.all([
       callToken(),
       memories(account),
       toolCtx(account, "main", originOf(request)),
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
       preturiPentru(request.headers),
       accesInchis(request, true),
       acord,
+      cuMailuriSpuse(account, history),
     ]);
     if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
     const ramas = min.ramas;
@@ -83,14 +85,14 @@ export async function POST(request: Request) {
       return Response.json({
         token,
         llm: LLM_APEL.fulger,
-        prompt: `${callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false, preturi)}\n\n${d.prompt}`,
+        prompt: `${callPrompt(istoric, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), false, preturi)}\n\n${d.prompt}`,
         firstMessage: rosteste(d.firstMessage),
       });
     }
     // Contul în engleză: apelul e doar în engleză, cu vocea englezească.
     const limba = await limbaCont(account);
     const en = limba === "en";
-    const prompt = callPrompt(history, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi);
+    const prompt = callPrompt(istoric, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi);
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,

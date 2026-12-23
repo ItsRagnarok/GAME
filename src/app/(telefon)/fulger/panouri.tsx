@@ -2,6 +2,7 @@
 
 // Meniul lateral și paginile din el: Personalizează și Conexiuni.
 
+import { LaGoogle, mergiLaGoogle } from "./la-google";
 import { FULGER_APP, FULGER_MODEL } from "@/lib/identitate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FOCUS, LENGTH, STYLE, TONE, type Profile } from "@/lib/fulger-profil";
@@ -471,7 +472,8 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
   );
 }
 
-type Adr = { email: string; fel: "gmail" | "firma"; paza: boolean; expirat: boolean };
+/** trimite = pot pleca mailuri de pe ea, după ce apasă omul Trimite; voie = avem dreptul (la Gmail îl dă Google). */
+type Adr = { email: string; fel: "gmail" | "firma"; paza: boolean; trimite: boolean; voie: boolean; expirat: boolean };
 /** Ce știe serverul despre conexiunile omului (/api/fulger/conexiuni). google și imap = se pot lega acum. */
 type Conex = { google: boolean; imap: boolean; max: number; adrese: Adr[]; calendarul: { email: string; expirat: boolean } | null };
 
@@ -479,6 +481,8 @@ type Conex = { google: boolean; imap: boolean; max: number; adrese: Adr[]; calen
 const GOOGLE_MSG: Record<string, string> = {
   ok: "Gata, Gmail și Calendar sunt conectate.",
   gmail: "Gata, Gmail e conectat.",
+  trimite: "Gata, acum poate și trimite mailuri, după ce apeși tu Trimite.",
+  faratrimis: "N-ai bifat trimiterea de mailuri, așa că le poate doar citi. Mai încearcă și las-o bifată.",
   calendar: "Gata, calendarul e conectat.",
   partial: "S-a conectat, dar n-ai bifat tot. Conectează din nou și lasă bifate Gmail și Calendar.",
   nebifat: "Nu s-a conectat, pentru că accesul n-a fost bifat. Mai încearcă și lasă-l bifat.",
@@ -559,29 +563,10 @@ const Plus = ({ text, plin }: { text: string; plin?: boolean }) => (
   </>
 );
 
-/** Trimite la Google. În aplicația veche, Google se deschide în browserul telefonului (în aplicație Google nu dă voie). */
-function LaGoogle({ fel, email, className, children }: { fel: "gmail" | "calendar"; email?: string; className: string; children: ReactNode }) {
-  const href = `/api/fulger/google/conecteaza?fel=${fel}${email ? `&email=${encodeURIComponent(email)}` : ""}`;
-  return (
-    <a
-      href={href}
-      onClick={async (e) => {
-        if (!/FulgerApp\//.test(navigator.userAgent)) return;
-        e.preventDefault();
-        const r = await fetch(`${href}&json=1`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-        if (r?.url) location.href = r.url;
-      }}
-      className={className}
-    >
-      {children}
-    </a>
-  );
-}
-
 const DESCHIS_CAL = "calendar";
 const DESCHIS_NOU = "nou";
 
-export function Connections(props: { onBack: () => void }) {
+export function Connections(props: { onBack: () => void; onInchis?: () => void }) {
   const [c, setC] = useState<Conex | null>(null);
   const [pica, setPica] = useState(false);
   const [msg, setMsg] = useState("");
@@ -643,8 +628,19 @@ export function Connections(props: { onBack: () => void }) {
     // Fără internet nu putem întreba serverul: punem la loc ce era.
     if (!(await load())) setC(era);
   };
+  // Cardurile de mail din chat arată de pe ce adresă poate pleca: după ce ieși de aici se uită din nou.
+  const inchis = useRef(props.onInchis);
+  useEffect(() => {
+    const f = inchis.current;
+    return () => f?.();
+  }, []);
+
   const comuta = (k: string) => setDeschis((d) => (d === k ? "" : k));
   const paza = (a: Adr) => void schimba((v) => ({ ...v, adrese: v.adrese.map((x) => (x.email === a.email ? { ...x, paza: !a.paza } : x)) }), "PATCH", { email: a.email, paza: !a.paza });
+  const trimite = (a: Adr) =>
+    !a.trimite && !a.voie
+      ? void mergiLaGoogle("trimite", a.email)
+      : void schimba((v) => ({ ...v, adrese: v.adrese.map((x) => (x.email === a.email ? { ...x, trimite: !a.trimite } : x)) }), "PATCH", { email: a.email, trimite: !a.trimite });
   const scoate = (a: Adr) => {
     setDeschis("");
     void schimba((v) => ({ ...v, adrese: v.adrese.filter((x) => x.email !== a.email) }), "DELETE", { email: a.email });
@@ -664,16 +660,22 @@ export function Connections(props: { onBack: () => void }) {
       key={a.email}
       icon={a.fel === "gmail" ? ICON_MAIL : ICON_FIRMA}
       title={a.email}
-      sub={a.expirat ? "Nu mai are acces" : a.paza ? "Te anunță la mail important" : "Fără anunțuri"}
+      sub={a.expirat ? "Nu mai are acces" : a.trimite ? "Citește și poate trimite" : "Doar citește"}
       expirat={a.expirat}
       open={deschis === a.email}
       onToggle={() => comuta(a.email)}
     >
       {!a.expirat ? (
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 text-[14px] leading-[19px]">Spune-mi când vine un mail important</span>
-          <Toggle on={a.paza} onChange={() => paza(a)} label="Spune-mi când vine un mail important" />
-        </div>
+        <>
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 text-[14px] leading-[19px]">Spune-mi când vine un mail important</span>
+            <Toggle on={a.paza} onChange={() => paza(a)} label="Spune-mi când vine un mail important" />
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 text-[14px] leading-[19px]">Poate trimite mailuri, după ce apăs eu Trimite</span>
+            <Toggle on={a.trimite} onChange={() => trimite(a)} label="Poate trimite mailuri, după ce apăs eu Trimite" />
+          </div>
+        </>
       ) : a.fel === "gmail" ? (
         <LaGoogle fel="gmail" email={a.email} className={CONN_BTN}>
           Conectează din nou
@@ -785,7 +787,7 @@ export function Connections(props: { onBack: () => void }) {
             </section>
           )}
 
-          <p className="px-1.5 text-[13px] leading-[18px] text-[#A3A39C]">Mailurile doar le citește: nu trimite și nu șterge nimic.</p>
+          <p className="px-1.5 text-[13px] leading-[18px] text-[#A3A39C]">Nu șterge nimic și nu trimite nimic fără să apeși tu.</p>
         </div>
       )}
     </PageShell>
@@ -835,7 +837,7 @@ function MailForm({ email: dat, onGata, onPicat, onRenunta }: { email?: string; 
         </button>
       )}
       {msg && <p className="text-[13px] leading-snug text-[#FF9C8F]">{msg}</p>}
-      <p className="text-[12.5px] leading-[17px] text-[#A3A39C]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile.</p>
+      <p className="text-[12.5px] leading-[17px] text-[#A3A39C]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile și să le trimită când apeși tu.</p>
       <div className="flex items-center gap-3">
         <button disabled={busy} className={CONN_BTN}>
           {busy ? "Verific…" : dat ? "Conectează din nou" : "Conectează"}

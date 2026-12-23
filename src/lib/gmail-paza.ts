@@ -38,9 +38,14 @@ async function unul(account: string, origin: string): Promise<string> {
   if (await acordRetras(account)) return "fără acord";
   const { noi, vazute } = await mailuriNoi(account);
   let d: Awaited<ReturnType<typeof mailImportant>> | null = null;
+  /** Mesajul din chat; la sfârșit poate avea semnul din care chatul face butonul „Scrie-i un răspuns” (mail-bloc.ts). */
+  let inChat = "";
   try {
     if (noi.length) d = await cuScop(account, "Paza mail", () => mailImportant(noi));
-    if (d?.important) await saveOwn(account, d.mesaj, "mail", "main");
+    if (d?.important) {
+      inChat = d.raspunde ? `${d.mesaj}\n<raspunde la="${d.raspunde.la}" nume="${d.raspunde.nume}">` : d.mesaj;
+      await saveOwn(account, inChat, "mail", "main");
+    }
   } catch (err) {
     await vazute(true);
     throw err;
@@ -50,7 +55,7 @@ async function unul(account: string, origin: string): Promise<string> {
   if (!d.important) return `${noi.length} fără importanță`;
   const s = await loadChogni(account);
   if (s.sub) {
-    const alive = await sendPush(s.sub, { title: d.titlu || "Fulger · mail important", body: d.mesaj.slice(0, 140), content: d.mesaj, at: Date.now(), conv: "main" }, origin).catch(() => true);
+    const alive = await sendPush(s.sub, { title: d.titlu || "Fulger · mail important", body: d.mesaj.slice(0, 140), content: inChat, at: Date.now(), conv: "main" }, origin).catch(() => true);
     if (!alive) await saveChogni(account, { ...s, sub: null });
   }
   return "anunțat";

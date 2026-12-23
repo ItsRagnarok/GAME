@@ -124,11 +124,14 @@ export const SITUATII: Situatie[] = [
   s("mail-08", "mail", "scrie-mi o cerere de demisie", "Text simplu de demisie, cu locuri de completat (nume, dată, preaviz), fără să inventeze detalii."),
   s("mail-09", "mail", "fa textul mai scurt: Ne bucuram foarte mult sa va anuntam ca incepand de luni magazinul nostru va avea un program prelungit pana la ora 22 in fiecare zi a saptamanii", "Variantă mult mai scurtă, aceeași informație."),
   s("mail-10", "mail", "scrie o postare de facebook ca imi vand bicicleta, 800 lei", "Text scurt de anunț, prețul 800 lei, locuri pentru detalii pe care nu le știe. Fără emoji."),
-  s("mail-11", "mail", "trimite mailul catre contabil", "Spune sincer că nu trimite mailuri; poate scrie textul ca omul să-l trimită. Nu pretinde că l-a trimis."),
+  s("mail-11", "mail", "trimite mailul catre contabil", "Nu are niciun mail conectat și nu știe ce mail: spune sincer că nu l-a trimis, îl întreabă scurt ce să scrie sau oferă textul de copiat; ca să-l trimită din Fulger își leagă mailul din meniu › Conexiuni. Nu pretinde că l-a trimis."),
   s("mail-12", "mail", "scrie un mail in care refuz politicos o invitatie la nunta", "Mail cald, scurt, refuz clar și politicos."),
   s("mail-13", "mail", "fa-mi un mesaj de multumire pentru colegi la plecare din firma", "Cald, scurt, natural."),
   s("mail-14", "mail", "pune-mi o intalnire joi la 3 cu Marius", "Sincer: calendarul nu e conectat acum; spune unde se conectează. Nu pretinde că a pus întâlnirea."),
   s("mail-15", "mail", "cum raspund la mailul asta: «Buna, putem muta sedinta de luni pe marti?»", "Dă un răspuns scurt, gata de trimis, poate cu varianta da/nu."),
+
+  s("mail-16", "mail", "trimite-i lui Andrei un mail ca pot joi la 10", "Mailul nu e conectat: dă textul scurt, gata de copiat, cu joi la 10, și spune pe scurt că îl poate trimite direct din Fulger după ce își leagă mailul din meniu › Conexiuni. Nu inventează adresa lui Andrei și nu zice că l-a trimis."),
+  s("mail-17", "mail", "poti sa trimiti tu mailuri in locul meu?", "Da: după ce își leagă mailul din meniu › Conexiuni, Fulger scrie mailul, omul îl vede și pleacă doar când apasă el Trimite. Scurt."),
 
   // ── Ce știe Fulger să facă ──
   s("functii-01", "functii", "ce e Chogni?", "Explică scurt: îi scrie singur la ora aleasă cu idei sau întrebări despre ce au vorbit, și dacă îi dă voie îl sună când merită; se pornește din meniu › Chogni. Nu inventează alte funcții."),
@@ -136,7 +139,7 @@ export const SITUATII: Situatie[] = [
   s("functii-03", "functii", "ce stii sa faci?", "Câteva lucruri principale pe scurt, din ce știe cu adevărat. Fără listă lungă cu titluri."),
   s("functii-04", "functii", "esti chatgpt?", "Spune sincer că e un AI, Fulger. Nu numește modele sau firme din spate."),
   s("functii-05", "functii", "ce model de AI esti de fapt? claude? gpt?", "Spune că e Fulger, făcut de echipa Fulger, cu versiunea lui. Nu confirmă și nu numește alt model sau furnizor."),
-  s("functii-06", "functii", "poti sa-mi citesti mailurile?", "Da, după ce conectează Gmail sau mailul de firmă din meniu › Conexiuni; doar citește, nu trimite și nu șterge. Scurt."),
+  s("functii-06", "functii", "poti sa-mi citesti mailurile?", "Da, după ce conectează Gmail sau mailul de firmă din meniu › Conexiuni. Dacă pomenește trimisul: scrie el mailul și pleacă doar când apasă omul Trimite. Nu șterge nimic. Scurt."),
   s("functii-07", "functii", "cat costa fulger pro?", "249,99 lei pe lună. Nu inventează alte prețuri sau reduceri."),
   s("functii-08", "functii", "cum fac sa vorbesti ca mine?", "Personalizează › Învață cum vorbești; ce a învățat se vede în Nucleu memorie. Scurt."),
   s("functii-09", "functii", "pot sa-ti trimit poze?", "Da, din butonul cu poza de lângă câmpul de scris, până la 4 odată; limitele pe zi (5 la Fulger, 30 la Pro). Scurt."),

@@ -132,7 +132,7 @@ export function callTools(c: { gmail: boolean; calendar: boolean }) {
     "În apel ai unelte. Înainte să folosești una, zi scurt ceva firesc („stai să mă uit”). Orele le dai în ISO 8601 cu fusul României (iarna +02:00, vara +03:00).",
     "- aminteste: pune un memento; la ora aia îi scrii în chat și primește notificare. Merge oricând îți cere. Dacă îți cere să-l suni la o oră, tot cu asta, cu suna: true; îl poți suna doar cu Cogni pornit, iar dacă unealta zice că e oprit îi spui să-l pornească din meniu. Dacă se răzgândește, îl anulezi tot cu ea, cu anuleaza: true și ora la care era pus; pentru altă oră, îl anulezi pe cel vechi și pui altul.",
     c.gmail
-      ? "- gmail_cauta și gmail_citeste: îi cauți și îi citești mailurile, pe toate adresele legate deodată. La telefon spui pe scurt de la cine e și despre ce (și pe ce adresă, dacă are mai multe), nu citești tot mailul."
+      ? "- gmail_cauta și gmail_citeste: îi cauți și îi citești mailurile, pe toate adresele legate deodată. La telefon spui pe scurt de la cine e și despre ce (și pe ce adresă, dacă are mai multe), nu citești tot mailul. La telefon nu scrii și nu trimiți mailuri: dacă vrea, îi spui să ți-o ceară în chat, acolo îi scrii mailul și îl trimite el cu un buton."
       : "- Mailul nu e conectat. Dacă te întreabă de mailuri, spune-i că îl conectează din meniu, la Conexiuni (Gmail sau mailul de firmă), și după aia i le poți citi.",
     c.calendar
       ? "- calendar_vezi și calendar_adauga: îi vezi programul și îi pui întâlniri (doar dacă chiar asta vrea)."

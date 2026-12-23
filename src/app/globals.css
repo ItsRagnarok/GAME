@@ -60,6 +60,10 @@ html[data-tema="roz"] { --fg-acc: #FF2E93; }
 .fg-typing { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-acc); animation: fg-blink 1.1s infinite ease-in-out; }
 .fg-typing:nth-child(2) { animation-delay: .15s; }
 .fg-typing:nth-child(3) { animation-delay: .3s; }
+/* Mailul care pleacă: bara scade cât îl mai poți opri. */
+.fg-mail-bara { animation: fg-mail-bara 5s linear both; }
+@keyframes fg-mail-bara { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .fg-mail-bara { animation-timing-function: steps(5); } }
 .fg-niv-pop { animation: fg-niv-pop .6s cubic-bezier(.2,.9,.3,1.2) both; }
 .fg-niv-glow { animation: fg-niv-glow 2.4s ease-in-out infinite; }
 @keyframes fg-niv-pop { from { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }

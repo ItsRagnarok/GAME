@@ -10,6 +10,7 @@ import { mapMemory, type NucleuMsg } from "./fulger";
 import { CONVS, memoryOn, type Conv } from "./memorie";
 import { q } from "./d1";
 import { limbaCont, type Limba } from "./limba";
+import { mailCaText } from "./mail-bloc";
 
 export type NucleuItem = { id: string; fel: "p" | "c"; text: string; conv?: Conv; at: number };
 export type Nucleu = { items: NucleuItem[]; legaturi: [string, string][]; lucrez: boolean };
@@ -111,7 +112,7 @@ async function rebuild(account: string, sig: string, felul: { id: number; text: 
       );
       rows.push(...r.reverse());
     }
-    const msgs: NucleuMsg[] = rows.map((r, i) => ({ n: i + 1, conv: r.conv, role: r.role, content: r.content }));
+    const msgs: NucleuMsg[] = rows.map((r, i) => ({ n: i + 1, conv: r.conv, role: r.role, content: mailCaText(r.content) }));
     const map = await cuScop(account, "Nucleu memorie", () => mapMemory(msgs, felul.map((f) => f.text), limba === "en"));
     if (!map) throw new Error("Harta memoriei n-a ieșit.");
     const seen = new Set<string>();
