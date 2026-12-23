@@ -3,8 +3,9 @@
 // Tot ce se mișcă merge pe firul nativ; bucla de cadre doar mută valorile, fără să redeseneze ecranul.
 // Apelul preluat din ecranul de apel al iPhone-ului (CallKit, `nativ=1`) pornește direct; închiderea și microfonul
 // țin pasul în ambele părți, iar apelul din telefon nu rămâne niciodată deschis după ce se termină aici.
+// Când te sună el (tot `nativ=1`), ecranul e aranjat ca un apel de telefon (ui/CaTelefon.tsx), cu buton de difuzor.
 import { ConversationProvider, useConversation } from "@elevenlabs/react-native";
-import { AudioSession } from "@livekit/react-native";
+import { AudioSession, setupIOSAudioManagement, type AppleAudioConfiguration } from "@livekit/react-native";
 import { getRecordingPermissionsAsync } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -18,6 +19,7 @@ import { addCall, toHistory } from "@/lib/brain";
 import { esteConv, get, type CallLine } from "@/lib/store";
 import { C, alfa, useAccent } from "@/lib/theme";
 import { Bolt, CALL_ICONS, Icon } from "@/ui/Bolt";
+import { CaTelefon } from "@/ui/CaTelefon";
 import { useReduceMotion } from "@/ui/Grup";
 import { T } from "@/ui/kit";
 import { vibreaza } from "@/lib/vibratii";
@@ -33,6 +35,8 @@ const EASE_IN_OUT = Easing.bezier(0.42, 0, 0.58, 1);
 const POP = Easing.bezier(0.2, 0.85, 0.2, 1);
 const EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
 const NR_BARE = 26;
+/** Sunetul unui apel de telefon: la ureche sau în căști, nu în difuzor. */
+const LA_URECHE: AppleAudioConfiguration = { audioCategory: "playAndRecord", audioCategoryOptions: ["allowBluetooth", "allowBluetoothA2DP"], audioMode: "voiceChat" };
 
 export default function Apel() {
   return (
@@ -141,8 +145,10 @@ const Punct = memo(function Punct({ delay, acc }: { delay: number; acc: string }
 
 /** Un cuvânt din replica lui: se aprinde lin (în 0,2 s, ca `transition: color .2s`) când ajunge vocea la el. */
 const STINS = [0x4a, 0x4a, 0x46];
+// Pe ecranul „ca la telefon” fundalul e mai deschis, iar lumina trece pe sub text.
+const STINS_DESCHIS = [0x90, 0x90, 0x89];
 const APRINS = [0xf4, 0xf4, 0xf1];
-const Cuvant = memo(function Cuvant({ w, lit }: { w: string; lit: boolean }) {
+const Cuvant = memo(function Cuvant({ w, lit, stins = STINS }: { w: string; lit: boolean; stins?: number[] }) {
   const [k, setK] = useState(lit ? 1 : 0);
   const kRef = useRef(k);
   useEffect(() => {
@@ -161,19 +167,21 @@ const Cuvant = memo(function Cuvant({ w, lit }: { w: string; lit: boolean }) {
     raf = requestAnimationFrame(pas);
     return () => cancelAnimationFrame(raf);
   }, [lit]);
-  const c = STINS.map((x, i) => Math.round(x + (APRINS[i] - x) * k));
+  const c = stins.map((x, i) => Math.round(x + (APRINS[i] - x) * k));
   return <Text style={{ color: `rgb(${c[0]},${c[1]},${c[2]})` }}>{w + " "}</Text>;
 });
 
 /** Cronometrul: își ține singur ceasul, ca restul ecranului să nu se redeseneze la fiecare jumătate de secundă. */
-function Cronometru({ started, merge }: { started: React.RefObject<number | null>; merge: boolean }) {
+function Cronometru({ started, merge, caTelefon }: { started: React.RefObject<number | null>; merge: boolean; caTelefon?: boolean }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
     if (!merge) return;
     const iv = setInterval(() => started.current && setSecs(Math.round((Date.now() - started.current) / 1000)), 500);
     return () => clearInterval(iv);
   }, [merge, started]);
-  return <T style={{ fontSize: 13, lineHeight: 18, color: C.muted, fontVariant: ["tabular-nums"] }}>{started.current && merge ? mmss(secs) : "apel vocal"}</T>;
+  const timp = started.current && merge ? mmss(secs) : "";
+  if (caTelefon) return <T maxFontSizeMultiplier={1.5} style={{ fontSize: 18, lineHeight: 24, color: C.muted, fontVariant: ["tabular-nums"] }}>{timp ? `${tr("Apel vocal")} – ${timp}` : "Apel vocal"}</T>;
+  return <T style={{ fontSize: 13, lineHeight: 18, color: C.muted, fontVariant: ["tabular-nums"] }}>{timp || "apel vocal"}</T>;
 }
 
 /** Valori care merg pe firul nativ; `setValue` le trimite direct acolo, fără animații pornite din JS. */
@@ -206,7 +214,13 @@ function CallScreen() {
   const [phase, setPhase] = useState<Phase>("prep");
   const [error, setError] = useState("");
   const [lines, setLines] = useState<CallLine[]>([]);
-  const [cc, setCc] = useState(true);
+  // Ca la telefon, mijlocul ecranului e liber; textul apare când îl ceri.
+  const [cc, setCc] = useState(!nativ);
+  // Difuzorul, când te sună el: ce ai cerut înainte să se lege vocea se aplică la legare; pe urmă ecranul arată ce spune
+  // telefonul (îl poți schimba și din ecranul de apel al telefonului sau din căști).
+  const [difuzor, setDifuzor] = useState(false);
+  const difuzorCerut = useRef(false);
+  const sunetAsezat = useRef(false);
   const [cut, setCut] = useState(false);
   const [shown, setShown] = useState(0);
   const started = useRef<number | null>(null);
@@ -265,8 +279,11 @@ function CallScreen() {
         void (async () => {
           try {
             await AudioSession.configureAudio({ ios: { defaultOutput: "earpiece" } });
-            await AudioSession.setAppleAudioConfiguration({ audioCategory: "playAndRecord", audioCategoryOptions: ["allowBluetooth", "allowBluetoothA2DP"], audioMode: "voiceChat" });
+            await AudioSession.setAppleAudioConfiguration(LA_URECHE);
+            if (difuzorCerut.current) await AudioSession.selectAudioOutput("force_speaker");
           } catch {}
+          sunetAsezat.current = true;
+          setDifuzor(await Nativ.peDifuzor());
         })();
       if (limita.current != null)
         ceas.current = setTimeout(() => {
@@ -370,6 +387,9 @@ function CallScreen() {
           if (convRef.current.isMuted !== e.mut) convRef.current.setMuted(e.mut);
         } catch {}
       }),
+      Nativ.asculta("difuzor", (e) => {
+        if (sunetAsezat.current) setDifuzor(e.pornit);
+      }),
     ];
     return () => opriri.forEach((f) => f());
   }, [nativ, apelId, close]);
@@ -410,6 +430,10 @@ function CallScreen() {
         if (nativ && !(await Nativ.apelNativActiv(apelId))) return void (off || close());
         if (off || done.current) return;
         limita.current = c.secunde ?? null;
+        // Biblioteca de voce își pune la loc regula ei (pe difuzor) când repornește sunetul, de exemplu când pui căștile.
+        // Când te sună el, regula ei e „la ureche”; la apelul pornit de tine rămâne cea obișnuită.
+        if (nativ) setupIOSAudioManagement(false, { recording: LA_URECHE, playout: LA_URECHE });
+        else setupIOSAudioManagement();
         convRef.current.startSession({
           conversationToken: c.token,
           connectionType: "webrtc",
@@ -441,16 +465,18 @@ function CallScreen() {
   // Barele: ce aude microfonul, în timp real. Fulgerul pulsează după vocea lui. Fără stare React: doar valori native.
   const muted = conv.isMuted;
   useEffect(() => {
-    const bars = phase === "listen" && !muted;
+    const bars = phase === "listen" && !muted && !nativ;
     const speak = phase === "speak";
     if (!speak) pulse.setValue(1);
     if (!bars && !speak) return;
     const shown = bare.map(() => 0.12);
     let p = 1;
-    let raf = 0;
+    let raf: number | ReturnType<typeof setTimeout> = 0;
     let last = 0;
+    // Cu telefonul la ureche ecranul e stins, iar acolo cadrele n-au ritm și ar rula fără oprire: ceasul le ține la 60 pe secundă.
+    const urmatorul = () => (nativ ? setTimeout(loop, 16) : requestAnimationFrame(loop));
     const loop = () => {
-      raf = requestAnimationFrame(loop);
+      raf = urmatorul();
       const now = performance.now();
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
       last = now;
@@ -478,9 +504,9 @@ function CallScreen() {
         }
       }
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [phase, muted, bare, pulse]);
+    raf = urmatorul();
+    return () => (nativ ? clearTimeout(raf) : cancelAnimationFrame(raf as number));
+  }, [phase, muted, bare, pulse, nativ]);
 
   // Lumina din jurul cercului cât vorbește el (trecerea de 300 ms din A.O.).
   useEffect(() => {
@@ -512,6 +538,28 @@ function CallScreen() {
     close();
   };
 
+  const schimbaMicrofonul = () => {
+    void vibreaza("gest");
+    conv.setMuted(!muted);
+    if (nativ) Nativ.mutApelNativ(!muted);
+  };
+  const schimbaDifuzorul = () => {
+    void vibreaza("gest");
+    const v = !difuzor;
+    difuzorCerut.current = v;
+    setDifuzor(v);
+    // Vocea nu s-a legat încă: se aplică atunci, altfel l-ar suprascrie pornirea sunetului.
+    if (!sunetAsezat.current) return;
+    void (async () => {
+      try {
+        await AudioSession.selectAudioOutput(v ? "force_speaker" : "default");
+        // A rămas pe difuzor (sunetul a fost repornit între timp): îl așezăm din nou la ureche.
+        if (!v && (await Nativ.peDifuzor())) await AudioSession.setAppleAudioConfiguration(LA_URECHE);
+      } catch {}
+      setDifuzor(await Nativ.peDifuzor());
+    })();
+  };
+
   if (phase === "nomic") {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: Math.max(16, insets.top), paddingBottom: Math.max(30, insets.bottom), paddingHorizontal: 24 }}>
@@ -540,6 +588,59 @@ function CallScreen() {
     phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
   const past = (cur ? lines.slice(0, -1) : lines).slice(-2);
   const busy = phase === "prep" || phase === "connect";
+  const subtitrari = (
+    <>
+      {past.map((h, i) => (
+        <PopIn key={lines.length - past.length + i}>
+          <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: nativ ? C.muted : "#6E6E68", marginBottom: 2 }}>
+            {h.who === "el" ? "FULGER" : "TU"}
+          </T>
+          <T brut style={{ fontSize: 15, lineHeight: 21, color: i === past.length - 1 && !cur ? C.soft : nativ ? C.muted : "#7A7A74" }}>
+            {h.text}
+          </T>
+        </PopIn>
+      ))}
+      {cur && (
+        <View>
+          <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: acc, marginBottom: 3 }}>
+            FULGER
+          </T>
+          <T brut weight="medium" style={{ fontSize: 21, lineHeight: 28, letterSpacing: -0.2 }}>
+            {words.map((w, i) => (
+              <Cuvant key={i} w={w} lit={i < shown} stins={nativ ? STINS_DESCHIS : STINS} />
+            ))}
+          </T>
+        </View>
+      )}
+    </>
+  );
+
+  if (nativ)
+    return (
+      <CaTelefon
+        stare={busy ? label : undefined}
+        timp={<Cronometru started={started} merge={!busy && phase !== "error"} caTelefon />}
+        eroare={phase === "error" ? error : undefined}
+        difuzor={difuzor}
+        mut={muted}
+        text={cc}
+        micInchis={busy || phase === "error"}
+        glow={glow}
+        pulse={pulse}
+        onDifuzor={schimbaDifuzorul}
+        onMut={schimbaMicrofonul}
+        onText={() => {
+          void vibreaza("gest");
+          setCc(!cc);
+        }}
+        onInchide={hangUp}
+        onInapoi={close}
+      >
+        <View accessibilityLiveRegion="polite" style={{ maxHeight: 220, flexShrink: 1, paddingHorizontal: 26, justifyContent: "flex-end", gap: 12, overflow: "hidden" }}>
+          {past.length || cur ? subtitrari : <T style={{ textAlign: "center", fontSize: 15, lineHeight: 21, color: C.muted }}>Aici apare ce vorbiți.</T>}
+        </View>
+      </CaTelefon>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -641,28 +742,7 @@ function CallScreen() {
 
         {cc && (
           <View accessibilityLiveRegion="polite" style={{ position: "absolute", left: 0, right: 0, bottom: 10, height: 176, paddingHorizontal: 26, justifyContent: "flex-end", gap: 12, overflow: "hidden" }}>
-            {past.map((h, i) => (
-              <PopIn key={lines.length - past.length + i}>
-                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: "#6E6E68", marginBottom: 2 }}>
-                  {h.who === "el" ? "FULGER" : "TU"}
-                </T>
-                <T brut style={{ fontSize: 15, lineHeight: 21, color: i === past.length - 1 && !cur ? C.soft : "#7A7A74" }}>
-                  {h.text}
-                </T>
-              </PopIn>
-            ))}
-            {cur && (
-              <View>
-                <T weight="semibold" style={{ fontSize: 11, letterSpacing: 0.7, color: acc, marginBottom: 3 }}>
-                  FULGER
-                </T>
-                <T brut weight="medium" style={{ fontSize: 21, lineHeight: 28, letterSpacing: -0.2 }}>
-                  {words.map((w, i) => (
-                    <Cuvant key={i} w={w} lit={i < shown} />
-                  ))}
-                </T>
-              </View>
-            )}
+            {subtitrari}
           </View>
         )}
       </View>
@@ -680,11 +760,7 @@ function CallScreen() {
             accessibilityLabel={tr("Microfon")}
             accessibilityState={{ selected: muted, disabled: busy || phase === "error" }}
             disabled={busy || phase === "error"}
-            onPress={() => {
-              void vibreaza("gest");
-              conv.setMuted(!muted);
-              if (nativ) Nativ.mutApelNativ(!muted);
-            }}
+            onPress={schimbaMicrofonul}
             style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: muted ? C.text : C.bubble, opacity: busy || phase === "error" ? 0.4 : 1 }}
           >
             <Icon d={muted ? CALL_ICONS.micoff : CALL_ICONS.mic} size={26} color={muted ? C.bg : C.text} />

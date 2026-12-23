@@ -16,6 +16,8 @@ type Evenimente = {
   ratat: (e: ApelNativ) => void;
   /** Microfonul oprit sau pornit din ecranul telefonului. */
   mut: (e: { mut: boolean }) => void;
+  /** Sunetul apelului a trecut pe difuzor sau de pe el (din aplicație, din telefon, la conectarea căștilor). */
+  difuzor: (e: { pornit: boolean }) => void;
 };
 
 type Modul = {
@@ -26,6 +28,7 @@ type Modul = {
   incheie(id: string): void;
   mut(v: boolean): void;
   ocupat(v: boolean): void;
+  peDifuzor(): Promise<boolean>;
   addListener<K extends keyof Evenimente>(nume: K, f: Evenimente[K]): EventSubscription;
 };
 
@@ -67,6 +70,9 @@ export function mutApelNativ(v: boolean) {
     M?.mut(v);
   } catch {}
 }
+
+/** Sunetul apelului iese acum prin difuzor (nu la ureche sau în căști). */
+export const peDifuzor = () => (M ? sigur(() => M.peDifuzor(), false) : Promise.resolve(false));
 
 /** Ecranul de apel din aplicație e deschis: un apel nou nu-l întrerupe (rămâne ratat). */
 export function seteazaOcupat(v: boolean) {
