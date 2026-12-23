@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { appStore } from "@/lib/app-store";
+import { appStore, versiuneAppStore } from "@/lib/app-store";
 import { DOWNLOAD, lansari } from "@/lib/lansari";
 
 /**
@@ -11,7 +11,10 @@ const MIN_APP = 8; // mărește doar când o schimbare are nevoie de aplicația 
 
 export async function GET() {
   await connection();
-  const [aplicatii, iphone] = await Promise.all([lansari().catch(() => null), appStore().catch(() => null)]);
+  const [toate, iphone, publica] = await Promise.all([lansari().catch(() => null), appStore().catch(() => null), versiuneAppStore().catch(() => null)]);
+  // Pe iPhone anunțăm o versiune nouă abia când e și în App Store: până atunci e doar în TestFlight (sau la Apple, la verificat)
+  // și cine are aplicația publică n-ar avea de unde s-o ia.
+  const aplicatii = toate && { ...toate, nativIos: toate.nativIos && toate.nativIos.ver === publica ? toate.nativIos : null };
   return Response.json(
     {
       site: process.env.NEXT_PUBLIC_FULGER_VERSIUNE ?? "local",
