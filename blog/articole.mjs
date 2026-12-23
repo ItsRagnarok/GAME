@@ -149,4 +149,109 @@ export const ARTICOLE = [
 <p>De ce aici? Pentru că plătești un asistent care te cunoaște, nu doar un chat mai rapid. Și pentru că e făcut aici, pentru cum vorbim noi. <a href="/">Încearcă-l</a> și zi-ne cum ți se pare.</p>
 `,
   },
+  {
+    slug: "email-formal",
+    titlu: "Email formal în română: structura, formulele și 6 modele de copiat",
+    descriere: "Cum începi, cum închei și ce pui la mijloc. Plus șase modele gata de copiat: cerere, reclamație, concediu, demisie, amânare și mulțumire după interviu.",
+    cuvant: "email formal",
+    data: "2026-12-24T01:05",
+    minute: 6,
+    pescurt: "Un email formal are cinci părți: subiect clar, salut, ce vrei în prima frază, detaliile pe scurt și o încheiere cu numele tău. Dacă omul înțelege din primele două rânduri ce ai nevoie și până când, e bun. Restul sunt modele, le ai mai jos.",
+    corp: `
+<h2>Structura, în cinci rânduri</h2>
+<ol>
+<li><strong>Subiectul</strong> spune despre ce e vorba: „Factura din noiembrie, suma greșită”, nu „Întrebare” și nu gol.</li>
+<li><strong>Salutul</strong>, cu numele dacă îl știi.</li>
+<li><strong>Ce vrei</strong>, din prima frază. Povestea vine după.</li>
+<li><strong>Detaliile</strong> de care are nevoie ca să te ajute: număr de contract, dată, sumă. Dacă sunt mai multe, pune-le pe rânduri separate.</li>
+<li><strong>Încheierea</strong>, numele întreg și un telefon.</li>
+</ol>
+
+<h2>Cum începi</h2>
+<table>
+<tr><th>Situația</th><th>Scrii</th></tr>
+<tr><td>Știi numele</td><td>Stimată doamnă Ionescu, / Stimate domnule Popa,</td></tr>
+<tr><td>Nu știi cine citește</td><td>Bună ziua,</td></tr>
+<tr><td>Un profesor</td><td>Bună ziua, domnule profesor,</td></tr>
+<tr><td>V-ați mai scris, dar nu sunteți apropiați</td><td>Bună ziua, Andrei,</td></tr>
+</table>
+<p>Un detaliu care se greșește des: dacă după salut pui virgulă, rândul următor începe cu literă mică. Cu literă mare începe doar dacă ai pus semnul exclamării.</p>
+
+<h2>Cum închei</h2>
+<p>„Cu stimă” și „Cu respect” merg oriunde. „O zi bună” e mai cald și e în regulă cu oameni cu care ai mai vorbit. „Vă mulțumesc anticipat” poate suna a presiune, așa că mai bine „Vă mulțumesc pentru ajutor”.</p>
+<p>După încheiere pui virgulă, apoi numele pe rândul următor.</p>
+
+<h2>Același mesaj, înainte și după</h2>
+<div data-w="mailton"></div>
+
+<h2>Șase modele de copiat</h2>
+<p>Schimbă ce e între paranteze drepte și trimite. Le-am ținut scurte intenționat: un email lung se citește mâine.</p>
+<div data-w="m_cerere"></div>
+<div data-w="m_reclamatie"></div>
+<div data-w="m_concediu"></div>
+<div data-w="m_demisie"></div>
+<p class="nota">La demisie: Codul muncii (art. 81) cere o notificare scrisă și spune că nu ești obligat să dai un motiv. Preavizul e cel din contractul tău, cel mult 20 de zile lucrătoare pentru funcțiile de execuție și cel mult 45 pentru cele de conducere. Întreabă la resurse umane dacă o acceptă pe email sau o vor semnată, și cere confirmarea că au înregistrat-o. Articolul ăsta nu ține loc de sfatul unui avocat.</p>
+<div data-w="m_amanare"></div>
+<div data-w="m_multumire"></div>
+
+<h2>Cinci lucruri de verificat înainte să trimiți</h2>
+<ul>
+<li>Ai scris numele omului corect?</li>
+<li>Se înțelege din primele două rânduri ce vrei?</li>
+<li>Ai pus o dată clară, nu „cât mai repede”?</li>
+<li>Ai atașat fișierul despre care vorbești?</li>
+<li>Dacă l-ai scris nervos, l-ai recitit după zece minute?</li>
+</ul>
+
+<h2>Dacă n-ai chef să-l scrii tu</h2>
+<p>Îi spui lui <a href="/">Fulger</a> așa cum îți vine: „zi-i ferm, dar frumos, că e a treia amânare”. El scrie mailul și ți-l arată într-un card, cu destinatarul, subiectul și textul. Îl citești, schimbi ce vrei și apeși Trimite. Fără să apeși tu, nu pleacă nimic. Merge cu Gmail și cu mailul de firmă, dacă ți le legi din Conexiuni.</p>
+<p>Dacă te întrebi ce altceva poate face un asistent într-o zi obișnuită, am scris <a href="/blog/asistent-ai-personal">aici</a>.</p>
+`,
+  },
+  {
+    slug: "siri-in-romana",
+    titlu: "Siri în română: există? Ce merge și ce nu, la final de 2026",
+    descriere: "Nu, Siri încă nu vorbește românește. Dar iPhone-ul tău știe mai multă română decât crezi. Ce funcționează azi, ce nu și cu cine poți vorbi în limba ta.",
+    cuvant: "siri in romana",
+    data: "2026-12-24T01:10",
+    minute: 5,
+    pescurt: "Nu. La 24 decembrie 2026, româna nu e pe lista Apple de limbi pentru Siri, nici în varianta veche, nici în cea nouă. Dictarea și tastatura merg însă în română. Dacă vrei să vorbești cu un asistent pe limba ta, ai alte variante, le găsești mai jos.",
+    corp: `
+<h2>Ce scrie pe lista Apple</h2>
+<p>Apple are o pagină unde trece fiecare funcție și fiecare limbă. Ne-am uitat pe ea azi. La Siri, România nu apare. Iar varianta nouă, Siri AI, are două piedici: nu e disponibilă pe iPhone în Uniunea Europeană și nici nu are româna printre limbi.</p>
+<p>La începutul anului s-a tot scris că Siri vine în română în 2026. Anul se termină și pe listă tot nu e. Dacă apare, schimbăm articolul. Până atunci, nu te baza pe titluri cu „în curând”.</p>
+
+<h2>Ce știe totuși iPhone-ul în română</h2>
+<ul>
+<li><strong>Dictarea.</strong> Apeși pe microfonul de la tastatură și vorbești, iar el scrie. Merge în Mesaje, WhatsApp, Notițe, oriunde poți scrie.</li>
+<li><strong>Căutarea cu vocea în Safari.</strong></li>
+<li><strong>Tastatura</strong>, cu corectare și sugestii de cuvinte.</li>
+<li><strong>Textul din poze.</strong> Faci poză la o hârtie și poți copia ce scrie pe ea.</li>
+</ul>
+<p>Dacă dictarea îți scrie prostii, de obicei e setată pe altă limbă. Verifici în Configurări, la General, apoi Tastatură: româna trebuie să fie adăugată, iar dictarea pornită.</p>
+
+<h2>Pe cine poți întreba în română</h2>
+<table>
+<tr><th>Asistent</th><th>În română?</th><th>De știut</th></tr>
+<tr><td>Siri</td><td>Nu</td><td>Îl poți ține pe engleză pentru alarme, cronometru și apeluri.</td></tr>
+<tr><td>Gemini, pe telefon</td><td>Da, cu limite</td><td>Google scrie că în română nu merge „Hey Google” și nici unele acțiuni.</td></tr>
+<tr><td>Alexa</td><td>Nu</td><td>Româna nu e printre limbile din documentația Amazon.</td></tr>
+<tr><td>Fulger</td><td>Da</td><td>Vorbiți în scris sau la telefon. Nu comandă lumina și nu deschide aplicații.</td></tr>
+</table>
+<p>Atenție la boxele „cu Alexa în limba română” din magazinele online. Titlul e pus de vânzător, nu de Amazon. Înainte să dai banii, uită-te pe lista de limbi a producătorului.</p>
+
+<h2>Ce vrei să faci, de fapt?</h2>
+<div data-w="voce"></div>
+
+<h2>De ce durează atât</h2>
+<p>Un asistent vocal are de învățat două lucruri: să te audă corect și să-ți răspundă firesc. Româna are accente, cuvinte prescurtate, „mă” și „bă”, nume de străzi și de oameni. Apple nu a spus de ce lipsește. Nu ține doar de câți suntem: Siri știe daneza și norvegiana, limbi vorbite de mult mai puțini oameni decât româna.</p>
+
+<h2>Cum e să vorbești cu unul care știe română</h2>
+<p>Noi am făcut <a href="/">Fulger</a> pentru limba asta de la început. Îl suni și vorbiți ca la telefon, cu voce, sau îi trimiți un mesaj vocal și îți răspunde. Îi spui „amintește-mi mâine la nouă de RCA” și îți amintește. Dacă îi dai voie, te sună și el.</p>
+<p>Ce nu face: nu îți aprinde becul, nu îți pornește muzica și nu umblă prin setările telefonului. Pentru astea rămâi la Siri sau la Google, pe engleză. Pentru vorbit, organizat și scris în română, îl ai pe el, de pe fulger.app, din orice browser.</p>
+<p>Vrei să vezi întâi diferența dintre un chat și un asistent? Am scris despre ea <a href="/blog/asistent-ai-personal">în articolul ăsta</a>.</p>
+
+<p class="nota">Surse, citite pe 24 decembrie 2026: <a href="https://www.apple.com/ios/feature-availability/" rel="nofollow noopener" target="_blank">Apple, disponibilitatea funcțiilor iOS</a>, <a href="https://support.google.com/gemini/answer/14579026?hl=ro" rel="nofollow noopener" target="_blank">Google, limbile aplicației Gemini</a>, <a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/develop-skills-in-multiple-languages.html" rel="nofollow noopener" target="_blank">Amazon, limbile Alexa</a>.</p>
+`,
+  },
 ];
