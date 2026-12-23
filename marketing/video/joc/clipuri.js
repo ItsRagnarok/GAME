@@ -15,7 +15,7 @@ const CEAS=spr(["..gg....gg..",".gggg..gggg.","...rrrrrr...","..rwwwwwwr..",".rw
 const CLIPURI={
 /* Lupta cu plicul: joc de luptă pe rând */
 plic:{fis:"01-lupta-cu-plicul",gen:"lupta",bpm:150,fin:16.9,tr:12.35,pre(){fx("aparitie",0);
- this.Z=[[-1,1.75,"UN PLIC SĂLBATIC A APĂRUT!",1],[1.75,3.75,"PLICUL folosește ART. 12, LIT. C)."],[3.75,5.2,"E foarte eficient…"],[6.75,8.55,"Ai amânat. PLICUL a crescut."],[9.75,11.1,"Vărul e la pescuit."],[12.1,13.75,"FULGER folosește POZĂ!"],[13.75,15.7,"Impozit teren: 214 lei, până pe 31 martie. Atât."],[15.7,16.9,"PLICUL s-a liniștit. +50 SOMN"]];
+ this.Z=[[-1,1.75,"UN PLIC SĂLBATIC A APĂRUT!",1],[1.75,3.75,"PLICUL folosește ART. 12, LIT. C)."],[3.75,5.2,"E foarte eficient…"],[6.75,8.55,"Ai amânat. PLICUL a crescut."],[9.75,11.1,"Vărul e la pescuit."],[12.1,13.75,"FULGER folosește POZĂ!"],[13.75,15.7,"Impozit teren: 214 lei, până pe 31 martie."],[15.7,16.9,"PLICUL s-a liniștit. +50 SOMN"]];
  for(const [a,b,s,g0] of this.Z)if(!g0)for(let i=0;i<s.length;i+=2)fx("lit",a+i*.026,.5);
  fx("atac",2.55);fx("lovit",3.05);[5.45,5.95].forEach(t=>fx("cursor",t));fx("alege",6.4);fx("creste",7.1);[8.7,9.0].forEach(t=>fx("cursor",t));fx("alege",9.4);fx("cursor",11.25);fx("cursor",11.5);fx("alege",11.85);fx("trasnet",12.35);fx("poza",13.1);fx("scade",13.9);fx("victorie",15.7);fx("pas",16.95);fx("pas",17.25);fx("trasnet",17.65,.6);fx("final",17.7)},
  f(t){if(t>=16.9)return final(t-16.9,"Nu mai fugi","de plicuri.","#3A2F8F","#43379F");
