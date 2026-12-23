@@ -420,15 +420,17 @@ export async function alegeMare(history: FulgerTurn[]): Promise<boolean> {
 }
 
 const Decision = z.object({
-  scrie: z.boolean().describe("true dacă merită să-i scrii acum omului"),
+  pornesc_de_la: z.string().describe("Vorbele omului de la care pornești, copiate din mesajele lui, cu data lor. Gol dacă nu ai de unde porni."),
+  de_ce_acum: z.string().describe("De ce are rost chiar acum, după zi și oră, sau de ce nu, într-o propoziție."),
+  scrie: z.boolean().describe("true doar dacă ai un motiv adevărat, luat din ce a zis omul"),
   mesaj: z.string().describe("Mesajul, dacă scrii. Gol dacă nu."),
-  motiv: z.string().describe("De ce ai decis așa, într-o propoziție scurtă"),
+  motiv: z.string().describe("De ce ai decis așa, o propoziție scurtă spusă chiar lui („ai închis vorba și nu e nimic nou”)"),
   revino_peste_minute: z
     .number()
     .int()
-    .describe("Peste câte minute să te mai uiți o dată, dacă omul tot nu scrie (între 1 și 2880)"),
+    .describe("Peste câte minute s-ar putea să aibă rost să te mai uiți, dacă omul tot nu scrie (între 120 și 2880)"),
 });
-export type NudgeDecision = z.infer<typeof Decision>;
+export type NudgeDecision = { scrie: boolean; mesaj: string; motiv: string; revino_peste_minute: number };
 
 function fmtNow(now: Date) {
   return new Intl.DateTimeFormat("ro-RO", {
@@ -441,69 +443,38 @@ function fmtNow(now: Date) {
 
 /**
  * Omul n-a mai scris de ceva vreme: Fulger decide singur dacă îi scrie,
- * ce îi scrie și când să se mai uite.
+ * ce îi scrie și când să se mai uite. Când are voie să scrie hotărăsc regulile din tacere-reguli.ts;
+ * aici ajunge doar dacă are voie, cu `nota` făcută tot acolo.
  */
 export async function decideNudge(
   history: FulgerTurn[],
-  minutesAway: number,
-  unanswered: number,
-  now = new Date(),
+  nota: string,
   profile?: Profile,
   memory = "",
-  /** Telefonul gândește dinainte până la 5 mesaje, unul după altul: conversația se citește o dată, apoi din cache. */
+  /** Telefonul gândește dinainte, de câteva ori la rând: conversația se citește o dată, apoi din cache. */
   serie = false,
 ): Promise<NudgeDecision> {
-  const away =
-    minutesAway < 1 ? "mai puțin de un minut" : minutesAway < 90 ? `${Math.round(minutesAway)} minute` : `${Math.round(minutesAway / 60)} ore`;
-  // Trei etape: prima tăcere (scrie aproape sigur), încă două mesaje diferite peste câteva ore,
-  // apoi „modul liniștit”: cel mult unul pe zi, cât timp omul tot nu răspunde.
-  const stage = unanswered === 0 ? "prima" : unanswered < 3 ? "activ" : "linistit";
-  const note = `[Notă de sistem, nu de la om. Omul n-a mai scris de ${away}. Acum e ${fmtNow(now)}. ${
-    unanswered > 0
-      ? `I-ai scris deja de ${unanswered} ${unanswered === 1 ? "dată" : "ori"} din proprie inițiativă și nu ți-a răspuns.`
-      : "Nu i-ai scris încă din proprie inițiativă."
-  }
-
-Omul a pornit singur, din setări, opțiunea ca tu să-i scrii din proprie inițiativă. Vrea asta: să nu fii doar un chat care așteaptă, ci să te gândești între timp și să vii tu cu ceva.
-
-Înainte să scrii, gândește-te la toată discuția și la tot ce știi despre el: ce îl preocupă, ce a zis că va face, ce a rămas deschis, ce l-ar ajuta sau l-ar interesa. Apoi alege ce fel de mesaj are cel mai mult rost acum:
-- o idee nouă la care te-ai gândit între timp, pornind de la ce ați vorbit;
-- o întrebare interesantă care duce lucrurile mai departe;
-- un pas următor concret sau ceva ce a zis că va face („ai reușit să…?”);
-- o legătură la care poate nu s-a gândit;
-- un check-in scurt și cald, ca un prieten, dacă nu e nimic mai bun.
-
-${
-    stage === "prima"
-      ? "E prima lui tăcere: scrie-i acum, aproape sigur."
-      : stage === "activ"
-        ? "Nu ți-a răspuns la ultimul mesaj: dacă scrii, vino cu ceva diferit (alt subiect sau alt unghi), nu insista pe același lucru. De obicei te uiți din nou peste câteva ore."
-        : "N-a mai răspuns de mult, deci ești în modul liniștit: cel mult un mesaj pe zi, doar dacă ai ceva care chiar merită, la o oră potrivită. Te uiți din nou peste cel puțin 12 ore."
-  }
-
-Ține cont de oră ca un prieten: dacă omul a scris în ultima oră, e treaz, deci îi poți scrie și noaptea (poate tocmai atunci are nevoie de cineva). Dar dacă e noapte (între 23 și 8) și n-a mai scris de mult, probabil doarme: nu-l trezi, alege să te uiți din nou dimineața. Nu întreba „mai ești acolo?”, nu repeta ce ai zis deja, nu reveni la un subiect pe care l-ai adus deja singur (într-un mesaj de-al tău fără răspuns) și nu menționa nota asta.
-
-Dacă scrii: un mesaj scurt și natural, ca de la un prieten deștept, nu ca o notificare de aplicație.
-Alege și când să te mai uiți, dacă tot nu răspunde.]`;
-
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,
-    max_tokens: 4000,
-    output_config: { effort: "low", format: betaZodOutputFormat(Decision) },
+    max_tokens: 5000,
+    // Gândește ceva mai mult decât la celelalte treburi din spate: aici contează să tacă la timp.
+    output_config: { effort: "medium", format: betaZodOutputFormat(Decision) },
     system: systemFor(profile, false, memory),
     // Cache doar la întrebările în serie. La o singură trezire trece prea mult până la următoarea: s-ar scrie (mai scump) fără să fie citit.
-    messages: [...(serie ? cuCache(history) : history.map((t) => ({ role: t.role, content: t.content || "…" }))), { role: "user", content: eEngleza(memory) ? note + NOTA_EN : note }],
+    messages: [...(serie ? cuCache(history) : history.map((t) => ({ role: t.role, content: t.content || "…" }))), { role: "user", content: eEngleza(memory) ? nota + NOTA_EN : nota }],
   });
 
   const d = res.parsed_output;
   if (res.stop_reason === "refusal" || !d) {
-    return { scrie: false, mesaj: "", motiv: "Nu am putut decide acum.", revino_peste_minute: 60 };
+    return { scrie: false, mesaj: "", motiv: "Nu am putut decide acum.", revino_peste_minute: 180 };
   }
+  // Fără vorbele omului de la care pornește, nu scrie, orice ar fi hotărât.
+  const scrie = d.scrie && d.mesaj.trim().length > 0 && d.pornesc_de_la.trim().length > 3;
   return {
-    scrie: d.scrie && d.mesaj.trim().length > 0,
-    mesaj: d.mesaj.trim().slice(0, 2000),
-    motiv: d.motiv.trim().slice(0, 300),
-    revino_peste_minute: Math.min(2880, Math.max(stage === "linistit" ? 720 : stage === "activ" ? 20 : 1, Math.round(d.revino_peste_minute) || 60)),
+    scrie,
+    mesaj: scrie ? d.mesaj.trim().slice(0, 2000) : "",
+    motiv: d.motiv.trim().slice(0, 300) || "N-are nimic care să merite.",
+    revino_peste_minute: Math.min(2880, Math.max(120, Math.round(d.revino_peste_minute) || 180)),
   };
 }
 

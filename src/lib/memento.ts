@@ -57,9 +57,12 @@ export async function trimiteMemento(m: Memento, origin: string): Promise<string
   // Același memento pus de mai multe ori (înainte de lista de mai sus): îl trimitem o singură dată.
   const l = await lista(m.account);
   if (m.id && l.length && !l.some((x) => x.id === m.id)) return "scos";
-  const [r] = await q<{ value: string }>("SELECT value FROM settings WHERE account = ? AND key = 'memento_trimis'", [m.account]).catch(() => []);
-  if (r && Math.abs(Number(r.value) - m.at) <= 10 * 60_000) return "dublură";
-  await q("INSERT INTO settings (account, key, value) VALUES (?, 'memento_trimis', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value", [m.account, String(m.at)]).catch(() => {});
+  // Într-un singur pas (scrie doar dacă nu e deja cam ora asta): copiile vin în aceeași secundă, deci „întâi citesc, apoi scriu” le lăsa pe toate.
+  const luat = await q(
+    "INSERT INTO settings (account, key, value) VALUES (?, 'memento_trimis', ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value WHERE ABS(CAST(settings.value AS INTEGER) - CAST(excluded.value AS INTEGER)) > 600000 RETURNING value",
+    [m.account, String(m.at)],
+  ).catch(() => null);
+  if (luat && !luat.length) return "dublură";
   if (m.id) await scrieLista(m.account, l.filter((x) => x.id !== m.id)).catch(() => {});
   await saveOwn(m.account, m.mesaj, "memento", m.conv);
   const s = await loadChogni(m.account);
