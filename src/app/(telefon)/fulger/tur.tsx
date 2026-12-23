@@ -209,14 +209,14 @@ export function Tur(props: {
       text: "Ăsta e întrerupătorul. <b>Pornit,</b> Chogni e treaz și îți scrie singur când are ceva util. <b>Oprit,</b> doarme.",
     },
     {
-      find: () => gaseste('[data-tur="cand"]'),
-      text: "Alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
-      alt: { find: () => gaseste('[data-tur="chogni-card"]'), text: "Când îl pornești, alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme." },
-    },
-    {
       find: () => gaseste('[data-tur="suna"]'),
       text: "Dacă vrei, <b>te sună el.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi.",
       alt: { find: () => gaseste('[data-tur="chogni-card"]'), text: "Tot de aici îi dai voie să <b>te sune.</b> Doar când contează, între 9 și 21, cel mult o dată pe zi." },
+    },
+    {
+      find: () => gaseste('[data-tur="cand"]'),
+      text: "Alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme.",
+      alt: { find: () => gaseste('[data-tur="chogni-card"]'), text: "Când îl pornești, alegi <b>când se trezește:</b> la o oră fixă sau din câte în câte ore. Noaptea doarme." },
     },
   ];
   const N = PASI.length;

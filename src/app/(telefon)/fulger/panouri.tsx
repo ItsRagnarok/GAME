@@ -808,9 +808,9 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
 }
 
 const FEL = [
-  { id: "idei", label: "Idei" },
-  { id: "intrebari", label: "Întrebări" },
-  { id: "amandoua", label: "Amândouă" },
+  { id: "idei", label: "Idei", vine: "idei" },
+  { id: "intrebari", label: "Întrebări", vine: "întrebări" },
+  { id: "amandoua", label: "Amândouă", vine: "idei și întrebări" },
 ] as const;
 
 const MOD = [
@@ -820,7 +820,8 @@ const MOD = [
 
 const ORE = [1, 2, 3, 4, 6, 8, 12] as const;
 
-const TACERE = [
+/** „Când taci” (Setări › Notificări): după cât timp de liniște se gândește dacă are de ce să-ți scrie. */
+export const TACERE = [
   { id: "0", label: "Nu" },
   { id: "120", label: "2 min" },
   { id: "600", label: "10 min" },
@@ -985,7 +986,7 @@ export function Chogni(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(form), busy, changed]);
 
-  const [open, setOpen] = useState<"" | "cand" | "cit" | "fel" | "tac">("");
+  const [open, setOpen] = useState<"" | "cand" | "cit" | "fel">("");
   const next = (() => {
     const now = new Date();
     if (form.mod === "ora") {
@@ -1083,6 +1084,13 @@ export function Chogni(props: {
           <div>
             <p className="mb-2 px-1 text-[12px] font-semibold tracking-[.06em] text-[#6E6E68] uppercase">Cum lucrează</p>
             <div className="divide-y divide-[#222220] overflow-hidden rounded-[20px] border border-[#1F1F1E] bg-[#151514]">
+              <div data-tur="suna" className="flex min-h-[64px] items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px]">Te poate suna</p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#8A8A83]">Doar când chiar contează, între 9 și 21, cel mult o dată pe zi. Când îi ceri tu, te sună la orice oră.</p>
+                </div>
+                <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna" />
+              </div>
               {row(
                 "cand",
                 "Se trezește",
@@ -1133,29 +1141,11 @@ export function Chogni(props: {
               {row(
                 "fel",
                 "Vine cu",
-                FEL.find((x) => x.id === f.fel)?.label ?? "",
+                FEL.find((x) => x.id === f.fel)?.vine ?? "",
                 <div role="radiogroup" aria-label="Cu ce vine" className="flex flex-wrap gap-2">
                   {FEL.map((x) => chip(f.fel === x.id, x.label, () => set({ fel: x.id })))}
                 </div>,
               )}
-              {row(
-                "tac",
-                "Când taci",
-                f.tacere ? `după ${TACERE.find((x) => x.id === String(f.tacere))?.label}` : "nu scrie",
-                <div className="flex flex-col gap-3">
-                  <div role="radiogroup" aria-label="Când taci" className="flex flex-wrap gap-2">
-                    {TACERE.map((x) => chip(String(f.tacere) === x.id, x.label, () => set({ tacere: Number(x.id) })))}
-                  </div>
-                  <p className="text-[12.5px] leading-snug text-[#8A8A83]">Dacă nu-i mai răspunzi atâta timp, decide singur dacă merită să-ți scrie.</p>
-                </div>,
-              )}
-              <div data-tur="suna" className="flex min-h-[64px] items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15.5px]">Te poate suna</p>
-                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#8A8A83]">Doar când chiar contează, între 9 și 21, cel mult o dată pe zi.</p>
-                </div>
-                <Toggle on={f.suna} onChange={() => set({ suna: !f.suna })} label="Te poate suna" />
-              </div>
             </div>
             <p className="mt-3 px-1 text-[12.5px] text-[#6E6E68]">{busy === "save" ? "Se salvează…" : "Se salvează singur."}</p>
           </div>
