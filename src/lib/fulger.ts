@@ -20,6 +20,7 @@ import type {
   BetaToolUseBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { CONV_IDS, nrConv, type ConvId } from "./conversatii";
+import { eDinVorbeleLui } from "./tacere-reguli";
 
 // Fulger: un chat care răspunde repede și care, dacă nu mai scrii,
 // decide singur dacă merită să-ți scrie înapoi.
@@ -468,8 +469,8 @@ export async function decideNudge(
   if (res.stop_reason === "refusal" || !d) {
     return { scrie: false, mesaj: "", motiv: "Nu am putut decide acum.", revino_peste_minute: 180 };
   }
-  // Fără vorbele omului de la care pornește, nu scrie, orice ar fi hotărât.
-  const scrie = d.scrie && d.mesaj.trim().length > 0 && d.pornesc_de_la.trim().length > 3;
+  // Fără vorbele omului de la care pornește (și care chiar sunt ale lui), nu scrie, orice ar fi hotărât.
+  const scrie = d.scrie && d.mesaj.trim().length > 0 && eDinVorbeleLui(d.pornesc_de_la, history);
   return {
     scrie,
     mesaj: scrie ? d.mesaj.trim().slice(0, 2000) : "",

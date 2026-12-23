@@ -9,24 +9,31 @@ const ORA_MS = 60 * MIN;
 export const PAUZA_MS = 3 * ORA_MS;
 /** Cel mult atâtea mesaje de după tăcere pe zi, în toate conversațiile. */
 export const PE_ZI = 2;
+/** Omul tocmai a scris în altă parte (alt telefon, site, altă conversație): atâta liniște trebuie să treacă și de acolo. */
+const LINISTE_MS = 10 * MIN;
+/** Cât poate întârzia salvarea unui răspuns față de ora de pe telefon: sub atât, e același mesaj, nu altul. */
+const TOLERANTA_MS = 3 * MIN;
 
 /** Ce i-a scris Fulger singur (sau urmează să-i scrie, dacă telefonul a gândit dinainte). */
 export type Singur = { kind: string; conv: string; content: string; at: number };
 export type Reguli = {
   /** Momentul pentru care se decide. */
   at: number;
-  conv: string;
-  /** Telefonul gândește dinainte: ce pregătise pentru mai târziu în conversația asta se înlocuiește. */
-  dinainte: boolean;
+  /** Ce i-a scris singur în ultimele zile, de oriunde. */
   singur: Singur[];
+  /** Ultimul mesaj de după tăcere, oricât de vechi (ms; 0 = niciunul). */
+  ultimulSingur: number;
   /** Ultimul mesaj al omului, în orice conversație (ms; 0 = nu se știe). */
   ultimulOm: number;
+  /** Ultimul mesaj al omului pe care îl știe telefonul care întreabă (ms). */
+  deLaAplicatie: number;
   /** Mementourile puse, care încă nu au venit (ms). */
   mementouri: number[];
   /** Ce știe aplicația: de câte ori i-a scris fără răspuns în conversația asta. */
   faraRaspuns: number;
 };
 export type Asteapta = { motiv: string; minute: number };
+type Tura = { role: "user" | "assistant"; content: string };
 
 const ora = (ms: number) => Number(new Date(ms).toLocaleString("en-GB", { timeZone: FUS, hour: "2-digit", hourCycle: "h23" }));
 const zi = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: FUS });
@@ -41,10 +48,13 @@ function panaDimineata(at: number) {
 
 /** Are voie să scrie acum? Dacă nu: de ce și peste cât se mai uită. Nu întreabă modelul, deci nu costă nimic. */
 export function deAsteptat(r: Reguli): Asteapta | null {
-  const scrise = r.singur.filter((m) => !(r.dinainte && m.kind === "nudge" && m.conv === r.conv && m.at >= r.at));
-  // O dată cât tace. Dacă nu i-a răspuns, așteaptă să revină el.
-  const ultimul = Math.max(0, ...scrise.filter((m) => m.kind === "nudge").map((m) => m.at));
-  if (r.faraRaspuns > 0 || (r.ultimulOm > 0 && ultimul > r.ultimulOm)) return { motiv: "Așteaptă să-i răspunzi.", minute: 2880 };
+  const scrise = r.singur;
+  // A scris de pe alt dispozitiv (sau în altă conversație) după mesajul de la care pornește întrebarea.
+  const inAltaParte = r.ultimulOm > r.deLaAplicatie + TOLERANTA_MS;
+  // O dată cât tace, oricâte zile ar trece. Dacă nu i-a răspuns, așteaptă să revină el.
+  const ultimul = Math.max(r.ultimulSingur, ...scrise.filter((m) => m.kind === "nudge").map((m) => m.at));
+  if ((r.faraRaspuns > 0 && !inAltaParte) || ultimul > r.ultimulOm) return { motiv: "Așteaptă să-i răspunzi.", minute: 2880 };
+  if (inAltaParte && r.at - r.ultimulOm < LINISTE_MS) return { motiv: "Tocmai ați vorbit.", minute: pana(r.at, r.ultimulOm + LINISTE_MS) };
   // Noaptea, doar dacă omul tocmai a scris (deci e treaz).
   const h = ora(r.at);
   if ((h >= 22 || h < 9) && r.at - r.ultimulOm > ORA_MS) return { motiv: "E noapte.", minute: panaDimineata(r.at) };
@@ -52,15 +62,41 @@ export function deAsteptat(r: Reguli): Asteapta | null {
   // Nu unul după altul: și Chogni, mailurile și mementourile se pun la socoteală.
   const aproape = Math.max(0, ...scrise.filter((m) => Math.abs(m.at - r.at) < PAUZA_MS).map((m) => m.at));
   if (aproape) return { motiv: "Ți-a scris de curând.", minute: pana(r.at, aproape + PAUZA_MS + 20 * MIN) };
-  const memento = r.mementouri.filter((t) => t > r.at - 5 * MIN && t - r.at < ORA_MS).sort((a, b) => a - b)[0];
+  const memento = Math.max(0, ...r.mementouri.filter((t) => t > r.at - PAUZA_MS && t - r.at < ORA_MS));
   if (memento) return { motiv: "Vine un memento.", minute: pana(r.at, memento + PAUZA_MS) };
   return null;
+}
+
+const faraSemne = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const cuvinte = (s: string) => faraSemne(s).split(/[^a-z0-9]+/).filter((c) => c.length > 2);
+
+/** Vorbele de la care spune că pornește chiar sunt ale omului? (cele mai multe cuvinte se găsesc în ce a scris el; formele pot diferi) */
+export function eDinVorbeleLui(citat: string, istoric: Tura[]) {
+  const stiute = new Set(cuvinte(istoric.filter((t) => t.role === "user").map((t) => t.content).join(" ")).map((x) => x.slice(0, 4)));
+  const parte = (text: string) => {
+    const c = cuvinte(text);
+    return { n: c.length, din: c.length ? c.filter((x) => stiute.has(x.slice(0, 4))).length / c.length : 0 };
+  };
+  // Întreg, sau măcar o propoziție a lui, chiar dacă modelul a mai adăugat ceva pe lângă.
+  return parte(citat).din >= 0.6 || citat.split(/[.!?;\n"„”]+/).some((x) => parte(x).n >= 3 && parte(x).din >= 0.8);
+}
+
+const GENERICE = new Set(["amin", "adu", "zis", "zice", "azi", "acum", "aste", "asta", "treb", "ora", "uita", "salu", "hei", "gata", "mome", "veni", "pent", "deci", "sa", "nu", "iti", "imi", "min", "vrei", "face", "faci"]);
+/** Despre ce e un memento, pe scurt: rădăcinile cuvintelor care contează. */
+export function desprece(mesaj: string): string[] {
+  return [...new Set(cuvinte(mesaj).filter((c) => !/^\d+$/.test(c)).map((c) => c.slice(0, 4)).filter((c) => !GENERICE.has(c)))].sort();
+}
+/** Același memento, poate spus altfel („sună la bancă” / „ai de sunat la bancă”), nu altul pus la aceeași oră. */
+export function acelasiMemento(a: string, b: string) {
+  const x = desprece(a), y = desprece(b);
+  if (!x.length || !y.length) return true;
+  const comune = x.filter((c) => y.includes(c)).length;
+  return comune >= Math.min(x.length, y.length) * 0.5;
 }
 
 const dataScurta = (ms: number) => new Date(ms).toLocaleString("ro-RO", { timeZone: FUS, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const dataLunga = (ms: number) => new Date(ms).toLocaleString("ro-RO", { timeZone: FUS, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-type Tura = { role: "user" | "assistant"; content: string };
 /** Pune în fața mesajelor omului data la care le-a scris (aplicația trimite doar textul): fără ea, „la finalul lui ianuarie” ajunge „azi”. */
 export function cuDate<T extends Tura>(istoric: T[], scrise: { content: string; at: number }[]): T[] {
   // de la coadă spre început: același text („Normal”) se potrivește cu mesajul lui, nu cu altul mai vechi
@@ -77,6 +113,21 @@ export function cuDate<T extends Tura>(istoric: T[], scrise: { content: string; 
   }
   return out;
 }
+
+/** Motivele fixe, și în engleză: aplicația le lipește de alt text („A decis să mai aștepte: …”) și nu le mai poate traduce ea. */
+const MOTIVE_EN: Record<string, string> = {
+  "Așteaptă să-i răspunzi.": "Waiting for your reply.",
+  "Tocmai ați vorbit.": "You just talked.",
+  "E noapte.": "It's night.",
+  "Ți-a scris destul pe azi.": "That's enough messages for today.",
+  "Ți-a scris de curând.": "He wrote to you recently.",
+  "Vine un memento.": "A reminder is coming.",
+  "Nu am putut verifica acum.": "Couldn't check right now.",
+  "Îți scrie doar dacă are un motiv bun.": "He only writes if he has a good reason.",
+  "Bugetul lunii e consumat.": "This month's budget is used up.",
+  "Fără acord.": "No consent given.",
+};
+export const inLimba = (motiv: string, limba: string) => (limba === "en" ? (MOTIVE_EN[motiv] ?? motiv) : motiv);
 
 /** Cererea către model: scrie doar dacă are un motiv adevărat, luat din ce au vorbit. */
 export function notaTacere(o: { at: number; minute: number; singur: Singur[]; mementouri: { at: number; mesaj: string }[] }) {
