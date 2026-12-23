@@ -129,7 +129,7 @@ export function acelasiMemento(a: string, b: string) {
 const dataScurta = (ms: number) => new Date(ms).toLocaleString("ro-RO", { timeZone: FUS, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const dataLunga = (ms: number) => new Date(ms).toLocaleString("ro-RO", { timeZone: FUS, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** Pune în fața mesajelor omului data la care le-a scris (aplicația trimite doar textul): fără ea, „la finalul lui ianuarie” ajunge „azi”. */
+/** `scrise` vine cu cele mai noi întâi. Pune în fața mesajelor omului data la care le-a scris (aplicația trimite doar textul): fără ea, „la finalul lui ianuarie” ajunge „azi”. */
 export function cuDate<T extends Tura>(istoric: T[], scrise: { content: string; at: number }[]): T[] {
   // de la coadă spre început: același text („Normal”) se potrivește cu mesajul lui, nu cu altul mai vechi
   const deLaCoada = [...scrise].sort((a, b) => b.at - a.at);
@@ -138,9 +138,19 @@ export function cuDate<T extends Tura>(istoric: T[], scrise: { content: string; 
   for (let i = out.length - 1; i >= 0; i--) {
     if (out[i].role !== "user") continue;
     const text = out[i].content.trim();
-    const j = deLaCoada.findIndex((m, x) => x >= k && m.content.trim() === text);
+    let j = deLaCoada.findIndex((m, x) => x >= k && m.content.trim() === text);
+    let cate = 1;
+    // Trimise la rând: pe server sunt mesaje separate, scrise deodată, iar aici un singur mesaj, cu câte un rând de fiecare.
+    if (j < 0 && text.includes("\n"))
+      j = deLaCoada.findIndex((m, x) => {
+        if (x < k || deLaCoada[x - 1]?.at === m.at) return false;
+        const lot = deLaCoada.slice(x).filter((y) => y.at === m.at);
+        if (lot.length < 2 || lot.map((y) => y.content.trim()).reverse().join("\n") !== text) return false;
+        cate = lot.length;
+        return true;
+      });
     if (j < 0) continue;
-    k = j + 1;
+    k = j + cate;
     out[i] = { ...out[i], content: `[${dataScurta(deLaCoada[j].at)}] ${out[i].content}` };
   }
   return out;

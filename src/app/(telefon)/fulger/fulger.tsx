@@ -67,7 +67,7 @@ const PAS: Record<string, [string, string]> = {
   gmail_citeste: ["Citesc mailul", "Am citit mailul"],
   calendar_vezi: ["Mă uit în calendar", "M-am uitat în calendar"],
   calendar_adauga: ["Pun în calendar", "Am pus în calendar"],
-  aminteste: ["Pun mementoul", "Am pus mementoul"],
+  aminteste: ["Aranjez mementoul", "Am aranjat mementoul"], // îl pune, îl schimbă sau îl scoate
   mementouri: ["Mă uit la mementouri", "M-am uitat la mementouri"],
   notion_cauta: ["Caut în Notion", "Am căutat în Notion"],
   notion_citeste: ["Citesc din Notion", "Am citit din Notion"],
@@ -118,6 +118,12 @@ function odata(rand: LaRand[]): LaRand[] {
   }
   return rand.slice(0, n);
 }
+
+/** Mai multe trimise odată, cum le vede el: un singur mesaj, cu câte un rând de fiecare. */
+const caUnul = (l: LaRand[]) => {
+  const imgs = l.flatMap((r) => r.imgs ?? []);
+  return { text: l.map((r) => r.content).filter(Boolean).join("\n"), imgs: imgs.length ? imgs : undefined, voce: l.length === 1 ? l[0].voce : undefined };
+};
 
 /** Micșorează o poză în browser (JPEG), ca să plece repede și să nu umple telefonul. */
 async function shrink(file: Blob, max: number, quality: number): Promise<string> {
@@ -318,6 +324,9 @@ const toHistory = (messages: Msg[]): { role: Msg["role"]; content: string; image
   return out;
 };
 /** Mesajul tău, cum stă în conversație. */
+/** Înapoi din bulă în „de trimis” (din telefon se întorc doar pozele mici). */
+const deTrimisDin = (m: Msg): LaRand => ({ at: m.at, content: m.content, ...(m.images?.length ? { imgs: m.images.map((t) => ({ full: t, thumb: t })) } : {}), ...(m.voce != null ? { voce: m.voce } : {}) });
+const cuPoze = (l: { imgs?: unknown[]; images?: unknown[] }[]) => l.reduce((n, x) => n + (x.imgs ?? x.images ?? []).length, 0);
 const mesajulTau = (r: LaRand): Msg => ({ role: "user", content: r.content, at: r.at, ...(r.imgs?.length ? { images: r.imgs.map((p) => p.thumb) } : {}), ...(r.voce != null ? { voce: r.voce } : {}) });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -592,8 +601,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const [rand, setRand] = useState<LaRand[]>([]);
   const randRef = useRef(rand);
   randRef.current = rand;
-  /** Mesajul scris fără internet, care pleacă singur când revine (cu ce era înainte în conversație). */
-  const coada = useRef<{ text: string; base: Msg[]; imgs?: Poza[]; voce?: number } | null>(null);
+  /** Ce așteaptă internetul: pleacă singur, împreună, când revine. În chat se văd cu „asteapta”. */
+  const coada = useRef<LaRand[] | null>(null);
   const [inCoada, setInCoada] = useState(false);
   const online = useOnline();
   const inputRef = useRef(input);
@@ -602,6 +611,29 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const unseen = useRef(0);
+
+  /** Pleacă din conversația deschisă: ce n-a apucat să plece rămâne scris în ea. */
+  const lasaConv = useCallback(() => {
+    const st = stateRef.current;
+    const s: State = { ...st, messages: [...st.messages, ...randRef.current.map((r) => ({ ...mesajulTau(r), asteapta: true }))] };
+    localStorage.setItem(stateKey(convRef.current), JSON.stringify(s));
+  }, []);
+  /** Deschide conversația din telefon (null: una goală). Ce aștepta internetul pleacă singur; ce stătea la rând când s-a închis pagina se întoarce în câmpul de scris. */
+  const deschide = useCallback((c: ConvId | null) => {
+    const st = c ? readState(c) : EMPTY;
+    const netrimise = st.messages.filter((m) => m.asteapta).map(deTrimisDin);
+    let nepuse = st.messages.filter((m) => m.laRand).map(deTrimisDin);
+    // Mai multe poze decât încap în câmpul de scris: pleacă și ele singure, pe rând, ca să nu se piardă niciuna.
+    if (cuPoze(nepuse) > POZE_PE_MESAJ) nepuse = (netrimise.push(...nepuse), []);
+    coada.current = null;
+    setInCoada(false);
+    setRand(netrimise);
+    setState(netrimise.length || nepuse.length ? { ...st, messages: st.messages.filter((m) => !m.asteapta && !m.laRand) } : st);
+    if (!nepuse.length) return;
+    const u = caUnul(nepuse);
+    setInput((t) => t || u.text);
+    if (u.imgs) setAttach(u.imgs);
+  }, []);
 
   // Același cont pe mai multe dispozitive: aducem de pe server tot ce lipsește aici (mesaje scrise pe alt telefon sau pe PC).
   const lastSync = useRef(0);
@@ -645,12 +677,12 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     }
     if (list.length !== convsRef.current.length) setConvs(list);
     if (goTo) {
-      localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+      lasaConv();
       convRef.current = goTo;
       setConv(goTo);
-      setState(readState(goTo));
+      deschide(goTo);
     }
-  }, []);
+  }, [lasaConv, deschide]);
 
   // Când revii pe pagină (alt tab, telefonul deblocat), vezi și ce ai scris între timp pe celălalt dispozitiv.
   useEffect(() => {
@@ -685,14 +717,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       convRef.current = act;
       setConvs(all);
       setConv(act);
-      const st = readState(act);
-      const nepuse = st.messages.filter((m) => m.laRand);
-      setState(nepuse.length ? { ...st, messages: st.messages.filter((m) => !m.laRand) } : st);
-      // Scrise la rând, dar pagina s-a închis înainte să plece: sunt din nou în câmpul de scris, le trimite omul.
-      if (nepuse.length) {
-        setInput((t) => t || nepuse.map((m) => m.content).filter(Boolean).join("\n"));
-        setAttach(nepuse.flatMap((m) => m.images ?? []).slice(0, POZE_PE_MESAJ).map((src) => ({ full: src, thumb: src })));
-      }
+      deschide(act);
       const ch = localStorage.getItem(CHOGNI_KEY);
       if (ch) setChogni(cleanChogniForm(JSON.parse(ch)));
       const pr = localStorage.getItem(PROFILE_KEY);
@@ -725,7 +750,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           if (kept.length !== st.messages.length) {
             const nx = { ...st, messages: kept, unanswered: 0, nextCheckAt: null, note: null };
             localStorage.setItem(stateKey(c), JSON.stringify(nx));
-            if (c === convRef.current) setState(nx);
+            // ce n-a plecat încă e deja la rând sau în câmpul de scris
+            if (c === convRef.current) setState({ ...nx, messages: kept.filter((m) => !m.laRand && !(m.asteapta && !coada.current)) });
           }
         }
         localStorage.setItem(WIPED_KEY, JSON.stringify(seen));
@@ -1241,6 +1267,17 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
+  // Pozele: câte a trimis azi (Fulger 5, Fulger Pro 30), ca să-i spunem dinainte.
+  const loadPozeInfo = useCallback(async () => {
+    const d = await fetch("/api/fulger/poze", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (d && typeof d.folosite === "number") setPozeInfo({ folosite: d.folosite, limita: typeof d.limita === "number" ? d.limita : null });
+  }, []);
+  useEffect(() => {
+    if (loaded) void loadPozeInfo();
+  }, [loaded, loadPozeInfo]);
+
   const send = useCallback(
     async (text: string, base?: Msg[], imgs?: Poza[], voce?: number, lot?: LaRand[]) => {
       const content = text.trim();
@@ -1256,17 +1293,21 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       /** Mesajele care pleacă acum: unul sau, dacă au stat la rând, câte s-au strâns (fiecare cu bula lui). */
       const ale = (la: number): Msg[] =>
         (lot ?? [{ at: 0, content, imgs, voce }]).map((r, k, l) => ({ ...mesajulTau(r), at: la - (l.length - 1 - k), ...(k ? { legat: true } : {}) }));
-      // Fără internet: îl arătăm în chat și îl ținem minte; pleacă singur când revine.
-      if (navigator.onLine === false) {
-        const prev = coada.current;
-        const baza = prev ? prev.base : (base ?? stateRef.current.messages);
-        const tot = prev ? `${prev.text}\n${content}`.trim() : content;
-        coada.current = { text: tot, base: baza, imgs: [...(prev?.imgs ?? []), ...(imgs ?? [])], voce: prev ? undefined : voce };
+      // Fără internet: rămân în chat, după ce e deja acolo, și pleacă singure când revine.
+      const asteaptaNet = (inainte: Msg[], l: LaRand[]) => {
+        let u = inainte.at(-1)?.at ?? 0;
+        const c = l.map((r) => ({ ...r, at: (u = Math.max(r.at, u + 1)) }));
+        coada.current = c;
         setInCoada(true);
+        setState((st) => ({ ...st, messages: [...inainte, ...c.map((r) => ({ ...mesajulTau(r), asteapta: true }))] }));
+      };
+      const deTrimis: LaRand[] = lot ?? [{ at: Date.now(), content, ...(imgs?.length ? { imgs } : {}), ...(voce != null ? { voce } : {}) }];
+      const inainte = (base ?? stateRef.current.messages).filter((m) => !m.asteapta);
+      // Și dacă altele îl așteaptă deja: pleacă toate împreună, în ordinea în care au fost scrise.
+      if (navigator.onLine === false || coada.current) {
+        asteaptaNet(inainte, [...(coada.current ?? []), ...deTrimis]);
         setInput("");
         void vibreaza("trimite");
-        const um = ale(Date.now()).map((m) => ({ ...m, asteapta: true }));
-        setState((st) => ({ ...st, messages: [...(prev ? st.messages : baza), ...um] }));
         return;
       }
       busy.current = true;
@@ -1274,7 +1315,6 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       setInput("");
       setBurst((n) => n + 1);
       void vibreaza("trimite");
-      const inainte = base ?? stateRef.current.messages;
       // Cele de la rând au fost scrise înainte să termine răspunsul: primesc ora la care pleacă, ca ordinea din conversație să rămână.
       const start = Math.max(Date.now(), lot ? (inainte.at(-1)?.at ?? 0) + lot.length : 0);
       const trimise = ale(start);
@@ -1283,6 +1323,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if (imgs?.length) history[history.length - 1] = { role: "user", content: trimise.length > 1 ? history[history.length - 1].content : content, images: imgs.map((p) => p.full) };
       const mesaje = trimise.length > 1 ? trimise.map((m) => ({ content: m.voce != null && !m.images?.length ? `(vocal) ${m.content}` : m.content, poze: m.images?.length ?? 0 })) : undefined;
       setState({ messages: [...messages, { role: "assistant", content: "", at: start }], nextCheckAt: null, unanswered: 0, note: null });
+      // Serverul numără pozele când le primește, nu când termină de răspuns.
+      const pozele = imgs?.length ?? 0;
+      const numara = (n: number) => pozele && setPozeInfo((x) => (x ? { ...x, folosite: Math.max(0, x.folosite + n) } : x));
+      numara(pozele);
 
       const update = (patch: Partial<Msg>) =>
         setState((s) => {
@@ -1355,18 +1399,21 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           }
         }
         if (reply) update({ content: reply, ttft, total: performance.now() - t0, at: Date.now() });
-        if (reply && imgs?.length) setPozeInfo((x) => (x ? { ...x, folosite: x.folosite + imgs.length } : x));
+        // la o eroare serverul le dă înapoi: numărul adevărat îl știe el
+        if (pozele) void loadPozeInfo();
       } catch (e) {
         if (controller.signal.aborted) update({ content: reply || "(oprit)", total: performance.now() - t0 });
         else if (e instanceof TypeError && !reply) {
           // A picat internetul: mesajul rămâne și pleacă singur când revine.
-          const baza = base ?? messages.slice(0, -1);
-          coada.current = { text: content, base: baza, imgs, voce };
-          setInCoada(true);
-          setState((st) => ({ ...st, messages: [...baza, ...trimise.map((m) => ({ ...m, asteapta: true }))] }));
+          // Ce stătea la rând îl așteaptă și el, după el.
+          const laRand = randRef.current;
+          setRand((r) => r.filter((x) => !laRand.includes(x)));
+          numara(-pozele);
+          asteaptaNet(inainte, [...deTrimis, ...laRand]);
         } else {
           void vibreaza("eroare");
           update({ content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true });
+          if (pozele) void loadPozeInfo();
         }
       } finally {
         abort.current = null;
@@ -1378,17 +1425,18 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
-    [patience, acordRefuzat, acordAjuns],
+    [patience, acordRefuzat, acordAjuns, loadPozeInfo],
   );
 
   // A terminat de răspuns (sau de gândit): pleacă ce s-a strâns la rând. Un mesaj pleacă singur, mai multe pleacă împreună.
   useEffect(() => {
-    if (streaming || thinking || !rand.length || busy.current || !poateAI.current) return;
+    // Cu altele care așteaptă internetul, le lasă pe ele întâi (vezi trimiteCoada).
+    if (streaming || thinking || !rand.length || busy.current || coada.current || !poateAI.current) return;
     const lot = odata(rand);
     setRand((r) => r.slice(lot.length));
-    const imgs = lot.flatMap((r) => r.imgs ?? []);
-    void send(lot.map((r) => r.content).filter(Boolean).join("\n"), undefined, imgs.length ? imgs : undefined, lot.length === 1 ? lot[0].voce : undefined, lot);
-  }, [rand, streaming, thinking, send, acordAI.poate]);
+    const u = caUnul(lot);
+    void send(u.text, undefined, u.imgs, u.voce, lot);
+  }, [rand, streaming, thinking, send, acordAI.poate, inCoada]);
   /** „Scoate”: mesajul de la rând nu mai pleacă; textul se întoarce în câmpul de scris, dacă e gol. */
   const scoateDinRand = (r: LaRand) => {
     setRand((l) => l.filter((x) => x.at !== r.at));
@@ -1404,7 +1452,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       if (!c || busy.current || navigator.onLine === false || !poateAI.current) return;
       coada.current = null;
       setInCoada(false);
-      void send(c.text, c.base, c.imgs?.length ? c.imgs : undefined, c.voce);
+      const lot = odata(c);
+      if (c.length > lot.length) setRand((r) => [...c.slice(lot.length), ...r]);
+      const u = caUnul(lot);
+      void send(u.text, undefined, u.imgs, u.voce, lot);
     };
     window.addEventListener("online", trimiteCoada);
     const t = setInterval(trimiteCoada, 8000);
@@ -1414,24 +1465,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     };
   }, [send]);
 
-  // Pozele: câte a trimis azi (Fulger 5, Fulger Pro 30), ca să-i spunem dinainte.
-  const loadPozeInfo = useCallback(async () => {
-    const d = await fetch("/api/fulger/poze", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
-    if (d && typeof d.folosite === "number") setPozeInfo({ folosite: d.folosite, limita: typeof d.limita === "number" ? d.limita : null });
-  }, []);
-  useEffect(() => {
-    if (loaded) void loadPozeInfo();
-  }, [loaded, loadPozeInfo]);
-
   const pickPoze = async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name));
     if (!list.length) return;
     setPozeNote("");
     let loc = POZE_PE_MESAJ - attach.length;
     if (pozeInfo?.limita != null) {
-      const ramase = pozeInfo.limita - pozeInfo.folosite - attach.length;
+      // și cele care stau la rând sau așteaptă internetul: serverul nu le-a numărat încă
+      const ramase = pozeInfo.limita - pozeInfo.folosite - cuPoze(randRef.current) - cuPoze(stateRef.current.messages.filter((m) => m.asteapta)) - attach.length;
       if (ramase <= 0) {
         setPozeNote(
           pozeInfo.limita < 30
@@ -1595,8 +1636,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         body: JSON.stringify({ history, minutesAway, unanswered: s.unanswered, profile: profileRef.current, conv: convRef.current }),
       }).then((r) => r.json());
       if ("error" in d) throw new Error(d.error);
-      // A scris între timp (mesajul stă la rând): îi răspunde la el, nu mai vine și din proprie inițiativă.
-      if (randRef.current.length) return;
+      // Intră în chat și dacă a scris între timp: serverul l-a salvat deja. Mesajul care stă la rând pleacă imediat după.
       const now = Date.now();
       setState((x) => applyDecision(x, d, now));
       if (d.scrie && !document.hidden) void vibreaza("singur");
@@ -1738,10 +1778,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     void vibreaza("gest");
     abort.current?.abort();
     ahead.current = null;
-    localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+    lasaConv();
     convRef.current = c;
     setConv(c);
-    setState(readState(c));
+    deschide(c);
     if (unread === c) setUnread(null);
     setSearching(false);
     setMenu(false);
@@ -1752,13 +1792,13 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     sunetPocnet();
     const id = CONV_IDS.find((x) => !convsRef.current.includes(x));
     if (!id) return;
-    localStorage.setItem(stateKey(convRef.current), JSON.stringify(stateRef.current));
+    lasaConv();
     localStorage.removeItem(stateKey(id));
     ahead.current = null;
     convRef.current = id;
     setConvs([...convsRef.current, id]);
     setConv(id);
-    setState(EMPTY);
+    deschide(null);
     setMenu(false);
   }
 
@@ -1782,7 +1822,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (c === convRef.current || !rest.length) {
       convRef.current = next;
       setConv(next);
-      setState(rest.length ? readState(next) : EMPTY);
+      deschide(rest.length ? next : null);
     }
     // Chogni citea sau scria în ea: trece pe ce a rămas
     if (chogni.conv === c || chogni.scrieIn === c) {
@@ -1866,11 +1906,15 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     if (c) trimiteNota(c.i, c.nota);
   }
 
+  /** Trimite din nou mesajul la care a dat eroare (sau tot ce plecase odată cu el). Ce ați vorbit după rămâne: el vine la final. */
   function retry(index: number) {
     const msgs = stateRef.current.messages;
-    const user = msgs[index - 1];
-    if (!user || user.role !== "user") return;
-    void send(user.content, msgs.slice(0, index - 1), user.images?.map((t) => ({ full: t, thumb: t })));
+    if (msgs[index - 1]?.role !== "user") return;
+    let de = index - 1;
+    while (de > 0 && msgs[de].legat && msgs[de - 1].role === "user") de--;
+    const lot = msgs.slice(de, index).map(deTrimisDin);
+    const u = caUnul(lot);
+    void send(u.text, [...msgs.slice(0, de), ...msgs.slice(index + 1)], u.imgs, u.voce, lot);
   }
 
   const dust = useMemo(() => {
@@ -2237,7 +2281,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                   ))}
                   {pozeInfo?.limita != null && (
                     <span className="self-end pb-1 text-[11.5px] whitespace-nowrap text-[#8A8A83]">
-                      {pozeInfo.folosite + attach.length} din {pozeInfo.limita} azi
+                      {pozeInfo.folosite + cuPoze(rand) + cuPoze(msgs.filter((m) => m.asteapta)) + attach.length} din {pozeInfo.limita} azi
                     </span>
                   )}
                 </div>

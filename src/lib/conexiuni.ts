@@ -6,10 +6,9 @@ import { TIME_ZONE } from "./format";
 import * as G from "./google";
 import * as I from "./imap";
 import { acordRetras } from "./acord";
-import { secundeRamase } from "./buget";
+import { deCeNuVorbeste } from "./buget";
 import { loadChogni } from "./chogni";
-import { isPro } from "./conturi";
-import { cand, mementouriCont, puneMemento } from "./memento";
+import { anuleazaMemento, cand, mementouriCont, puneMemento } from "./memento";
 import { pushReady } from "./push";
 import type { Conv } from "./memorie";
 
@@ -64,7 +63,7 @@ export function connPrompt(ctx?: ToolCtx): string {
   ].filter(Boolean);
   if (!on.length) return "";
   // Ora nu stă aici (s-ar schimba în fiecare minut și n-ar mai merge cache-ul): e la finalul ultimului mesaj al omului.
-  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Când îți cere să-l suni la o oră („sună-mă la 16:35 să…”, „sună-mă în zece minute”), tot cu aminteste, cu suna: true, și confirmi scurt că îl suni atunci. Îl poți suna doar cu Chogni pornit: dacă unealta îți răspunde că e oprit, îi spui clar că pentru apel trebuie să pornească Chogni (meniu › Chogni) și că altfel îi scrii la ora aia. Un memento pus o dată rămâne pus: nu-l pune din nou și nu spune niciodată că „nu l-ai activat” dacă în conversație scrie că l-ai pus; dacă nu ești sigur, verifici cu unealta mementouri. Dacă te întreabă unde e mementoul: îl ține Fulger pe serverul lui, iar la ora aia îi scrii aici în chat și primește notificare pe telefon (spus simplu, fără cuvinte ca „trigger” sau „sistem”). Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
+  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Când îți cere să-l suni la o oră („sună-mă la 16:35 să…”, „sună-mă în zece minute”), tot cu aminteste, cu suna: true, și confirmi scurt că îl suni atunci. Îl poți suna doar cu Chogni pornit: dacă unealta îți răspunde că e oprit, îi spui clar că pentru apel trebuie să pornească Chogni (meniu › Chogni) și că altfel îi scrii la ora aia. Dacă se răzgândește („lasă, nu mă mai suna”, „nu mai e nevoie să-mi amintești”), îl anulezi tot cu aminteste, cu anuleaza: true și ora la care era pus; dacă vrea altă oră, îl anulezi pe cel vechi și pui unul nou. Nu spune că l-ai anulat sau mutat fără să fi chemat unealta. Un memento pus o dată rămâne pus: nu-l pune din nou, decât ca să-l schimbi din scris în apel sau invers (aceeași oră, același mesaj, cu suna: true sau suna: false), și nu spune niciodată că „nu l-ai activat” dacă în conversație scrie că l-ai pus; dacă nu ești sigur, verifici cu unealta mementouri. Dacă te întreabă unde e mementoul: îl ține Fulger pe serverul lui, iar la ora aia îi scrii aici în chat și primește notificare pe telefon (spus simplu, fără cuvinte ca „trigger” sau „sistem”). Mailurile nu le poți trimite sau șterge; doar le citești. Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.`;
 }
 
 // ---------- Unelte ----------
@@ -83,7 +82,7 @@ const Schemas = {
   }),
   gmail_cauta: z.object({ cautare: z.string().max(300), cate: z.number().int().min(1).max(20).optional() }),
   gmail_citeste: z.object({ id: z.string().min(5).max(100) }),
-  aminteste: z.object({ cand: isoish, mesaj: z.string().min(1).max(600), suna: z.boolean().optional() }),
+  aminteste: z.object({ cand: isoish, mesaj: z.string().max(600).optional(), suna: z.boolean().optional(), anuleaza: z.boolean().optional() }),
   mementouri: z.object({}),
   notion_cauta: z.object({ text: z.string().max(200) }),
   notion_citeste: z.object({ pagina_id: z.string().min(8).max(100) }),
@@ -104,10 +103,11 @@ export function connTools(ctx?: ToolCtx): BetaTool[] {
   const t: BetaTool[] = [];
   if (ctx && pushReady())
     t.push(
-      tool("aminteste", "Pune un memento: la ora dată îi scrii omului în chat mesajul ăsta și primește notificare sau, cu suna: true, îl suni. Folosește-l când omul îți cere să-i amintești ceva, să-i scrii sau să-l suni la o anumită oră.", {
+      tool("aminteste", "Pune un memento: la ora dată îi scrii omului în chat mesajul ăsta și primește notificare sau, cu suna: true, îl suni. Folosește-l când omul îți cere să-i amintești ceva, să-i scrii sau să-l suni la o anumită oră și, cu anuleaza: true, când nu mai vrea.", {
         cand: { type: "string", description: "Când, ISO 8601 cu fus orar (ora României), ex. 2026-12-16T09:00:00+02:00" },
-        mesaj: { type: "string", description: "Ce îi scrii atunci, cu vocea ta, scurt și direct (ex. „E ora: sun-o pe mama.”). Dacă îl suni, cu asta începi la telefon." },
-        suna: { type: "boolean", description: "true doar când omul cere să fie sunat (apel). La „amintește-mi” sau „scrie-mi” nu-l pui." },
+        mesaj: { type: "string", description: "Ce îi scrii atunci, cu vocea ta, scurt și direct (ex. „E ora: sun-o pe mama.”). Dacă îl suni, cu asta începi la telefon. La anulare: ce era în el." },
+        suna: { type: "boolean", description: "true când omul cere să fie sunat (apel). false când era pus să-l suni și cere să-i scrii în loc. Altfel nu-l pui." },
+        anuleaza: { type: "boolean", description: "true când nu mai vrea mementoul sau apelul de la ora din „cand”: nu-i mai scrii și nu-l mai suni atunci." },
       }, ["cand", "mesaj"]),
       tool("mementouri", "Vezi ce mementouri are omul programate (când, ce îi spui și dacă îi scrii sau îl suni). Folosește-l când te întreabă de mementouri sau înainte să spui că ai pus sau n-ai pus unul.", {}, []),
     );
@@ -195,34 +195,61 @@ const nope = async (): Promise<string> => {
 async function aminteste(ctx: ToolCtx, x: z.infer<typeof Schemas.aminteste>) {
   const at = cand(x.cand);
   if (typeof at === "string") throw new Error(at);
-  const { deja, schimbat } = await puneMemento({ account: ctx.account, at, mesaj: x.mesaj.trim(), conv: ctx.conv, ...(x.suna === undefined ? {} : { suna: x.suna }) }, ctx.origin);
+  const mesaj = (x.mesaj ?? "").trim();
+  if (x.anuleaza) {
+    const scos = await anuleazaMemento(ctx.account, at, mesaj);
+    if (scos) return `Anulat cel de ${ziOra(scos.at)} („${scos.mesaj}”): atunci ${scos.suna ? "nu-l mai suni și nu-i mai scrii" : "nu-i mai scrii"}. Spune-i scurt că l-ai scos.`;
+    return `Nu s-a anulat nimic: nu e niciun memento pe la ora aia (${ziOra(at)}). ${await mementouri(ctx)}`;
+  }
+  if (!mesaj) throw new Error("Lipsește mesajul: ce îi scrii sau cu ce începi la telefon.");
+  const { deja, schimbat } = await puneMemento({ account: ctx.account, at, mesaj, conv: ctx.conv, ...(x.suna === undefined ? {} : { suna: x.suna }) }, ctx.origin);
   const suna = deja ? !!deja.suna : !!x.suna;
   const cum = suna ? await cumSuna(ctx.account, deja?.at ?? at) : "Atunci îi scrii în chat și primește notificare.";
-  if (deja && !schimbat) return `Era deja pus pentru ${ziOra(deja.at)} („${deja.mesaj}”). Nu l-am pus a doua oară. Spune-i omului că e pus. ${cum}`;
+  if (deja && !schimbat)
+    return `Era deja pus pentru ${ziOra(deja.at)} („${deja.mesaj}”). Nu l-am pus a doua oară. Spune-i omului că e pus. ${cum}${suna && x.suna === undefined ? " Dacă nu mai vrea apel, ci doar să-i scrii, cheamă aminteste din nou, la fel, cu suna: false." : ""}`;
   if (deja) return `Schimbat, tot pentru ${ziOra(deja.at)} („${deja.mesaj}”). ${cum}`;
-  return `Pus pentru ${ziOra(at)}: „${x.mesaj.trim()}”. ${cum}`;
+  return `Pus pentru ${ziOra(at)}: „${mesaj}”. ${cum}`;
+}
+
+/** De ce nu-l poate suna la ora aia, chiar dacă a cerut: ce îi spune când îl pune și cum apare în listă. La ora aia îi scrie oricum. */
+const NU_SUNA = {
+  chogni: ["ATENȚIE: Chogni e oprit, iar tu poți suna doar cu Chogni pornit. Spune-i că, pentru apel, trebuie să pornească Chogni din meniu › Chogni; dacă îl pornește până atunci îl suni, altfel la ora aia îi scrii aici. Nu-i promite că îl suni.", "Chogni e oprit"],
+  acord: ["Nu-l poți suna acum (și-a retras acordul pentru date). La ora aia îi scrii aici. Spune-i asta.", "și-a retras acordul pentru date"],
+  telefon: ["Nu ai un telefon pe care să-l suni: are nevoie de aplicația Fulger, cu notificările pornite. Spune-i asta scurt. La ora aia îi scrii aici în chat.", "nu ai un telefon pe care să-l suni"],
+  demo: ["În demo nu-l poți suna la o oră anume, doar cu abonament. La ora aia îi scrii aici. Spune-i asta scurt.", "în demo nu se poate"],
+  buget: ["A ajuns la limita lunii, deci nu-l poți suna. La ora aia îi scrii aici. Spune-i asta.", "a ajuns la limita lunii"],
+  minute: ["Nu mai are minute de apel luna asta, deci nu-l poți suna. La ora aia îi scrii aici. Spune-i asta.", "nu mai are minute de apel luna asta"],
+  azi: ["A vorbit azi la telefon de câte ori se poate într-o zi, deci azi nu-l mai poți suna. La ora aia îi scrii aici. Spune-i asta.", "azi a vorbit la telefon de câte ori se poate"],
+} as const;
+async function nuSuna(account: string, at: number): Promise<keyof typeof NU_SUNA | null> {
+  const s = await loadChogni(account);
+  if (!s.on) return "chogni";
+  if (await acordRetras(account).catch(() => false)) return "acord";
+  if (!s.sub) return "telefon";
+  const r = await deCeNuVorbeste(account, at).catch(() => null);
+  return r === "altul" ? null : r; // vorbește chiar acum: până la ora aia închide
 }
 
 /** Ce îi spune omului despre apelul cerut: îl sună sau, dacă nu se poate, ce are de făcut (la ora aia îi scrie oricum). */
 async function cumSuna(account: string, at: number): Promise<string> {
-  const s = await loadChogni(account);
-  if (!s.on) return "ATENȚIE: Chogni e oprit, iar tu poți suna doar cu Chogni pornit. Spune-i că, pentru apel, trebuie să pornească Chogni din meniu › Chogni; dacă îl pornește până atunci îl suni, altfel la ora aia îi scrii aici. Nu-i promite că îl suni.";
-  if (await acordRetras(account).catch(() => false)) return "Nu-l poți suna acum (și-a retras acordul pentru date). La ora aia îi scrii aici. Spune-i asta.";
-  if (!s.sub) return "Nu ai un telefon pe care să-l suni: are nevoie de aplicația Fulger, cu notificările pornite. Spune-i asta scurt. La ora aia îi scrii aici în chat.";
-  // Minutele se socotesc pe lună: pentru luna viitoare le are din nou.
-  if (luna(at) === luna(Date.now()) && (await secundeRamase(account, await isPro(account).catch(() => false)).catch(() => ({ ramas: Infinity }))).ramas < 60)
-    return "Nu mai are minute de apel luna asta, deci nu-l poți suna. La ora aia îi scrii aici. Spune-i asta.";
+  const nu = await nuSuna(account, at);
+  if (nu) return NU_SUNA[nu][0];
   const h = Number(new Date(at).toLocaleString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hour12: false }));
   return `Atunci îl suni. Confirmă-i că îl suni, nu că îi scrii.${h >= 22 || h < 8 ? " E la o oră la care telefonul poate fi pe „Nu deranja” sau pe silențios, iar atunci nu se aude: spune-i și asta, scurt." : ""}`;
 }
-const luna = (at: number) => new Date(at).toLocaleString("sv-SE", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit" });
 const ziOra = (at: number) => new Date(at).toLocaleString("ro-RO", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 async function mementouri(ctx: ToolCtx) {
   const l = await mementouriCont(ctx.account);
   if (!l.length) return "Nu are niciun memento programat.";
-  const chogni = l.some((m) => m.suna) ? (await loadChogni(ctx.account)).on : true;
-  const lista = l.map((m) => `- ${ziOra(m.at)}, ${m.suna ? (chogni ? "îl suni" : "a cerut să-l suni, dar Chogni e oprit, deci îi scrii") : "îi scrii"}: „${m.mesaj}”`);
+  // Cum îi spune și la punere: „îl suni” doar dacă chiar îl poate suna atunci (minutele țin de lună, apelurile de zi).
+  const zi = (at: number) => new Date(at).toLocaleDateString("sv-SE", { timeZone: TIME_ZONE });
+  const zile = [...new Map(l.filter((m) => m.suna).map((m) => [zi(m.at), m.at]))];
+  const nu = new Map(await Promise.all(zile.map(async ([z, at]) => [z, await nuSuna(ctx.account, at)] as const)));
+  const lista = l.map((m) => {
+    const dece = m.suna ? nu.get(zi(m.at)) : null;
+    return `- ${ziOra(m.at)}, ${m.suna ? (dece ? `a cerut să-l suni, dar ${NU_SUNA[dece][1]}, deci îi scrii` : "îl suni") : "îi scrii"}: „${m.mesaj}”`;
+  });
   return `Mementouri programate:\n${lista.join("\n")}`;
 }
 
