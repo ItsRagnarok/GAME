@@ -37,7 +37,7 @@ Câte vieți mai ai luni la 9?
 ```
 „O oră mai târziu…” Toți am ieșit așa dintr-o ședință.
 
-Fulger se uită în mail și îți zice care contează, iar la dentist îți amintește din timp. Luni tot luni rămâne, dar o treci.
+Fulger se uită în mail și îți zice ce contează, iar de dentist îți amintește din timp. Luni tot luni rămâne, dar o treci.
 
 Dă-i tag colegului rămas fără vieți. Link în bio.
 

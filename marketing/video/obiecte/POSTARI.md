@@ -12,15 +12,15 @@ Copertă: **Planta ta, dacă ar vorbi** · Căutare TikTok: planta mea moare, c�
 **TikTok**
 ```
 „Ultima dată m-a udat cu cafea.” N-a dormit o săptămână.
-Lui Fulger îi zici o dată că joia e zi de udat, iar joia îți amintește.
-Câte plante ai „odihnit” anul ăsta?
+Lui Fulger îi zici „joi la 18, planta”, iar joi îți amintește.
+Câte plante ai îngropat anul ăsta?
 #fulgerapp #plante #asistentpersonal #romania
 ```
 **Instagram**
 ```
 „Beau eu când plouă. …în casă.”
 
-Planta nu poate să-ți scrie. Lui Fulger îi zici o dată că joia e zi de udat, iar joia îți amintește.
+Planta nu poate să-ți scrie. Lui Fulger îi zici „joi la 18, planta”, iar joi îți amintește.
 
 Dă-i tag celui care ucide și cactuși. Link în bio.
 
@@ -33,7 +33,7 @@ Copertă: **Frigiderul tău, la 23:40** · Căutare TikTok: ce gătesc din ce am
 **TikTok**
 ```
 „Ai verificat și acum zece minute. Eu nu sunt televizor.”
-Îi faci o poză la ce ai, iar Fulger îți zice ce gătești.
+Faci o poză la ce ai, iar Fulger îți zice ce gătești.
 De câte ori deschizi frigiderul pe seară?
 #fulgerapp #retete #mancare #romania
 ```
@@ -41,7 +41,7 @@ De câte ori deschizi frigiderul pe seară?
 ```
 „Iar tu. N-a apărut nimic nou.”
 
-Îi faci o poză la ce ai în frigider, iar Fulger îți zice ce gătești din el. Nu era gol. Era neîntrebat.
+Faci o poză la ce ai în frigider, iar Fulger îți zice ce gătești din el. Nu era gol. Era neîntrebat.
 
 Trimite-l cuiva care se uită în frigider ca la televizor. Link în bio.
 
@@ -54,7 +54,7 @@ Copertă: **Mașina ta, dacă ar vorbi** · Căutare TikTok: când expiră ITP, 
 **TikTok**
 ```
 „Am aprins și un bec. I-ai pus bandă adezivă.”
-Îi zici lui Fulger când expiră ITP-ul, iar el îți amintește cu trei zile înainte.
+Expiră ITP-ul luna asta? Zi-i lui Fulger și îți amintește cu trei zile înainte.
 Ce bec e aprins la tine acum?
 #fulgerapp #masini #itp #romania
 ```
@@ -62,7 +62,7 @@ Ce bec e aprins la tine acum?
 ```
 „Nu vreau să te sperii. Dar zgomotul ăla… nu e de la radio.”
 
-Îi zici lui Fulger când expiră ITP-ul, iar el îți amintește din timp. De ulei la fel.
+Expiră ITP-ul luna viitoare? Îi zici lui Fulger, iar el îți amintește din timp.
 
 Dă-i tag celui care dă muzica mai tare când aude ceva la mașină. Link în bio.
 
@@ -74,7 +74,7 @@ Copertă: **Deșteptătorul tău, dimineața** · Căutare TikTok: nu mă pot tr
 
 **TikTok**
 ```
-„07:10… te rog. Eu pentru cine mă strig aici?”
+„07:10… te rog. Eu pentru cine strig aici?”
 Pe Fulger îl rogi să te sune la ora ta. Îți zice și de ce te trezești.
 Câte alarme ai puse? Fii sincer.
 #fulgerapp #dimineata #trezirea #romania
@@ -102,9 +102,9 @@ Fulger nu știe unde e șoseta. Dar ce i-ai zis, ține minte.
 ```
 **Instagram**
 ```
-„Eram doi.”
+„Eram două.”
 
-Fulger nu știe unde e șoseta cealaltă. Nimeni nu știe. Dar dacă i-ai zis unde ai pus garanția mașinii, pe aia ți-o găsește.
+Fulger nu știe unde e șoseta cealaltă. Nimeni nu știe. Dar dacă i-ai zis ieri unde ai pus garanția mașinii, pe aia ți-o zice.
 
 Câte șosete singure ai? Link în bio.
 
@@ -158,8 +158,8 @@ Copertă: **Pașaportul tău, dacă ar vorbi** · Căutare TikTok: nu găsesc pa
 
 **TikTok**
 ```
-„Șșș. Mă caută. A întors toată casa.”
-I-ai zis lui Fulger în mai unde l-ai pus. În decembrie îți zice.
+„Șșș. Mă caută. A întors casa pe dos.”
+I-ai zis lui Fulger marți unde l-ai pus. Vineri îți zice.
 Ce cauți mereu înainte de plecare?
 #fulgerapp #vacanta #calatorii #romania
 ```
@@ -167,7 +167,7 @@ Ce cauți mereu înainte de plecare?
 ```
 „Eu stau aici, cu bateriile. De doi ani. E liniște.”
 
-Îi zici lui Fulger o dată unde ai pus pașaportul. Când îl cauți, îl întrebi.
+Când îți cumperi biletul, îi zici lui Fulger unde ai pus pașaportul. La bagaj, îl întrebi.
 
 Dă-i tag celui care își găsește pașaportul cu o oră înainte de avion. Link în bio.
 
@@ -188,7 +188,7 @@ Câte plicuri nedeschise ai pe frigider?
 ```
 „Bună. Tot eu. Stau aici de două săptămâni.”
 
-Îi faci o poză plicului, iar Fulger îți zice pe scurt ce vrea, cât și până când. Nu ține loc de contabil, dar măcar nu mai e înfricoșător.
+Îi faci o poză plicului, iar Fulger îți zice pe scurt ce vrea, cât și până când. Nu ține loc de contabil, dar plicul nu te mai sperie.
 
 Salvează clipul pentru următorul plic. Link în bio.
 
@@ -293,7 +293,7 @@ Care e cel mai prost cadou de benzinărie?
 ```
 „Petrecerea e peste 20 de minute. Eu sunt de la benzinărie.”
 
-Îi zici lui Fulger când e ziua lui Vlad, iar el îți amintește cu cinci zile înainte. Destul cât să fii o carte.
+Ziua Anei e luna viitoare? Îi zici lui Fulger, iar el îți amintește cu cinci zile înainte. Destul cât să iei o carte.
 
 Trimite-l celui care vine mereu cu ciocolată din tren. Link în bio.
 

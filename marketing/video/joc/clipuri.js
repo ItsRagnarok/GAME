@@ -15,7 +15,7 @@ const CEAS=spr(["..gg....gg..",".gggg..gggg.","...rrrrrr...","..rwwwwwwr..",".rw
 const CLIPURI={
 /* Lupta cu plicul: joc de luptă pe rând */
 plic:{fis:"01-lupta-cu-plicul",gen:"lupta",bpm:150,fin:16.9,tr:12.35,pre(){fx("aparitie",0);
- this.Z=[[-1,1.75,"UN PLIC SĂLBATIC A APĂRUT!",1],[1.75,3.75,"PLICUL folosește ART. 12, LIT. C)."],[3.75,5.2,"E foarte eficient…"],[6.75,8.55,"Ai amânat. PLICUL a crescut."],[9.75,11.1,"Vărul e la pescuit."],[12.1,13.75,"FULGER folosește POZĂ!"],[13.75,15.7,"Taxa pe teren: 214 lei, până pe 15. Atât."],[15.7,16.9,"PLICUL s-a liniștit. +50 SOMN"]];
+ this.Z=[[-1,1.75,"UN PLIC SĂLBATIC A APĂRUT!",1],[1.75,3.75,"PLICUL folosește ART. 12, LIT. C)."],[3.75,5.2,"E foarte eficient…"],[6.75,8.55,"Ai amânat. PLICUL a crescut."],[9.75,11.1,"Vărul e la pescuit."],[12.1,13.75,"FULGER folosește POZĂ!"],[13.75,15.7,"Impozit teren: 214 lei, până pe 31 martie. Atât."],[15.7,16.9,"PLICUL s-a liniștit. +50 SOMN"]];
  for(const [a,b,s,g0] of this.Z)if(!g0)for(let i=0;i<s.length;i+=2)fx("lit",a+i*.026,.5);
  fx("atac",2.55);fx("lovit",3.05);[5.45,5.95].forEach(t=>fx("cursor",t));fx("alege",6.4);fx("creste",7.1);[8.7,9.0].forEach(t=>fx("cursor",t));fx("alege",9.4);fx("cursor",11.25);fx("cursor",11.5);fx("alege",11.85);fx("trasnet",12.35);fx("poza",13.1);fx("scade",13.9);fx("victorie",15.7);fx("pas",16.95);fx("pas",17.25);fx("trasnet",17.65,.6);fx("final",17.7)},
  f(t){if(t>=16.9)return final(t-16.9,"Nu mai fugi","de plicuri.","#3A2F8F","#43379F");
@@ -53,7 +53,7 @@ luni:{fis:"02-luni-nivelul-1",gen:"salt",bpm:168,fin:16.7,tr:11.55,mut:[[6.5,8.2
   // ceasul
   const cx=52+(2.62-t)*96;if(t>1.6&&t<4.4){const by=GY-22-Math.abs(Math.sin(t*9))*5;D(CEAS,cx-12,by,2);if(t<2.9)T("07:00",cx,by-5,{m:20,c:L.r,al:.5,con:L.alb})}
   // mailurile
-  [4.05,4.35,4.65,4.95,5.25].forEach((a,i)=>{const k=(t-a)/.8;if(k>0&&k<1.2){const x=lerp(190,-20,k),y=130+i*11%40+Math.sin(k*7+i)*10+k*56;D(MAIL,x,y,2);const w=Math.floor(t*14)%2;R(x+3,y-(w?7:2),8,w?7:3,L.alb);R(x+17,y-(w?7:2),8,w?7:3,L.alb)}});if(t>4.5&&t<6)T("+47 mailuri",90,110-(t-4.5)*8,{m:30,al:.5,c:L.alb,con:L.n});
+  [4.05,4.35,4.65,4.95,5.25].forEach((a,i)=>{const k=(t-a)/.8;if(k>0&&k<1.2){const x=lerp(190,-20,k),y=130+i*11%40+Math.sin(k*7+i)*10+k*56;D(MAIL,x,y,2);const w=Math.floor(t*14)%2;R(x+3,y-(w?7:2),8,w?7:3,L.alb);R(x+17,y-(w?7:2),8,w?7:3,L.alb)}});if(t>4.5&&t<6)T("+47 de mailuri",90,110-(t-4.5)*8,{m:30,al:.5,c:L.alb,con:L.n});
   // blocurile cu „?”
   [[9.25,"ce era azi?"],[10,"parola aia?"]].forEach(([a,q],i)=>{const x=52+(a-t)*58-12;if(t>8.2&&t<11.3&&x<200&&x>-40){const l=t>a?-Math.sin(itr(t,a,a+.2)*Math.PI)*7:0,y=GY-102+l;R(x-1,y-1,26,26,L.n);R(x,y,24,24,t>a?"#B98A4A":L.g);R(x+2,y+2,2,2,"#7A5A2E");R(x+20,y+2,2,2,"#7A5A2E");R(x+2,y+20,2,2,"#7A5A2E");R(x+20,y+20,2,2,"#7A5A2E");T("?",x+12,y+19,{m:26,c:t>a?"#7A5A2E":L.n,al:.5});if(t>a&&t<a+.7)T(q,Math.max(60,Math.min(120,x+12)),GY-110-(t-a)*14,{m:26,al:.5,c:L.alb,con:L.n})}});
   // blocul cu fulgerul
