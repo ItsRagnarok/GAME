@@ -4,7 +4,8 @@ import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useSyncExternalStore } from "react";
-import { citesteCuVoce } from "./api";
+import { acordRefuzat } from "./acord";
+import { citesteCuVoce, FARA_ACORD } from "./api";
 import type { Poza } from "./brain";
 import { sunetOcupat } from "./sunete";
 
@@ -147,7 +148,8 @@ export function citeste(k: string, text: string) {
       setTimeout(() => {
         if (player === p && cine === k && stare === "incarc") eroare(k);
       }, 15_000);
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message === FARA_ACORD) acordRefuzat();
       if (!c.signal.aborted) eroare(k);
     }
   })();

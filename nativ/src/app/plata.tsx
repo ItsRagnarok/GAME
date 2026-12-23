@@ -8,8 +8,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { trimiteInainteDeIesire } from "@/lib/acord";
 import { cere, logout, tineSesiune } from "@/lib/api";
 import { stop } from "@/lib/brain";
+import { improspateaza } from "@/lib/consum";
 import { opresteCitirea } from "@/lib/media";
 import { doarEcranul } from "@/lib/navigare";
 import { PRET_IMPLICIT, cumpara, preturi, restaureaza, type Pachet } from "@/lib/plata";
@@ -148,7 +150,10 @@ export default function Plata() {
     void preturi().then(setPret);
   }, []);
 
-  const intra = () => (dinSetari ? router.back() : doarEcranul(nav, "chat"));
+  const intra = () => {
+    improspateaza(true); // planul tocmai s-a schimbat: „Consumul tău” și alegerea apar din prima
+    return dinSetari ? router.back() : doarEcranul(nav, "chat");
+  };
 
   async function plateste() {
     if (busy) return;
@@ -203,6 +208,7 @@ export default function Plata() {
   async function iesi() {
     stop();
     opresteCitirea();
+    await trimiteInainteDeIesire();
     await logout();
     set({ authed: false });
     doarEcranul(nav, "login");

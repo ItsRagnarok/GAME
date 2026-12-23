@@ -5,7 +5,7 @@ import Svg, { Path } from "react-native-svg";
 import { C, amesteca, useAccent } from "@/lib/theme";
 import { Icon } from "./Bolt";
 import { T } from "./kit";
-import { tr } from "@/lib/limba";
+import { tr, useLimbaUi } from "@/lib/limba";
 
 export const CHEV = "M9 6l6 6-6 6";
 
@@ -34,10 +34,11 @@ export function lin() {
 
 /** Titlul mic al unei secțiuni. `mic`: eticheta din Conexiuni (fără majuscule, ca pe site). */
 export function Sectiune({ children, style, mic }: { children: ReactNode; style?: ViewStyle; mic?: boolean }) {
+  useLimbaUi(); // tradus înainte de majuscule: în dicționar cheia e textul scris normal
   return (
     <View style={[{ marginTop: mic ? 20 : 26, marginBottom: 8, paddingHorizontal: mic ? 6 : 4 }, style]}>
       <T weight="semibold" accessibilityRole="header" style={mic ? { fontSize: 12.5, color: "#6E6E68" } : { fontSize: 12, letterSpacing: 0.72, color: "#6E6E68" }}>
-        {typeof children === "string" && !mic ? children.toUpperCase() : children}
+        {typeof children === "string" && !mic ? tr(children).toUpperCase() : children}
       </T>
     </View>
   );

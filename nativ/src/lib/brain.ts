@@ -5,9 +5,9 @@ import * as Notifications from "expo-notifications";
 import { inregistreazaIphone } from "./notificari";
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
-import { acordDat } from "./acord";
+import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
-import { decide, FARA_ABONAMENT, NetError, streamReply, type Decision, type Turn } from "./api";
+import { decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
 import { get, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
@@ -97,7 +97,7 @@ function pune(userMsg: Msg, base: Msg[], imgs?: Poza[]) {
 /** Trimite ce a așteptat internetul (mesajele de la final cu „Așteaptă internetul”, împreună). */
 export function trimiteCoada() {
   const { chat, online, streaming } = get();
-  if (busy || streaming || !online) return;
+  if (busy || streaming || !online || !acordDat() || acordPeDrum()) return;
   const msgs = chat.messages;
   let i = msgs.length;
   while (i > 0 && msgs[i - 1].role === "user" && msgs[i - 1].asteapta) i--;
@@ -145,6 +145,7 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
   const ctrl = new AbortController();
   abort = ctrl;
   try {
+    await acordAjuns();
     reply = await streamReply(
       history,
       get().profile,
@@ -186,6 +187,7 @@ export async function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?
       fin = { content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true };
       // Pe iPhone, fără abonament: alegerea abonamentului (plata prin App Store).
       if (Platform.OS === "ios" && e instanceof Error && e.message === FARA_ABONAMENT) setTimeout(() => router.push("/plata?din=chat"), 400);
+      if (e instanceof Error && e.message === FARA_ACORD) acordRefuzat();
     }
   } finally {
     abort = null;
@@ -297,7 +299,8 @@ export async function thinkAhead() {
       const lastUser = [...sim.messages].reverse().find((m) => m.role === "user");
       if (!lastUser) break;
       const d = await decide({ history: toHistory(sim.messages), minutesAway: (at - lastUser.at) / 60000, unanswered: sim.unanswered, at, profile: get().profile, conv });
-      if (get().conv !== conv || aheadKey(get().chat) !== key) return; // ai scris între timp sau ai trecut pe altă conversație
+      // Ai scris între timp, ai trecut pe altă conversație sau ți-ai retras acordul.
+      if (get().conv !== conv || aheadKey(get().chat) !== key || !acordDat()) return;
       steps.push({ at, d });
       sim = applyDecision(sim, d, at);
       set({ ahead: { key, steps: [...steps] } });

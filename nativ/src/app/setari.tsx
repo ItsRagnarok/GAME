@@ -5,12 +5,15 @@ import Constants from "expo-constants";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Alert, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Share, TextInput, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { cereDinNouAcord, retrageAcord, trimiteInainteDeIesire, uitaAcordul, useAcord } from "@/lib/acord";
 import { logout } from "@/lib/api";
 import { doarEcranul } from "@/lib/navigare";
 import { NIMIC_GASIT, arePlataApple, gestioneaza, restaureaza } from "@/lib/plata";
 import { askExactAlarms, disableNotifications, enableNotifications, exactAlarmsOk, resetAhead, stop } from "@/lib/brain";
+import { cheieProfil } from "@/lib/conv";
 import {
   antrenare,
   invita,
@@ -29,22 +32,25 @@ import {
   type Limba,
   type Plan,
 } from "@/lib/cont";
+import { improspateaza as aduceConsumul, useConsum, type ConsumScurt } from "@/lib/consum";
 import { disponibil, numeLacat, setAscunde, setLacat, useSiguranta, type TipLacat } from "@/lib/lacat";
 import { opresteCitirea } from "@/lib/media";
 import { DEFAULT_PROFILE, stiut, tineMinteAntrenare } from "@/lib/profil";
-import { EMPTY, set, useStore, wipeConvs } from "@/lib/store";
-import { C, F, TEME, amesteca, useAccent } from "@/lib/theme";
+import { dataText } from "@/lib/retragere";
+import { EMPTY, get, set, useStore, wipeConvs } from "@/lib/store";
+import { C, F, TEME, alfa, amesteca, useAccent } from "@/lib/theme";
 import { BOLT, Icon } from "@/ui/Bolt";
-import { Grup, Rand, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
+import { Chevron, Grup, Rand, RowIcon, Sectiune, lin, useReduceMotion } from "@/ui/Grup";
 import { verificaPentruPornire } from "@/ui/Lacat";
 import { Page } from "@/ui/Page";
 import { Button, Segments, T, Toggle } from "@/ui/kit";
-import { limbaUi, setLimbaUi, tr } from "@/lib/limba";
+import { limbaUi, setLimbaUi, tr, useLimbaUi } from "@/lib/limba";
 import { intensitateAleasa, setIntensitate, setVibratii, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 
 const I = {
   bolt: "M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0",
+  consum: "M4 17a8.5 8.5 0 1 1 16 0M12 15l3.6-4.6",
   clock: "M12 5a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM12 9v4l2 2M9 2h6",
   /** Tema (ca pe site): un cerc cu jumătatea din stânga plină. */
   tema: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z",
@@ -53,6 +59,9 @@ const I = {
   invata: "M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 7a2 2 0 0 1-2 1.7H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8L12 3a2.1 2.1 0 0 1 3 2.9Z",
   scut: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
   bifa: "M20 6 9 17l-5-5",
+  /** Acordul pentru răspunsuri: mesajul care pleacă. */
+  acord: "M4 5h16v11H9l-5 4zM8.5 10.5l2.3 2.3 4.7-4.6",
+  retragere: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   /** Panoul admin (ca pe site): bare. */
   admin: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   iesi: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10",
@@ -83,6 +92,32 @@ function RandSimplu({ title, sub, right }: { title: string; sub: string; right: 
       </View>
       {right}
     </View>
+  );
+}
+
+/** „Consumul tău”: procentul lunii și bara lui mică, împărțită pe Pro (stins) și Pro V3.2 (aprins) la cine are de ales. */
+function ConsumRand({ d }: { d: ConsumScurt }) {
+  const acc = useAccent();
+  const en = useLimbaUi() === "en";
+  const ziua = dataText(d.revine, en, false).replace(" ", "\u00a0"); // ziua nu se desparte de lună
+  const v32 = d.pro && d.alegere ? Math.min(d.v32, d.folosit) : 0;
+  const parti: [number, string][] = [[d.folosit - v32, d.pro && d.alegere ? amesteca(acc, 0.55) : acc], [v32, acc], [100 - d.folosit, C.edge]];
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push("/consum")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 58, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pressed ? "#1A1A19" : "transparent" })}>
+      <RowIcon d={I.consum} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T weight="medium" style={{ fontSize: 15.5 }}>
+          Consumul tău
+        </T>
+        <T style={{ marginTop: 2, fontSize: 13, lineHeight: 18, color: C.dim }}>
+          {en ? `${d.folosit}% used, starts over on ${ziua}` : `${d.folosit}% folosit, se reia pe ${ziua}`}
+        </T>
+        <View style={{ flexDirection: "row", gap: 2, height: 5, marginTop: 6 }}>
+          {parti.map(([p, cul], i) => (p > 0 ? <View key={i} style={{ flex: p, minWidth: 3, borderRadius: 3, backgroundColor: cul }} /> : null))}
+        </View>
+      </View>
+      <Chevron open={false} />
+    </Pressable>
   );
 }
 
@@ -343,6 +378,35 @@ function AntrenareRand() {
   );
 }
 
+/** Acordul pentru trimiterea datelor la furnizorii care îl ajută să răspundă: se retrage de aici, pe loc; pornit din nou, întâi
+ *  se deschide ecranul de acord, ca omul să vadă ce pleacă și la cine înainte să accepte. */
+function AcordRand() {
+  const { acord, nesalvat } = useAcord();
+  const on = acord === true;
+  return (
+    <Rand
+      icon={I.acord}
+      title="Acordul pentru răspunsuri"
+      sub={nesalvat ? "Oprit pe telefon. Se salvează când revine internetul." : acord === false ? "Oprit. Fără acord nu-ți poate răspunde." : "Mesajele, pozele și vocea ajung la furnizorii care îl ajută să răspundă"}
+      right={
+        <Toggle
+          on={on}
+          label="Acordul pentru răspunsuri"
+          onChange={() => {
+            if (acord === "?") return;
+            if (!on) return cereDinNouAcord();
+            lin();
+            // Din clipa asta nu mai pleacă nimic: se oprește și răspunsul care se scrie, și citirea cu voce.
+            retrageAcord();
+            stop();
+            opresteCitirea();
+          }}
+        />
+      }
+    />
+  );
+}
+
 /** Înapoi la intrare, fără nimic dedesubt (ca „înapoi” să nu ducă în chatul de dinainte). */
 function useLaIntrare() {
   const nav = useNavigation();
@@ -354,7 +418,7 @@ function useLaIntrare() {
 // Abonamentul din App Store nu-l putem opri noi: îl oprește omul din iPhone (Apple cere să-i spunem).
 const NU_SE_OPRESTE_APPLE = "Abonamentul din App Store nu se oprește singur: îl oprești din Setările iPhone-ului, la Abonamente.";
 
-function ContSectiune({ email, platit, apple }: { email: string | null; platit: boolean; apple: boolean }) {
+function ContSectiune({ email, platit, apple, retragere }: { email: string | null; platit: boolean; apple: boolean; retragere: boolean }) {
   const laIntrare = useLaIntrare();
   const [foaie, setFoaie] = useState(false);
   const [gata, setGata] = useState(false);
@@ -367,6 +431,7 @@ function ContSectiune({ email, platit, apple }: { email: string | null; platit: 
         onPress: async () => {
           stop();
           opresteCitirea();
+          await trimiteInainteDeIesire();
           await logout();
           set({ authed: false });
           laIntrare();
@@ -380,7 +445,7 @@ function ContSectiune({ email, platit, apple }: { email: string | null; platit: 
     stop();
     opresteCitirea();
     resetAhead();
-    await wipeConvs();
+    await Promise.all([wipeConvs(), uitaAcordul(email), email ? AsyncStorage.removeItem(cheieProfil(email)).catch(() => {}) : null]);
     await logout();
     set({ authed: false, email: null, pro: false, conv: "main", convs: ["main"], chat: EMPTY, others: {}, unread: null, chogni: null, profile: DEFAULT_PROFILE, pozeInfo: null });
     setTimeout(laIntrare, 900);
@@ -394,24 +459,34 @@ function ContSectiune({ email, platit, apple }: { email: string | null; platit: 
       <T style={{ marginTop: 8, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: C.dim }}>
         Ștergerea scoate definitiv conversațiile, memoria și stilul tău.{platit ? (apple ? ` ${NU_SE_OPRESTE_APPLE}` : " Abonamentul se oprește.") : ""}
       </T>
-      <FoaieSterge visible={foaie} email={email} platit={platit} apple={apple} onClose={() => setFoaie(false)} onSters={() => { setFoaie(false); void sters(); }} />
+      <FoaieSterge visible={foaie} email={email} platit={platit} apple={apple} retragere={retragere} onClose={() => setFoaie(false)} onSters={() => { setFoaie(false); void sters(); }} />
     </Bloc>
   );
 }
 
 /** Confirmarea ștergerii: foaie de jos, cu ȘTERGE de scris (merge și fără diacritice). */
-function FoaieSterge({ visible, email, platit, apple, onClose, onSters }: { visible: boolean; email: string | null; platit: boolean; apple: boolean; onClose: () => void; onSters: () => void }) {
+/** `retragere`: e în primele 14 zile, când își poate lua banii înapoi pe zilele nefolosite. */
+function FoaieSterge({ visible, email, platit, apple, retragere, onClose, onSters }: { visible: boolean; email: string | null; platit: boolean; apple: boolean; retragere: boolean; onClose: () => void; onSters: () => void }) {
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Cu tastatura deschisă rămâne loc puțin: pleacă iconița și indiciul (le-a văzut deja), rămâne ce se șterge.
+  const [tasta, setTasta] = useState(false);
   useEffect(() => {
-    if (visible) {
-      setText("");
-      setErr("");
-      setBusy(false);
-    }
+    if (!visible) return;
+    setText("");
+    setErr("");
+    setBusy(false);
+    setTasta(false);
+    const ios = Platform.OS === "ios";
+    const sus = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () => setTasta(true));
+    const jos = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setTasta(false));
+    return () => {
+      sus.remove();
+      jos.remove();
+    };
   }, [visible]);
   const bun = text.trim().toUpperCase().replace(/Ș|Ş/g, "S") === "STERGE";
   const sterge = async () => {
@@ -428,20 +503,30 @@ function FoaieSterge({ visible, email, platit, apple, onClose, onSters }: { visi
   };
   return (
     <Modal visible={visible} transparent animationType={still ? "fade" : "slide"} onRequestClose={() => { if (!busy) onClose(); }} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Închide" onPress={() => { if (!busy) onClose(); }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,.6)" }} />
-        <View accessibilityViewIsModal style={{ borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: C.edge, backgroundColor: "#161615", paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 20, gap: 14 }}>
+        {/* Niciodată mai înaltă decât ecranul rămas: textele se derulează, câmpul și butoanele stau mereu la vedere. */}
+        <View accessibilityViewIsModal style={{ flexShrink: 1, marginTop: insets.top + 8, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: C.edge, backgroundColor: "#161615", paddingHorizontal: 20, paddingTop: 12, paddingBottom: tasta ? 12 : insets.bottom + 20, gap: tasta ? 10 : 14 }}>
           <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#3A3A37" }} />
-          <View style={{ alignSelf: "center", marginTop: 6, width: 56, height: 56, borderRadius: 18, backgroundColor: "#2A1512", alignItems: "center", justifyContent: "center" }}>
-            <Icon d={I.cos} size={26} width={2} color={C.red} />
-          </View>
-          <T weight="bold" accessibilityRole="header" style={{ textAlign: "center", fontSize: 22 }}>
-            Ștergi contul?
-          </T>
-          <T style={{ textAlign: "center", fontSize: 15, lineHeight: 22, color: C.muted }}>
-            {email ? `Se șterge ${email}, cu conversațiile, memoria și stilul tău.` : "Se șterg definitiv conversațiile, memoria și stilul tău."}
-            {platit ? (apple ? ` ${NU_SE_OPRESTE_APPLE}` : " Abonamentul se oprește pe loc.") : ""} Nu se mai poate recupera.
-          </T>
+          <ScrollView keyboardShouldPersistTaps="handled" alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 14 }}>
+            {tasta ? null : (
+              <View style={{ alignSelf: "center", marginTop: 6, width: 56, height: 56, borderRadius: 18, backgroundColor: "#2A1512", alignItems: "center", justifyContent: "center" }}>
+                <Icon d={I.cos} size={26} width={2} color={C.red} />
+              </View>
+            )}
+            <T weight="bold" accessibilityRole="header" style={{ textAlign: "center", fontSize: 22 }}>
+              Ștergi contul?
+            </T>
+            <T style={{ textAlign: "center", fontSize: 15, lineHeight: 22, color: C.muted }}>
+              {email ? `Se șterge ${email}, cu conversațiile, memoria și stilul tău.` : "Se șterg definitiv conversațiile, memoria și stilul tău."}
+              {platit ? (apple ? ` ${NU_SE_OPRESTE_APPLE}` : " Abonamentul se oprește pe loc.") : ""} Nu se mai poate recupera.
+            </T>
+            {retragere && !tasta ? (
+              <T style={{ textAlign: "center", fontSize: 14, lineHeight: 20, color: C.soft }}>
+                Ești în primele 14 zile. Ca să primești banii pe zilele nefolosite, retrage-te întâi din contract, din rândul de sub Abonament, apoi șterge contul de aici.
+              </T>
+            ) : null}
+          </ScrollView>
           <View style={{ gap: 6 }}>
             <T style={{ fontSize: 13, color: C.muted }}>Ca să confirmi, scrie ȘTERGE</T>
             <TextInput
@@ -486,7 +571,7 @@ function Versiune() {
 }
 
 /** Cum arată cardul abonamentului (dacă se schimbă când vine răspunsul, schimbarea se face lin). */
-const formaPlan = (p: Plan | null) => (p ? `${arePlataApple && !p.platit}|${p.apple}|${p.admin}|${textPlan(p).sub}` : "");
+const formaPlan = (p: Plan | null) => (p ? `${arePlataApple && !p.platit}|${p.apple}|${p.admin}|${textPlan(p).sub}|${p.retragere}` : "");
 
 export default function Setari() {
   const acc = useAccent();
@@ -495,6 +580,7 @@ export default function Setari() {
   const settings = useStore((a) => a.settings);
   const emailStiut = useStore((a) => a.email);
   const proStiut = useStore((a) => a.pro);
+  const consum = useConsum();
   const [denied, setDenied] = useState(false);
   const [exact, setExact] = useState(true);
   // Din primul cadru: abonamentul de data trecută (ținut în telefon, doar al contului intrat acum); serverul îl reînnoiește pe urmă.
@@ -517,7 +603,11 @@ export default function Setari() {
   }, []);
 
   const improspateaza = useCallback(() => {
+    // Întâi ce știe deja telefonul (ex. tocmai s-a retras din contract), ca rândul vechi să nu mai apară nici fără internet.
+    const p = planStiut(get().email);
+    if (p && (p.pro !== planAcum.current?.pro || formaPlan(p) !== formaPlan(planAcum.current))) ePlan(p);
     void planul().then((p) => (p ? ePlan(p) : setPlanErr(true)));
+    aduceConsumul();
   }, [ePlan]);
 
   useEffect(() => {
@@ -632,6 +722,20 @@ export default function Setari() {
               </View>
             ) : null}
           </View>
+          {plan?.retragere ? (
+            // Butonul cerut de lege în primele 14 zile: cuvintele lui sunt cele din OUG 34/2014, articolul 11^1.
+            <View key="retragere" style={{ backgroundColor: alfa(acc, 0.06) }}>
+              <Rand
+                icon={I.retragere}
+                on
+                title="Retrageți-vă din contract aici"
+                sub={limbaUi() === "en" ? `Only until ${dataText(plan.retragere, true, false)}` : `Doar până pe ${dataText(plan.retragere, false, false)}`}
+                chevron
+                onPress={() => router.push("/retragere")}
+              />
+            </View>
+          ) : null}
+          {consum ? <ConsumRand key="consum" d={consum} /> : null}
         </Grup>
         {nota ? (
           <T
@@ -701,6 +805,7 @@ export default function Setari() {
 
       <Bloc titlu="Datele tale">
         <Grup lineColor={LINIE}>
+          <AcordRand key="acord" />
           <AntrenareRand key="antrenare" />
           <Rand
             key="conf"
@@ -725,7 +830,7 @@ export default function Setari() {
         </Grup>
       ) : null}
 
-      <ContSectiune email={email} platit={!!plan?.platit} apple={!!plan?.apple} />
+      <ContSectiune email={email} platit={!!plan?.platit} apple={!!plan?.apple} retragere={!!plan?.retragere} />
 
       <Versiune />
       <FoaieLegala pag={legal} onClose={() => setLegal(null)} />

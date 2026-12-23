@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { anuleazaLogin, loginAppleNativ, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
+import { incarcaAcord } from "@/lib/acord";
+import { anuleazaLogin, emailSesiune, loginAppleNativ, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
+import { aleContului } from "@/lib/conv";
 import { set, useStore } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { BOLT } from "@/ui/Bolt";
@@ -161,7 +163,11 @@ export default function Login() {
     }
     if (r.plata && Platform.OS !== "ios") setError(FARA_ABONAMENT);
     void vibreaza("succes");
-    const s = await loadSession();
+    // Acordurile contului se află odată cu sesiunea: dacă e nou, ecranul lor apare imediat, peste primul ecran.
+    const [s] = await Promise.all([loadSession(), incarcaAcord(null, 2500)]);
+    // Alt cont pe același telefon: conversațiile celui de dinainte dispar înainte să se deschidă chatul.
+    const al = emailSesiune() ?? s.email?.toLowerCase();
+    if (al) await aleContului(al);
     set({ authed: true, email: s.email, metode: s.metode ?? metode });
     // Pe iPhone, contul fără abonament alege abonamentul (prin App Store) sau încearcă demo-ul.
     router.replace(r.plata && Platform.OS === "ios" ? "/plata" : "/chat");
@@ -288,13 +294,13 @@ export default function Login() {
               ) : null}
               {apple ? <T style={{ fontSize: 12.5, lineHeight: 17, color: "#77776F", textAlign: "center" }}>Cu Apple poți ascunde emailul tău real.</T> : null}
               <T style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textAlign: "center" }}>
-                {tr("Continuând, ești de acord cu")}{" "}
+                {tr("La contul nou îți cerem acordul pentru")}{" "}
                 <T accessibilityRole="link" onPress={() => setLegal("termeni")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
-                  Termenii
+                  Termeni
                 </T>{" "}
-                {tr("și")}{" "}
+                {tr("și pentru")}{" "}
                 <T accessibilityRole="link" onPress={() => setLegal("confidentialitate")} style={{ fontSize: 12.5, lineHeight: 17, color: "#6E6E68", textDecorationLine: "underline" }}>
-                  Confidențialitatea
+                  datele tale
                 </T>
                 .
               </T>
