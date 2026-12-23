@@ -1,0 +1,205 @@
+<!doctype html><html lang="ro"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:G;src:url(../geist-latin.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:G;src:url(../geist-latin-ext.woff2) format("woff2");font-weight:100 900;unicode-range:U+0100-024F,U+0218-021B}
+*{box-sizing:border-box;margin:0}
+:root{--c:#C6FF4A;--k:#0E0E0D;--w:#F4F4F1;--ce:#0E0E0D}
+html,body{width:540px;height:960px;overflow:hidden;background:var(--k);font-family:G,system-ui,sans-serif;color:var(--w);-webkit-font-smoothing:antialiased}
+#st{position:absolute;inset:0;overflow:hidden;background:var(--k)}
+.s{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.s.c{background:var(--c);color:var(--k)}.s.k{background:var(--k);color:var(--w)}.s.w{background:var(--w);color:var(--k)}
+.cam{position:absolute;inset:0;transform-origin:50% 38%}
+.a{position:absolute}
+.big{position:absolute;font-weight:800}
+.ln{display:block;white-space:nowrap;overflow:visible}.ln>span{display:inline-block;transform-origin:0 70%;letter-spacing:-.055em}
+.big.mij .ln{text-align:center}.big.mij .ln>span{transform-origin:50% 70%}
+.big.masca .ln{overflow:hidden;padding:.09em .06em .2em;margin:-.09em -.06em -.2em}
+.big i,.b i{font-style:normal;color:var(--ac,var(--c))}
+.tag{position:absolute;display:inline-block;white-space:nowrap;font-weight:700;letter-spacing:-.02em;border-radius:999px;background:var(--k);color:var(--c);padding:10px 20px 11px;font-size:23px}
+.s.k .tag{background:var(--c);color:var(--k)}
+.b{position:absolute;max-width:462px;padding:19px 27px 22px;font-size:35px;line-height:1.2;letter-spacing:-.03em;font-weight:500}
+.me{right:26px;background:var(--c);color:var(--k);border-radius:32px 32px 9px 32px;font-weight:600}
+.f{left:26px;background:#232322;color:var(--w);border-radius:32px 32px 32px 9px}
+.s.c .f,.s.w .f{background:var(--k);color:var(--w)}
+.s.c .me{background:var(--w);color:var(--k)}
+.ora{position:absolute;left:0;right:0;text-align:center;font-size:23px;font-weight:600;color:#A3A39C;letter-spacing:-.01em}
+.pas{position:absolute;left:32px;display:flex;align-items:center;gap:12px;font-size:27px;font-weight:500;color:#CFCFC8}
+.pas>span{position:relative}
+.not{position:absolute;left:22px;right:22px;background:#2A2A29;border-radius:30px;padding:20px 22px 22px;display:flex;gap:16px;color:var(--w)}
+.not .ic{flex:none;width:58px;height:58px;border-radius:17px;background:var(--k);display:grid;place-items:center}
+.not b{display:flex;justify-content:space-between;font-size:22px;font-weight:700}.not b em{font-style:normal;font-weight:500;color:#A3A39C;font-size:19px}
+.not p{font-size:33px;line-height:1.18;letter-spacing:-.03em;margin-top:4px;font-weight:500}
+.card{position:absolute;left:22px;right:22px;background:#161615;border:2px solid #333330;border-radius:32px;overflow:hidden;color:var(--w)}
+.card dl{display:grid;grid-template-columns:104px 1fr;gap:5px 0;padding:18px 24px 15px;border-bottom:2px solid #262624;font-size:24px}
+.card dt{color:#A3A39C}.card dd{margin:0;font-weight:600;white-space:nowrap}
+.card .t{padding:16px 24px 4px;font-size:29px;line-height:1.24;letter-spacing:-.025em}
+.card .j{position:relative;height:92px;padding:16px 20px 18px}
+.btn{position:absolute;left:20px;top:16px;height:58px;border-radius:29px;background:var(--c);color:var(--k);font-size:25px;font-weight:800;padding:0 34px;display:flex;align-items:center;letter-spacing:-.02em}
+.btn.g{left:172px;background:none;border:2px solid #3A3A37;color:var(--w);font-weight:600;padding:0 24px}
+.ok{position:absolute;left:24px;top:16px;height:58px;display:flex;align-items:center;gap:12px;font-size:25px;font-weight:600}
+.ok small{font-size:21px;color:#A3A39C;font-weight:500}
+.cap{position:absolute;left:28px;top:74px;display:flex;align-items:center;gap:14px}
+.cap .av{width:56px;height:56px;border-radius:50%;background:#1D1D1C;border:2px solid #2E2E2B;display:grid;place-items:center}
+.cap b{display:block;font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.cap small{font-size:18px;color:#A3A39C;font-weight:500}
+.gz{position:absolute;inset:0;z-index:50;pointer-events:none}.gz canvas{position:absolute;inset:0;width:100%;height:100%}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#gr{position:absolute;inset:-60px;opacity:.07;mix-blend-mode:overlay;pointer-events:none}
+.tn{font-variant-numeric:tabular-nums}
+</style></head><body><div id="st"></div>
+<script>
+// Ceas virtual: fiecare cadru mută timpul exact cât trebuie; animația adevărată a fulgerului din aplicație merge pe el.
+let VT=0;const RAFQ=[];let rs=11;
+Math.random=()=>((rs=(rs*16807)%2147483647)/2147483647);
+performance.now=()=>VT*1000;window.requestAnimationFrame=(f)=>{RAFQ.push(f);return RAFQ.length};window.cancelAnimationFrame=()=>{};
+// Sunetele aplicației merg în gol: pista se face separat (muzica.py), pe aceiași timpi.
+const OAC=new OfflineAudioContext(2,48000,48000);
+window.AudioContext=function(){return new Proxy(OAC,{get(t,k){if(k==="currentTime")return VT;if(k==="state")return "running";if(k==="resume")return()=>Promise.resolve();const v=t[k];return typeof v==="function"?v.bind(t):v}})};
+navigator.vibrate=()=>true;try{localStorage.setItem("fulger-deblocat","1")}catch(e){}
+const TACUT={sunet(){},sunetPocnet(){},sunetScanteie(){},sunetTrasnet(){}};
+</script><script src="../trasnet.js"></script><script>window.sunete=TACUT</script>
+<script>
+const TEME={verde:"#C6FF4A",albastru:"#00D2FF",mov:"#A97BFF",alb:"#F4F4F1",portocaliu:"#FF6B00",roz:"#FF4FA3"};
+const BOLT="M15.6 1 4.4 13.6h6.9L8.6 23l11.1-12.7h-6.9z";
+const bolt=(s,c="var(--c)",st="")=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="display:block;${st}"><path style="fill:${c}" d="${BOLT}"/></svg>`;
+const bifa=(s,c="var(--c)",w=3)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block;stroke:${c}"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const st=document.getElementById("st");
+const T=[],SC=[],PF=[],SH=[],EV=[],FG=[],AT=[];let BT=.5,TOT=20,CL,FEL="c";
+const B=(b)=>b*BT;
+const lerp=(a,b,k)=>a+(b-a)*k,cl=(x)=>Math.max(0,Math.min(1,x)),eo=(x)=>1-Math.pow(1-cl(x),3),eo5=(x)=>1-Math.pow(1-cl(x),5);
+let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+const SEEN=new WeakSet();
+/** Animație pe ceasul clipului: kf, când (bătăi), cât (secunde). */
+function an(e,kf,b,dur,ease="cubic-bezier(.2,.8,.2,1)"){const fill=SEEN.has(e)?"forwards":"both";SEEN.add(e);const a=e.animate(kf,{delay:B(b)*1000,duration:dur*1000,fill,easing:ease,composite:"replace"});a.pause();T.push(a);return e}
+/** Un sunet la bătaia b. */
+const fx=(n,b,v=1,p=0)=>EV.push({n,t:+B(b).toFixed(4),v,p});
+/** Cadru cu cadru: f(secunde de la b, timp). */
+const cadru=(f)=>PF.push(f);
+const zgudui=(b,amp=10,d=.3)=>SH.push({t:B(b),amp,d});
+
+/** O scenă, de la bătaia a la b. bg: c = culoarea temei, k = negru, w = alb. in: cum intră. */
+function sc(a,b,o,f){
+  const s=document.createElement("section");s.className="s "+(o.bg||"c");s.innerHTML='<div class="cam"></div>';st.appendChild(s);const cam=s.firstChild;
+  const S={s,cam,a:B(a),b:B(b),o,tr:o.in||"cut"};const u=SC.at(-1);if(u&&S.tr!=="cut"&&S.tr!=="flash")u.b=Math.max(u.b,S.a+.5);SC.push(S);
+  if(o.bg==="k"||(o.bg==="w"))s.style.setProperty("--ac",o.bg==="w"?"var(--k)":"var(--c)");else s.style.setProperty("--ac","var(--w)");
+  const t0=B(a);
+  if(S.tr==="up"){an(s,[{transform:"translateY(100%)"},{transform:"none"}],a-.12/BT,.42,"cubic-bezier(.2,.9,.15,1)");S.a-=.12;fx("wush",a-.12/BT,.5)}
+  if(S.tr==="stanga"){an(s,[{transform:"translateX(100%)"},{transform:"none"}],a-.12/BT,.4,"cubic-bezier(.2,.9,.15,1)");S.a-=.12;fx("wush",a-.12/BT,.5)}
+  if(S.tr==="slam"){an(s,[{transform:"scale(1.3)"},{transform:"none"}],a,.26,"cubic-bezier(.15,.9,.3,1)");zgudui(a,9);fx("pumn",a,.8)}
+  if(S.tr==="flash"){SH.push({t:t0,amp:0,d:.32,fl:1});}
+  if(S.tr==="zig"){S.a-=.16;const e=document.createElement("div");e.style.cssText=`position:absolute;inset:0;background:${o.muchie||"var(--w)"};visibility:hidden`;st.insertBefore(e,s);
+    const P=[[0,.1],[.17,-.02],[.2,.07],[.42,-.09],[.45,.03],[.66,-.12],[.69,0],[.86,-.1],[1,-.16]];
+    const poly=(x)=>`polygon(${P.map(([y,d])=>`${((x+d)*100).toFixed(2)}% ${y*100}%`).join(",")},130% 100%,130% 0%)`;
+    cadru((t)=>{const k=(t-S.a)/.42;const v=k>=0&&k<=1.05;e.style.visibility=v?"visible":"hidden";e.style.display=v?"block":"none";if(k<0)return;const x=lerp(1.2,-.2,eo(k*.98)),x2=lerp(1.16,-.36,eo(k*1.08));s.style.clipPath=k>=1?"none":poly(x);e.style.clipPath=poly(x2)});fx("zig",a-.16/BT,.8)}
+  if(S.tr==="cerc"){S.a-=.05;const [x,y]=o.din||[270,400];cadru((t)=>{const k=(t-S.a)/.45;if(k<0)return;s.style.clipPath=k>=1?"none":`circle(${(eo(k)*1100).toFixed(1)}px at ${x}px ${y}px)`});fx("wush",a-.1/BT,.6)}
+  // camera: împinge încet și sare ușor pe fiecare bătaie
+  const [z0,z1]=o.zoom||[1,1.035],puls=o.puls??.011;
+  cadru((t)=>{const k=cl((t-S.a)/Math.max(.01,B(b)-S.a));const ph=((t/BT)%1+1)%1;cam.style.transform=`scale(${(lerp(z0,z1,k)+puls*Math.exp(-ph*5.5)).toFixed(4)}) rotate(${(o.rot?lerp(o.rot[0],o.rot[1],k):0).toFixed(3)}deg)`});
+  const z={a,b,s,cam,o,
+    el(html,css="",cls=""){const d=document.createElement("div");d.className="a "+cls;d.innerHTML=html;d.style.cssText=css;cam.appendChild(d);return d},
+    /** Un semn uriaș, ton pe ton, în josul cadrului. */
+    semn(c,css=""){const d=z.el(c,`right:-20px;bottom:-190px;font-size:760px;font-weight:800;line-height:1;letter-spacing:-.06em;color:${o.bg==="k"?"var(--c)":"var(--k)"};opacity:${o.bg==="k"?.13:.09};transform:rotate(6deg);${css}`);cam.prepend(d);return d},
+    big:(s,o)=>big(z,s,o),tag:(s,o)=>tag(z,s,o),chat:(l,o)=>chat(z,l,o)};
+  f(z);return z}
+
+/** Scris uriaș. Rânduri cu „|”, accent cu *stele*. fit: "rand" = fiecare rând umple lățimea; "tot" = toate la fel. */
+function big(z,txt,o={}){
+  const {x=30,y=110,w=480,max=190,fit="tot",at=0,pas=.5,fx:ef="slam",lh=.88,wt=800,mij=false,son="bum",vol=.8,gata=false}=o;
+  const d=z.el("",`left:${x}px;top:${y}px;width:${w}px;font-weight:${wt};line-height:${lh};${o.col?`color:${o.col};`:""}${o.rot?`transform:rotate(${o.rot}deg);transform-origin:0 0;`:""}`,"big"+(mij?" mij":"")+(ef==="urca"?" masca":""));
+  const L=txt.split("|");d.innerHTML=L.map((l)=>`<span class="ln"><span>${l.replace(/\*(.+?)\*/g,"<i>$1</i>")}</span></span>`).join("");
+  const sp=[...d.querySelectorAll(".ln>span")];d.style.fontSize="100px";const lat=sp.map((s)=>s.offsetWidth+1);
+  const mar=lat.map((l)=>Math.min(max,w/l*100));const m=Math.min(...mar);
+  // virgulițele de la ș, ț și căciulile de la ă, â, î au nevoie de loc între rânduri
+  sp.forEach((s,i)=>{const q=s.parentNode,a=s.textContent,n=sp[i+1]?.textContent||"";q.style.fontSize=(fit==="rand"?mar[i]:o.sz||m)+"px";if(n)q.style.marginBottom=((/[șțȘȚ„,gpj]/.test(a)?.05:0)+(/[ĂÂÎăâî]/.test(n)?.07:0)+(/[șțȘȚ]/.test(a)&&/[ĂÂÎăâîbdhklt]/.test(n)?.05:0))+"em"});d.style.fontSize="";
+  sp.forEach((s,i)=>{const t=z.a+at+i*pas;
+    // cârligul: tot textul e pe ecran din primul cadru (bun de copertă), iar rândurile tresar pe rând
+    if(gata){if(i||L.length===1)an(s,[{transform:"none"},{transform:"scale(1.07) rotate(-1deg)",offset:.35},{transform:"none"}],t+.5,.3),son&&fx(son,t+.5,vol*.8);return}
+    if(ef==="slam"){an(s,[{opacity:0,transform:"scale(1.55) rotate(-2deg)"},{opacity:1,transform:"scale(.97)",offset:.62},{opacity:1,transform:"none"}],t,.24,"cubic-bezier(.2,.8,.3,1)");zgudui(t,5,.18)}
+    if(ef==="urca")an(s,[{transform:"translateY(118%) rotate(5deg)"},{transform:"none"}],t,.5,"cubic-bezier(.15,.9,.2,1)");
+    if(ef==="cut")an(s,[{opacity:0},{opacity:1}],t,.001,"linear");
+    if(ef==="tip"){const n=[...s.childNodes];/* literă cu literă */const w=document.createTreeWalker(s,NodeFilter.SHOW_TEXT);const tx=[];while(w.nextNode())tx.push(w.currentNode);let k=0;tx.forEach((q)=>{const fr=document.createDocumentFragment();[...q.data].forEach((c)=>{const e=document.createElement("span");e.textContent=c;an(e,[{opacity:0},{opacity:1}],t+(k++)*(o.vit||.07)/BT,.001,"linear");if(c.trim())fx("tasta",t+(k-1)*(o.vit||.07)/BT,.5);fr.appendChild(e)});q.replaceWith(fr)})}
+    if(son&&ef!=="tip")fx(son,t,vol)});
+  d.jos=y+d.offsetHeight;return d}
+
+function tag(z,txt,o={}){const d=z.el(txt,`${o.dr!=null?`right:${o.dr}px`:`left:${o.x??32}px`};top:${o.y??76}px;${o.sz?`font-size:${o.sz}px;`:""}${o.css||""}`,"tag");const r=o.rot||0;
+  if(!o.gata){an(d,[{opacity:0,transform:`scale(.4) rotate(${r-14}deg)`},{opacity:1,transform:`scale(1.1) rotate(${r+3}deg)`,offset:.55},{opacity:1,transform:`rotate(${r}deg)`}],z.a+(o.at||0),.34);if(o.son!==0)fx(o.son||"pop",z.a+(o.at||0),.7)}else d.style.transform=`rotate(${r}deg)`;return d}
+
+const PUNCTE=`<span style="display:flex;gap:8px;padding:9px 2px 7px">${[0,1,2].map(()=>`<span class="pc" style="width:13px;height:13px;border-radius:50%;background:#A3A39C;display:block"></span>`).join("")}</span>`;
+/** Conversație: lista de rânduri, unul sub altul; când nu mai încap, urcă. at = bătăi de la începutul scenei. */
+function chat(z,L,o={}){
+  const {y=158,jos=640,gol=13}=o;
+  const mare=z.el(bolt(620),"left:20px;top:470px;opacity:.1;transform:rotate(8deg)");z.cam.prepend(mare);cadru((t)=>{const ph=((t/BT)%1+1)%1;mare.style.opacity=(.085+.05*Math.exp(-ph*4)).toFixed(3)});
+  if(o.cap!==0){const c=z.el(`<div class="av">${bolt(30)}</div><div><b>Fulger</b><small>activ acum</small></div>`,"","cap");if(!o.capGata)an(c,[{opacity:0,transform:"translateY(-16px)"},{opacity:1,transform:"none"}],z.a,.3)}
+  const fer=z.el("",`left:0;top:0;width:540px;height:960px;${o.cap!==0?`clip-path:inset(${y-16}px 0 0 0)`:""}`),cut=document.createElement("div");cut.style.cssText="position:absolute;inset:0";fer.appendChild(cut);
+  let yy=y,sus=0;const add=(html,cls,css="")=>{const d=document.createElement("div");d.className=cls;d.innerHTML=html;d.style.cssText=css;cut.appendChild(d);return d};
+  L.forEach((m,ix)=>{const t=z.a+m.at;let d;const el=[];
+    if(m.me)d=add(m.me,"b me"),fx("trimis",t,.8);
+    else if(m.f)d=add(m.f,"b f"),fx("primit",t,.9);
+    else if(m.ora)d=add(m.ora,"ora");
+    else if(m.pas){d=add(`<span style="width:24px;height:24px"><span class="p1" style="position:absolute;inset:0">${bolt(24)}</span><span class="p2" style="position:absolute;inset:0">${bifa(24)}</span></span><span>${m.pas}</span>`,"pas");const q=d.querySelector(".p1"),w=d.querySelector(".p2");an(q,[{opacity:1},{opacity:.25},{opacity:1},{opacity:.25},{opacity:1}],t,B(m.cat||1.5),"linear");an(q,[{opacity:1},{opacity:0}],t+(m.cat||1.5),.05);an(w,[{opacity:0,transform:"scale(.3)"},{opacity:1,transform:"none"}],t+(m.cat||1.5),.22);fx("tic",t,.5);fx("bifat",t+(m.cat||1.5),.7)}
+    else if(m.not){d=add(`<div class="ic">${bolt(34)}</div><div style="flex:1"><b>${m.tit||"Fulger"} <em>${m.ora2||"acum"}</em></b><p>${m.not}</p></div>`,"not");fx("notif",t,1)}
+    else if(m.card)d=add(m.card,"card"),fx("primit",t,.9);
+    else d=add(m.html,"a",m.css||"");
+    d.style.top=yy+"px";
+    if(/\bb (me|f)\b/.test(d.className)){const w=document.createTreeWalker(d,NodeFilter.SHOW_TEXT),tx=[];while(w.nextNode())tx.push(w.currentNode);
+      tx.forEach((q)=>{if(!/\S-\S/.test(q.data))return;const e=document.createElement("span");e.innerHTML=q.data.replace(/\S*[^\s-]-[^\s-]\S*/g,(x)=>`<span style="white-space:nowrap">${x}</span>`);q.replaceWith(e)});
+      d.style.textWrap="balance";const g=document.createRange();g.selectNodeContents(d);const lat=Math.ceil(g.getBoundingClientRect().width);if(lat>20)d.style.width=lat+56+"px"}
+    const h=d.offsetHeight;
+    // cât scrie, trei puncte
+    if(m.tip){const p=add(PUNCTE,"b f",`top:${yy}px;padding:14px 22px`);an(p,[{opacity:0,transform:"scale(.6)"},{opacity:1,transform:"none"}],t-m.tip,.18);an(p,[{opacity:1},{opacity:0}],t-.02,.04,"linear");p.style.transformOrigin="0 100%";p.querySelectorAll(".pc").forEach((c,i)=>cadru((s)=>{const q=(s*2.6-i*.18)%1;c.style.transform=`translateY(${(-6*Math.max(0,Math.sin(q*Math.PI*2))).toFixed(2)}px)`}))}
+    const dir=m.me?["100% 100%","translate(40px,24px) scale(.6)"]:m.not?["50% 0","translateY(-70px) scale(.9)"]:["0 100%","translate(-20px,24px) scale(.7)"];d.style.transformOrigin=dir[0];
+    an(d,[{opacity:0,transform:dir[1]},{opacity:1,transform:"scale(1.03)",offset:.6},{opacity:1,transform:"none"}],t,m.not?.42:.3,"cubic-bezier(.2,.85,.25,1)");
+    m.el=d;d.susY=yy;yy+=h+(m.gol??(m.ora?8:gol));
+    if(yy-gol-sus>jos){const nou=yy-gol-jos;an(cut,[{transform:`translateY(${-sus}px)`},{transform:`translateY(${-nou}px)`}],t-(m.tip?m.tip*.5:.1),.34);sus=nou}
+    d.lay=()=>d.susY-sus});
+  return {cut,sus:()=>sus}}
+
+/** Cardul de mail, ca în aplicație. ap = când apasă Trimite, gata = când apare „Trimis”. */
+const mailCard=(c)=>({card:`<dl><dt>Către</dt><dd>${c.catre}</dd><dt>Subiect</dt><dd>${c.sub}</dd></dl><div class="t">${c.txt}</div><div class="j"><div class="btn">Trimite</div><div class="btn g">Modifică</div><div class="ok">${bifa(30)}Trimis <small>${c.ora}</small></div></div>`});
+function apasa(z,el,b,g,ora){const bt=el.querySelectorAll(".btn"),ok=el.querySelector(".ok");
+  an(bt[0],[{transform:"none"},{transform:"scale(.9)"},{transform:"scale(1.04)"},{transform:"none"}],z.a+b,.3);fx("click",z.a+b,1);
+  bt.forEach((x)=>an(x,[{opacity:1},{opacity:0}],z.a+g,.1,"linear"));an(ok,[{opacity:0,transform:"translateX(-14px)"},{opacity:1,transform:"none"}],z.a+g+.1,.26);fx("gata",z.a+g,1);
+  const d=document.createElement("div");d.style.cssText="position:absolute;left:78px;top:18px;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #fff";el.querySelector(".j").appendChild(d);an(d,[{opacity:0,transform:"scale(2)"},{opacity:.95,transform:"scale(1)",offset:.5},{opacity:.95,transform:"scale(.8)",offset:.7},{opacity:0,transform:"scale(1.6)"}],z.a+b-.45,.55)}
+
+/** Trăsnetul adevărat din aplicație: lovește, luminează tot, apoi începe partea cu Fulger. */
+let TRB=0;
+function trasnet(a,b,txt,o={}){TRB=B(b)+.2;return sc(a,b,{bg:"k",in:"flash",puls:0,zoom:[1,1.06]},(z)=>{
+  z.el("",`inset:0;background:radial-gradient(60% 42% at 50% 40%,color-mix(in srgb,var(--c) 34%,transparent),transparent 72%)`);
+  // ancora și fulgerul stau în afara camerei, iar cadrul nu se zguduie acum: altfel trăsnetul ar cădea pe lângă
+  const anc=z.el("",`left:165px;top:${o.y??250}px;width:210px;height:210px;opacity:0`),v=z.el(bolt(210),`left:165px;top:${o.y??250}px;filter:drop-shadow(0 0 34px var(--c))`);z.s.append(anc,v);
+  an(v,[{transform:"scale(1.7)",opacity:0},{transform:"scale(.94)",opacity:1,offset:.5},{transform:"none",opacity:1}],a,.3);
+  const g=document.createElement("div");g.className="gz";z.s.appendChild(g);FG.push({anchor:anc,t:B(a),size:8.75,g,color:getComputedStyle(document.documentElement).getPropertyValue("--c").trim(),st:z.s});
+  AT.push({t:B(a)+.34,x:120,y:170,tip:"pointerdown",s:z.s},{t:B(a)+.4,x:120,y:170,tip:"pointerup",s:z.s},{t:B(a)+.66,x:430,y:620,tip:"pointerdown",s:z.s},{t:B(a)+.72,x:430,y:620,tip:"pointerup",s:z.s});
+  fx("trasnet",a,1);window.TRASNET=B(a);
+  if(txt)big(z,txt,{y:(o.y??250)+240,mij:true,max:62,at:.5,fx:"urca",son:null,lh:1.02})})}
+
+/** Finalul: culoarea temei, poanta uriașă, fulgerul negru și adresa. */
+function fin(a,txt,o={}){window.FIN=B(a);return sc(a,TOT/BT+1,{bg:o.bg||"c",in:"zig",muchie:o.bg==="k"?"var(--c)":"var(--k)",zoom:[1,1.03],puls:.008},(z)=>{
+  const neg=o.bg==="k";const col=neg?"var(--c)":"var(--k)";
+  z.el(bolt(760,neg?"rgba(255,255,255,.05)":"rgba(14,14,13,.08)"),"left:-70px;top:330px;transform:rotate(8deg)");
+  const b=z.el(bolt(92,col),"left:22px;top:88px");an(b,[{opacity:0,transform:"translateY(-60px) scale(1.5)"},{opacity:1,transform:"translateY(5px)",offset:.6},{opacity:1,transform:"none"}],a+.2,.36);
+  const t=z.big(txt,{y:o.y??(/^[ĂÂÎ]/.test(txt)?212:198),fit:o.fit||"rand",max:o.max||132,at:.7,pas:o.pas??.8,lh:o.lh??.92});
+  const y=t.jos+(o.gol??36);const p=z.el(`<span style="font-size:40px;font-weight:800;letter-spacing:-.045em">Fulger</span><span style="background:${col};color:${neg?"var(--k)":"var(--c)"};border-radius:99px;font-size:29px;font-weight:700;padding:10px 24px 12px;letter-spacing:-.02em">fulger.app</span>`,`left:32px;top:${y}px;display:flex;align-items:center;gap:18px`);
+  const lt=a+.7+(txt.split("|").length)*(o.pas??.8);an(p,[{opacity:0,transform:"translateY(26px)"},{opacity:1,transform:"none"}],lt,.36);fx("final",lt,.9);window.LJOS=y+60})}
+</script>
+<script src="clipuri.js"></script>
+<script>
+(async()=>{
+  await Promise.all([400,500,600,700,800,900].map((w)=>document.fonts.load(`${w} 40px G`,"Aăîșț0")));
+  CL=CLIPURI[new URLSearchParams(location.search).get("s")];BT=60/CL.bpm;document.documentElement.style.setProperty("--c",TEME[CL.tema]);
+  CL.f();
+  const gr=document.createElement("canvas");gr.width=gr.height=256;const gx=gr.getContext("2d"),im=gx.createImageData(256,256);for(let i=0;i<im.data.length;i+=4){const v=rnd()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}gx.putImageData(im,0,0);
+  const g=document.createElement("div");g.id="gr";g.style.backgroundImage=`url(${gr.toDataURL()})`;g.style.backgroundSize="128px";st.appendChild(g);
+  const fl=document.createElement("div");fl.id="fl";st.appendChild(fl);
+  {const a=window.TRASNET-.02;for(let i=SH.length-1;i>=0;i--)if(!SH[i].fl&&SH[i].t+SH[i].d>a&&SH[i].t<TRB)SH[i].d=Math.max(.01,Math.min(SH[i].d,a-SH[i].t))}
+  window.INFO={dur:TOT,bpm:CL.bpm,gen:CL.gen,ton:CL.ton||0,trasnet:window.TRASNET,fin:window.FIN,ev:EV.filter((e)=>e.t<TOT).sort((a,b)=>a.t-b.t),voce:CL.voce,jos:window.LJOS};
+  window.seek=(t)=>{
+    for(const S of SC){const v=t>=S.a-1e-4&&t<S.b-1e-4;S.s.style.visibility=v?"visible":"hidden";S.s.style.display=v?"block":"none"}
+    for(const a of T)a.currentTime=t*1000;
+    for(const f of PF)f(t);
+    let x=0,y=0,r=0,f=0;for(const h of SH){const k=(t-h.t)/h.d;if(k<0||k>=1)continue;const e=(1-k)*(1-k);if(h.fl){f=Math.max(f,k<.12?1:.85*(1-k)*(1-k));continue}x+=h.amp*e*Math.sin(t*97+h.t*13);y+=h.amp*e*Math.cos(t*83+h.t*7);r+=h.amp*.045*e*Math.sin(t*71)}
+    st.style.transform=x||y?`translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg) scale(1.02)`:"none";fl.style.opacity=f.toFixed(3);
+    for(const q of FG)if(!q.pornit&&t>=q.t){q.pornit=true;pornesteFulger(q.anchor,q.st,q.g,q.size,q.color)}
+    while(VT<t-1e-6){VT=Math.min(t,VT+1/60);for(const a of AT)if(!a.gata&&VT>=a.t){a.gata=true;a.s.dispatchEvent(new PointerEvent(a.tip,{clientX:a.x,clientY:a.y,pointerType:"touch",bubbles:true}))}
+      const q=RAFQ.splice(0);/* după scena lui, trăsnetul se oprește: desenat pe ascuns, ar încetini totul */if(VT<=TRB)q.forEach((f)=>f(VT*1000))}};
+  window.seek(0);window.GATA=true})();
+</script></body></html>
