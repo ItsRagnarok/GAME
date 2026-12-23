@@ -198,8 +198,10 @@ async function eInAplicatie(account: string) {
   return !!u && Date.now() - Number(u.last_seen || 0) < 120_000;
 }
 
-/** Trimite „Fulger te sună”: telefonul arată ecranul de apel; dacă atingi, apelul pornește cu motivul ăsta. */
-export async function trimiteApel(account: string, s: Stored, motiv: string, conv: Conv, origin: string) {
+/** Trimite „Fulger te sună”: telefonul arată ecranul de apel; dacă atingi, apelul pornește cu motivul ăsta.
+ *  cerut: apelul la ora cerută de om („sună-mă la 16:35”). Nu ține locul apelului pe care îl dă Chogni singur,
+ *  iar dacă n-a putut pleca întoarce false, ca să-i scriem măcar. */
+export async function trimiteApel(account: string, s: Stored, motiv: string, conv: Conv, origin: string, cerut = false) {
   if (!s.sub) return false;
   // Nu sună dacă omul n-a mai rămas cu minute de apel luna asta.
   if (account !== "eu") {
@@ -219,8 +221,8 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
   // Abonamentul mort se scoate doar dacă e tot cel la care am trimis; tokenul VoIP mort se scoate, notificările rămân.
   if (acelasi && !alive) sub = null;
   else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = { apns: (cur.sub as { apns: string }).apns };
-  await saveChogni(account, { ...cur, sub, ...(alive ? { ultimulApel: at } : {}) });
-  return alive;
+  await saveChogni(account, { ...cur, sub, ...(alive && !cerut ? { ultimulApel: at } : {}) });
+  return cerut ? !!l?.viu : alive;
 }
 
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */

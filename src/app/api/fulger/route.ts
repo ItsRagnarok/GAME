@@ -83,6 +83,16 @@ export async function POST(request: Request) {
   }
   const said = (t: { content: string; images?: string[] }) =>
     t.images?.length ? `[a trimis ${t.images.length === 1 ? "o poză" : `${t.images.length} poze`}]${t.content.trim() ? ` ${t.content}` : ""}` : t.content;
+  // Mesajele trimise la rând cât i se răspundea vin împreună, ca un singur mesaj; aici e fiecare separat, așa cum rămâne în conversație.
+  const laRand: string[] = Array.isArray(body?.mesaje)
+    ? (body.mesaje as unknown[]).slice(0, 20).flatMap((x) => {
+        const m = x as { content?: unknown; poze?: unknown } | null;
+        const content = typeof m?.content === "string" ? m.content.slice(0, 8000) : "";
+        const poze = Math.min(4, Math.max(0, Math.floor(Number(m?.poze) || 0)));
+        return content.trim() || poze ? [said({ content, images: Array.from({ length: poze }, () => "") })] : [];
+      })
+    : [];
+  const alLui = laRand.length > 1 ? laRand : [said(history.at(-1)!)];
   let reply = "";
   // Când a plecat cererea către model și ce a zis cache-ul despre partea comună tuturor (null: n-a răspuns din ea).
   let t0 = 0;
@@ -138,12 +148,12 @@ export async function POST(request: Request) {
   // După răspuns: îl salvează în memorie și, din când în când, învață ceva nou despre om.
   after(async () => {
     try {
-      const total = await saveExchange(account, said(history.at(-1)!), reply, "chat", conv);
+      const total = await saveExchange(account, alLui, reply, "chat", conv);
       // Chogni e pornit din oficiu: dacă încă nu i s-a programat trezirea, o programăm acum.
       if (demo) return;
       await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
       // acordul se întreabă din nou aici: poate și l-a retras cât se scria răspunsul
-      if (profile.invata && total > 0 && (total % 24 < 2 || (known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
+      if (profile.invata && total > 0 && (total % 24 < alLui.length + 1 || (known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
         const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
         await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
