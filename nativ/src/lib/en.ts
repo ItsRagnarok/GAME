@@ -105,11 +105,7 @@ export const EXACT: Record<string, string> = {
   "Începe după primul tău mesaj.": "Starts after your first message.",
 
   // conexiuni
-  "Adresa de mail": "Email address",
-  "Serverul de mail": "Mail server",
   "Nu am putut încărca conexiunile. Verifică internetul și deschide din nou.": "Couldn't load your connections. Check your internet and open this again.",
-  "Contul Google": "Google account",
-  "Conectează Gmail și Google Calendar": "Connect Gmail and Google Calendar",
   "Aștept…": "Waiting…",
 
   // intrarea
@@ -385,8 +381,6 @@ export const TIPARE: [string, string][] = [
   ["^Următoarea verificare: acum\\.$", "Next check: now."],
   ["^Următoarea verificare: la (\\d{1,2}:\\d{2})\\.$", "Next check: at $1."],
   ["^după (.+)$", "after $1"],
-  // conexiuni
-  ["^(.+) · doar Calendar$", "$1 · Calendar only"],
   // memoria
   ["^acum (\\d+) săptămâni$", "$1 weeks ago"],
   ["^acum (\\d+) luni$", "$1 months ago"],

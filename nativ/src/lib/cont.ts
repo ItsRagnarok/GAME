@@ -3,7 +3,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API, cere } from "./api";
 import { ziua } from "./retragere";
-import { generatiePlan, planDePeDisc, stiut, tinePlan, type PlanBrut } from "./profil";
+import { CHEIE_CONEXIUNI, generatiePlan, laUitare, planDePeDisc, stiut, tinePlan, type PlanBrut } from "./profil";
 
 export type Raspuns<T> = { ok: true; d: T } | { ok: false; error: string };
 
@@ -184,28 +184,60 @@ export async function setAntrenare(acord: boolean) {
 
 // ---------- Conexiuni ----------
 
-export type Status = { chatgpt: boolean; calendar: boolean; notion: boolean; calendarEmail: string | null };
-export type GoogleSt = { pornit: boolean; conectat?: boolean; email?: string | null; gmail?: boolean; calendar?: boolean; paza?: boolean };
-export type MailSt = { pornit: boolean; conectat?: boolean; email?: string | null; server?: string | null; paza?: boolean };
+export type Adresa = { email: string; fel: "gmail" | "firma"; paza: boolean; expirat: boolean };
+/** Adresele de mail legate, calendarul și ce se poate lega acum (google, imap). „expirat” = Fulger nu mai are acces, trebuie legat din nou. */
+export type Conex = { google: boolean; imap: boolean; max: number; adrese: Adresa[]; calendarul: { email: string; expirat: boolean } | null };
 
-export const conexiuni = () => json<Status>("/api/fulger/conexiuni").then((r) => (r.ok ? r.d : null));
-export const google = () => json<GoogleSt>("/api/fulger/google").then((r) => (r.ok ? r.d : null));
-export const mail = () => json<MailSt>("/api/fulger/mail").then((r) => (r.ok ? r.d : null));
-export const pazaGoogle = (paza: boolean) => json("/api/fulger/google", { method: "POST", body: { paza } });
-export const pazaMail = (paza: boolean) => json("/api/fulger/mail", { method: "PATCH", body: { paza } });
-export const scoateGoogle = () => json("/api/fulger/google", { method: "DELETE" });
-export const scoateMail = () => json("/api/fulger/mail", { method: "DELETE" });
+let conexStiut: Conex | null = null;
+/** Crește la ieșirea din cont: un răspuns cerut pentru contul de dinainte nu se mai ține minte. */
+let conexRand = 0;
+laUitare(() => {
+  conexStiut = null;
+  conexRand++;
+});
 
-/** Adresa la care omul îi dă voie lui Fulger în contul Google (se deschide în browserul din aplicație). */
-export async function linkGoogle(): Promise<string | null> {
+/** Ce știm din ultima dată (ca ecranul să apară pe loc, și fără internet). */
+export async function conexiuniStiute(): Promise<Conex | null> {
+  if (conexStiut) return conexStiut;
+  const rand = conexRand;
   try {
-    const res = await cere("/api/fulger/google/conecteaza?json=1");
-    // Dacă nu e pornit, serverul trimite înapoi la o pagină (nu JSON).
-    const d = (await res.json().catch(() => null)) as { url?: unknown } | null;
-    return typeof d?.url === "string" && d.url.startsWith("https://") ? d.url : null;
+    const v = JSON.parse((await AsyncStorage.getItem(CHEIE_CONEXIUNI)) || "null") as Conex | null;
+    return v && Array.isArray(v.adrese) && rand === conexRand ? v : null;
   } catch {
     return null;
   }
+}
+
+export function tineConexiuni(v: Conex) {
+  conexStiut = v;
+  void AsyncStorage.setItem(CHEIE_CONEXIUNI, JSON.stringify(v)).catch(() => {});
+}
+
+export async function conexiuni(): Promise<Conex | null> {
+  const rand = conexRand;
+  const r = await json<Conex>("/api/fulger/conexiuni");
+  return r.ok && Array.isArray(r.d.adrese) && rand === conexRand ? r.d : null;
+}
+export const pazaAdresa = (email: string, paza: boolean) => json("/api/fulger/conexiuni", { method: "PATCH", body: { email, paza } });
+export const scoateAdresa = (email: string) => json("/api/fulger/conexiuni", { method: "DELETE", body: { email } });
+export const scoateCalendarul = () => json("/api/fulger/conexiuni", { method: "DELETE", body: { calendar: true } });
+
+/** Pagina Google unde omul îi dă voie lui Fulger, doar la mail sau doar la calendar. `n`: cu el întrebăm cum s-a terminat. */
+export async function linkGoogle(fel: "gmail" | "calendar", email?: string): Promise<{ url: string; n: string } | null> {
+  try {
+    const res = await cere(`/api/fulger/google/conecteaza?json=1&fel=${fel}${email ? `&email=${encodeURIComponent(email)}` : ""}`);
+    // Dacă nu e pornit, serverul trimite înapoi la o pagină (nu JSON).
+    const d = (await res.json().catch(() => null)) as { url?: unknown; n?: unknown } | null;
+    return typeof d?.url === "string" && d.url.startsWith("https://") && typeof d.n === "string" ? { url: d.url, n: d.n } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cum s-a terminat la Google (gmail, calendar, nebifat, faragmail, plin, anulat, eroare); fără `r` = încă nu. */
+export async function googleGata(n: string): Promise<{ r?: string; email?: string }> {
+  const r = await json<{ r?: string; email?: string }>(`/api/fulger/google/conecteaza?gata=${encodeURIComponent(n)}`);
+  return r.ok ? r.d : {};
 }
 
 /** Mailul de firmă: încercăm să intrăm cu emailul și parola. */

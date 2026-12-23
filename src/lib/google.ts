@@ -1,29 +1,36 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { AccesPierdut, adrese, curat, gmailFolosit, puneAdresa, scoateAdresa, type Adresa } from "./adrese";
 import { serverSecret } from "./auth";
 import { d1On, q } from "./d1";
 import { TIME_ZONE } from "./format";
 
-// Gmail și Google Calendar pentru fiecare om, pe contul lui Google (OAuth).
+// Gmail și Google Calendar pentru fiecare om, pe contul lui Google (OAuth). Se leagă separat: oricâte adrese Gmail (vezi adrese.ts)
+// și un singur calendar (tabelul „google”). Același cont Google poate fi și la mail, și la calendar.
 // Cheia de acces (refresh token) stă criptată în baza de date; nu pleacă niciodată spre telefon.
 
 const ID = () => process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() || "";
 const SECRET = () => process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() || "";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/calendar.events"];
+const GMAIL = "https://www.googleapis.com/auth/gmail.readonly";
+const CALENDAR = "https://www.googleapis.com/auth/calendar.events";
+
+/** Ce leagă omul acum. „tot” = aplicațiile mai vechi, care cer mailul și calendarul deodată. */
+export type FelGoogle = "gmail" | "calendar" | "tot";
+export const felGoogle = (v: unknown): FelGoogle => (v === "gmail" || v === "calendar" ? v : "tot");
 
 export const googleOn = () => !!(ID() && SECRET() && serverSecret() && d1On());
 export const redirectUri = (origin: string) => `${origin}/api/fulger/google/callback`;
 
-export function authUrl(origin: string, state: string, email?: string) {
+/** email: contul propus de Google. La „din nou” e chiar contul care trebuie legat iar; altfel omul alege singur. */
+export function authUrl(origin: string, state: string, fel: FelGoogle, email?: string) {
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.search = new URLSearchParams({
     client_id: ID(),
     redirect_uri: redirectUri(origin),
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: ["openid", "email", ...(fel === "calendar" ? [] : [GMAIL]), ...(fel === "gmail" ? [] : [CALENDAR])].join(" "),
     access_type: "offline",
-    prompt: "consent",
-    include_granted_scopes: "true",
+    prompt: email ? "consent" : "select_account consent",
     state,
     ...(email ? { login_hint: email } : {}),
   }).toString();
@@ -51,88 +58,133 @@ function open(box: string) {
 
 // ---------- conexiunea ----------
 
-export type GoogleConn = { email: string; watch: boolean; lastCheck: number; scopes: string };
+const EXPIRAT = "calendar-expirat";
 
-export async function getConn(account: string): Promise<GoogleConn | null> {
+export type Calendarul = { email: string; refresh: string; expirat: boolean };
+
+/** Calendarul legat (unul singur, ca să știe unde pune întâlnirile). */
+export async function calendarul(account: string): Promise<Calendarul | null> {
   if (!googleOn()) return null;
-  const [r] = await q<{ email: string; watch: number; last_check: number; scopes: string }>(
-    "SELECT email, watch, last_check, scopes FROM google WHERE account = ?",
+  const [r] = await q<{ email: string; refresh: string; expirat: string | null }>(
+    `SELECT email, refresh, (SELECT value FROM settings WHERE account = google.account AND key = '${EXPIRAT}') AS expirat FROM google WHERE account = ? AND scopes LIKE '%calendar%'`,
     [account],
-  ).catch(() => []);
-  return r ? { email: r.email, watch: r.watch === 1, lastCheck: Number(r.last_check) || 0, scopes: r.scopes || "" } : null;
+  );
+  return r ? { email: r.email, refresh: r.refresh, expirat: r.expirat !== null } : null;
 }
 
-export const hasGmail = (c: GoogleConn | null) => !!c && c.scopes.includes("gmail.readonly");
-export const hasCalendar = (c: GoogleConn | null) => !!c && c.scopes.includes("calendar");
+/** Ce a ieșit din legarea unui cont Google. */
+export type Legat = { r: "ok" | "gmail" | "calendar" | "partial" | "nebifat" | "faragmail" | "plin"; email: string };
 
-/** Schimbă codul de la Google pe chei și le salvează. */
-export async function connect(account: string, code: string, origin: string) {
+/** Schimbă codul de la Google pe chei și le salvează, după ce am văzut că merg. */
+export async function connect(account: string, code: string, origin: string, fel: FelGoogle): Promise<Legat> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code, client_id: ID(), client_secret: SECRET(), redirect_uri: redirectUri(origin), grant_type: "authorization_code" }),
+    signal: AbortSignal.timeout(15_000),
   });
   const t = await res.json();
   if (!res.ok || typeof t.refresh_token !== "string") throw new Error(t.error_description || t.error || `Google ${res.status}`);
-  const part = String(t.id_token ?? "").split(".")[1] ?? "";
   let email = "";
   try {
-    const claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
-    if (claims.aud === ID()) email = String(claims.email ?? "");
+    const claims = JSON.parse(Buffer.from(String(t.id_token ?? "").split(".")[1] ?? "", "base64url").toString("utf8"));
+    if (claims.aud === ID()) email = curat(String(claims.email ?? ""));
   } catch {}
-  await q(
-    `INSERT INTO google (account, email, refresh, scopes, watch, last_check) VALUES (?, ?, ?, ?, 1, ?)
-     ON CONFLICT (account) DO UPDATE SET email = excluded.email, refresh = excluded.refresh, scopes = excluded.scopes, last_check = excluded.last_check`,
-    [account, email, seal(t.refresh_token), String(t.scope ?? ""), Date.now()],
-  );
-  cache.delete(account);
-  return { email, scopes: String(t.scope ?? "") };
-}
-
-export async function setWatch(account: string, on: boolean) {
-  await q("UPDATE google SET watch = ? WHERE account = ?", [on ? 1 : 0, account]);
-}
-
-export async function disconnect(account: string) {
-  const [r] = await q<{ refresh: string }>("SELECT refresh FROM google WHERE account = ?", [account]).catch(() => []);
-  if (r) {
-    try {
-      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(open(r.refresh))}`, { method: "POST" });
-    } catch {}
+  if (!email) throw new Error("Google n-a spus ce cont e.");
+  const dat = String(t.scope ?? "").split(" ");
+  const refresh = seal(t.refresh_token);
+  let cal = false;
+  if (fel !== "gmail" && dat.includes(CALENDAR)) {
+    await q(
+      `INSERT INTO google (account, email, refresh, scopes, watch, last_check) VALUES (?, ?, ?, ?, 0, ?)
+       ON CONFLICT (account) DO UPDATE SET email = excluded.email, refresh = excluded.refresh, scopes = excluded.scopes, watch = 0, last_check = excluded.last_check`,
+      [account, email, refresh, CALENDAR, Date.now()],
+    );
+    await q("DELETE FROM settings WHERE account = ? AND key = ?", [account, EXPIRAT]);
+    cal = true;
   }
-  await q("DELETE FROM google WHERE account = ?", [account]);
-  cache.delete(account);
+  let mail: "da" | "nu" | "faragmail" | "plin" = "nu";
+  if (fel !== "calendar" && dat.includes(GMAIL)) {
+    // Un cont Google de firmă poate să n-aibă Gmail (mailul stă pe alt server): îi spunem pe loc, nu-l lăsăm legat degeaba.
+    mail = !(await areGmail(t.access_token)) ? "faragmail" : (await puneAdresa(account, { fel: "gmail", email, cheie: refresh })) === "plin" ? "plin" : "da";
+  }
+  // N-am păstrat nimic din ce a dat acum: nu ținem un acces de care n-avem nevoie.
+  if (!cal && mail !== "da") await scoateAcces(email, refresh);
+  if (mail === "faragmail" || mail === "plin") return { r: mail, email };
+  if (fel === "gmail") return { r: mail === "da" ? "gmail" : "nebifat", email };
+  if (fel === "calendar") return { r: cal ? "calendar" : "nebifat", email };
+  return { r: cal && mail === "da" ? "ok" : "partial", email };
 }
 
+const FARA_GMAIL = /Mail service not enabled/i;
+
+async function areGmail(token: string): Promise<boolean> {
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+  if (res.ok) return true;
+  const text = await res.text();
+  if (FARA_GMAIL.test(text)) return false;
+  throw new Error(`Gmail ${res.status}: ${text.slice(0, 300)}`);
+}
+
+/** Îi dăm înapoi lui Google accesul. La Google se scoate pe tot contul, deci doar când nu-l mai folosește nicio altă legătură. */
+async function scoateAcces(email: string, refresh: string) {
+  try {
+    const [cal] = await q("SELECT 1 AS da FROM google WHERE email = ? LIMIT 1", [email]);
+    if (cal || (await gmailFolosit(email))) return;
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(open(refresh))}`, { method: "POST", signal: AbortSignal.timeout(10_000) });
+  } catch (err) {
+    console.error("Google, scos accesul:", err instanceof Error ? err.message : err);
+  }
+}
+
+export async function scoateGmail(a: Pick<Adresa, "account" | "email" | "cheie">) {
+  await scoateAdresa(a.account, a.email);
+  await scoateAcces(a.email, a.cheie);
+}
+
+export async function scoateCalendar(account: string) {
+  const [r] = await q<{ email: string; refresh: string }>("SELECT email, refresh FROM google WHERE account = ?", [account]);
+  await q("DELETE FROM google WHERE account = ?", [account]);
+  await q("DELETE FROM settings WHERE account = ? AND key = ?", [account, EXPIRAT]);
+  if (r) await scoateAcces(r.email, r.refresh);
+}
+
+/** La ștergerea contului: nicio parolă și niciun acces la Google nu mai rămân la noi. */
+export async function scoateTot(account: string) {
+  for (const a of await adrese(account)) await (a.fel === "gmail" ? scoateGmail(a) : scoateAdresa(account, a.email));
+  await scoateCalendar(account);
+}
+
+/** Tokenurile scurte, după cheia criptată (alta la fiecare legare, deci nu rămâne niciunul vechi). */
 const cache = new Map<string, { token: string; until: number }>();
 
-async function access(account: string): Promise<string> {
-  const c = cache.get(account);
+async function access(refresh: string): Promise<string> {
+  const c = cache.get(refresh);
   if (c && c.until > Date.now() + 60_000) return c.token;
-  const [r] = await q<{ refresh: string }>("SELECT refresh FROM google WHERE account = ?", [account]);
-  if (!r) throw new Error("Omul nu și-a conectat contul Google. Îl conectează din meniu › Conexiuni.");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: ID(), client_secret: SECRET(), refresh_token: open(r.refresh), grant_type: "refresh_token" }),
+    body: new URLSearchParams({ client_id: ID(), client_secret: SECRET(), refresh_token: open(refresh), grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(15_000),
   });
   const t = await res.json();
   if (!res.ok || !t.access_token) {
-    if (t.error === "invalid_grant") throw new Error("Accesul la Google a expirat sau a fost scos. Omul trebuie să-l conecteze din nou din meniu › Conexiuni.");
+    // unauthorized_client: legat pe când Fulger avea alt proiect la Google; tot așa se repară.
+    if (t.error === "invalid_grant" || t.error === "unauthorized_client") throw new AccesPierdut("Accesul la Google a expirat sau a fost scos. Omul îl leagă din nou din meniu › Conexiuni.");
     throw new Error(`Google a răspuns ${res.status}.`);
   }
-  cache.set(account, { token: t.access_token, until: Date.now() + (t.expires_in ?? 3600) * 1000 });
+  cache.set(refresh, { token: t.access_token, until: Date.now() + (t.expires_in ?? 3600) * 1000 });
   return t.access_token;
 }
 
-async function api(account: string, url: string, init: RequestInit = {}) {
+async function api(refresh: string, url: string, init: RequestInit = {}) {
   const res = await fetch(url, {
     ...init,
-    headers: { authorization: `Bearer ${await access(account)}`, "content-type": "application/json", ...init.headers },
+    headers: { authorization: `Bearer ${await access(refresh)}`, "content-type": "application/json", ...init.headers },
     signal: AbortSignal.timeout(30_000),
   });
   const text = await res.text();
-  if (res.status === 403 && /insufficient|scope/i.test(text)) throw new Error("Lipsește permisiunea pentru asta. Omul trebuie să reconecteze Google din Conexiuni și să bifeze tot.");
+  if ((res.status === 403 && /insufficient|scope/i.test(text)) || FARA_GMAIL.test(text)) throw new AccesPierdut("Lipsește permisiunea pentru asta. Omul leagă din nou contul Google din meniu › Conexiuni.");
   if (!res.ok) throw new Error(`Google a răspuns ${res.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : {};
 }
@@ -149,9 +201,9 @@ const when = (ms: number) =>
 
 export type MailPe = { id: string; de: string; subiect: string; cand: string; fragment: string; necitit: boolean };
 
-async function meta(account: string, id: string): Promise<MailPe> {
+async function meta(refresh: string, id: string): Promise<MailPe> {
   const m: GMsg = await api(
-    account,
+    refresh,
     `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
   );
   return {
@@ -164,18 +216,13 @@ async function meta(account: string, id: string): Promise<MailPe> {
   };
 }
 
-export async function listMails(account: string, query: string, max = 10): Promise<MailPe[]> {
-  const j = await api(account, `https://gmail.googleapis.com/gmail/v1/users/me/messages?${new URLSearchParams({ q: query, maxResults: String(max) })}`);
+async function listMails(refresh: string, query: string, max: number): Promise<MailPe[]> {
+  const j = await api(refresh, `https://gmail.googleapis.com/gmail/v1/users/me/messages?${new URLSearchParams({ q: query, maxResults: String(max) })}`);
   const ids: { id: string }[] = j.messages ?? [];
-  return Promise.all(ids.map((m) => meta(account, m.id)));
+  return Promise.all(ids.map((m) => meta(refresh, m.id)));
 }
 
-const fmtMail = (m: MailPe) => `id ${m.id} | ${m.cand} | de la ${m.de} | ${m.subiect}${m.necitit ? " | necitit" : ""}\n  ${m.fragment}`;
-
-export async function gmailCauta(account: string, text: string, max = 10) {
-  const list = await listMails(account, text.trim() || "in:inbox", Math.min(20, Math.max(1, max)));
-  return list.length ? list.map(fmtMail).join("\n") : "Niciun mail găsit.";
-}
+export const gmailCauta = (a: Adresa, text: string, max: number) => listMails(a.cheie, text.trim() || "in:inbox", max);
 
 function textOf(p?: Part): { plain: string; html: string } {
   if (!p) return { plain: "", html: "" };
@@ -205,21 +252,34 @@ const stripHtml = (h: string) =>
     .replace(/\n\s*\n+/g, "\n\n")
     .trim();
 
-export async function gmailCiteste(account: string, id: string) {
-  const m: GMsg = await api(account, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`);
+export async function gmailCiteste(a: Adresa, id: string) {
+  const m: GMsg = await api(a.cheie, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`);
   const t = textOf(m.payload);
   const body = (t.plain || stripHtml(t.html) || m.snippet || "").trim();
   return `De la: ${head(m, "from")}\nCătre: ${head(m, "to")}\nData: ${when(Number(m.internalDate) || Date.now())}\nSubiect: ${head(m, "subject")}\n\n${body.slice(0, 12000)}`;
 }
 
 /** Mailurile noi din Inbox de la `since` încoace (fără promoții și rețele sociale). */
-export function mailuriNoi(account: string, since: number) {
-  return listMails(account, `in:inbox after:${Math.floor(since / 1000)} -category:promotions -category:social -category:forums`, 15);
-}
+export const gmailNoi = (a: Adresa, since: number) => listMails(a.cheie, `in:inbox after:${Math.floor(since / 1000)} -category:promotions -category:social -category:forums`, 15);
 
 // ---------- Calendar ----------
 
 const cal = (rest = "") => `https://www.googleapis.com/calendar/v3/calendars/primary/events${rest}`;
+
+/** O cerere la calendarul omului. Dacă accesul s-a pierdut, îl însemnăm, ca să vadă în Conexiuni că trebuie legat din nou. */
+async function calApi(account: string, url: string, init?: RequestInit) {
+  const c = await calendarul(account);
+  if (!c) throw new Error("Omul nu și-a legat Google Calendar. Îl leagă din meniu › Conexiuni.");
+  try {
+    const j = await api(c.refresh, url, init);
+    if (c.expirat) await q("DELETE FROM settings WHERE account = ? AND key = ?", [account, EXPIRAT]).catch(() => {});
+    return j;
+  } catch (err) {
+    if (err instanceof AccesPierdut && !c.expirat)
+      await q("INSERT INTO settings (account, key, value) VALUES (?, ?, ?) ON CONFLICT (account, key) DO UPDATE SET value = excluded.value", [account, EXPIRAT, String(Date.now())]).catch(() => {});
+    throw err;
+  }
+}
 
 export async function calendarVezi(account: string, de_la: string, pana_la: string) {
   const qs = new URLSearchParams({
@@ -230,7 +290,7 @@ export async function calendarVezi(account: string, de_la: string, pana_la: stri
     maxResults: "50",
     timeZone: TIME_ZONE,
   });
-  const j = await api(account, cal(`?${qs}`));
+  const j = await calApi(account, cal(`?${qs}`));
   const items: { summary?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; location?: string }[] = j.items ?? [];
   if (!items.length) return "Niciun eveniment în intervalul ăsta.";
   return items
@@ -243,7 +303,7 @@ export async function calendarAdauga(
   e: { titlu: string; inceput: string; sfarsit: string; toata_ziua?: boolean; descriere?: string; locatie?: string },
 ) {
   const w = (v: string) => (e.toata_ziua ? { date: v.slice(0, 10) } : { dateTime: v, timeZone: TIME_ZONE });
-  const j = await api(account, cal(), {
+  const j = await calApi(account, cal(), {
     method: "POST",
     body: JSON.stringify({ summary: e.titlu, description: e.descriere, location: e.locatie, start: w(e.inceput), end: w(e.sfarsit) }),
   });

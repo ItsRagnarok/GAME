@@ -83,6 +83,7 @@ export const CHEIE_PLAN = "fulger-plan-v1";
 /** „Consumul tău” (lib/consum.ts): procentul lunii și luna în care s-a arătat cardul de la 90%. */
 export const CHEIE_CONSUM = "fulger-consum";
 export const CHEIE_CARD90 = "fulger-consum-90";
+export const CHEIE_CONEXIUNI = "fulger-conexiuni";
 
 /** Emailul contului de acum, ca acordurile lui (lib/acord.ts) să se știe și la o pornire fără internet.
  *  Altă cheie decât „fulger-cont” (lib/conv.ts), care rămâne și după ieșire: după ea se șterg conversațiile când intră alt cont. */
@@ -125,7 +126,7 @@ export function uitaPlanul() {
   stiut.invita = null;
   stiut.antrenare = null;
   planScris = "";
-  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_ACORD_CONT, CHEIE_CONSUM, CHEIE_CARD90]).catch(() => {});
+  void AsyncStorage.multiRemove([CHEIE_PLAN, CHEIE_INVITA, CHEIE_ANTRENARE, CHEIE_ACORD_CONT, CHEIE_CONSUM, CHEIE_CARD90, CHEIE_CONEXIUNI]).catch(() => {});
   deUitat.forEach((f) => f());
 }
 

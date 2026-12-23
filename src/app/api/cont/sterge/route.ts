@@ -3,6 +3,7 @@ import { revocaApple } from "@/lib/apple";
 import { cleanSetari, scheduleChogni } from "@/lib/chogni";
 import { cleanEmail, findUser } from "@/lib/conturi";
 import { q } from "@/lib/d1";
+import { scoateTot } from "@/lib/google";
 import { cancelWakes } from "@/lib/push";
 import { stripe, stripeOn } from "@/lib/stripe";
 
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
   ]);
   // Intrat cu Apple din iPhone: Apple uită legătura cu Fulger (cerut de Apple la ștergere).
   await revocaApple(email).catch((err) => console.error("Ștergere cont, Apple:", err));
+  // Adresele de mail și calendarul: le uităm, cu parole cu tot, și îi dăm înapoi lui Google accesul.
+  await scoateTot(email);
   for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);
   await q("DELETE FROM users WHERE email = ?", [email]);
   return Response.json({ ok: true });

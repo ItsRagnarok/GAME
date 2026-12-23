@@ -1,17 +1,16 @@
 import "server-only";
 import { acordRetras } from "./acord";
+import { conturiPazite } from "./adrese";
 import { cuScop } from "./consum";
 import { paidUntilFor } from "./abonament";
 import { emailAllowed } from "./auth";
 import { loadChogni, saveChogni } from "./chogni";
-import { q } from "./d1";
 import { mailImportant } from "./fulger";
-import { mailuriNoi } from "./google";
-import { imapNoi, imapPazite } from "./imap";
+import { mailuriNoi } from "./mailuri";
 import { saveOwn } from "./memorie";
 import { qstashBase, sendPush } from "./push";
 
-// Paza pe Gmail: la 15 minute QStash ne cheamă; pentru fiecare om care a pornit-o,
+// Paza pe mail: la 15 minute QStash ne cheamă; pentru fiecare om care a pornit-o la vreo adresă,
 // ne uităm la mailurile noi și, dacă e ceva important, Fulger îi scrie în chat și primește notificare.
 
 export async function pornestePaza(origin: string) {
@@ -28,37 +27,16 @@ export async function pornestePaza(origin: string) {
     },
     body: "{}",
   });
-  if (!r.ok) console.error("Paza Gmail:", r.status, (await r.text()).slice(0, 200));
+  if (!r.ok) console.error("Paza mail:", r.status, (await r.text()).slice(0, 200));
 }
 
 const platit = async (account: string) => account === "eu" || emailAllowed(account) || (await paidUntilFor(account).catch(() => 1)) > Date.now();
 
-async function unul(account: string, since: number, origin: string): Promise<string> {
+/** Un om: tot ce i-a venit nou, de pe toate adresele, într-un singur mesaj (sau niciunul). */
+async function unul(account: string, origin: string): Promise<string> {
   if (!(await platit(account))) return "neplătit";
   if (await acordRetras(account)) return "fără acord";
-  const now = Date.now();
-  await q("UPDATE google SET last_check = ? WHERE account = ?", [now, account]);
-  let noi;
-  try {
-    noi = await mailuriNoi(account, Math.max(since, now - 6 * 3600_000));
-  } catch (e) {
-    // Cont Google fără Gmail (ex. firmă cu mailul pe alt server): nu mai încercăm; rămâne doar Calendarul.
-    if (/Mail service not enabled/i.test(e instanceof Error ? e.message : "")) {
-      await q("UPDATE google SET scopes = REPLACE(scopes, 'https://www.googleapis.com/auth/gmail.readonly', '') WHERE account = ?", [account]);
-      return "fără Gmail";
-    }
-    throw e;
-  }
-  return anunta(account, noi, origin);
-}
-
-async function unulImap(account: string, origin: string): Promise<string> {
-  if (!(await platit(account))) return "neplătit";
-  if (await acordRetras(account)) return "fără acord";
-  return anunta(account, await imapNoi(account), origin);
-}
-
-async function anunta(account: string, noi: { de: string; subiect: string; cand: string; fragment: string }[], origin: string): Promise<string> {
+  const noi = await mailuriNoi(account);
   if (!noi.length) return "nimic";
   const d = await cuScop(account, "Paza mail", () => mailImportant(noi));
   if (!d.important) return `${noi.length} fără importanță`;
@@ -71,24 +49,24 @@ async function anunta(account: string, noi: { de: string; subiect: string; cand:
   return "anunțat";
 }
 
+/** Câți oameni verificăm deodată. */
+const DEODATA = 5;
+
 export async function paza(origin: string) {
-  const rows = await q<{ account: string; last_check: number }>("SELECT account, last_check FROM google WHERE watch = 1 AND scopes LIKE '%gmail%'");
+  const conturi = await conturiPazite();
   const out: string[] = [];
-  for (const r of rows) {
-    try {
-      out.push(`${r.account.slice(0, 3)}…: ${await unul(r.account, Number(r.last_check) || 0, origin)}`);
-    } catch (err) {
-      console.error("Paza Gmail", err);
-      out.push(`${r.account.slice(0, 3)}…: eroare`);
-    }
-  }
-  for (const r of await imapPazite()) {
-    try {
-      out.push(`${r.account.slice(0, 3)}… mail: ${await unulImap(r.account, origin)}`);
-    } catch (err) {
-      console.error("Paza mail", err);
-      out.push(`${r.account.slice(0, 3)}… mail: eroare`);
-    }
-  }
+  for (let i = 0; i < conturi.length; i += DEODATA)
+    out.push(
+      ...(await Promise.all(
+        conturi.slice(i, i + DEODATA).map(async (account) => {
+          try {
+            return `${account.slice(0, 3)}…: ${await unul(account, origin)}`;
+          } catch (err) {
+            console.error("Paza mail", err);
+            return `${account.slice(0, 3)}…: eroare`;
+          }
+        }),
+      )),
+    );
   return out.join("\n") || "nimeni";
 }

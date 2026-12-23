@@ -471,73 +471,23 @@ export function Personalize(props: { profile: Profile; onSave: (p: Profile) => v
   );
 }
 
-type Status = { chatgpt: boolean; calendar: boolean; notion: boolean; calendarEmail: string | null };
-type Key = "claude" | "gmail" | keyof Omit<Status, "calendarEmail">;
+type Adr = { email: string; fel: "gmail" | "firma"; paza: boolean; expirat: boolean };
+/** Ce știe serverul despre conexiunile omului (/api/fulger/conexiuni). google și imap = se pot lega acum. */
+type Conex = { google: boolean; imap: boolean; max: number; adrese: Adr[]; calendarul: { email: string; expirat: boolean } | null };
 
-const SERVICES: { key: Key; name: string; text: string; icon: ReactNode }[] = [
-  {
-    key: "claude",
-    name: FULGER_MODEL,
-    text: "Modelul lui Fulger. Mereu pornit.",
-    icon: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.9 2.9M15.5 15.5l2.9 2.9M5.6 18.4l2.9-2.9M15.5 8.5l2.9-2.9" />,
-  },
-  {
-    key: "chatgpt",
-    name: "ChatGPT",
-    text: "Îl poate întreba și pe el, când îi ceri.",
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M8.5 12h7M12 8.5v7" />
-      </>
-    ),
-  },
-  {
-    key: "gmail",
-    name: "Gmail",
-    text: "Îți citește mailurile și scrie răspunsuri.",
-    icon: (
-      <>
-        <rect x="3" y="5" width="18" height="14" rx="2.5" />
-        <path d="M3.5 6.5 12 13l8.5-6.5" />
-      </>
-    ),
-  },
-  {
-    key: "calendar",
-    name: "Google Calendar",
-    text: "Îți vede programul și pune întâlniri.",
-    icon: (
-      <>
-        <rect x="4" y="5" width="16" height="15" rx="2.5" />
-        <path d="M4 10h16M9 3v4M15 3v4" />
-      </>
-    ),
-  },
-  {
-    key: "notion",
-    name: "Notion",
-    text: "Îți citește și îți scrie notițele.",
-    icon: (
-      <>
-        <rect x="5" y="4" width="14" height="16" rx="2" />
-        <path d="M9 9h6M9 13h6M9 17h3" />
-      </>
-    ),
-  },
-];
-
-type GoogleSt = { pornit: boolean; conectat?: boolean; email?: string | null; gmail?: boolean; calendar?: boolean; paza?: boolean };
-
+/** Ce s-a întâmplat la Google (?google=… la întoarcere). */
 const GOOGLE_MSG: Record<string, string> = {
   ok: "Gata, Gmail și Calendar sunt conectate.",
+  gmail: "Gata, Gmail e conectat.",
+  calendar: "Gata, calendarul e conectat.",
   partial: "S-a conectat, dar n-ai bifat tot. Conectează din nou și lasă bifate Gmail și Calendar.",
+  nebifat: "Nu s-a conectat, pentru că accesul n-a fost bifat. Mai încearcă și lasă-l bifat.",
+  faragmail: "Contul ăsta Google n-are Gmail. Leagă adresa la „Mail de firmă”, cu parola mailului.",
+  plin: "Ai deja 5 adrese de mail. Deconectează una ca să adaugi alta.",
   anulat: "Conectarea a fost anulată.",
   eroare: "N-a mers conectarea. Mai încearcă.",
   oprit: "Conectarea cu Google nu e pornită încă.",
 };
-
-type MailSt = { pornit: boolean; conectat?: boolean; email?: string | null; server?: string | null; paza?: boolean };
 
 const ICON_MAIL = (
   <>
@@ -546,217 +496,292 @@ const ICON_MAIL = (
   </>
 );
 const ICON_FIRMA = <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />;
-
-/** Un rând de conexiune: iconiță, nume, o linie mică; se deschide (dacă are ce arăta) când îl atingi. */
-function ConnRow(props: { icon: ReactNode; title: string; sub: string; on?: boolean; right?: ReactNode; open?: boolean; onToggle?: () => void; children?: ReactNode }) {
-  const inner = (
-    <>
-      <span className={`grid size-[34px] shrink-0 place-items-center rounded-[10px] ${props.on ? "bg-[color:color-mix(in_srgb,var(--fg-acc)_14%,#0E0E0D)] text-[color:var(--fg-acc)]" : "bg-[#1E1E1D] text-[#CFCFC8]"}`}>
-        <Icon size={18} d={props.icon} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="text-[15px] font-semibold">{props.title}</span>
-        <span className="truncate text-[12.5px] text-[#A3A39C]">{props.sub}</span>
-      </span>
-      {props.on && <span aria-label="Conectat" className="size-2 shrink-0 rounded-full bg-[color:var(--fg-acc)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--fg-acc)_18%,transparent)]" />}
-      {props.right}
-      {props.onToggle && (
-        <span className={`shrink-0 text-[#6E6E68] transition-transform ${props.open ? "rotate-90" : ""}`}>
-          <Icon size={16} d={<path d="m9 6 6 6-6 6" />} />
-        </span>
-      )}
-    </>
-  );
-  const cls = "flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2.5 text-left";
-  return (
-    <div>
-      {props.onToggle ? (
-        <button type="button" onClick={props.onToggle} aria-expanded={!!props.open} className={cls}>
-          {inner}
-        </button>
-      ) : (
-        <div className={cls}>{inner}</div>
-      )}
-      {props.open && props.children && <div className="flex flex-col gap-2.5 pr-3.5 pb-3.5 pl-[60px]">{props.children}</div>}
-    </div>
-  );
-}
-
-function ConnOpt({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="min-w-0 flex-1 text-[13.5px] leading-snug">
-        {title}
-        <span className="block text-[12px] text-[#8A8A83]">{hint}</span>
-      </span>
-      <Toggle on={on} onChange={() => onChange(!on)} label={title} />
-    </div>
-  );
-}
+const ICON_CAL = (
+  <>
+    <rect x="4" y="5" width="16" height="15" rx="2.5" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </>
+);
+const ICON_PLUS = <path d="M12 5v14M5 12h14" />;
 
 const CONN_GRP = "overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413] divide-y divide-[#222220]";
-const CONN_LAB = "mt-5 mb-2 px-1.5 text-[12.5px] font-semibold text-[#6E6E68]";
+const CONN_LAB = "mb-2 px-1.5 text-[13px] leading-[18px] font-semibold text-[#A3A39C]";
+const CONN_R = "flex min-h-[58px] w-full items-center gap-3 px-3.5 py-2.5 text-left active:bg-[#1A1A19]";
+const CONN_BTN = "grid min-h-11 place-items-center self-start rounded-full bg-[color:var(--fg-acc)] px-5 text-[15px] font-bold text-[#0E0E0D] disabled:opacity-50";
+
+/** Partea care se deschide sub un rând. Ce e înăuntru există doar cât se vede. */
+function Desface({ open, children }: { open: boolean; children: ReactNode }) {
+  const [viu, setViu] = useState(open);
+  if (open && !viu) setViu(true);
+  return (
+    <div
+      onTransitionEnd={(e) => e.target === e.currentTarget && !open && setViu(false)}
+      className={`grid transition-[grid-template-rows,visibility] duration-200 ease-in-out starting:grid-rows-[0fr] motion-reduce:transition-none ${open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}
+    >
+      <div className="min-h-0 overflow-hidden">{(open || viu) && <div className="flex flex-col gap-3 pt-0.5 pr-3.5 pb-3.5 pl-[60px]">{children}</div>}</div>
+    </div>
+  );
+}
+
+/** O adresă legată (sau calendarul): iconiță, adresa, o linie mică; se deschide când o atingi. */
+function ConnRow(props: { icon: ReactNode; title: string; sub: string; expirat?: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div>
+      <button type="button" onClick={props.onToggle} aria-expanded={props.open} className={CONN_R}>
+        <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[color:color-mix(in_srgb,var(--fg-acc)_14%,#0E0E0D)] text-[color:var(--fg-acc)]">
+          <Icon size={18} d={props.icon} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] leading-5 font-semibold">{props.title}</span>
+          <span className={`text-[12.5px] leading-[17px] ${props.expirat ? "text-[#FF9C8F]" : "text-[#A3A39C]"}`}>{props.sub}</span>
+        </span>
+        <span className={`shrink-0 text-[#8A8A83] transition-transform ${props.open ? "rotate-90" : ""}`}>
+          <Icon size={16} d={<path d="m9 6 6 6-6 6" />} />
+        </span>
+      </button>
+      <Desface open={props.open}>{props.children}</Desface>
+    </div>
+  );
+}
+
+/** Interiorul unui rând „adaugă”: plus și text în culoarea temei. */
+const Plus = ({ text, plin }: { text: string; plin?: boolean }) => (
+  <>
+    <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#1E1E1D] text-[#CFCFC8]">
+      <Icon size={18} d={ICON_PLUS} />
+    </span>
+    <span className={`min-w-0 flex-1 text-[15px] leading-5 font-semibold ${plin ? "text-[#A3A39C]" : "text-[color:var(--fg-acc)]"}`}>{text}</span>
+  </>
+);
+
+/** Trimite la Google. În aplicația veche, Google se deschide în browserul telefonului (în aplicație Google nu dă voie). */
+function LaGoogle({ fel, email, className, children }: { fel: "gmail" | "calendar"; email?: string; className: string; children: ReactNode }) {
+  const href = `/api/fulger/google/conecteaza?fel=${fel}${email ? `&email=${encodeURIComponent(email)}` : ""}`;
+  return (
+    <a
+      href={href}
+      onClick={async (e) => {
+        if (!/FulgerApp\//.test(navigator.userAgent)) return;
+        e.preventDefault();
+        const r = await fetch(`${href}&json=1`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+        if (r?.url) location.href = r.url;
+      }}
+      className={className}
+    >
+      {children}
+    </a>
+  );
+}
+
+const DESCHIS_CAL = "calendar";
+const DESCHIS_NOU = "nou";
 
 export function Connections(props: { onBack: () => void }) {
-  const [st, setSt] = useState<Status | null>(null);
-  const [g, setG] = useState<GoogleSt | null>(null);
-  const [m, setM] = useState<MailSt | null>(null);
+  const [c, setC] = useState<Conex | null>(null);
+  const [pica, setPica] = useState(false);
   const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [deschis, setDeschis] = useState<"google" | "mail" | "mailNou" | null>(null);
-  const loadG = () =>
-    fetch("/api/fulger/google", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setG)
-      .catch(() => {});
-  const loadM = () =>
-    fetch("/api/fulger/mail", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setM)
-      .catch(() => {});
+  /** Rândul deschis: o adresă, calendarul sau formularul de adresă nouă. */
+  const [deschis, setDeschis] = useState("");
+  /** Schimbări plecate spre server; cât timp e vreuna pe drum, lista încărcată între timp e deja veche. */
+  const pleaca = useRef(0);
+  const schimbari = useRef(0);
+  /** Cum era înainte de prima schimbare care n-a mers. */
+  const bun = useRef<Conex | null>(null);
+
+  /** Întreabă serverul ce e legat; false = n-a răspuns. */
+  const load = async () => {
+    const inainte = schimbari.current;
+    const r = await fetch("/api/fulger/conexiuni", { cache: "no-store" })
+      .then((x) => (x.ok ? (x.json() as Promise<Conex>) : null))
+      .catch(() => null);
+    setPica(!r);
+    if (r && !pleaca.current && inainte === schimbari.current) setC(r);
+    return !!r;
+  };
   useEffect(() => {
-    fetch("/api/fulger/conexiuni")
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setSt)
-      .catch(() => {});
-    void loadG();
-    void loadM();
+    void load();
     // Din aplicație, Google se deschide în browserul telefonului: când revii, reîncarcă starea.
-    const onBack = () => document.visibilityState === "visible" && void loadG();
+    const onBack = () => document.visibilityState === "visible" && void load();
     document.addEventListener("visibilitychange", onBack);
     const r = new URLSearchParams(location.search).get("google");
     if (r) {
       setMsg(GOOGLE_MSG[r] ?? "");
+      if (r === "faragmail") setDeschis(DESCHIS_NOU);
       history.replaceState(null, "", location.pathname);
     }
     return () => document.removeEventListener("visibilitychange", onBack);
   }, []);
 
-  const gOn = !!g?.conectat;
-  const mOn = !!m?.conectat;
-  const comuta = (k: "google" | "mail" | "mailNou") => setDeschis((d) => (d === k ? null : k));
-  const pazaG = async (on: boolean) => {
-    setG((v) => (v ? { ...v, paza: on } : v));
-    await fetch("/api/fulger/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ paza: on }) }).catch(() => {});
+  /** Schimbă pe loc ce se vede și abia apoi cere serverului; dacă n-a mers, spune și arată din nou ce e de fapt. */
+  const schimba = async (nou: (v: Conex) => Conex, method: "PATCH" | "DELETE", body: object) => {
+    if (!c) return;
+    setMsg("");
+    setC(nou(c));
+    schimbari.current++;
+    pleaca.current++;
+    const ok = await fetch("/api/fulger/conexiuni", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    pleaca.current--;
+    if (!ok) bun.current ??= c;
+    const era = bun.current;
+    if (pleaca.current || !era) return;
+    bun.current = null;
+    setMsg("N-a mers. Mai încearcă.");
+    // Fără internet nu putem întreba serverul: punem la loc ce era.
+    if (!(await load())) setC(era);
   };
-  const pazaM = async (on: boolean) => {
-    setM((x) => (x ? { ...x, paza: on } : x));
-    await fetch("/api/fulger/mail", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ paza: on }) }).catch(() => {});
+  const comuta = (k: string) => setDeschis((d) => (d === k ? "" : k));
+  const paza = (a: Adr) => void schimba((v) => ({ ...v, adrese: v.adrese.map((x) => (x.email === a.email ? { ...x, paza: !a.paza } : x)) }), "PATCH", { email: a.email, paza: !a.paza });
+  const scoate = (a: Adr) => {
+    setDeschis("");
+    void schimba((v) => ({ ...v, adrese: v.adrese.filter((x) => x.email !== a.email) }), "DELETE", { email: a.email });
   };
-  const scoate = async (ce: "google" | "mail") => {
-    setBusy(true);
-    await fetch(ce === "google" ? "/api/fulger/google" : "/api/fulger/mail", { method: "DELETE" }).catch(() => {});
-    await (ce === "google" ? loadG() : loadM());
-    setBusy(false);
-    setDeschis(null);
-    setMsg(ce === "google" ? "Google a fost deconectat." : "Mailul a fost deconectat.");
+  const legat = () => {
+    setDeschis("");
+    setMsg("Gata, mailul e conectat.");
+    void load();
   };
 
-  const conectat = gOn || mOn;
-  const deAdaugat = (!gOn && g?.pornit) || (!mOn && m?.pornit);
-  const curand = SERVICES.filter((s) => s.key === "chatgpt" || s.key === "notion");
-  const link = "text-[13.5px] font-semibold text-[color:var(--fg-acc)]";
-  const scoateCls = "self-start py-1 text-[13.5px] font-semibold text-[#FF9C8F] disabled:opacity-50";
+  const scoateCls = "min-h-9 self-start text-[14px] font-semibold text-[#FF9C8F]";
+  const plin = !!c && c.adrese.length >= c.max;
+  const deFel = (fel: Adr["fel"]) => c?.adrese.filter((a) => a.fel === fel) ?? [];
+  const rand = (a: Adr) => (
+    <ConnRow
+      key={a.email}
+      icon={a.fel === "gmail" ? ICON_MAIL : ICON_FIRMA}
+      title={a.email}
+      sub={a.expirat ? "Nu mai are acces" : a.paza ? "Te anunță la mail important" : "Fără anunțuri"}
+      expirat={a.expirat}
+      open={deschis === a.email}
+      onToggle={() => comuta(a.email)}
+    >
+      {!a.expirat ? (
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 text-[14px] leading-[19px]">Spune-mi când vine un mail important</span>
+          <Toggle on={a.paza} onChange={() => paza(a)} label="Spune-mi când vine un mail important" />
+        </div>
+      ) : a.fel === "gmail" ? (
+        <LaGoogle fel="gmail" email={a.email} className={CONN_BTN}>
+          Conectează din nou
+        </LaGoogle>
+      ) : (
+        <MailForm email={a.email} onGata={legat} />
+      )}
+      <button type="button" onClick={() => scoate(a)} className={scoateCls}>
+        Deconectează
+      </button>
+    </ConnRow>
+  );
+  const gmail = deFel("gmail");
+  const firma = deFel("firma");
+  const maxim = `Ai ajuns la ${c?.max ?? 5} adrese`;
 
   return (
     <PageShell title="Conexiuni" onBack={props.onBack}>
-      {msg && <p className="mb-1 rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-[13px] leading-snug text-[#CFCFC8]">{msg}</p>}
-
-      {conectat && (
-        <>
-          <p className={CONN_LAB}>Conectate</p>
-          <div className={CONN_GRP}>
-            {gOn && (
-              <ConnRow
-                icon={ICON_MAIL}
-                title="Gmail și Google Calendar"
-                sub={`${g?.email ?? "Contul Google"}${g?.gmail === false ? " · doar Calendar" : ""}`}
-                on
-                open={deschis === "google"}
-                onToggle={() => comuta("google")}
-              >
-                {g?.gmail !== false && <ConnOpt title="Spune-mi când vine un mail important" hint="Se uită la 15 minute, fără reclame" on={!!g?.paza} onChange={(v) => void pazaG(v)} />}
-                <button type="button" disabled={busy} onClick={() => void scoate("google")} className={scoateCls}>
-                  Deconectează Google
-                </button>
-              </ConnRow>
-            )}
-            {mOn && (
-              <ConnRow icon={ICON_FIRMA} title="Mail de firmă" sub={m?.email ?? ""} on open={deschis === "mail"} onToggle={() => comuta("mail")}>
-                <ConnOpt title="Spune-mi când vine un mail important" hint="Se uită la 15 minute, fără reclame" on={!!m?.paza} onChange={(v) => void pazaM(v)} />
-                <button type="button" disabled={busy} onClick={() => void scoate("mail")} className={scoateCls}>
-                  Deconectează mailul
-                </button>
-              </ConnRow>
-            )}
-          </div>
-        </>
+      <div role="status">{msg && <p className="mb-3.5 rounded-2xl border border-[#2A2A28] bg-[#171716] px-3.5 py-3 text-[13px] leading-snug text-[#CFCFC8]">{msg}</p>}</div>
+      {!c && pica && (
+        <div className="flex flex-col gap-3 px-1.5 text-[14px] text-[#CFCFC8]">
+          Nu am putut încărca conexiunile. Verifică internetul.
+          <button type="button" onClick={() => void load()} className={CONN_BTN}>
+            Mai încearcă
+          </button>
+        </div>
       )}
 
-      {deAdaugat && (
-        <>
-          <p className={CONN_LAB}>Adaugă</p>
-          <div className={CONN_GRP}>
-            {!gOn && g?.pornit && (
-              <ConnRow
-                icon={ICON_MAIL}
-                title="Gmail și Google Calendar"
-                sub="Mailuri, program, întâlniri"
-                right={
-                  <a
-                    href="/api/fulger/google/conecteaza"
-                    onClick={async (e) => {
-                      // În aplicație, Google se deschide în browserul telefonului (în aplicație Google nu dă voie).
-                      if (!/FulgerApp\//.test(navigator.userAgent)) return;
-                      e.preventDefault();
-                      const r = await fetch("/api/fulger/google/conecteaza?json=1", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-                      if (r?.url) location.href = r.url;
-                    }}
-                    className={`${link} grid min-h-11 shrink-0 place-items-center`}
+      {c && (
+        <div className="flex flex-col gap-[18px]">
+          {(c.google || gmail.length > 0) && (
+            <section>
+              <h3 className={CONN_LAB}>Gmail</h3>
+              <div className={CONN_GRP}>
+                {gmail.map(rand)}
+                {c.google &&
+                  (plin ? (
+                    <div className={CONN_R}>
+                      <Plus text={maxim} plin />
+                    </div>
+                  ) : (
+                    <LaGoogle fel="gmail" className={CONN_R}>
+                      <Plus text={gmail.length ? "Adaugă alt Gmail" : "Conectează Gmail"} />
+                    </LaGoogle>
+                  ))}
+              </div>
+            </section>
+          )}
+
+          {(c.imap || firma.length > 0) && (
+            <section>
+              <h3 className={CONN_LAB}>Mail de firmă</h3>
+              <div className={CONN_GRP}>
+                {firma.map(rand)}
+                {c.imap &&
+                  (plin ? (
+                    <div className={CONN_R}>
+                      <Plus text={maxim} plin />
+                    </div>
+                  ) : (
+                    <div>
+                      <button type="button" onClick={() => comuta(DESCHIS_NOU)} aria-expanded={deschis === DESCHIS_NOU} className={CONN_R}>
+                        <Plus text={firma.length ? "Adaugă altă adresă de firmă" : "Conectează mailul de firmă"} />
+                      </button>
+                      <Desface open={deschis === DESCHIS_NOU}>
+                        <MailForm onGata={legat} onRenunta={() => setDeschis("")} />
+                      </Desface>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+
+          {(c.google || c.calendarul) && (
+            <section>
+              <h3 className={CONN_LAB}>Google Calendar</h3>
+              <div className={CONN_GRP}>
+                {c.calendarul ? (
+                  <ConnRow
+                    icon={ICON_CAL}
+                    title={c.calendarul.email}
+                    sub={c.calendarul.expirat ? "Nu mai are acces" : "Vede programul și pune întâlniri"}
+                    expirat={c.calendarul.expirat}
+                    open={deschis === DESCHIS_CAL}
+                    onToggle={() => comuta(DESCHIS_CAL)}
                   >
-                    Conectează
-                  </a>
-                }
-              />
-            )}
-            {!mOn && m?.pornit && (
-              <ConnRow icon={ICON_FIRMA} title="Mail de firmă" sub="nume@firma.ro, cu parola" open={deschis === "mailNou"} onToggle={() => comuta("mailNou")} right={deschis === "mailNou" ? undefined : <span className={link}>Conectează</span>}>
-                <MailForm
-                  onGata={() => {
-                    setDeschis(null);
-                    setMsg("Gata, mailul e conectat.");
-                    void loadM();
-                  }}
-                  onRenunta={() => setDeschis(null)}
-                />
-              </ConnRow>
-            )}
-          </div>
-        </>
+                    {c.calendarul.expirat && (
+                      <LaGoogle fel="calendar" email={c.calendarul.email} className={CONN_BTN}>
+                        Conectează din nou
+                      </LaGoogle>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeschis("");
+                        void schimba((v) => ({ ...v, calendarul: null }), "DELETE", { calendar: true });
+                      }}
+                      className={scoateCls}
+                    >
+                      Deconectează
+                    </button>
+                  </ConnRow>
+                ) : (
+                  <LaGoogle fel="calendar" className={CONN_R}>
+                    <Plus text="Conectează Google Calendar" />
+                  </LaGoogle>
+                )}
+              </div>
+            </section>
+          )}
+
+          <p className="px-1.5 text-[13px] leading-[18px] text-[#A3A39C]">Mailurile doar le citește: nu trimite și nu șterge nimic.</p>
+        </div>
       )}
-
-      <p className={CONN_LAB}>În curând</p>
-      <div className="flex flex-wrap gap-2">
-        {curand.map((s) =>
-          st?.[s.key as keyof Status] ? null : (
-            <span key={s.key} className="flex items-center gap-2 rounded-xl border border-[#222220] bg-[#141413] px-3 py-2 text-[13.5px] text-[#CFCFC8]">
-              {s.name}
-              <span className="text-[11px] font-semibold text-[#FFB547]">urmează</span>
-            </span>
-          ),
-        )}
-      </div>
-
-      <p className="mt-5 px-1.5 text-[12.5px] leading-snug text-[#6E6E68]">
-        Fulger folosește singur aplicațiile conectate când îi ceri ceva, în chat sau la telefon. Mailurile doar le citește: nu trimite și nu șterge nimic.
-      </p>
     </PageShell>
   );
 }
 
-/** Mailul de firmă (IMAP): adresă și parolă, pe serverul firmei. */
-function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => void }) {
-  const [email, setEmail] = useState("");
+/** Mailul de firmă (IMAP): adresă și parolă, pe serverul firmei. Cu `email` dat: doar parola nouă, pentru adresa aia. */
+function MailForm({ email: dat, onGata, onRenunta }: { email?: string; onGata: () => void; onRenunta?: () => void }) {
+  const [email, setEmail] = useState(dat ?? "");
   const [parola, setParola] = useState("");
   const [server, setServer] = useState("");
   const [avansat, setAvansat] = useState(false);
@@ -784,24 +809,26 @@ function MailForm({ onGata, onRenunta }: { onGata: () => void; onRenunta: () => 
   };
   return (
     <form onSubmit={conecteaza} className="flex flex-col gap-2.5">
-      <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@firma.ro" className={fieldCls} />
-      <input type="password" required autoComplete="current-password" value={parola} onChange={(e) => setParola(e.target.value)} placeholder="Parola mailului" className={fieldCls} />
+      {!dat && <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@firma.ro" aria-label="Adresa de mail" className={fieldCls} />}
+      <input type="password" required autoComplete="current-password" value={parola} onChange={(e) => setParola(e.target.value)} placeholder={dat ? "Parola nouă a mailului" : "Parola mailului"} aria-label="Parola mailului" className={fieldCls} />
       {avansat ? (
-        <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="Server (ex. mail.firma.ro)" className={fieldCls} />
+        <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="Server (ex. mail.firma.ro)" aria-label="Serverul de mail" className={fieldCls} />
       ) : (
-        <button type="button" onClick={() => setAvansat(true)} className="self-start text-[12.5px] text-[#8A8A83]">
+        <button type="button" onClick={() => setAvansat(true)} className="min-h-9 self-start text-[12.5px] text-[#8A8A83]">
           Știu serverul de mail
         </button>
       )}
       {msg && <p className="text-[13px] leading-snug text-[#FF9C8F]">{msg}</p>}
-      <p className="text-[12px] leading-snug text-[#8A8A83]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile.</p>
+      <p className="text-[12.5px] leading-[17px] text-[#A3A39C]">Parola stă criptată și o folosește doar Fulger, ca să-ți citească mailurile.</p>
       <div className="flex items-center gap-3">
-        <button disabled={busy} className="grid min-h-11 place-items-center rounded-full bg-[color:var(--fg-acc)] px-5 text-[14px] font-bold text-[#0E0E0D] disabled:opacity-50">
-          {busy ? "Verific…" : "Conectează"}
+        <button disabled={busy} className={CONN_BTN}>
+          {busy ? "Verific…" : dat ? "Conectează din nou" : "Conectează"}
         </button>
-        <button type="button" onClick={onRenunta} className="min-h-11 text-[13px] text-[#8A8A83]">
-          Renunță
-        </button>
+        {onRenunta && (
+          <button type="button" onClick={onRenunta} className="min-h-11 px-1 text-[14px] text-[#A3A39C]">
+            Renunță
+          </button>
+        )}
       </div>
     </form>
   );
