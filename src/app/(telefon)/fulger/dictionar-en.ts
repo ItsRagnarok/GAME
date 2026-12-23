@@ -796,8 +796,8 @@ export const TIPARE: [string, string][] = [
   "I no longer have access to $1. Reconnect it in menu › Connections."
  ],
  [
-  "^Ai trimis (\\d+) de mailuri în ultima zi\\. Mâine poți trimite iar\\.$",
-  "You've sent $1 emails in the last day. You can send again tomorrow."
+  "^Ai trimis (\\d+) de mailuri azi\\. Mâine poți trimite iar\\.$",
+  "You've sent $1 emails today. You can send again tomorrow."
  ],
  [
   "^Serverul de mail n-a primit adresa la care îl trimiți\\. Verific-o\\.(.*)$",

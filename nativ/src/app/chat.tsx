@@ -47,7 +47,7 @@ import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { FaraAcord } from "@/ui/Acord";
 import { ButonRaspuns, CardMail, ScrieMail } from "@/ui/CardMail";
 import { mailuri, useScris } from "@/lib/mail";
-import { cereRaspuns, desparteMail, faraRaspunde, mailCaText, type BlocMail } from "@/lib/mail-bloc";
+import { cereRaspuns, desparteMail, dinCasuta, faraRaspunde, mailCaText, type BlocMail } from "@/lib/mail-bloc";
 import { Actualizare } from "@/ui/Actualizare";
 import { Cauta } from "@/ui/Cauta";
 import { LegToast, NivelNou, ProvocareCard, RezumatDuminica } from "@/ui/Legatura";
@@ -1722,7 +1722,7 @@ export default function Chat() {
     set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.map((y, k) => (k === i ? { ...y, nota: y.nota === nota ? undefined : nota } : y)) } }));
     void vibreaza("tick");
     if (m.nota === nota) return; // a doua apăsare doar o scoate
-    void trimiteNota({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })) });
+    void trimiteNota({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })), casuta: [m, ...before.slice(-6)].some(dinCasuta) });
   }, []);
   const acordAntrenareRef = useRef(acordAntrenare);
   acordAntrenareRef.current = acordAntrenare;

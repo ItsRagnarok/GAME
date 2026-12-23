@@ -5,6 +5,7 @@ import "server-only";
 
 import { d1On, q } from "./d1";
 import { CONV_IDS, convDin, type ConvId } from "./conversatii";
+import { maxRaspuns } from "./mail-bloc";
 
 /** Contul principal (intrat cu codul); fiecare cont nou are memoria lui, după email. */
 export const OWNER = "eu";
@@ -126,7 +127,7 @@ export async function saveExchange(account: string, user: string | string[], rep
   // Omul a scris: ce gândise Fulger dinainte pentru mai târziu nu mai apare, în nicio conversație.
   await q("DELETE FROM messages WHERE account = ? AND kind = 'nudge' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [account]).catch(() => {});
   await q(`INSERT INTO messages (account, conv, role, content, kind) VALUES ${ale.map(() => "(?, ?, 'user', ?, ?), ").join("")}(?, ?, 'assistant', ?, ?)`, [
-    ...ale.flatMap((t) => [account, conv, t.slice(0, 8000), kind]), account, conv, reply.slice(0, 8000), kind,
+    ...ale.flatMap((t) => [account, conv, t.slice(0, 8000), kind]), account, conv, reply.slice(0, maxRaspuns(reply)), kind,
   ]);
   const [row] = await q<{ n: number }>("SELECT count(*) AS n FROM messages WHERE account = ?", [account]);
   return Number(row?.n ?? 0);

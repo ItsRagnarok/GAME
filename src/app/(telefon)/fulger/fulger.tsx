@@ -17,7 +17,7 @@ import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { CardMail, mailuri } from "./card-mail";
-import { cereRaspuns, desparteMail, faraRaspunde, lipsesc, mailCaText } from "@/lib/mail-bloc";
+import { cereRaspuns, desparteMail, dinCasuta, faraCopii, faraRaspunde, lipsesc, mailCaText } from "@/lib/mail-bloc";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
@@ -658,11 +658,9 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const srv = d.conv[c] ?? [];
       if (!srv.length) continue;
       const st = c === convRef.current ? stateRef.current : readState(c);
-      const lipsa: Msg[] = lipsesc(
-        st.messages,
-        srv.filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0)),
-        cheie,
-      ).map((m) => ({
+      const acolo = srv.filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0));
+      const aici = faraCopii(st.messages, acolo);
+      const lipsa: Msg[] = lipsesc(aici, acolo, cheie).map((m) => ({
         role: m.role as Msg["role"],
         content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
         at: m.at,
@@ -670,7 +668,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
       }));
       if (!lipsa.length) continue;
-      const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
+      const nx = { ...st, messages: [...aici, ...lipsa].sort((a, b) => a.at - b.at) };
       localStorage.setItem(stateKey(c), JSON.stringify(nx));
       if (c === convRef.current) setState(nx);
       else setUnread(c);
@@ -752,6 +750,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
           const t = Number(d.sters?.[c]) || 0;
           if (!t || t <= (seen[c] ?? 0)) continue;
           seen[c] = t;
+          mailuri.sterge(c);
           const st = readState(c);
           const kept = st.messages.filter((m) => m.at > t);
           if (kept.length !== st.messages.length) {
@@ -1822,6 +1821,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     planned.current = false;
     ahead.current = null;
     localStorage.removeItem(stateKey(c));
+    mailuri.sterge(c);
     const rest = convsRef.current.filter((x) => x !== c);
     const next: ConvId = rest[0] ?? "main";
     if (unread === c) setUnread(null);
@@ -1896,7 +1896,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     void fetch("/api/fulger/antrenare", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })) }),
+      body: JSON.stringify({ nota, intrebare, raspuns: m.content, context: before.slice(-6).map((x) => ({ role: x.role, content: x.content })), casuta: [m, ...before.slice(-6)].some(dinCasuta) }),
     }).catch(() => {});
   }
 
@@ -2210,7 +2210,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                     </div>
                     )}
                     {b?.mailuri.map((x, k) => (
-                      <div key={k} className="my-1.5 w-full">
+                      // Cheia ține de conversație și de mesaj: ce scrii într-un card nu trece în altul, din altă conversație.
+                      <div key={`${conv}:${m.at}:${k}`} className="my-1.5 w-full">
                         <CardMail bloc={x} conv={conv} onConexiuni={() => openPage("conexiuni")} />
                       </div>
                     ))}

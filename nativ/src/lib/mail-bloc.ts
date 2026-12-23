@@ -16,6 +16,8 @@ export type BlocMail = {
   /** Mailul la care răspunde: „adresa/id”. Gol la un mail nou. */
   la: string;
   text: string;
+  /** Același mail, încă o dată: „2”, „3”… Fără el, cardul ar arăta că a plecat deja. Lipsește la primul. */
+  nr?: string;
   /** S-a terminat de scris. */
   gata: boolean;
 };
@@ -29,15 +31,19 @@ const NETERMINAT = /<(?:m(?:a(?:i(?:l(?:\s(?:[^>"]|"[^"]*(?:"|$))*)?)?)?)?|r(?:a
 
 const atribut = (s: string, nume: string) => (s.match(new RegExp(`(?:^|\\s)${nume}\\s*=\\s*"([^"]*)"`)) ?? [])[1]?.trim() ?? "";
 
-const bloc = (a: string, corp: string, sfarsit: string): BlocMail => ({
-  catre: atribut(a, "catre"),
-  nume: atribut(a, "nume"),
-  de: atribut(a, "de").toLowerCase(),
-  subiect: atribut(a, "subiect"),
-  la: atribut(a, "la"),
-  text: (sfarsit ? corp : corp.replace(/<\/?(?:m(?:a(?:i(?:l)?)?)?)?$/, "")).trim(),
-  gata: sfarsit === "</mail>",
-});
+function bloc(a: string, corp: string, sfarsit: string): BlocMail {
+  const nr = atribut(a, "nr");
+  return {
+    catre: atribut(a, "catre"),
+    nume: atribut(a, "nume"),
+    de: atribut(a, "de").toLowerCase(),
+    subiect: atribut(a, "subiect"),
+    la: atribut(a, "la"),
+    text: (sfarsit ? corp : corp.replace(/<\/?(?:m(?:a(?:i(?:l)?)?)?)?$/, "")).trim(),
+    ...(/^\d{1,3}$/.test(nr) && Number(nr) > 1 ? { nr } : {}),
+    gata: sfarsit === "</mail>",
+  };
+}
 
 /** Desparte un răspuns: textul obișnuit, mailurile scrise și butonul de răspuns. */
 export function desparteMail(content: string): { text: string; mailuri: BlocMail[]; raspunde: { la: string; nume: string } | null } {
@@ -73,8 +79,8 @@ export function mailCaText(content: string, en = false, nota?: (m: BlocMail) => 
 }
 
 /** Numele scurt al unui mail, același pe toate dispozitivele: după el ținem minte dacă a plecat. (cyrb53) */
-export function idMail(m: Pick<BlocMail, "catre" | "de" | "subiect" | "la" | "text">): string {
-  const s = [m.catre, m.de, m.subiect, m.la, m.text].join("\u0000");
+export function idMail(m: Pick<BlocMail, "catre" | "de" | "subiect" | "la" | "text" | "nr">): string {
+  const s = [m.catre, m.de, m.subiect, m.la, m.text, ...(m.nr ? [m.nr] : [])].join("\u0000");
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {
@@ -129,6 +135,25 @@ export function lipsesc<T extends Mesaj>(aici: Mesaj[], server: T[], cheie: (rol
     else avem.add(k);
     return true;
   });
+}
+
+/** Aplicațiile mai vechi primeau mailurile ca text obișnuit și așa le-au păstrat. Când serverul ne dă cardul, copia aceea dispare, altfel s-ar vedea de două ori. */
+export function faraCopii<T extends Mesaj>(aici: T[], server: Mesaj[]): T[] {
+  const texte = new Set(server.filter((m) => m.role === "assistant" && m.content.includes("<mail")).map((m) => mailCaText(m.content)));
+  return texte.size ? aici.filter((m) => m.role !== "assistant" || m.content.includes("<mail") || !texte.has(m.content)) : aici;
+}
+
+/** Mesajul are ceva din mailurile sau calendarul omului: un mail scris de Fulger, ce a găsit în căsuță, sau ce i-a spus singur (de multe ori, despre un mail). */
+export const dinCasuta = (m: { content: string; pasi?: string[]; nudge?: boolean }): boolean => !!m.nudge || /<(?:mail|raspunde)[\s>]/.test(m.content) || !!m.pasi?.some((p) => /^(?:gmail|calendar)_/.test(p));
+
+/** Cât păstrăm dintr-un răspuns. Cu mailuri mai mult: tăiat la mijloc, ultimul n-ar mai avea butoane. */
+export const maxRaspuns = (t: string): number => (t.includes("<mail") ? 30_000 : 8000);
+
+/** Când a plecat, scurt: ora, iar în altă zi și data. */
+export function candA(at: number, en = false): string {
+  const d = new Date(at);
+  const ora = d.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? ora : `${d.toLocaleDateString(en ? "en-US" : "ro-RO", { day: "numeric", month: "short" })}, ${ora}`;
 }
 
 /** Ce vine din mailurile primite, înainte să ajungă la model: dacă le citează, etichetele noastre scrise de altcineva nu se fac carduri. */

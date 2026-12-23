@@ -5,9 +5,9 @@ import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { laGoogle } from "@/lib/google-voie";
-import { tr } from "@/lib/limba";
+import { limbaUi, tr } from "@/lib/limba";
 import { deschideScris, mailuri, useScris, type Scris } from "@/lib/mail";
-import { adreseleDin, MAX_CATRE, RAZGANDIRE, type BlocMail } from "@/lib/mail-bloc";
+import { adreseleDin, candA, MAX_CATRE, RAZGANDIRE, type BlocMail } from "@/lib/mail-bloc";
 import { vedeMail, type Piedica } from "@/lib/mail-stare";
 import { alfa, amesteca, C, F, useAccent } from "@/lib/theme";
 import { vibreaza } from "@/lib/vibratii";
@@ -94,10 +94,11 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
     viu.current = true;
     return () => void (viu.current = false);
   }, []);
+  const faraAdrese = !v.adrese;
   // Întrebăm serverul de cum începe să-l scrie: până termină, știm deja de pe ce adresă poate pleca.
   useEffect(() => {
-    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv);
-  }, [conv]);
+    if (faraAdrese) void mailuri.citeste(conv);
+  }, [conv, faraAdrese]);
 
   const { m, fata, piedica, gmail, eroare, refuzati, at } = vedeMail(bloc, v);
   const fost = useRef(fata);
@@ -134,10 +135,15 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
 
   const spune = (text: string, rosu = false) => <T style={{ paddingHorizontal: 16, paddingTop: 12, fontSize: 14, lineHeight: 19, color: rosu ? ROSU : C.soft }}>{text}</T>;
   const jos = (copii: ReactNode) => <View style={{ flexDirection: "row", alignItems: "center", gap: ingust ? 6 : 8, paddingHorizontal: ingust ? 12 : 14, paddingTop: 12, paddingBottom: 14 }}>{copii}</View>;
-  const stare = (text: string, bifa = false) => (
+  const stare = (text: string, bifa = false, cand = "") => (
     <View accessible accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
       {bifa && <Icon d={BIFA} size={20} color={C.lime} width={2} />}
       <T style={{ flexShrink: 1, fontSize: 15, lineHeight: 20, color: C.soft }}>{text}</T>
+      {!!cand && (
+        <T brut style={{ fontSize: 13.5, lineHeight: 20, color: C.muted }}>
+          {cand}
+        </T>
+      )}
     </View>
   );
   const valoare = (t: string) => (
@@ -232,7 +238,7 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
         )
       ) : fata === "trimis" ? (
         <>
-          {jos(stare("Trimis", true))}
+          {jos(stare("Trimis", true, at ? candA(at, limbaUi() === "en") : ""))}
           {!!refuzati && (
             <T brut style={{ marginTop: -6, paddingHorizontal: 16, paddingBottom: 14, fontSize: 14, lineHeight: 19, color: ROSU }}>
               {`${tr("N-a ajuns la")} ${refuzati}`}

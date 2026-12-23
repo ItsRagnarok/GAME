@@ -143,6 +143,10 @@ async function muta(account: string, c: Cerere, n: string, din: StareMail, inSta
   return r.length > 0;
 }
 
+/** Apăsarea asta sigur n-a trimis nimic, oriunde ar fi ajuns. */
+const ramane = (account: string, c: Cerere, n: string) =>
+  q(`UPDATE settings SET value = json_set(value, '$.stare', ${RAMAS}, '$.at', CAST(? AS INTEGER)) WHERE account = ? AND key = ? AND json_extract(value, '$.n') = ? AND ${STARE} IN ('pleaca', 'trimite')`, [Date.now(), account, cheia(c.conv, c.id), n]);
+
 /** De câteva ori, dacă baza de date nu răspunde: altfel cardul ar rămâne cu o stare care nu e adevărată. */
 async function sigur(f: () => Promise<unknown>, ce: string) {
   for (let i = 0; i < 4; i++) {
@@ -232,12 +236,16 @@ export async function trimiteMail(account: string, c: Cerere, iar: boolean, dupa
     );
   } catch (err) {
     // Poate s-a scris, dar răspunsul s-a pierdut: atunci e apăsarea noastră și mergem mai departe.
-    const t = await citeste(account, c.conv, c.id).catch(() => null);
-    if (t?.n !== n) {
+    let t: Tinut | null = null;
+    await sigur(async () => void (t = await citeste(account, c.conv, c.id)), "Trimis mail:");
+    const scris = t as Tinut | null;
+    if (scris?.n !== n) {
+      // Dacă totuși s-a scris și n-am putut afla, să nu rămână „Se trimite…”: apăsarea asta se oprește aici.
+      if (!scris) await sigur(() => ramane(account, c, n), "Trimis mail:");
       await daLoc(account, zi);
       throw err;
     }
-    luat = [{ value: JSON.stringify(t) }];
+    luat = [{ value: JSON.stringify(scris) }];
   }
   if (!luat.length) {
     await daLoc(account, zi);
@@ -279,10 +287,7 @@ export async function trimiteMail(account: string, c: Cerere, iar: boolean, dupa
       return raspuns("nesigur");
     }
     // Sigur n-a plecat, oriunde ar fi rămas notat (poate chiar notarea a picat).
-    await sigur(
-      () => q(`UPDATE settings SET value = json_set(value, '$.stare', ${RAMAS}, '$.at', CAST(? AS INTEGER)) WHERE account = ? AND key = ? AND json_extract(value, '$.n') = ? AND ${STARE} IN ('pleaca', 'trimite')`, [Date.now(), account, cheia(c.conv, c.id), n]),
-      "Trimis mail:",
-    );
+    await sigur(() => ramane(account, c, n), "Trimis mail:");
     await daLoc(account, zi);
     if (err instanceof NuPleaca) return raspuns(ramas, { eroare: err.message, ...(err.voie ? { voie: true } : {}) });
     if (err instanceof AccesPierdut) return raspuns(ramas, { eroare: `Nu mai am acces la ${a.email}. O legi din nou din meniu › Conexiuni.` });
@@ -320,7 +325,7 @@ async function pregateste(a: Adresa, toate: Adresa[], c: Cerere): Promise<Pregat
     from: nume ? { name: nume, address: a.email } : a.email,
     to: catre,
     subject: c.subiect,
-    text: c.text,
+    text: c.text.replace(/\n/g, "\r\n"), // unele servere nu primesc în „Trimise” rânduri terminate altfel
     messageId,
     date: new Date(),
     ...(orig?.messageId ? { inReplyTo: orig.messageId, references: [...new Set(`${orig.references} ${orig.messageId}`.split(/\s+/).filter(Boolean))].slice(-20).join(" ") } : {}),

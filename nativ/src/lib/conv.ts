@@ -1,12 +1,13 @@
 // Conversațiile, ca pe site: le aduce de pe server, le schimbă, începe una nouă, o șterge.
 // Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
-import { lipsesc, mailCaText } from "./mail-bloc";
+import { faraCopii, lipsesc, mailCaText } from "./mail-bloc";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { trimiteAcordul } from "./acord";
 import { chogniServer, deleteServerConv, eu, pozeAzi, serverConvs } from "./api";
 import { DEFAULT_PROFILE, generatiePlan, type Profile } from "./profil";
 import { primesteChogni } from "./chogni";
+import { mailuri } from "./mail";
 import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
 import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type All, type Chat, type ConvId, type Msg } from "./store";
 
@@ -88,6 +89,7 @@ export async function removeConv(c: ConvId) {
   }
   // Din telefon: imediat, și nu o mai aducem înapoi de pe server (nici fără internet).
   void AsyncStorage.removeItem(chatKey(c)).catch(() => {});
+  mailuri.sterge(c);
   await writeWiped({ ...(await readWiped()), [c]: acum });
   // De pe server, în spate; ora lui de ștergere o păstrăm dacă e mai târzie.
   const sters = await deleteServerConv(c);
@@ -166,6 +168,7 @@ export async function syncServer(force = false) {
         if (!t || t <= (wiped[c] ?? 0)) continue;
         wiped[c] = t;
         schimbat = true;
+        mailuri.sterge(c);
         if (c === get().conv && get().streaming) continue;
         const st = chatOf(c);
         const kept = st.messages.filter((m) => m.at > t || m.asteapta);
@@ -186,11 +189,9 @@ export async function syncServer(force = false) {
       const rows = srv[c] ?? [];
       if (!rows.length) continue;
       const st = chatOf(c);
-      const lipsa: Msg[] = lipsesc(
-        st.messages,
-        rows.filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.at > (wiped[c] ?? 0)),
-        cheie,
-      ).map((m) => ({
+      const acolo = rows.filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.at > (wiped[c] ?? 0));
+      const aici = faraCopii(st.messages, acolo);
+      const lipsa: Msg[] = lipsesc(aici, acolo, cheie).map((m) => ({
         role: m.role as Msg["role"],
         content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
         at: m.at,
@@ -198,7 +199,7 @@ export async function syncServer(force = false) {
         ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
       }));
       if (!lipsa.length) continue;
-      const messages = [...st.messages, ...lipsa].sort((x, y) => x.at - y.at);
+      const messages = [...aici, ...lipsa].sort((x, y) => x.at - y.at);
       // Aici aștepta un răspuns la ce ți-a scris singur, iar tu ai răspuns de pe site sau de pe alt telefon: ai revenit.
       const ultimaTa = Math.max(0, ...lipsa.filter((m) => m.role === "user").map((m) => m.at));
       const p = get().settings.patience;

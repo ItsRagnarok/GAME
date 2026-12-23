@@ -11,7 +11,7 @@ import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
-import { faraRaspunde, mailCaText } from "./mail-bloc";
+import { faraRaspunde, mailCaText, maxRaspuns } from "./mail-bloc";
 import { cleanImages } from "./poze";
 import type {
   BetaContentBlockParam,
@@ -146,7 +146,7 @@ export function cleanHistory(raw: unknown, withImages = false): FulgerTurn[] {
         typeof t.content === "string" &&
         (t.content.trim().length > 0 || (i === raw.length - 1 && images.length > 0)),
     )
-    .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }));
+    .map((t) => ({ role: t.role, content: t.content.slice(0, t.role === "assistant" ? maxRaspuns(t.content) : 8000) }));
   const turns = valid.slice(valid.length > 50 ? Math.floor((valid.length - 30) / 20) * 20 : 0);
   while (turns.length && turns[0].role !== "user") turns.shift();
   if (images.length && turns.at(-1)?.role === "user") turns[turns.length - 1].images = images;

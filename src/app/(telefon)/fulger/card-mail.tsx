@@ -4,12 +4,17 @@
 // Ce arată cardul hotărăște lib/mail-stare.ts (la fel în aplicație); dacă a plecat sau nu știe serverul (lib/trimite-mail.ts).
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { adreseleDin, MAX_CATRE, type BlocMail } from "@/lib/mail-bloc";
+import { adreseleDin, candA, MAX_CATRE, type BlocMail } from "@/lib/mail-bloc";
 import { faceMailuri, vedeMail, type Piedica } from "@/lib/mail-stare";
 import { vibreaza } from "@/lib/vibratii";
 import { LaGoogle } from "./la-google";
+import { limbaCookie } from "./limba";
 
-export const mailuri = faceMailuri((cale, init) => fetch(cale, { cache: "no-store", ...init }));
+const NESPUSE = "fulger-v1-mail";
+export const mailuri = faceMailuri((cale, init) => fetch(cale, { cache: "no-store", ...init }), {
+  citeste: () => localStorage.getItem(NESPUSE),
+  scrie: (v) => (v === null ? localStorage.removeItem(NESPUSE) : localStorage.setItem(NESPUSE, v)),
+});
 
 const LIME = "min-h-11 shrink-0 rounded-full bg-[color:var(--fg-acc)] px-5 text-center text-[15px] font-bold text-[#0E0E0D] transition active:scale-[0.97] disabled:opacity-50 max-[360px]:px-4";
 const CONTUR = "min-h-11 shrink-0 rounded-full border border-[#2A2A28] px-4 text-[15px] font-semibold transition active:scale-[0.97] disabled:opacity-50 max-[360px]:px-3";
@@ -55,12 +60,13 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
   const deId = useId();
   const catreEl = useRef<HTMLInputElement>(null);
 
+  const faraAdrese = !v.adrese;
   // Întrebăm serverul de cum începe să-l scrie: până termină, știm deja de pe ce adresă poate pleca.
   useEffect(() => {
-    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv);
-  }, [conv]);
+    if (faraAdrese) void mailuri.citeste(conv);
+  }, [conv, faraAdrese]);
 
-  const { m, fata, piedica, gmail, eroare, refuzati } = vedeMail(bloc, v);
+  const { m, fata, piedica, gmail, eroare, refuzati, at } = vedeMail(bloc, v);
   const [fataDinainte, setFataDinainte] = useState(fata);
   if (fata !== fataDinainte) {
     setFataDinainte(fata);
@@ -98,7 +104,7 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
   };
 
   const spune = (text: ReactNode, rosu = false) => <p className={`px-4 pt-3 text-[14px] leading-[19px] ${rosu ? "text-[#FF9C8F]" : "text-[#CFCFC8]"}`}>{text}</p>;
-  const stare = (text: string, bifa = false) => (
+  const stare = (text: string, bifa = false, cand = "") => (
     <p role="status" className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-[15px] leading-5 text-[#CFCFC8]">
       {bifa && (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-[color:var(--fg-acc)]">
@@ -106,6 +112,11 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
         </svg>
       )}
       <span>{text}</span>
+      {cand && (
+        <span translate="no" className="text-[13.5px] text-[#A3A39C]">
+          {cand}
+        </span>
+      )}
     </p>
   );
   const butonModifica = (
@@ -280,7 +291,7 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
         </div>
       ) : fata === "trimis" ? (
         <>
-          <div className={JOS}>{stare("Trimis", true)}</div>
+          <div className={JOS}>{stare("Trimis", true, at ? candA(at, limbaCookie() === "en") : "")}</div>
           {refuzati && (
             <p className="-mt-1.5 px-4 pb-3.5 text-[14px] leading-[19px] text-[#FF9C8F]">
               <span>N-a ajuns la</span> <span translate="no">{refuzati}</span>

@@ -75,7 +75,7 @@ export async function citesteNucleu(): Promise<Nucleu | { error: string }> {
 
 // ---------- Notele (bun / slab) și „Ajută-l să învețe” ----------
 
-export async function trimiteNota(b: { nota: 1 | -1; intrebare: string; raspuns: string; context: { role: string; content: string }[] }) {
+export async function trimiteNota(b: { nota: 1 | -1; intrebare: string; raspuns: string; context: { role: string; content: string }[]; /** Are ceva din mail sau calendar: rămâne doar nota. */ casuta: boolean }) {
   await cere("/api/fulger/antrenare", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(() => null);
 }
 

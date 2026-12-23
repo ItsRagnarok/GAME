@@ -14,7 +14,8 @@ export async function GET(request: Request) {
   const account = await accountOf(request.headers);
   try {
     const [stari, adrese] = await Promise.all([stariMail(account, cleanConv(new URL(request.url).searchParams.get("conv"))), adreseDeTrimis(account)]);
-    return Response.json({ stari, adrese }, FARA_CACHE);
+    // acum: ceasul nostru, ca telefonul să poată compara ce a schimbat el cu ce s-a schimbat de pe altul.
+    return Response.json({ stari, adrese, acum: Date.now() }, FARA_CACHE);
   } catch (err) {
     console.error("Mailuri scrise:", err);
     return Response.json({ eroare: NU_ACUM }, { status: 503 });

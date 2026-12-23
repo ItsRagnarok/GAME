@@ -186,10 +186,15 @@ async function access(refresh: string, nou = false): Promise<string> {
 }
 
 async function api(refresh: string, url: string, init: RequestInit = {}) {
+  // „inainte” = n-am ajuns să cerem nimic: la trimis, înseamnă că mailul sigur n-a plecat.
+  const token = (nou: boolean) =>
+    access(refresh, nou).catch((err) => {
+      throw err instanceof AccesPierdut ? err : new Error(err instanceof Error ? err.message : String(err), { cause: "inainte" });
+    });
   const cere = async (nou = false) =>
     fetch(url, {
       ...init,
-      headers: { authorization: `Bearer ${await access(refresh, nou)}`, "content-type": "application/json", ...init.headers },
+      headers: { authorization: `Bearer ${await token(nou)}`, "content-type": "application/json", ...init.headers },
       signal: AbortSignal.timeout(30_000),
     });
   let res = await cere();
