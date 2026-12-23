@@ -10,6 +10,7 @@ import { cleanProfile } from "@/lib/fulger-profil";
 import { cleanConv, memories, memoryText } from "@/lib/memorie";
 import { aRevenit, contextTacere, salveazaTacere } from "@/lib/tacere";
 import { notaTacere } from "@/lib/tacere-reguli";
+import { cuMailuriSpuse } from "@/lib/trimite-mail";
 import { isPushSub, MAX_AWAY_MS, MAX_UNANSWERED, MAX_WAKES, originOf, scheduleWake, sendPush, verifyQstash, type WakePlan } from "@/lib/push";
 
 export const maxDuration = 60;
@@ -59,7 +60,8 @@ export async function POST(request: Request) {
   if (ctx.asteapta) d = { scrie: false, mesaj: "", motiv: ctx.asteapta.motiv, revino_peste_minute: ctx.asteapta.minute };
   else {
     const memory = [profile?.invata === false ? "" : memoryText(await memories(cine)), pentruModel(await limbaCont(cine))].filter(Boolean).join("\n\n");
-    d = await cuScop(cine, "Îți scrie singur", () => decideNudge(ctx.istoric, notaTacere({ at: now, minute: ctx.minute, singur: ctx.singur, mementouri: ctx.mementouri }), profile, memory));
+    const istoric = await cuMailuriSpuse(cine, ctx.istoric);
+    d = await cuScop(cine, "Îți scrie singur", () => decideNudge(istoric, notaTacere({ at: now, minute: ctx.minute, singur: ctx.singur, mementouri: ctx.mementouri }), profile, memory));
   }
   const origin = originOf(request);
 

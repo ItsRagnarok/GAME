@@ -5,7 +5,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { adreseleDin, MAX_CATRE, type BlocMail } from "@/lib/mail-bloc";
-import { faceMailuri, vedeMail } from "@/lib/mail-stare";
+import { faceMailuri, vedeMail, type Piedica } from "@/lib/mail-stare";
 import { vibreaza } from "@/lib/vibratii";
 import { LaGoogle } from "./la-google";
 
@@ -30,8 +30,13 @@ function Scris({ value, onChange }: { value: string; onChange: (t: string) => vo
   useLayoutEffect(() => {
     const t = el.current;
     if (!t) return;
+    // Cât o măsurăm, pagina e o clipă mai scurtă și browserul ar muta chatul: îl punem la loc.
+    let sul = t.parentElement;
+    while (sul && !/auto|scroll/.test(getComputedStyle(sul).overflowY)) sul = sul.parentElement;
+    const sus = sul?.scrollTop ?? 0;
     t.style.height = "auto";
     t.style.height = `${t.scrollHeight}px`;
+    if (sul) sul.scrollTop = sus;
   }, [value]);
   return <textarea ref={el} value={value} onChange={(e) => onChange(e.target.value)} maxLength={20_000} aria-label="Textul mailului" className="block min-h-[160px] w-full resize-none overflow-hidden bg-[#1E1E1D] px-4 py-3.5 text-[16px] leading-[23px] text-[#F4F4F1] outline-none" />;
 }
@@ -40,11 +45,11 @@ type Schimbare = { de: string; catre: string; subiect: string; text: string };
 
 export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: string; onConexiuni: () => void }) {
   const v = useSyncExternalStore(mailuri.abonare, () => mailuri.vazut(conv), () => mailuri.vazut(conv));
-  const [picat, setPicat] = useState(false);
   const [scriu, setScriu] = useState<Schimbare | null>(null);
   const [gresit, setGresit] = useState("");
   /** A apăsat Oprește și așteaptă să afle dacă l-a mai prins. */
   const [opresc, setOpresc] = useState(false);
+  const [intreb, setIntreb] = useState(false);
   const catreId = useId();
   const subiectId = useId();
   const deId = useId();
@@ -52,10 +57,10 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
 
   // Întrebăm serverul de cum începe să-l scrie: până termină, știm deja de pe ce adresă poate pleca.
   useEffect(() => {
-    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv).then((ok) => setPicat(!ok));
+    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv);
   }, [conv]);
 
-  const { m, fata, eroare, refuzati } = vedeMail(bloc, v, picat);
+  const { m, fata, piedica, gmail, eroare, refuzati } = vedeMail(bloc, v);
   const [fataDinainte, setFataDinainte] = useState(fata);
   if (fata !== fataDinainte) {
     setFataDinainte(fata);
@@ -108,6 +113,27 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
       Modifică
     </button>
   );
+  /** De ce nu poate pleca de pe adresa asta, și butonul care rezolvă. */
+  const deCe = (p: Piedica) =>
+    spune(
+      p === "voie"
+        ? "Ca să-l trimit de pe adresa asta, Google trebuie să-mi dea voie. O singură dată."
+        : p === "oprit"
+          ? "Ai oprit trimisul de pe adresa asta. Îl pornești din Conexiuni."
+          : p === "expirat"
+            ? "Nu mai am acces la adresa asta. O legi din nou din Conexiuni."
+            : "Ca să-l trimit, leagă-ți adresa de mail din Conexiuni.",
+    );
+  const rezolva = (p: Piedica) =>
+    p === "voie" ? (
+      <LaGoogle fel="trimite" email={m.de} chat className={`${LIME} grid place-items-center`}>
+        Dă-mi voie să trimit
+      </LaGoogle>
+    ) : (
+      <button type="button" onClick={onConexiuni} className={LIME}>
+        Conexiuni
+      </button>
+    );
   const JOS = "flex items-center gap-2 px-3.5 pt-3 pb-3.5 max-[360px]:gap-1.5 max-[360px]:px-3";
 
   const nume = bloc.nume && m.catre === bloc.catre ? bloc.nume : "";
@@ -199,6 +225,21 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
           <span className="h-11 w-[104px] animate-pulse rounded-full bg-[#1E1E1D]" />
           <span className="h-11 w-[104px] animate-pulse rounded-full bg-[#1E1E1D]" />
         </div>
+      ) : fata === "nustiu" ? (
+        <div className={JOS}>
+          {stare("Nu pot verifica acum mailul ăsta.")}
+          <button
+            type="button"
+            disabled={intreb}
+            onClick={() => {
+              setIntreb(true);
+              void mailuri.citeste(conv).finally(() => setIntreb(false));
+            }}
+            className={CONTUR}
+          >
+            Mai încearcă
+          </button>
+        </div>
       ) : fata === "gata" ? (
         <>
           {eroare && spune(eroare, true)}
@@ -212,23 +253,11 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
             </button>
           </div>
         </>
-      ) : fata === "voie" ? (
+      ) : fata === "voie" || fata === "oprit" || fata === "expirat" || fata === "fara" ? (
         <>
-          {spune("Ca să-l trimit de pe adresa asta, Google trebuie să-mi dea voie. O singură dată.")}
+          {deCe(fata)}
           <div className={JOS}>
-            <LaGoogle fel="trimite" email={m.de} chat className={`${LIME} grid place-items-center`}>
-              Dă-mi voie să trimit
-            </LaGoogle>
-            {butonModifica}
-          </div>
-        </>
-      ) : fata === "oprit" || fata === "expirat" || fata === "fara" ? (
-        <>
-          {spune(fata === "oprit" ? "Ai oprit trimisul de pe adresa asta. Îl pornești din Conexiuni." : fata === "expirat" ? "Nu mai am acces la adresa asta. O legi din nou din Conexiuni." : "Ca să-l trimit, leagă-ți adresa de mail din Conexiuni.")}
-          <div className={JOS}>
-            <button type="button" onClick={onConexiuni} className={LIME}>
-              Conexiuni
-            </button>
+            {rezolva(fata)}
             {butonModifica}
           </div>
         </>
@@ -266,14 +295,31 @@ export function CardMail({ bloc, conv, onConexiuni }: { bloc: BlocMail; conv: st
           </button>
         </div>
       ) : (
-        <div className={`${JOS} flex-wrap`}>
-          <p role="status" className="basis-full text-[14px] leading-[19px] text-[#CFCFC8]">
-            Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Uită-te în „Trimise” înainte să-l trimiți din nou.
+        <>
+          <p role="status" className="px-4 pt-3 text-[14px] leading-[19px] text-[#CFCFC8]">
+            {gmail
+              ? "Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Uită-te în „Trimise” înainte să-l trimiți din nou."
+              : "Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Poate a ajuns deja: întreabă-l pe cel căruia i-ai scris, înainte să-l trimiți din nou."}
           </p>
-          <button type="button" onClick={() => trimite(true)} className={CONTUR}>
-            Trimite din nou
-          </button>
-        </div>
+          {piedica
+            ? deCe(piedica)
+            : eroare &&
+              spune(
+                <>
+                  <span>Ultima încercare:</span> <span>{eroare}</span>
+                </>,
+                true,
+              )}
+          <div className={JOS}>
+            {piedica ? (
+              rezolva(piedica)
+            ) : (
+              <button type="button" onClick={() => trimite(true)} className={CONTUR}>
+                Trimite din nou
+              </button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

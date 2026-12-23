@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         6000,
       );
       // același moment pentru întrebare și răspuns: le ținem în ordine adăugând câte o milisecundă
-      out[c] = rows.reverse().map((r, i) => ({ role: r.role, content: card || r.role !== "assistant" ? r.content : mailCaText(r.content), kind: r.kind, at: Date.parse(r.created_at) + (i % 1000) / 1000 }));
+      out[c] = rows.reverse().map((r, i) => ({ role: r.role, content: card ? r.content : mailCaText(r.content), kind: r.kind, at: Date.parse(r.created_at) + (i % 1000) / 1000 }));
     }
     return Response.json({ conv: out }, { headers: { "cache-control": "no-store" } });
   } catch (err) {

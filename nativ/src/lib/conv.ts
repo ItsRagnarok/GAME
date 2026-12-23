@@ -1,6 +1,6 @@
 // Conversațiile, ca pe site: le aduce de pe server, le schimbă, începe una nouă, o șterge.
 // Plus internetul: fără el, ce scrii așteaptă și pleacă singur când revine.
-import { mailCaText } from "./mail-bloc";
+import { lipsesc, mailCaText } from "./mail-bloc";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { trimiteAcordul } from "./acord";
@@ -186,22 +186,17 @@ export async function syncServer(force = false) {
       const rows = srv[c] ?? [];
       if (!rows.length) continue;
       const st = chatOf(c);
-      const have = new Set(st.messages.map((m) => cheie(m.role, m.content)));
-      const lipsa: Msg[] = rows
-        .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.at > (wiped[c] ?? 0))
-        .filter((m) => {
-          const k = cheie(m.role, m.content);
-          if (have.has(k)) return false;
-          have.add(k);
-          return true;
-        })
-        .map((m) => ({
-          role: m.role as Msg["role"],
-          content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
-          at: m.at,
-          ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
-          ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
-        }));
+      const lipsa: Msg[] = lipsesc(
+        st.messages,
+        rows.filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.at > (wiped[c] ?? 0)),
+        cheie,
+      ).map((m) => ({
+        role: m.role as Msg["role"],
+        content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
+        at: m.at,
+        ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
+        ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
+      }));
       if (!lipsa.length) continue;
       const messages = [...st.messages, ...lipsa].sort((x, y) => x.at - y.at);
       // Aici aștepta un răspuns la ce ți-a scris singur, iar tu ai răspuns de pe site sau de pe alt telefon: ai revenit.

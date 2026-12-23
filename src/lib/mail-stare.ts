@@ -11,19 +11,23 @@ export type Vazut = {
   /** null = încă nu știm (întrebăm serverul). */
   stari: Record<string, RaspunsMail> | null;
   adrese: DeTrimis[] | null;
+  /** Am întrebat și serverul n-a răspuns: nu știm nimic despre mailurile de aici. */
+  picat?: boolean;
 };
 
 const NIMIC: Vazut = { stari: null, adrese: null };
 
+/** De ce nu poate pleca acum un mail de pe adresa aleasă: voie = Google trebuie să ne lase; oprit, expirat, fara (nicio adresă) = se rezolvă din Conexiuni. */
+export type Piedica = "voie" | "oprit" | "expirat" | "fara";
 /** Ce se vede jos, în card.
- *  incarca = încă nu știm; gata = poate pleca; voie = Google trebuie să ne lase; oprit, expirat, fara = se rezolvă din Conexiuni;
+ *  incarca = încă nu știm; nustiu = am întrebat și n-am aflat; gata = poate pleca;
  *  pleaca = îl mai poate opri; trimite = nu se mai poate opri. */
-export type Fata = "incarca" | "gata" | "voie" | "oprit" | "expirat" | "fara" | "pleaca" | "trimite" | "trimis" | "renuntat" | "nesigur";
+export type Fata = "incarca" | "nustiu" | "gata" | Piedica | "pleaca" | "trimite" | "trimis" | "renuntat" | "nesigur";
 
-export type CardVazut = { m: MailDeTrimis; fata: Fata; eroare: string; refuzati: string; at: number };
+export type CardVazut = { m: MailDeTrimis; fata: Fata; piedica: Piedica | ""; gmail: boolean; eroare: string; refuzati: string; at: number };
 
-/** Mailul scris de Fulger, plus ce a schimbat omul, plus ce știm despre el: exact ce arată cardul. „picat” = serverul n-a răspuns. */
-export function vedeMail(b: BlocMail, v: Vazut, picat = false): CardVazut {
+/** Mailul scris de Fulger, plus ce a schimbat omul, plus ce știm despre el: exact ce arată cardul. */
+export function vedeMail(b: BlocMail, v: Vazut): CardVazut {
   const id = idMail(b);
   const s = v.stari?.[id];
   const adresa = (e: string | undefined) => v.adrese?.find((a) => a.email === e);
@@ -31,21 +35,35 @@ export function vedeMail(b: BlocMail, v: Vazut, picat = false): CardVazut {
   // De pe care pleacă: cum a rămas în card, apoi cea aleasă de Fulger, apoi prima de pe care se poate.
   const de = (gata && s.de) || (adresa(s?.de) ?? adresa(b.de) ?? v.adrese?.find((a) => a.poate === "da") ?? v.adrese?.[0])?.email || s?.de || b.de;
   const m: MailDeTrimis = { id, de, catre: s?.catre ?? b.catre, subiect: s?.subiect ?? b.subiect, text: s?.text ?? b.text, la: b.la, schimbat: s?.text !== undefined };
-  const poate = adresa(de)?.poate;
-  const fata: Fata = gata ? (s.stare as Fata) : !v.adrese ? (picat || s ? "gata" : "incarca") : !poate ? "fara" : poate === "da" ? "gata" : poate;
-  return { m, fata, eroare: s?.eroare ?? "", refuzati: s?.refuzati ?? "", at: s?.at ?? 0 };
+  const a = adresa(de);
+  const piedica: Piedica | "" = !v.adrese || a?.poate === "da" ? "" : (a?.poate ?? "fara");
+  const fata: Fata = gata ? (s.stare as Fata) : v.adrese ? piedica || "gata" : s ? "gata" : v.picat ? "nustiu" : "incarca";
+  return { m, fata, piedica, gmail: a ? a.fel === "gmail" : /@(?:gmail|googlemail)\.com$/.test(de), eroare: s?.eroare ?? "", refuzati: s?.refuzati ?? "", at: s?.at ?? 0 };
 }
 const FARA_NET = "N-ai internet. Mailul n-a plecat.";
+const inDrum = (s: MailStiut) => s.stare === "pleaca" || s.stare === "trimite";
+/** Încă poate fi schimbat: n-a plecat și nici nu pleacă. */
+const inMana = (s: MailStiut | undefined) => !s || s.stare === "ciorna" || s.stare === "renuntat";
+const somn = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<Response>) {
   const tot = new Map<string, Vazut>();
   const asculta = new Set<() => void>();
-  const inLucru = new Map<string, Promise<boolean>>();
+  /** Conversațiile despre care am întrebat, chiar dacă n-am primit răspuns. */
+  const cerute = new Set<string>();
+  const inLucru = new Map<string, Promise<Record<string, MailStiut> | null>>();
   /** A câta apăsare e, pe fiecare mail: un răspuns întârziat al uneia vechi nu strică ce a făcut omul după ea. */
   const apasari = new Map<string, number>();
-  /** Ce a apăsat omul și serverul încă n-a confirmat: aici contează ce arată cardul, nu ce știa serverul dinainte. */
+  /** Numele ultimei apăsări pe Trimite, ca „Oprește” să o oprească și dacă ajunge la server înaintea ei. */
+  const trimiteri = new Map<string, string>();
+  /** Mailurile care așteaptă răspuns la Trimite: aici contează ce arată cardul, nu ce știa serverul dinainte. */
   const peDrum = new Set<string>();
+  /** Ce a schimbat omul și serverul încă n-a confirmat (fără internet, de exemplu). Rămâne pe card și i-l spunem când răspunde. */
+  const nespuse = new Map<string, { m: MailDeTrimis; stare: "ciorna" | "renuntat" }>();
+  const seSpune = new Set<string>();
   const ceasuri = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Crește când intră alt cont: ce era pe drum nu mai scrie nimic. */
+  let cont = 0;
 
   const pune = (conv: string, v: Vazut) => {
     tot.set(conv, v);
@@ -53,10 +71,15 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
   };
   const vazut = (conv: string) => tot.get(conv) ?? NIMIC;
   const scrie = (conv: string, id: string, s: RaspunsMail) => pune(conv, { ...vazut(conv), stari: { ...vazut(conv).stari, [id]: s } });
-  const inDrum = (s: MailStiut) => s.stare === "pleaca" || s.stare === "trimite";
+  const cumEraInCard = (m: MailDeTrimis) => ({ de: m.de, ...(m.schimbat ? { catre: m.catre, subiect: m.subiect, text: m.text } : {}) });
+  /** Ce știe serverul, cu ce a schimbat omul între timp deasupra. */
+  const cuNespuse = (conv: string, id: string, s: RaspunsMail | undefined) => {
+    const n = nespuse.get(`${conv}:${id}`);
+    return n && inMana(s) ? { at: Date.now(), ...s, ...cumEraInCard(n.m), stare: n.stare } : s;
+  };
   /** Ce a zis serverul. Dacă pleacă chiar acum (apăsat pe alt telefon, sau cererea a ajuns de două ori), ne uităm din nou până aflăm cum s-a terminat. */
   const deLaServer = (conv: string, id: string, s: RaspunsMail) => {
-    scrie(conv, id, s);
+    scrie(conv, id, cuNespuse(conv, id, s)!);
     if (inDrum(s)) maiTarziu(conv, 3000);
   };
   const apasare = (k: string) => {
@@ -65,40 +88,89 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
     return () => apasari.get(k) === n;
   };
 
-  const trimite = (body: object) =>
+  const post = (body: object) =>
     cere("/api/fulger/mail/trimite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {
       const j = (await r.json().catch(() => null)) as (RaspunsMail & { eroare?: string }) | null;
+      // N-a răspuns serverul nostru, ci cineva de pe drum: nu știm ce s-a întâmplat cu cererea.
+      if (!j && (r.ok || r.status >= 500)) throw new Error(`Răspuns ${r.status}`);
       return { ok: r.ok && !!j?.stare, j, eroare: j?.eroare };
     });
 
-  /** Întreabă serverul ce s-a întâmplat cu mailurile din conversația asta. false = n-a răspuns. */
-  function citeste(conv: string): Promise<boolean> {
+  /** Întreabă serverul ce s-a întâmplat cu mailurile din conversația asta. null = n-a răspuns. */
+  function intreaba(conv: string): Promise<Record<string, MailStiut> | null> {
+    cerute.add(conv);
     const deja = inLucru.get(conv);
     if (deja) return deja;
     const inainte = new Map(apasari);
+    const c = cont;
     const p = cere(`/api/fulger/mail/trimite?conv=${encodeURIComponent(conv)}`)
       .then(async (r) => {
-        if (!r.ok) return false;
+        if (!r.ok) return null;
         const j = (await r.json()) as { stari: Record<string, MailStiut>; adrese: DeTrimis[] };
-        const acum = vazut(conv).stari ?? {};
+        if (c !== cont) return null;
+        const stari: Record<string, RaspunsMail> = { ...j.stari };
         // Ce a apăsat omul cât așteptam e mai nou decât răspunsul ăsta.
-        const noi = Object.fromEntries(Object.entries(acum).filter(([id]) => peDrum.has(`${conv}:${id}`) || apasari.get(`${conv}:${id}`) !== inainte.get(`${conv}:${id}`)));
-        pune(conv, { stari: { ...j.stari, ...noi }, adrese: j.adrese });
+        for (const [id, s] of Object.entries(vazut(conv).stari ?? {})) {
+          const k = `${conv}:${id}`;
+          if (peDrum.has(k) || apasari.get(k) !== inainte.get(k)) stari[id] = s;
+        }
+        for (const [k, n] of nespuse) {
+          if (!k.startsWith(`${conv}:`) || peDrum.has(k)) continue;
+          const s = stari[n.m.id];
+          if (s?.stare === "trimis" || s?.stare === "nesigur") nespuse.delete(k); // a plecat așa cum era: nu mai e nimic de schimbat
+          else stari[n.m.id] = cuNespuse(conv, n.m.id, s)!;
+        }
+        pune(conv, { stari, adrese: j.adrese });
+        for (const k of nespuse.keys()) if (k.startsWith(`${conv}:`)) spune(conv, k);
         if (Object.values(j.stari).some(inDrum)) maiTarziu(conv, 3000);
-        return true;
+        return j.stari;
       })
-      .catch(() => false)
-      .finally(() => inLucru.delete(conv));
+      .catch(() => null)
+      .then((st) => {
+        if (inLucru.get(conv) === p) inLucru.delete(conv);
+        // Prima întrebare a căzut: cardul spune că nu știe, și mai încercăm o dată singuri.
+        if (!st && c === cont && !vazut(conv).adrese && !vazut(conv).picat) {
+          pune(conv, { ...vazut(conv), picat: true });
+          maiTarziu(conv, 4000);
+        }
+        return st;
+      });
     inLucru.set(conv, p);
     return p;
   }
+  const citeste = (conv: string) => intreaba(conv).then((s) => !!s);
 
+  /** Se uită din nou peste „ms”. Dacă nu răspunde nimeni, insistă cât timp un mail e încă „Se trimite…”. */
   function maiTarziu(conv: string, ms: number) {
+    const c = cont;
     clearTimeout(ceasuri.get(conv));
     ceasuri.set(
       conv,
-      setTimeout(() => void citeste(conv), ms),
+      setTimeout(() => {
+        void citeste(conv).then((ok) => {
+          if (!ok && c === cont && Object.values(vazut(conv).stari ?? {}).some(inDrum)) maiTarziu(conv, Math.min(15_000, ms * 1.5));
+        });
+      }, ms),
     );
+  }
+
+  /** Îi spune serverului ce a schimbat omul. Câte una pe rând, ca ultima schimbare să rămână ultima. */
+  function spune(conv: string, k: string) {
+    const n = nespuse.get(k);
+    if (!n || seSpune.has(k) || peDrum.has(k)) return;
+    const c = cont;
+    seSpune.add(k);
+    void post({ fac: n.stare === "ciorna" ? "ciorna" : "renunta", conv, ...n.m })
+      .catch(() => null)
+      .then((r) => {
+        if (c !== cont) return;
+        seSpune.delete(k);
+        if (!r?.ok) return; // rămâne pe card; îi spunem la următorul răspuns
+        if (nespuse.get(k) !== n) return spune(conv, k);
+        nespuse.delete(k);
+        // Între timp plecase, de pe alt telefon: cardul arată ce s-a întâmplat de fapt.
+        if (r.j!.stare !== n.stare && !peDrum.has(k)) deLaServer(conv, n.m.id, r.j!);
+      });
   }
 
   return {
@@ -108,76 +180,106 @@ export function faceMailuri(cere: (cale: string, init?: RequestInit) => Promise<
     },
     vazut,
     citeste,
-    /** Ai revenit în aplicație sau din Conexiuni: poate a plecat de pe alt telefon, poate s-au schimbat adresele. */
-    reciteste: () => tot.forEach((_v, conv) => void citeste(conv)),
+    /** Ai revenit în aplicație, din Conexiuni sau pe internet: poate a plecat de pe alt telefon, poate s-au schimbat adresele. */
+    reciteste: () => cerute.forEach((conv) => void citeste(conv)),
 
     /** Trimite. Până răspunde serverul (cel puțin 5 secunde), cardul arată „Se trimite…”. „iar” = nu era sigur dacă plecase. */
     async trimite(conv: string, m: MailDeTrimis, iar = false) {
       const k = `${conv}:${m.id}`;
       const eTot = apasare(k);
-      const schimbat = { de: m.de, ...(m.schimbat ? { catre: m.catre, subiect: m.subiect, text: m.text } : {}) };
-      scrie(conv, m.id, { stare: "pleaca", at: Date.now(), ...schimbat });
+      const ap = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      trimiteri.set(k, ap);
+      const inCard = cumEraInCard(m);
+      const ramane = (eroare: string) => scrie(conv, m.id, { stare: iar ? "nesigur" : "ciorna", at: Date.now(), ...inCard, ...(eroare ? { eroare } : {}) });
+      const gata = (s: RaspunsMail) => {
+        peDrum.delete(k);
+        nespuse.delete(k); // odată cu Trimite a primit și ce era în card
+        deLaServer(conv, m.id, s);
+      };
+      scrie(conv, m.id, { stare: "pleaca", at: Date.now(), ...inCard });
       peDrum.add(k);
       try {
-        const r = await trimite({ fac: "trimite", conv, ...m, ...(iar ? { iar: true } : {}) });
+        const r = await post({ fac: "trimite", conv, ...m, ap, ...(iar ? { iar: true } : {}) });
         if (!eTot()) return;
-        peDrum.delete(k);
-        deLaServer(conv, m.id, r.ok ? r.j! : { stare: iar ? "nesigur" : "ciorna", at: Date.now(), ...schimbat, eroare: r.eroare || "Nu merge acum. Mai încearcă." });
+        if (!r.ok) {
+          peDrum.delete(k);
+          return ramane(r.eroare || "Nu merge acum. Mai încearcă.");
+        }
+        gata(r.j!);
         // A cerut voie de la Google sau a găsit adresa oprită: lista de adrese e alta decât știam. Greșeala rămâne pe card.
-        if (r.ok && r.j!.eroare) {
+        if (r.j!.eroare) {
           peDrum.add(k);
           await citeste(conv);
           if (eTot()) peDrum.delete(k);
         }
       } catch {
         // S-a pierdut legătura: poate cererea a ajuns, poate nu. Serverul știe; întrebăm până răspunde.
-        for (let i = 0; i < 10; i++) {
-          await new Promise((ok) => setTimeout(ok, i ? 3000 : 1500));
+        for (let i = 0; eTot(); i++) {
+          await somn(i === 0 ? 1500 : i < 10 ? 3000 : 15_000);
           if (!eTot()) return;
+          const st = await intreaba(conv);
+          if (!eTot()) return;
+          if (!st) {
+            if (i === 9) scrie(conv, m.id, { stare: "nesigur", at: Date.now(), ...inCard });
+            continue;
+          }
+          const s = st[m.id];
+          const nuStieDeEa = (x: MailStiut | undefined) => inMana(x) || (iar && x?.stare === "nesigur");
+          if (!nuStieDeEa(s)) return gata(s);
+          // Serverul nu știe de ea. O oprim, ca să nu plece dacă ajunge abia acum, după ce i-am spus omului că n-a plecat.
+          const o = await post({ fac: "opreste", conv, ...m, ap }).catch(() => null);
+          if (!eTot()) return;
+          if (!o?.ok) continue;
+          if (!nuStieDeEa(o.j!)) return gata(o.j!);
           peDrum.delete(k);
-          const stim = await citeste(conv);
-          if (!eTot()) return;
-          const s = vazut(conv).stari?.[m.id];
-          if (!stim || (s && inDrum(s))) continue;
-          if (!s || s.stare === "ciorna" || s.stare === "renuntat") scrie(conv, m.id, { stare: "ciorna", at: Date.now(), ...schimbat, eroare: FARA_NET });
-          return;
+          ramane(iar ? "" : FARA_NET);
+          return spune(conv, k);
         }
-        if (eTot()) scrie(conv, m.id, { stare: "nesigur", at: Date.now(), ...schimbat });
       }
     },
 
-    /** „Oprește”. Doar serverul știe dacă a mai prins-o, așa că așteptăm ce zice el. */
+    /** „Oprește”. Doar serverul știe dacă a mai prins-o, așa că întrebăm până răspunde. */
     async opreste(conv: string, m: MailDeTrimis) {
       const k = `${conv}:${m.id}`;
       const eTot = apasare(k);
-      peDrum.delete(k);
-      const r = await trimite({ fac: "opreste", conv, ...m }).catch(() => null);
+      const ap = trimiteri.get(k);
+      for (let i = 0; eTot() && i < 40; i++) {
+        const r = await post({ fac: "opreste", conv, ...m, ...(ap ? { ap } : {}) }).catch(() => null);
+        if (!eTot()) return;
+        if (r?.ok) {
+          peDrum.delete(k);
+          deLaServer(conv, m.id, r.j!);
+          return spune(conv, k);
+        }
+        if (i === 8) scrie(conv, m.id, { stare: "nesigur", at: Date.now(), ...cumEraInCard(m) });
+        await somn(Math.min(15_000, 700 * 1.5 ** i));
+      }
       if (!eTot()) return;
-      if (r?.ok) deLaServer(conv, m.id, r.j!);
-      else maiTarziu(conv, 2000); // n-a ajuns: vedem ce s-a întâmplat
+      peDrum.delete(k);
+      maiTarziu(conv, 15_000);
     },
 
     /** A schimbat mailul (sau l-a adus înapoi). Se vede pe loc; serverul află în spate, iar la trimis pleacă oricum ce e în card. */
     tine(conv: string, m: MailDeTrimis, stare: "ciorna" | "renuntat") {
       const k = `${conv}:${m.id}`;
-      const eTot = apasare(k);
-      peDrum.add(k); // dacă serverul nu află (fără internet), rămâne cum a lăsat omul
-      scrie(conv, m.id, { stare, at: Date.now(), de: m.de, ...(m.schimbat ? { catre: m.catre, subiect: m.subiect, text: m.text } : {}) });
-      void trimite({ fac: stare === "ciorna" ? "ciorna" : "renunta", conv, ...m })
-        // Între timp plecase, de pe alt telefon: cardul arată ce s-a întâmplat de fapt.
-        .then((r) => {
-          if (!r.ok || !eTot()) return;
-          peDrum.delete(k);
-          if (r.j!.stare !== stare) deLaServer(conv, m.id, r.j!);
-        })
-        .catch(() => {});
+      apasare(k);
+      peDrum.delete(k);
+      nespuse.set(k, { m, stare });
+      scrie(conv, m.id, { stare, at: Date.now(), ...cumEraInCard(m) });
+      spune(conv, k);
     },
 
     /** Alt cont pe același telefon: nimic din ce știam nu mai e bun. */
     uita() {
+      cont++;
       ceasuri.forEach((t) => clearTimeout(t));
       ceasuri.clear();
       peDrum.clear();
+      nespuse.clear();
+      seSpune.clear();
+      trimiteri.clear();
+      cerute.clear();
+      inLucru.clear();
       apasari.forEach((n, k) => apasari.set(k, n + 1));
       tot.clear();
       asculta.forEach((f) => f());

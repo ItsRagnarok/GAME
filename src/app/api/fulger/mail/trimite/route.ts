@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       b.fac === "trimite"
         ? await trimiteMail(account, c, b.iar === true, (f) => after(f))
         : b.fac === "opreste"
-          ? await opresteMail(account, c.conv, c.id)
+          ? await opresteMail(account, c)
           : b.fac === "renunta" || b.fac === "ciorna"
             ? await tineMail(account, c, b.fac === "renunta" ? "renuntat" : "ciorna")
             : null;

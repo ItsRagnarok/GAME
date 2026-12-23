@@ -11,6 +11,7 @@ import { cleanProfile, type Profile } from "./fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn, type Conv } from "./memorie";
 import { isPushSub, qstashBase, sendPush, sendPushCanal, type PushSub } from "./push";
 import { convDin, esteConv, nrConv } from "./conversatii";
+import { cuMailuriSpuse } from "./trimite-mail";
 
 // Chogni: la ora aleasă de om (sau din câte în câte ore), QStash îl trezește; recitește conversația din baza de date
 // și, dacă are ceva bun, îți scrie în chat și primești notificare.
@@ -164,11 +165,13 @@ async function semnatura(account: string, conv: "" | Conv): Promise<string> {
  * Cu „conv” citește doar conversația aia; fără, pe amândouă, marcând-o pe a doua.
  */
 async function historyOf(account: string, conv: "" | Conv): Promise<FulgerTurn[]> {
-  const rows = await q<{ role: "user" | "assistant"; content: string; conv: string; created_at: string }>(
+  const brute = await q<{ role: "user" | "assistant"; content: string; conv: string; created_at: string }>(
     `SELECT role, content, conv, created_at FROM (SELECT id, role, content, conv, created_at FROM messages WHERE account = ? AND created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')${conv ? " AND conv = ?" : ""} ORDER BY id DESC LIMIT 80) ORDER BY id`,
     conv ? [account, conv] : [account],
     6000,
   );
+  // Înainte să le scurtăm: la fiecare mail scris de el, dacă a plecat sau nu.
+  const rows = await cuMailuriSpuse(account, brute);
   const two = !conv && new Set(rows.map((r) => r.conv)).size > 1;
   const out: FulgerTurn[] = [];
   for (const r of rows) {

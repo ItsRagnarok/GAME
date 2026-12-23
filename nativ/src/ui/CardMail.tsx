@@ -8,7 +8,7 @@ import { laGoogle } from "@/lib/google-voie";
 import { tr } from "@/lib/limba";
 import { deschideScris, mailuri, useScris, type Scris } from "@/lib/mail";
 import { adreseleDin, MAX_CATRE, RAZGANDIRE, type BlocMail } from "@/lib/mail-bloc";
-import { vedeMail } from "@/lib/mail-stare";
+import { vedeMail, type Piedica } from "@/lib/mail-stare";
 import { alfa, amesteca, C, F, useAccent } from "@/lib/theme";
 import { vibreaza } from "@/lib/vibratii";
 import { Icon } from "@/ui/Bolt";
@@ -83,9 +83,9 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
   const acc = useAccent();
   const ingust = useWindowDimensions().width <= 360;
   const v = useSyncExternalStore(mailuri.abonare, () => mailuri.vazut(conv));
-  const [picat, setPicat] = useState(false);
   /** A apăsat Oprește și așteaptă să afle dacă l-a mai prins. */
   const [opresc, setOpresc] = useState(false);
+  const [intreb, setIntreb] = useState(false);
   /** Google e deschis, așteptăm să termine. */
   const [astept, setAstept] = useState(false);
   const [google, setGoogle] = useState("");
@@ -96,10 +96,10 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
   }, []);
   // Întrebăm serverul de cum începe să-l scrie: până termină, știm deja de pe ce adresă poate pleca.
   useEffect(() => {
-    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv).then((ok) => viu.current && setPicat(!ok));
+    if (!mailuri.vazut(conv).adrese) void mailuri.citeste(conv);
   }, [conv]);
 
-  const { m, fata, eroare, refuzati, at } = vedeMail(bloc, v, picat);
+  const { m, fata, piedica, gmail, eroare, refuzati, at } = vedeMail(bloc, v);
   const fost = useRef(fata);
   useEffect(() => {
     if (fata === fost.current) return;
@@ -146,6 +146,17 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
     </T>
   );
   const gol = (t: string) => <T style={{ fontSize: 13.5, lineHeight: 19, color: C.muted }}>{t}</T>;
+  /** De ce nu poate pleca de pe adresa asta, și butonul care rezolvă. */
+  const deCe = (p: Piedica) =>
+    p === "voie"
+      ? spune(google || "Ca să-l trimit de pe adresa asta, Google trebuie să-mi dea voie. O singură dată.", !!google)
+      : spune(p === "oprit" ? "Ai oprit trimisul de pe adresa asta. Îl pornești din Conexiuni." : p === "expirat" ? "Nu mai am acces la adresa asta. O legi din nou din Conexiuni." : "Ca să-l trimit, leagă-ți adresa de mail din Conexiuni.");
+  const rezolva = (p: Piedica) =>
+    p === "voie" ? (
+      <Btn text={astept ? "Aștept…" : "Dă-mi voie să trimit"} plin ingust={ingust} disabled={astept} onPress={() => void daVoie()} />
+    ) : (
+      <Btn text="Conexiuni" plin ingust={ingust} onPress={() => router.push("/conexiuni")} />
+    );
   const nume = bloc.nume && m.catre === bloc.catre ? bloc.nume : "";
   const cui = [nume, m.catre].filter(Boolean).join(", ");
 
@@ -164,6 +175,21 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
         <View style={{ height: 12 }} />
       ) : fata === "incarca" ? (
         jos(<View style={{ height: 44, width: 104, borderRadius: 22, backgroundColor: C.bubble }} />)
+      ) : fata === "nustiu" ? (
+        jos(
+          <>
+            {stare("Nu pot verifica acum mailul ăsta.")}
+            <Btn
+              text="Mai încearcă"
+              ingust={ingust}
+              disabled={intreb}
+              onPress={() => {
+                setIntreb(true);
+                void mailuri.citeste(conv).finally(() => viu.current && setIntreb(false));
+              }}
+            />
+          </>,
+        )
       ) : fata === "gata" ? (
         <>
           {!!eroare && spune(eroare, true)}
@@ -177,22 +203,12 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
             </>,
           )}
         </>
-      ) : fata === "voie" ? (
+      ) : fata === "voie" || fata === "oprit" || fata === "expirat" || fata === "fara" ? (
         <>
-          {spune(google || "Ca să-l trimit de pe adresa asta, Google trebuie să-mi dea voie. O singură dată.", !!google)}
+          {deCe(fata)}
           {jos(
             <>
-              <Btn text={astept ? "Aștept…" : "Dă-mi voie să trimit"} plin ingust={ingust} disabled={astept} onPress={() => void daVoie()} />
-              <Btn text="Modifică" ingust={ingust} onPress={() => modifica()} />
-            </>,
-          )}
-        </>
-      ) : fata === "oprit" || fata === "expirat" || fata === "fara" ? (
-        <>
-          {spune(fata === "oprit" ? "Ai oprit trimisul de pe adresa asta. Îl pornești din Conexiuni." : fata === "expirat" ? "Nu mai am acces la adresa asta. O legi din nou din Conexiuni." : "Ca să-l trimit, leagă-ți adresa de mail din Conexiuni.")}
-          {jos(
-            <>
-              <Btn text="Conexiuni" plin ingust={ingust} onPress={() => router.push("/conexiuni")} />
+              {rezolva(fata)}
               <Btn text="Modifică" ingust={ingust} onPress={() => modifica()} />
             </>,
           )}
@@ -232,8 +248,19 @@ export const CardMail = memo(function CardMail({ bloc, conv }: { bloc: BlocMail;
         )
       ) : (
         <>
-          {spune("Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Uită-te în „Trimise” înainte să-l trimiți din nou.")}
-          {jos(<Btn text="Trimite din nou" ingust={ingust} onPress={() => trimite(true)} />)}
+          {spune(
+            gmail
+              ? "Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Uită-te în „Trimise” înainte să-l trimiți din nou."
+              : "Nu știu sigur dacă a plecat: serverul de mail nu mi-a confirmat. Poate a ajuns deja: întreabă-l pe cel căruia i-ai scris, înainte să-l trimiți din nou.",
+          )}
+          {piedica ? (
+            deCe(piedica)
+          ) : eroare ? (
+            <T brut style={{ paddingHorizontal: 16, paddingTop: 12, fontSize: 14, lineHeight: 19, color: ROSU }}>
+              {`${tr("Ultima încercare:")} ${tr(eroare)}`}
+            </T>
+          ) : null}
+          {jos(piedica ? rezolva(piedica) : <Btn text="Trimite din nou" ingust={ingust} onPress={() => trimite(true)} />)}
         </>
       )}
     </View>
@@ -298,7 +325,8 @@ function Foaie({ s, deschis }: { s: Scris; deschis: boolean }) {
   );
   return (
     <Modal visible={deschis} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal={false} onRequestClose={inchide}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.bg }}>
+      {/* pe iPhone face loc tastaturii chiar lista (jos); pe Android foaia e pe tot ecranul și trebuie ridicată */}
+      <KeyboardAvoidingView behavior={Platform.OS === "android" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingTop: Platform.OS === "ios" ? 14 : Math.max(14, insets.top), paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Pressable accessibilityRole="button" onPress={inchide} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, minWidth: 72, justifyContent: "center", paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
             <T style={{ fontSize: 16, color: C.muted }}>Înapoi</T>
@@ -308,7 +336,7 @@ function Foaie({ s, deschis }: { s: Scris; deschis: boolean }) {
           </T>
           <Btn text="Gata" plin ingust onPress={gata} />
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}>
           {!!gresit && <T style={{ fontSize: 14, lineHeight: 19, color: ROSU }}>{gresit}</T>}
           <View>
             {eticheta("Către")}

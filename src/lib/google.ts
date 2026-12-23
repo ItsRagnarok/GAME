@@ -1,6 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { AccesPierdut, adrese, curat, gmailFolosit, puneAdresa, scoateAdresa, type Adresa } from "./adrese";
+import { AccesPierdut, adrese, curat, gmailFolosit, puneAdresa, schimbaAdresa, scoateAdresa, type Adresa } from "./adrese";
 import { serverSecret } from "./auth";
 import { d1On, q } from "./d1";
 import { TIME_ZONE } from "./format";
@@ -105,7 +105,12 @@ export async function connect(account: string, code: string, origin: string, fel
     cal = true;
   }
   let mail: "da" | "nu" | "faragmail" | "plin" = "nu";
-  if (fel !== "calendar" && dat.includes(GMAIL)) {
+  // Adresa era deja legată și poate trimite, iar acum n-am cerut și asta: păstrăm accesul pe care îl avem, dacă încă merge, altfel ar pierde trimisul fără să știe.
+  const era = fel === "gmail" || fel === "tot" ? (await adrese(account)).find((a) => a.email === email && a.fel === "gmail" && a.voie) : undefined;
+  if (era && !dat.includes(GMAIL_TRIMITE) && dat.includes(GMAIL) && (await access(era.cheie, true).then(() => true, () => false))) {
+    await schimbaAdresa(era, { err: 0, lastCheck: Date.now() }, era.cheie);
+    mail = "da";
+  } else if (fel !== "calendar" && dat.includes(GMAIL)) {
     // Un cont Google de firmă poate să n-aibă Gmail (mailul stă pe alt server): îi spunem pe loc, nu-l lăsăm legat degeaba.
     mail = !(await areGmail(t.access_token)) ? "faragmail" : (await puneAdresa(account, { fel: "gmail", email, cheie: refresh, voie: dat.includes(GMAIL_TRIMITE) })) === "plin" ? "plin" : "da";
   }
@@ -161,8 +166,8 @@ export async function scoateTot(account: string) {
 /** Tokenurile scurte, după cheia criptată (alta la fiecare legare, deci nu rămâne niciunul vechi). */
 const cache = new Map<string, { token: string; until: number }>();
 
-async function access(refresh: string): Promise<string> {
-  const c = cache.get(refresh);
+async function access(refresh: string, nou = false): Promise<string> {
+  const c = nou ? undefined : cache.get(refresh);
   if (c && c.until > Date.now() + 60_000) return c.token;
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -181,11 +186,16 @@ async function access(refresh: string): Promise<string> {
 }
 
 async function api(refresh: string, url: string, init: RequestInit = {}) {
-  const res = await fetch(url, {
-    ...init,
-    headers: { authorization: `Bearer ${await access(refresh)}`, "content-type": "application/json", ...init.headers },
-    signal: AbortSignal.timeout(30_000),
-  });
+  const cere = async (nou = false) =>
+    fetch(url, {
+      ...init,
+      headers: { authorization: `Bearer ${await access(refresh, nou)}`, "content-type": "application/json", ...init.headers },
+      signal: AbortSignal.timeout(30_000),
+    });
+  let res = await cere();
+  // Accesul a fost scos cât țineam noi minte tokenul. Cererea nici n-a fost luată în seamă, deci o putem face din nou.
+  if (res.status === 401) res = await cere(true);
+  if (res.status === 401) throw new AccesPierdut("Accesul la Google a expirat sau a fost scos. Omul îl leagă din nou din meniu › Conexiuni.");
   const text = await res.text();
   if (!res.ok && ((res.status === 403 && /insufficient|scope/i.test(text)) || FARA_GMAIL.test(text))) throw new AccesPierdut("Lipsește permisiunea pentru asta. Omul leagă din nou contul Google din meniu › Conexiuni.");
   if (!res.ok) throw new Error(`Google a răspuns ${res.status}: ${text.slice(0, 300)}`, { cause: res.status });
@@ -274,10 +284,13 @@ export async function gmailOriginal(a: Adresa, id: string): Promise<LaCeRaspunde
   return { messageId: head(m, "message-id"), references: head(m, "references"), fir: m.threadId };
 }
 
-/** Numele cu care trimite omul, din ultimul lui mail trimis. */
+/** Numele cu care trimite omul, din ultimul lui mail trimis chiar de pe adresa asta (Gmail poate trimite și în numele altei adrese, cu alt nume). */
 export async function gmailNume(a: Adresa): Promise<string> {
-  const [m] = await listMails(a.cheie, "in:sent", 1);
-  return m?.de.match(/^\s*"?([^"<]*?)"?\s*</)?.[1]?.trim() ?? "";
+  for (const m of await listMails(a.cheie, `in:sent from:${a.email}`, 5)) {
+    const [, nume, adresa] = m.de.match(/^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/) ?? [];
+    if (nume?.trim() && curat(adresa) === a.email) return nume.trim();
+  }
+  return "";
 }
 
 /** Trimite mailul gata scris. Gmail îl pune singur în „Trimise” și, cu „fir”, sub mailul la care răspunde. */

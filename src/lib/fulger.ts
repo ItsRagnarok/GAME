@@ -11,7 +11,7 @@ import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
-import { mailCaText } from "./mail-bloc";
+import { faraRaspunde, mailCaText } from "./mail-bloc";
 import { cleanImages } from "./poze";
 import type {
   BetaContentBlockParam,
@@ -402,8 +402,8 @@ export async function alegeMare(history: FulgerTurn[]): Promise<boolean> {
   const last = history.at(-1);
   if (!last || last.role !== "user" || last.images?.length || last.content.length > 400) return true;
   const prev = history.at(-2)?.role === "assistant" ? history.at(-2)!.content.slice(-600) : "";
-  // Tocmai a scris un mail sau l-a anunțat de unul: ce zice omul acum e aproape sigur despre el.
-  if (/<\/mail>\s*$|<raspunde\b[^>]*>\s*$/.test(prev)) return true;
+  // Tocmai a scris un mail sau l-a anunțat de unul, ori a apăsat „Scrie-i un răspuns”: ce zice omul acum e aproape sigur despre el.
+  if (last.content.includes("<raspunde ") || /<\/mail>\s*$|<raspunde\b[^>]*>\s*$/.test(prev)) return true;
   try {
     const res = await anthropic().beta.messages.parse(
       {
@@ -499,7 +499,7 @@ ${existing.length ? existing.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}
 
 Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „adauga” și pe cea veche, copiată exact, la „scoate”.
 Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de ținut minte despre felul lui: cât de lung scrie, dacă pune diacritice, ce ton are, ce expresii folosește, cât de repede vrea răspunsul. Adaugă 1–3 lucruri de felul ăsta, chiar dacă par mici; lasă gol doar dacă tot ce ai prins e deja în memorie.]`;
-  const recent = history.slice(-16);
+  const recent = history.slice(-16).map((t) => ({ role: t.role, content: t.role === "user" ? faraRaspunde(t.content) : t.content }));
   while (recent.length && recent[0].role !== "user") recent.shift();
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,

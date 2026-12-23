@@ -11,6 +11,7 @@ import { cleanConv, memories, memoryText } from "@/lib/memorie";
 import { cancelWakes, originOf, pushReady, scheduleWake } from "@/lib/push";
 import { contextTacere, salveazaTacere, scoatePregatite } from "@/lib/tacere";
 import { inLimba, notaTacere } from "@/lib/tacere-reguli";
+import { cuMailuriSpuse } from "@/lib/trimite-mail";
 import { demoAl } from "@/lib/demo";
 
 export const maxDuration = 60;
@@ -71,8 +72,9 @@ export async function POST(request: Request) {
     const ctx = await contextTacere(account, conv, history, { at: when.getTime(), faraRaspuns: unanswered, minute: minutesAway });
     if (ctx.asteapta) return asteapta(ctx.asteapta.motiv, ctx.asteapta.minute);
     const mem = [profile.invata ? memoryText(await memories(account)) : "", pentruModel(limba)].filter(Boolean).join("\n\n");
+    const istoric = await cuMailuriSpuse(account, ctx.istoric);
     const nota = notaTacere({ at: when.getTime(), minute: ctx.minute, singur: ctx.singur, mementouri: ctx.mementouri });
-    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(ctx.istoric, nota, profile, mem, dinainte), { minute_fara_raspuns: Math.round(ctx.minute), mesaje_trimise_modelului: history.length });
+    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(istoric, nota, profile, mem, dinainte), { minute_fara_raspuns: Math.round(ctx.minute), mesaje_trimise_modelului: history.length });
     if (d.scrie && !(await salveazaTacere(account, conv, d.mesaj, when, ctx.ultimulOm, { la: acum, ultimul: history.findLast((t) => t.role === "user")?.content ?? "" }))) return asteapta("Ți-a scris de curând.", 200);
     return Response.json(d);
   } catch (err) {

@@ -17,7 +17,7 @@ import { sunetPocnet } from "./sunete";
 import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiPornite, vibreaza, type Intensitate } from "@/lib/vibratii";
 import { Call, CallIcon, type CallResult } from "./apel";
 import { CardMail, mailuri } from "./card-mail";
-import { desparteMail, mailCaText } from "@/lib/mail-bloc";
+import { cereRaspuns, desparteMail, faraRaspunde, lipsesc, mailCaText } from "@/lib/mail-bloc";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
@@ -354,7 +354,7 @@ function CeAiScris({ m, onZoom }: { m: Msg; onZoom: (src: string) => void }) {
           {m.voce > 0 ? `Mesaj vocal · ${durata(m.voce)}` : "Mesaj vocal"}
         </span>
       )}
-      {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(m.content)}</p>}
+      {m.content && <p translate="no" className="fg-text whitespace-pre-wrap break-words">{linkify(faraRaspunde(m.content))}</p>}
     </>
   );
 }
@@ -658,16 +658,17 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       const srv = d.conv[c] ?? [];
       if (!srv.length) continue;
       const st = c === convRef.current ? stateRef.current : readState(c);
-      const have = new Set(st.messages.map((m) => cheie(m.role, m.content)));
-      const lipsa: Msg[] = srv
-        .filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0) && !have.has(cheie(m.role, m.content)) && (have.add(cheie(m.role, m.content)), true))
-        .map((m) => ({
-          role: m.role as Msg["role"],
-          content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
-          at: m.at,
-          ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
-          ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
-        }));
+      const lipsa: Msg[] = lipsesc(
+        st.messages,
+        srv.filter((m) => (m.role === "user" || m.role === "assistant") && m.at > (wiped[c] ?? 0)),
+        cheie,
+      ).map((m) => ({
+        role: m.role as Msg["role"],
+        content: m.role === "user" ? m.content.replace(VOCAL, "") : m.content,
+        at: m.at,
+        ...(m.role === "user" && VOCAL.test(m.content) ? { voce: 0 } : {}),
+        ...(m.role === "assistant" && m.kind !== "chat" ? { nudge: true } : {}),
+      }));
       if (!lipsa.length) continue;
       const nx = { ...st, messages: [...st.messages, ...lipsa].sort((a, b) => a.at - b.at) };
       localStorage.setItem(stateKey(c), JSON.stringify(nx));
@@ -696,9 +697,11 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", onVis);
+    window.addEventListener("online", mailuri.reciteste);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", onVis);
+      window.removeEventListener("online", mailuri.reciteste);
     };
   }, [syncServer]);
 
@@ -2190,13 +2193,14 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                       {mine ? (
                         <CeAiScris m={m} onZoom={setZoom} />
                       ) : <div translate="no" className="fg-text space-y-1.5 break-words">{renderText(b ? b.text : m.content, { imageSrc: viaServer })}</div>}
-                      {b?.raspunde && (
+                      {/* doar sub mesajele puse de aplicație: într-un răspuns obișnuit, eticheta ar putea veni dintr-un mail citat */}
+                      {m.nudge && b?.raspunde && (
                         <button
                           type="button"
                           disabled={streaming}
                           onClick={() => {
                             if (!acordAI.poate) return acordAI.acord === false ? acordAI.dinNou() : undefined;
-                            void send(limbaCookie() === "en" ? `Write a reply to the email from ${b.raspunde!.nume || "them"}` : `Scrie un răspuns la mailul${b.raspunde!.nume ? ` de la ${b.raspunde!.nume}` : ""}`);
+                            void send(cereRaspuns(b.raspunde!, limbaCookie() === "en"));
                           }}
                           className="mt-2 mb-0.5 min-h-11 rounded-full bg-[color:color-mix(in_srgb,var(--fg-acc)_16%,#0E0E0D)] px-4 text-[15px] font-semibold text-[color:var(--fg-acc)] transition active:scale-[0.97] disabled:opacity-50"
                         >
