@@ -31,6 +31,9 @@ export const toHistory = (messages: Msg[]): Turn[] =>
     }));
 export const aheadKey = (c: Chat) => `${c.messages.length}:${c.unanswered}:${c.messages.at(-1)?.at ?? 0}:${c.nextCheckAt}`;
 
+/** Ultima oară când ai scris sau ai vorbit la telefon cu el. */
+const ultimaOaraTu = (messages: Msg[]) => [...messages].reverse().find((m) => m.role === "user" || m.call?.lines?.some((l) => l.who === "tu"));
+
 /** Aplică o decizie a lui (scrie sau așteaptă) la momentul „at”. */
 export function applyDecision(x: Chat, d: Decision, at: number): Chat {
   const unanswered = x.unanswered + (d.scrie ? 1 : 0);
@@ -231,7 +234,18 @@ export function retry(index: number) {
 export function addCall(r: CallResult) {
   const said = r.lines.map((l) => `${l.who === "tu" ? "Omul" : "Fulger"}: ${l.text}`).join("\n");
   const content = `[Apel vocal, ${Math.max(1, Math.round(r.secs / 60))} min]${said ? `\n${said}` : ""}`;
-  set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, { role: "assistant", content, at: Date.now(), call: r }] } }));
+  // Ați vorbit: ce gândise înainte de apel nu mai e la zi, iar „cât taci” se numără de la apel.
+  const vorbit = r.lines.some((l) => l.who === "tu");
+  const p = get().settings.patience;
+  if (vorbit) void cancelScheduled();
+  set((a) => ({
+    ...(vorbit ? { ahead: null } : {}),
+    chat: {
+      ...a.chat,
+      messages: [...a.chat.messages, { role: "assistant", content, at: Date.now(), call: r }],
+      ...(vorbit ? { unanswered: 0, note: null, nextCheckAt: p > 0 ? Date.now() + p * 1000 : null } : {}),
+    },
+  }));
 }
 
 /** S-a schimbat conversația: ce gândise dinainte pentru cealaltă nu mai e valabil. */
@@ -249,7 +263,7 @@ export async function check() {
     set({ chat: { ...chat, nextCheckAt: Date.now() + 30_000 } });
     return;
   }
-  const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
+  const lastUser = ultimaOaraTu(chat.messages);
   if (!lastUser) return;
   // Ce a gândit dinainte: aplică tot ce era de trimis până acum, restul rămâne programat.
   if (ahead?.key === aheadKey(chat) && ahead.steps[0]) {
@@ -299,7 +313,7 @@ export async function thinkAhead() {
     for (let k = 0; k < 5 && sim.nextCheckAt && sim.unanswered < MAX_UNANSWERED; k++) {
       if (steps.filter((s) => s.d.scrie).length >= MAX_NOTIFS) break;
       const at = sim.nextCheckAt;
-      const lastUser = [...sim.messages].reverse().find((m) => m.role === "user");
+      const lastUser = ultimaOaraTu(sim.messages);
       if (!lastUser) break;
       const d = await decide({ history: toHistory(sim.messages), minutesAway: (at - lastUser.at) / 60000, unanswered: sim.unanswered, at, profile: get().profile, conv });
       // Ai scris între timp, ai trecut pe altă conversație sau ți-ai retras acordul.

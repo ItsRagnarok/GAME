@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import { cere, emailSesiune } from "./api";
 import { limbaDinCont } from "./limba";
+import { scoateTelefonul } from "./notificari";
 import { CHEIE_ACORD_CONT, generatiePlan, planDePeDisc } from "./profil";
 
 /** Acordul pentru date: „?” = încă nu știm; true = de acord; false = nu (n-a bifat sau și l-a retras). */
@@ -240,8 +241,8 @@ async function trimiteRand() {
   }
 }
 
-/** Înainte de ieșirea din cont: o alegere netrimisă mai are o șansă, cel mult 2 secunde, cât sesiunea e bună. */
-export const trimiteInainteDeIesire = () => Promise.race([trimiteAcordul(), new Promise<void>((r) => setTimeout(r, 2000))]);
+/** Înainte de ieșirea din cont, cât sesiunea e bună, cel mult 2 secunde: o alegere netrimisă mai are o șansă, iar mesajele contului nu mai vin pe telefonul ăsta. */
+export const trimiteInainteDeIesire = () => Promise.race([Promise.all([trimiteAcordul(), scoateTelefonul()]).then(() => {}), new Promise<void>((r) => setTimeout(r, 2000))]);
 
 /** O alegere nouă: pe ecran și în telefon pe loc, pe server în fundal. */
 function alege(n: { acord: boolean; termeni?: true }) {
