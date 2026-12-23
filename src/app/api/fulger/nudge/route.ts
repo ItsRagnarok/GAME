@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     if (await acordRetras(account)) return Response.json({ scrie: false, mesaj: "", motiv: "Fără acord.", revino_peste_minute: 720 });
     const profile = cleanProfile(body?.profile);
     const mem = [profile.invata ? memoryText(await memories(account)) : "", pentruModel(await limbaCont(account))].filter(Boolean).join("\n\n");
-    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
+    const d = await cuScop(account, "Îți scrie singur", () => decideNudge(history, minutesAway, unanswered, when, profile, mem, at > 0), { minute_fara_raspuns: Math.round(minutesAway), nerăspunse: unanswered, mesaje_trimise_modelului: history.length });
     if (d.scrie) await saveOwn(account, d.mesaj, "nudge", cleanConv(body?.conv), when).catch((err) => console.error(err));
     return Response.json(d);
   } catch (err) {
