@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acordAjuns, acordDat, acordRefuzat, cereDinNouAcord, useAcord } from "@/lib/acord";
 import { useBlocat } from "@/lib/lacat";
 import { FARA_ACORD, transcrie } from "@/lib/api";
-import { isBusy, retry, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
+import { retry, scoateDinRand, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
 import { chogniEticheta } from "@/lib/chogni";
 import { arataCard90, improspateaza, useConsum } from "@/lib/consum";
 import { antrenareCerut, setAntrenare } from "@/lib/cont";
@@ -148,7 +148,8 @@ function build(messages: Msg[]): Item[] {
   let ziPrev = -1;
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
-    if (!vizibil(m)) continue;
+    // Cele de la rând stau sub răspunsul care vine (vezi „LaRand”), nu în listă.
+    if (!vizibil(m) || m.rand) continue;
     // Ca pe site: grupurile și „Văzut” se uită la mesajul de dinainte și de după, chiar dacă e bula goală care se scrie.
     const prev = messages[i - 1], next = messages[i + 1];
     const zi = ziDin(m.at);
@@ -419,9 +420,11 @@ type BubbleProps = {
   onZoom: (src: string) => void;
   onCopy: (t: string) => void;
   onNota: (i: number, nota: 1 | -1) => void;
+  /** Mesajul stă la rând: „Scoate” îl ia înapoi. */
+  onScoate?: (at: number) => void;
 };
 
-const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still, aprins, onZoom, onCopy, onNota }: BubbleProps) {
+const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still, aprins, onZoom, onCopy, onNota, onScoate }: BubbleProps) {
   useAccent();
   const [inel, setInel] = useState(false);
   if (aprins && !inel) setInel(true);
@@ -449,6 +452,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
             maxWidth: "80%",
             paddingVertical: 10,
             paddingHorizontal: 14,
+            opacity: m.rand ? 0.6 : 1,
             backgroundColor: mine ? C.lime : C.bubble,
             borderWidth: m.error || m.nudge ? 1 : 0,
             borderColor: m.error ? "#4A2A25" : alfa(C.lime, 0.35),
@@ -494,7 +498,16 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
           {inel && <Inel on={aprins} r={colturi} onGata={() => setInel(false)} />}
         </Pressable>
         {m.error && <Reincearca i={i} />}
-        {mine && m.asteapta ? (
+        {m.rand ? (
+          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, marginBottom: 6, marginHorizontal: 6 }}>
+            <T style={{ fontSize: 11, color: C.dim }}>La rând</T>
+            <Pressable accessibilityRole="button" onPress={() => onScoate?.(m.at)} hitSlop={{ top: 12, bottom: 12, left: 4, right: 10 }} style={{ paddingHorizontal: 8 }}>
+              <T weight="medium" style={{ fontSize: 11, color: "#CFCFC8" }}>
+                Scoate
+              </T>
+            </Pressable>
+          </View>
+        ) : mine && m.asteapta ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4, marginBottom: 6, marginHorizontal: 6 }}>
             <CeasCoada still={still} />
             <T style={{ fontSize: 11, color: C.dim }}>Așteaptă internetul</T>
@@ -525,7 +538,11 @@ const LiveZone = memo(function LiveZone({ still, onZoom, onCopy, onNota }: { sti
   // Încă vine răspunsul în conversația asta (bula goală e ultima).
   const activ = useStore((a) => {
     if (!a.streaming) return false;
-    const l = a.chat.messages.at(-1);
+    // După ea pot sta doar mesajele de la rând.
+    const ms = a.chat.messages;
+    let k = ms.length - 1;
+    while (k >= 0 && ms[k].rand) k--;
+    const l = ms[k];
     return !!l && l.role === "assistant" && !l.content && !l.error && !l.call;
   });
   const l = useLive((x) => (x && x.conv === conv ? x : null));
@@ -542,6 +559,20 @@ const LiveZone = memo(function LiveZone({ still, onZoom, onCopy, onNota }: { sti
       </View>
     );
   return <LiveBubble l={l} still={still} onZoom={onZoom} onCopy={onCopy} onNota={onNota} />;
+});
+
+/** Ce ai scris cât încă răspunde: stă sub răspunsul care vine și pleacă imediat ce termină. */
+const LaRand = memo(function LaRand({ still, onZoom, onCopy, onNota, onScoate }: { still: boolean; onScoate: (at: number) => void } & Actiuni) {
+  const messages = useStore((a) => a.chat.messages);
+  const q = useMemo(() => messages.filter((m) => m.rand), [messages]);
+  if (!q.length) return null;
+  return (
+    <View accessibilityLiveRegion="polite">
+      {q.map((m, k) => (
+        <Bubble key={m.at} m={m} i={-1} first={k === 0} last next={false} live={false} anim={!still} still={still} aprins={false} onZoom={onZoom} onCopy={onCopy} onNota={onNota} onScoate={onScoate} />
+      ))}
+    </View>
+  );
 });
 
 function LiveBubble({ l, still, onZoom, onCopy, onNota }: { l: Live; still: boolean } & Actiuni) {
@@ -598,10 +629,11 @@ type ListaProps = Actiuni & {
   still: boolean;
   aprins: number | null;
   onJos: (jos: boolean) => void;
+  onScoate: (at: number) => void;
 };
 
 /** Lista de mesaje: ascultă singură conversația, ca restul ecranului să nu se redeseneze odată cu ea. */
-const Lista = memo(function Lista({ listRef, saltRef, still, aprins, onJos, onZoom, onCopy, onNota }: ListaProps) {
+const Lista = memo(function Lista({ listRef, saltRef, still, aprins, onJos, onZoom, onCopy, onNota, onScoate }: ListaProps) {
   const messages = useStore((a) => a.chat.messages);
   const conv = useStore((a) => a.conv);
   const items = useMemo(() => build(messages), [messages]);
@@ -671,7 +703,15 @@ const Lista = memo(function Lista({ listRef, saltRef, still, aprins, onJos, onZo
       ),
     [still, aprins, onZoom, onCopy, onNota],
   );
-  const live = useMemo(() => <LiveZone still={still} onZoom={onZoom} onCopy={onCopy} onNota={onNota} />, [still, onZoom, onCopy, onNota]);
+  const live = useMemo(
+    () => (
+      <View>
+        <LiveZone still={still} onZoom={onZoom} onCopy={onCopy} onNota={onNota} />
+        <LaRand still={still} onZoom={onZoom} onCopy={onCopy} onNota={onNota} onScoate={onScoate} />
+      </View>
+    ),
+    [still, onZoom, onCopy, onNota, onScoate],
+  );
 
   return (
     <FlatList
@@ -969,7 +1009,7 @@ const WIFI = ["M2 8.5a15 15 0 0 1 20 0", "M5.5 12a10 10 0 0 1 13 0", "M9 15.5a5 
 /** Banda de sus când nu e internet (sau tocmai a revenit și pleacă ce ai scris). */
 function FaraInternet({ still }: { still: boolean }) {
   const online = useStore((a) => a.online);
-  const coada = useStore((a) => a.chat.messages.some((m) => m.asteapta));
+  const coada = useStore((a) => a.chat.messages.some((m) => m.asteapta && !m.rand));
   if (online && !coada) return null;
   return <BandaOffline online={online} still={still} />;
 }
@@ -1087,14 +1127,15 @@ type CompozitorProps = {
   laTrimis: (text: string) => void;
   /** Pornește / se oprește înregistrarea (antetul stinge butonul de apel). */
   onRec: (on: boolean) => void;
+  /** Aici se întoarce un mesaj scos de la rând: textul și pozele lui, dacă n-ai început alt mesaj. */
+  inapoi: MutableRefObject<((x: { text: string; imgs: Poza[] }) => void) | null>;
 };
 
 /** Bara de scris: textul, pozele, mesajul vocal. Ține singură ce scrii, ca restul ecranului să nu se redeseneze la fiecare literă. */
-const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCapat, laTrimis, onRec }: CompozitorProps) {
+const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCapat, laTrimis, onRec, inapoi }: CompozitorProps) {
   useAccent();
   const insets = useSafeAreaInsets();
   const streaming = useStore((a) => a.streaming);
-  const thinking = useStore((a) => a.thinking);
   const pozeInfo = useStore((a) => a.pozeInfo);
   const conv = useStore((a) => a.conv);
   const [input, setInput] = useState("");
@@ -1116,6 +1157,16 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
     ui.typing = !!input.trim();
   }, [input]);
 
+  useEffect(() => {
+    inapoi.current = (x) => {
+      setInput((t) => (t.trim() ? t : x.text));
+      setAttach((a) => (a.length ? a : x.imgs));
+    };
+    return () => {
+      inapoi.current = null;
+    };
+  }, [inapoi]);
+
   // Conversație schimbată: fără pozele alese pentru cealaltă.
   useEffect(() => {
     setAttach([]);
@@ -1133,7 +1184,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
   }, []);
 
   const submit = () => {
-    if (streaming || isBusy() || thinking || pregatesc || (!input.trim() && !attach.length)) return;
+    if (pregatesc || (!input.trim() && !attach.length)) return;
     if (!acordDat()) return cereDinNouAcord();
     void vibreaza("trimite");
     laTrimis(input);
@@ -1149,7 +1200,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
 
   // ---- Pozele ----
   const ataseaza = () => {
-    if (streaming || attach.length >= POZE_PE_MESAJ || pregatesc) return;
+    if (attach.length >= POZE_PE_MESAJ || pregatesc) return;
     const info = loadPozeInfo().catch(() => get().pozeInfo);
     const alege = (de: "galerie" | "camera") =>
       void (async () => {
@@ -1233,7 +1284,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
   const opresteRef = useRef(opresteVocal);
   opresteRef.current = opresteVocal;
   const incepeVocal = async () => {
-    if (recStart.current != null || ascult || streaming || isBusy()) return;
+    if (recStart.current != null || ascult) return;
     if (!acordDat()) return cereDinNouAcord();
     setPozeNote("");
     opresteCitirea();
@@ -1318,11 +1369,10 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
               {pozeInfo?.limita != null && attach.length > 0 && <T style={{ fontSize: 11.5, color: C.dim, paddingBottom: 4 }}>{`${pozeInfo.folosite + attach.length} din ${pozeInfo.limita} azi`}</T>}
             </ScrollView>
           )}
-          {attach.length > 0 && !input.trim() && !streaming && (
+          {attach.length > 0 && !input.trim() && (
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                if (isBusy()) return;
                 if (!acordDat()) return cereDinNouAcord();
                 tap();
                 const a = attach;
@@ -1372,12 +1422,13 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tr("Trimite o poză")}
-                disabled={streaming || attach.length >= POZE_PE_MESAJ || pregatesc}
+                disabled={attach.length >= POZE_PE_MESAJ || pregatesc}
                 onPress={ataseaza}
-                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", opacity: streaming || attach.length >= POZE_PE_MESAJ || pregatesc ? 0.4 : 1 }}
+                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", opacity: attach.length >= POZE_PE_MESAJ || pregatesc ? 0.4 : 1 }}
               >
                 <Icon d={CHAT_ICONS.photo} size={23} color={C.muted} width={2} />
               </Pressable>
+              <View style={{ flex: 1 }}>
               <TextInput
                 ref={campRef}
                 value={input}
@@ -1396,14 +1447,14 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
                 }}
                 onBlur={() => setFocus(false)}
                 style={{
-                  flex: 1,
                   minHeight: 46,
                   maxHeight: 132,
                   borderRadius: 23,
                   borderWidth: 1,
                   borderColor: focus ? C.lime : C.edge,
                   backgroundColor: "#171716",
-                  paddingHorizontal: 18,
+                  paddingLeft: 18,
+                  paddingRight: streaming ? 50 : 18,
                   paddingTop: 11,
                   paddingBottom: 11,
                   color: C.text,
@@ -1412,14 +1463,19 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
                   lineHeight: 22,
                 }}
               />
+              {/* Oprirea stă în câmp, ca butonul din dreapta să rămână pentru mesajul următor. */}
+              {streaming && (
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("Oprește")} onPress={() => stop()} style={{ position: "absolute", right: 1, bottom: 1, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: C.lime }} />
+                  </View>
+                </Pressable>
+              )}
+              </View>
             </>
           )}
           <View style={{ width: 46, height: 46 }}>
-            {streaming ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={tr("Oprește")} onPress={() => stop()} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: C.lime, alignItems: "center", justifyContent: "center" }}>
-                <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.lime }} />
-              </Pressable>
-            ) : recording ? (
+            {recording ? (
               <Pressable accessibilityRole="button" accessibilityLabel={tr("Trimite mesajul vocal")} onPress={() => void opresteVocal(false)} onPressOut={onMicOut} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: C.lime }}>
                 <Icon d={ICONS.up} size={20} width={2.6} color={C.onLime} />
               </Pressable>
@@ -1428,7 +1484,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
                 accessibilityRole="button"
                 accessibilityLabel={tr("Trimite un mesaj vocal")}
                 accessibilityHint="Atinge ca să înregistrezi, sau ține apăsat și ridică degetul ca să trimiți"
-                disabled={thinking || ascult || pregatesc}
+                disabled={ascult || pregatesc}
                 onPress={() => void incepeVocal()}
                 onLongPress={() => {
                   tinut.current = true;
@@ -1436,19 +1492,19 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
                 }}
                 delayLongPress={250}
                 onPressOut={onMicOut}
-                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: thinking || ascult || pregatesc ? "#242422" : C.lime }}
+                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ascult || pregatesc ? "#242422" : C.lime }}
               >
-                <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={thinking || ascult || pregatesc ? C.dim : C.onLime} />
+                <Icon d={CHAT_ICONS.mic} size={21} width={2.3} color={ascult || pregatesc ? C.dim : C.onLime} />
               </Pressable>
             ) : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tr("Trimite")}
-                disabled={thinking || pregatesc}
+                disabled={pregatesc}
                 onPress={submit}
-                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !thinking && !pregatesc ? C.lime : "#242422" }}
+                style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: sus && !pregatesc ? C.lime : "#242422" }}
               >
-                <Icon d={ICONS.up} size={20} width={2.6} color={sus && !thinking && !pregatesc ? C.onLime : C.dim} />
+                <Icon d={ICONS.up} size={20} width={2.6} color={sus && !pregatesc ? C.onLime : C.dim} />
               </Pressable>
             )}
             {burst > 0 && !still && <Burst key={burst} seed={burst} />}
@@ -1622,6 +1678,14 @@ export default function Chat() {
       setTimeout(() => setLegToast(null), 3800);
       if (d.nivel > d.nivelVazut) setTimeout(() => setNivelNou(d), 2600);
     });
+  }, []);
+
+  // „Scoate”: mesajul de la rând nu mai pleacă și se întoarce în câmpul de scris.
+  const inapoi = useRef<((x: { text: string; imgs: Poza[] }) => void) | null>(null);
+  const onScoate = useCallback((at: number) => {
+    const x = scoateDinRand(at);
+    if (x) inapoi.current?.(x);
+    void vibreaza("tick");
   }, []);
 
   // ---- Notele (bun / slab) ----
@@ -1850,7 +1914,7 @@ export default function Chat() {
       )}
 
       <View style={{ flex: 1 }}>
-        <Lista listRef={list} saltRef={salt} still={reduce} aprins={aprins} onJos={onJos} onZoom={onZoom} onCopy={onCopy} onNota={onNota} />
+        <Lista listRef={list} saltRef={salt} still={reduce} aprins={aprins} onJos={onJos} onZoom={onZoom} onCopy={onCopy} onNota={onNota} onScoate={onScoate} />
         {chatGol && (
           <ChatGol still={reduce} tinta={tFulger}>
             <Urca delay={700} still={reduce}>
@@ -1890,7 +1954,7 @@ export default function Chat() {
 
       {card90 && consum && <Card90 d={consum} v="v32" />}
       <Animated.View style={urcaCompozitor}>
-        <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} />
+        <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} inapoi={inapoi} />
       </Animated.View>
       <Menu open={menu} onClose={inchideMeniu} still={reduce} />
       {/* cât e blocat cu Face ID, nimic nu se deschide peste ecranul de blocare */}

@@ -293,11 +293,13 @@ export async function streamReply(
   conv: string,
   on: { onText: (text: string) => void; onStep: (pasi: string[]) => void },
   signal: AbortSignal,
+  /** Mesajele trimise la rând, fiecare separat (în „history” sunt unul singur): așa le ține minte serverul. */
+  mesaje?: { content: string; poze: number }[],
 ): Promise<string> {
   const res = await cere("/api/fulger", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ history, fast: true, profile, conv, varianta: varianta() }),
+    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta() }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(await refuz(res));

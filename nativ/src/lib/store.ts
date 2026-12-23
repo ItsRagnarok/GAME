@@ -30,6 +30,10 @@ export type Msg = {
   voce?: number;
   /** Scris fără internet: pleacă singur când revine. */
   asteapta?: boolean;
+  /** Scris cât Fulger încă răspundea: stă la rând (sub răspuns) și pleacă imediat ce termină. */
+  rand?: boolean;
+  /** A plecat împreună cu mesajul de dinainte (scrise la rând): Fulger le vede ca pe unul singur. */
+  legat?: boolean;
   /** Nota dată de om răspunsului (bun = 1, slab = -1). */
   nota?: 1 | -1;
 };

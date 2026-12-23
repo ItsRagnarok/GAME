@@ -112,6 +112,8 @@ export async function aleContului(cine: string) {
   const email = cine.toLowerCase();
   const fost = await AsyncStorage.getItem(CONT_KEY).catch(() => null);
   if (fost && fost !== email) {
+    // Ce stătea la rând e al celui de dinainte: nu pleacă din contul nou când se oprește răspunsul.
+    set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.filter((m) => !m.asteapta) } }));
     stop();
     resetAhead();
     await wipeConvs();
