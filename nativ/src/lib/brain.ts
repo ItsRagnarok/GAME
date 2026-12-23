@@ -7,8 +7,8 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
-import { cere, decide, FARA_ABONAMENT, FARA_ACORD, NetError, streamReply, type Decision, type Turn } from "./api";
-import { get, set, type CallResult, type Chat, type Msg } from "./store";
+import { cere, decide, FARA_ABONAMENT, FARA_ACORD, NetError, pozeAzi, streamReply, type Decision, type Turn } from "./api";
+import { get, saveConv, set, type CallResult, type Chat, type Msg } from "./store";
 import { vibreaza } from "./vibratii";
 
 /** O dată cât taci, ca pe site: dacă nu-i răspunzi, așteaptă să revii tu. */
@@ -96,7 +96,13 @@ const vibra = (k: "raspuns" | "eroare") => void vibreaza(k);
 function pune(m: Msg, imgs?: Poza[]) {
   if (imgs) pozeInAsteptare.set(m.at, imgs.map((p) => p.full));
   set((a) => ({ chat: { ...a.chat, messages: [...a.chat.messages, m], nextCheckAt: null } }));
+  salveaza();
 }
+/** Cât vine răspunsul, conversația nu se scrie pe disc singură; ce ai scris tu între timp da, ca să nu se piardă dacă închizi aplicația. */
+const salveaza = () => saveConv(get().conv, get().chat);
+
+/** Câte poze așteaptă să plece: serverul nu le-a numărat încă. */
+export const pozeLaRand = (messages: Msg[]) => messages.reduce((n, m) => n + (m.asteapta ? (m.images?.length ?? 0) : 0), 0);
 
 /** Cât din ce așteaptă pleacă odată: cel mult 4 poze și cât încape într-un mesaj. Restul, după răspunsul următor. */
 function odata(q: Msg[]): Msg[] {
@@ -131,10 +137,11 @@ export function scoateDinRand(at: number): { text: string; imgs: Poza[] } | null
   const mari = pozeInAsteptare.get(at);
   pozeInAsteptare.delete(at);
   set((a) => ({ chat: { ...a.chat, messages: a.chat.messages.filter((x) => x !== m) } }));
+  salveaza();
   return { text: m.voce == null ? m.content : "", imgs: (m.images ?? []).map((thumb, k) => ({ thumb, full: mari?.[k] ?? thumb })) };
 }
 
-export function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?: number } = {}) {
+export function send(text: string, o: { imgs?: Poza[]; voce?: number } = {}) {
   const content = text.trim();
   const imgs = o.imgs?.length ? o.imgs : undefined;
   if (!content && !imgs) return;
@@ -146,11 +153,9 @@ export function send(text: string, o: { base?: Msg[]; imgs?: Poza[]; voce?: numb
   const m: Msg = { role: "user", content, at, ...(imgs ? { images: imgs.map((p) => p.thumb) } : {}), ...(o.voce != null ? { voce: o.voce } : {}) };
   if (busy) {
     // Încă răspunde (sau se gândește): stă la rând și pleacă imediat ce termină.
-    if (!o.base) pune({ ...m, asteapta: true, rand: true }, imgs);
-    return;
+    return pune({ ...m, asteapta: true, rand: true }, imgs);
   }
   if (imgs) pozeInAsteptare.set(at, imgs.map((p) => p.full));
-  if (o.base) return void trimite(o.base, [m]);
   if (!online || chat.messages.some((x) => x.asteapta)) {
     // Fără internet sau cu altele care îl așteaptă: pleacă împreună, în ordine.
     pune({ ...m, asteapta: true });
@@ -188,6 +193,9 @@ async function trimite(base: Msg[], ale: Msg[]) {
   }));
   setLive({ conv, at: start, content: "" });
   void cancelScheduled();
+  // Serverul numără pozele când le primește, nu când termină de răspuns.
+  const numara = (n: number) => imgs.length && set((a) => (a.pozeInfo ? { pozeInfo: { ...a.pozeInfo, folosite: Math.max(0, a.pozeInfo.folosite + n) } } : {}));
+  numara(imgs.length);
   // Cât vine răspunsul, doar bula care se scrie se schimbă (vezi „live”).
   const update = (patch: Partial<Live>) => {
     if (!live || live.at !== start) return;
@@ -232,12 +240,12 @@ async function trimite(base: Msg[], ale: Msg[]) {
     );
     if (later) clearTimeout(later);
     fin = { content: reply || "…", at: Date.now() };
-    if (reply && imgs.length) set((a) => ({ pozeInfo: a.pozeInfo ? { ...a.pozeInfo, folosite: a.pozeInfo.folosite + imgs.length } : a.pozeInfo }));
   } catch (e) {
     if (later) clearTimeout(later);
     if (ctrl.signal.aborted) fin = { content: reply || "(oprit)" };
     else if (e instanceof NetError && !reply) {
       // A picat internetul: mesajul rămâne și pleacă singur când revine.
+      numara(-imgs.length);
       if (get().conv === conv) {
         trimise.forEach((m, k) => mari[k].length && pozeInAsteptare.set(m.at, mari[k]));
         set((a) => ({ chat: { ...a.chat, messages: [...base, ...trimise.map((m) => ({ ...m, asteapta: true })), ...restul(a.chat.messages).map((m) => ({ ...m, rand: undefined }))], nextCheckAt: null } }));
@@ -276,6 +284,8 @@ async function trimite(base: Msg[], ale: Msg[]) {
       return { streaming: false, chat: { ...a.chat, messages, ...(asteapta ? {} : { nextCheckAt: p > 0 ? Date.now() + p * 1000 : null }) } };
     });
     if (live?.at === start) setLive(null);
+    // La o eroare serverul le dă înapoi: numărul adevărat îl știe el.
+    if (fin && imgs.length) void pozeAzi().then((p) => p && set({ pozeInfo: p }));
     // Ce ai scris cât răspundea pleacă acum. Fără internet nu: îl trimite cine urmărește rețeaua.
     if (fin) trimiteCoada();
   }
@@ -283,12 +293,13 @@ async function trimite(base: Msg[], ale: Msg[]) {
 
 export const stop = () => abort?.abort();
 
-/** Mesajul cu eroare: îl trimite din nou pe cel de dinainte. */
+/** Trimite din nou mesajul la care a dat eroare (sau tot ce plecase odată cu el). Ce ați vorbit după rămâne: el vine la final. */
 export function retry(index: number) {
   const msgs = get().chat.messages;
-  const user = msgs[index - 1];
-  if (!user || user.role !== "user" || busy) return;
-  void send(user.content, { base: msgs.slice(0, index - 1), imgs: user.images?.map((t) => ({ full: t, thumb: t })), voce: user.voce });
+  if (msgs[index - 1]?.role !== "user" || busy || !acordDat()) return;
+  let de = index - 1;
+  while (de > 0 && msgs[de].legat && msgs[de - 1].role === "user") de--;
+  void trimite([...msgs.slice(0, de), ...msgs.slice(index + 1)].filter((m) => !m.asteapta), msgs.slice(de, index));
 }
 
 /** Apelul încheiat rămâne în chat, cu tot ce v-ați spus. */
@@ -343,9 +354,13 @@ export async function check() {
   set({ thinking: true });
   try {
     const d = await decide({ history: toHistory(chat.messages), minutesAway: (Date.now() - lastUser.at) / 60000, unanswered: chat.unanswered, profile, conv });
-    // Ai scris între timp (mesajul stă la rând): răspunde la el, nu mai vine și din proprie inițiativă.
-    if (get().chat.messages.some((m) => m.asteapta)) return;
-    set((a) => (a.conv === conv ? { chat: applyDecision(a.chat, d, Date.now()), ahead: null } : {}));
+    // Intră în chat și dacă ai scris între timp: serverul l-a salvat deja. Ce stă la rând pleacă imediat după el.
+    set((a) => {
+      if (a.conv !== conv) return {};
+      const rand = a.chat.messages.filter((m) => m.asteapta);
+      const x = applyDecision({ ...a.chat, messages: a.chat.messages.filter((m) => !m.asteapta) }, d, Date.now());
+      return { chat: rand.length ? { ...x, messages: [...x.messages, ...rand], nextCheckAt: null } : x, ahead: null };
+    });
     if (d.scrie && AppState.currentState === "active") void vibreaza("singur");
   } catch (e) {
     set((a) =>

@@ -33,12 +33,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acordAjuns, acordDat, acordRefuzat, cereDinNouAcord, useAcord } from "@/lib/acord";
 import { useBlocat } from "@/lib/lacat";
 import { FARA_ACORD, transcrie } from "@/lib/api";
-import { retry, scoateDinRand, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
+import { pozeLaRand, retry, scoateDinRand, send, stop, trimiteCoada, ui, useLive, vazuteLive, type Live, type Poza } from "@/lib/brain";
 import { chogniEticheta } from "@/lib/chogni";
 import { arataCard90, improspateaza, useConsum } from "@/lib/consum";
 import { antrenareCerut, setAntrenare } from "@/lib/cont";
 import { incarcaLeg, trimiteLeg, trimiteNota, turGata, turVazut, type Leg, type Provocare } from "@/lib/legatura";
-import { loadPozeInfo, newConv, removeConv, switchConv, syncServer, titleOf, watchNetwork } from "@/lib/conv";
+import { loadPozeInfo, newConv, removeConv, seScrie, switchConv, syncServer, titleOf, watchNetwork } from "@/lib/conv";
 import { POZE_PE_MESAJ, RECORDING, VOCAL_MAX_SEC, VOCAL_TIP, alegePoze, citeste, opresteCitirea, useCitire } from "@/lib/media";
 import { flushSaves, get, maxConv, set, useStore, type ConvId, type Msg } from "@/lib/store";
 import { C, F, alfa, amesteca, useAccent } from "@/lib/theme";
@@ -96,7 +96,7 @@ const PAS: Record<string, [string, string]> = {
   gmail_citeste: ["Citesc mailul", "Am citit mailul"],
   calendar_vezi: ["Mă uit în calendar", "M-am uitat în calendar"],
   calendar_adauga: ["Pun în calendar", "Am pus în calendar"],
-  aminteste: ["Pun mementoul", "Am pus mementoul"],
+  aminteste: ["Aranjez mementoul", "Am aranjat mementoul"], // îl pune, îl schimbă sau îl scoate
   mementouri: ["Mă uit la mementouri", "M-am uitat la mementouri"],
   notion_cauta: ["Caut în Notion", "Am căutat în Notion"],
   notion_citeste: ["Citesc din Notion", "Am citit din Notion"],
@@ -778,9 +778,9 @@ const Menu = memo(function Menu({ open, onClose, still }: { open: boolean; onClo
   const others = useStore((a) => a.others);
   const unread = useStore((a) => a.unread);
   const pro = useStore((a) => a.pro);
-  const streaming = useStore((a) => a.streaming);
+  const streaming = useStore(seScrie);
   const activeTitle = useStore((a) => (open ? titleOf(a.chat.messages) : ""));
-  const poateNoua = useStore((a) => a.convs.length < maxConv(a.pro) && !a.streaming);
+  const poateNoua = useStore((a) => a.convs.length < maxConv(a.pro) && !seScrie(a));
   const chogni = useStore((a) => chogniEticheta(a.chogni));
   useEffect(() => {
     if (!open) setConfirm(null);
@@ -1137,6 +1137,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
   const insets = useSafeAreaInsets();
   const streaming = useStore((a) => a.streaming);
   const pozeInfo = useStore((a) => a.pozeInfo);
+  const laRand = useStore((a) => pozeLaRand(a.chat.messages));
   const conv = useStore((a) => a.conv);
   const [input, setInput] = useState("");
   const [attach, setAttach] = useState<Poza[]>([]);
@@ -1208,7 +1209,8 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
         const p = await info;
         let loc = POZE_PE_MESAJ - attach.length;
         if (p?.limita != null) {
-          const ramase = p.limita - p.folosite - attach.length;
+          // și cele care stau la rând sau așteaptă internetul: serverul nu le-a numărat încă
+          const ramase = p.limita - p.folosite - pozeLaRand(get().chat.messages) - attach.length;
           if (ramase <= 0)
             return setPozeNote(
               p.limita < 30 ? `Azi ai trimis toate cele ${p.limita} poze. Cu Fulger Pro poți trimite 30 pe zi.` : `Azi ai trimis toate cele ${p.limita} poze. De la miezul nopții poți iar.`,
@@ -1366,7 +1368,7 @@ const Compozitor = memo(function Compozitor({ campRef, tinta, acord, still, laCa
                   <Pulse still={still} />
                 </View>
               )}
-              {pozeInfo?.limita != null && attach.length > 0 && <T style={{ fontSize: 11.5, color: C.dim, paddingBottom: 4 }}>{`${pozeInfo.folosite + attach.length} din ${pozeInfo.limita} azi`}</T>}
+              {pozeInfo?.limita != null && attach.length > 0 && <T style={{ fontSize: 11.5, color: C.dim, paddingBottom: 4 }}>{`${pozeInfo.folosite + laRand + attach.length} din ${pozeInfo.limita} azi`}</T>}
             </ScrollView>
           )}
           {attach.length > 0 && !input.trim() && (

@@ -54,7 +54,7 @@ export type Ahead = { key: string; steps: Step[] };
 export type Settings = { patience: number; notif: boolean };
 export type PozeInfo = { folosite: number; limita: number | null };
 
-type All = {
+export type All = {
   loaded: boolean;
   /** Are sesiune salvată. */
   authed: boolean;

@@ -7,7 +7,7 @@ import { chogniServer, deleteServerConv, eu, pozeAzi, serverConvs } from "./api"
 import { DEFAULT_PROFILE, generatiePlan, type Profile } from "./profil";
 import { primesteChogni } from "./chogni";
 import { isBusy, resetAhead, stop, trimiteCoada } from "./brain";
-import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type Chat, type ConvId, type Msg } from "./store";
+import { CONV_IDS, EMPTY, chatKey, esteConv, get, maxConv, saveConv, set, wipeConvs, type All, type Chat, type ConvId, type Msg } from "./store";
 
 /** Până când a fost ștearsă fiecare conversație: ce e mai vechi nu mai apare. */
 const WIPED_KEY = "fulger-sters-v1";
@@ -34,10 +34,13 @@ export function titleOf(messages: Msg[]) {
 
 const chatOf = (c: ConvId): Chat => (c === get().conv ? get().chat : (get().others[c] ?? EMPTY));
 
+/** Răspunde, sau se gândește și un mesaj stă la rând (pleacă imediat, din conversația asta): până atunci nu trecem pe alta. */
+export const seScrie = (a: All) => a.streaming || (a.thinking && a.chat.messages.some((m) => m.rand));
+
 /** Deschide altă conversație. */
 export function switchConv(c: ConvId) {
   const a = get();
-  if (c === a.conv || a.streaming) return;
+  if (c === a.conv || seScrie(a)) return;
   if (isBusy()) stop();
   resetAhead();
   const others = { ...a.others, [a.conv]: a.chat };
@@ -48,7 +51,7 @@ export function switchConv(c: ConvId) {
   trimiteCoada();
 }
 
-export const canNewConv = () => get().convs.length < maxConv(get().pro) && !get().streaming;
+export const canNewConv = () => get().convs.length < maxConv(get().pro) && !seScrie(get());
 
 /** Începe o conversație nouă (Fulger: cel mult 2, Fulger Pro: 5). */
 export function newConv(): boolean {
@@ -68,7 +71,7 @@ export function newConv(): boolean {
 /** Șterge conversația de tot: dispare pe loc din ecran, iar serverul o uită în spate (fără să aștepți internetul). */
 export async function removeConv(c: ConvId) {
   const a = get();
-  if (a.streaming) return;
+  if (seScrie(a)) return;
   if (isBusy()) stop();
   const acum = Date.now();
   const rest = a.convs.filter((x) => x !== c);
