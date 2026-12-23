@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { d1On, q } from "./d1";
 
 /** Aplicația de iPhone în App Store Connect. Adresa merge abia după ce Apple o publică. */
@@ -21,6 +22,17 @@ async function intreaba(): Promise<boolean | null> {
     ),
   );
   return r.includes(true) ? true : r.includes(null) ? null : false;
+}
+
+/** Versiunea care se poate lua acum din App Store (ex. „1.3.8”); null dacă nu e publicată sau n-am putut afla. */
+export async function versiuneAppStore(): Promise<string | null> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 600, expire: 3600 });
+  const d = await fetch(`https://itunes.apple.com/lookup?id=${APP_ID}&country=ro`, { signal: AbortSignal.timeout(3000) })
+    .then((x) => (x.ok ? x.json() : null))
+    .catch(() => null);
+  const v = d?.results?.[0]?.version;
+  return typeof v === "string" ? v : null;
 }
 
 /**
