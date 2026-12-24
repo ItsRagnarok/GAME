@@ -6,6 +6,8 @@
 // La un mail important, mesajul lui Fulger se termină cu <raspunde la="contact@firma.ro/123" nume="Maria">: butonul „Scrie-i un răspuns”.
 // Fișierul e la fel pe site și în aplicație (nativ/src/lib/mail-bloc.ts).
 
+import { postareCaText } from "./postare-bloc";
+
 export type BlocMail = {
   /** Cui: una sau mai multe adrese, cu virgulă. Gol dacă Fulger n-o știe. */
   catre: string;
@@ -66,6 +68,7 @@ export function desparteMail(content: string): { text: string; mailuri: BlocMail
 
 /** Pentru voce, copiat, căutare și aplicațiile mai vechi: mailul devine text obișnuit, butonul dispare. „nota” = ce se mai spune despre fiecare mail (dacă a plecat). */
 export function mailCaText(content: string, en = false, nota?: (m: BlocMail) => string): string {
+  content = postareCaText(content, en);
   if (!content.includes("<mail") && !content.includes("<raspunde")) return content;
   return content
     .replace(BLOC, (_m, a: string, corp: string, sfarsit: string) => {
@@ -157,7 +160,7 @@ export function candA(at: number, en = false): string {
 }
 
 /** Ce vine din mailurile primite, înainte să ajungă la model: dacă le citează, etichetele noastre scrise de altcineva nu se fac carduri. */
-export const faraEtichete = (t: string): string => t.replace(/<(?=\/?(?:mail|raspunde|sms)(?:[\s>]|$))/gi, "‹");
+export const faraEtichete = (t: string): string => t.replace(/<(?=\/?(?:mail|raspunde|sms|postare)(?:[\s>]|$))/gi, "‹");
 
 /** Cel mult atâția oameni la un mail. */
 export const MAX_CATRE = 5;

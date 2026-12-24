@@ -1,13 +1,19 @@
 import { citeste, unFisier } from "@/lib/fisiere";
-import { linkBun } from "@/lib/postari";
+import { linkBun, poza, pozaDinLink } from "@/lib/postari";
 
 export const maxDuration = 300;
 
-/** Clipul, doar pentru Instagram: linkul e semnat, merge două ore și doar pentru clipul ăsta. */
+/** Clipul sau poza, doar pentru Instagram: linkul e semnat, merge două ore și doar pentru fișierul ăsta. */
 async function da(request: Request, corp: boolean) {
   const u = new URL(request.url).searchParams;
   const id = u.get("id") ?? "";
   if (!linkBun(id, Number(u.get("pana")), u.get("s") ?? "")) return new Response("Link expirat", { status: 403 });
+  const p = pozaDinLink(id);
+  if (p) {
+    const jpg = await poza(p.account, p.id, p.k);
+    if (!jpg) return new Response("Nu mai e", { status: 404 });
+    return new Response(corp ? new Uint8Array(jpg) : null, { headers: { "content-type": "image/jpeg", "content-length": String(jpg.length), "cache-control": "private, no-store", "x-robots-tag": "noindex" } });
+  }
   const f = await unFisier(id);
   if (!f) return new Response("Nu mai e", { status: 404 });
   const antet: Record<string, string> = { "content-type": f.tip || "video/mp4", "accept-ranges": "bytes", "cache-control": "private, no-store", "x-robots-tag": "noindex" };

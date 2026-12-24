@@ -3,20 +3,19 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Animated, AppState, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Animated, AppState, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { incarca as incarcaFisiere, fel, leg, useFisiere } from "@/admin/FisiereDate";
 import { Miniatura } from "@/admin/Miniatura";
 import { cuSesiune } from "@/lib/api";
 import { cereJson } from "@/lib/cont";
+import type { Post, StarePost as Stare } from "@/lib/insta";
 import { C, F, amesteca, useAccent } from "@/lib/theme";
 import { vibreaza } from "@/lib/vibratii";
 import { Icon } from "@/ui/Bolt";
 import { Chip, lin, useReduceMotion } from "@/ui/Grup";
 import { T } from "@/ui/kit";
 
-type Stare = "ciorna" | "aprobat" | "urca" | "publica" | "postat" | "eroare";
-type Post = { id: string; fisier: string; titlu: string; text: string; la: number; stare: Stare; link?: string; eroare?: string };
 type Cont = { legat: boolean; nume?: string; eroare?: string };
 
 const API = "/api/fulger/postari";
@@ -27,7 +26,7 @@ let tinut: { postari: Post[]; cont: Cont } | null = null;
 
 const zero = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 const ora = (t: number) => `${String(new Date(t).getHours()).padStart(2, "0")}:${String(new Date(t).getMinutes()).padStart(2, "0")}`;
-const cand = (t: number) => {
+export const cand = (t: number) => {
   const z = Math.round((zero(t) - zero(Date.now())) / ZI);
   const d = new Date(t);
   const zile = ["duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"], luni = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."];
@@ -47,7 +46,7 @@ const STARI: Record<Stare, { t: string; fel: "da" | "atentie" | "rau" | "mut" }>
 };
 
 /** Eticheta; când se schimbă starea, „ștampila” se așază cu un mic salt. */
-function Stampila({ stare }: { stare: Stare }) {
+export function Stampila({ stare }: { stare: Stare }) {
   const acc = useAccent();
   const still = useReduceMotion();
   const v = useRef(new Animated.Value(1)).current;
@@ -67,6 +66,69 @@ function Stampila({ stare }: { stare: Stare }) {
         {s.t}
       </T>
     </Animated.View>
+  );
+}
+
+const urlPoza = (id: string, k: number) => cuSesiune(`${API}/poza?id=${id}&k=${k}`);
+/** Miniatura unei postări: cadrul din clip sau prima poză. */
+export function MiniPost({ p, w, h }: { p: Post; w: number; h: number }) {
+  if (p.fisier) return <Miniatura id={p.fisier} w={w} h={h} />;
+  return <Image source={urlPoza(p.id, 0)} resizeMode="cover" fadeDuration={150} style={{ width: w, height: h, borderRadius: 10, backgroundColor: "#1E1E1D" }} accessibilityIgnoresInvertColors />;
+}
+/** Pozele postării, una lângă alta. */
+function Poze({ p, h }: { p: Post; h: number }) {
+  const w = Math.round(h * (p.raport ?? 1));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexGrow: 1, justifyContent: "center" }}>
+      {Array.from({ length: p.poze ?? 0 }, (_, k) => (
+        <Image key={k} source={urlPoza(p.id, k)} resizeMode="cover" style={{ width: w, height: h, borderRadius: 18, backgroundColor: "#1E1E1D" }} accessibilityIgnoresInvertColors />
+      ))}
+    </ScrollView>
+  );
+}
+
+/** Ziua și ora la care pleacă. 0 = acum. */
+export function CandPleaca({ la, onSchimba, fundal = C.bg }: { la: number; onSchimba: (t: number) => void; fundal?: string }) {
+  const acc = useAccent();
+  const [alege, setAlege] = useState<"date" | "time" | null>(null);
+  const [desc, setDesc] = useState(la > 0);
+  const v = new Date(la || Date.now() + 3600_000);
+  const text = (t: string, f: () => void) => (
+    <Pressable accessibilityRole="button" onPress={f} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 10 }}>
+      <T weight="semibold" style={{ fontSize: 16, color: acc }}>
+        {t}
+      </T>
+    </Pressable>
+  );
+  return (
+    <View style={{ minHeight: 56, borderRadius: 18, backgroundColor: fundal, paddingLeft: 14, paddingRight: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <T style={{ fontSize: 16 }}>Când pleacă</T>
+      {!desc && !la ? (
+        text("Acum", () => {
+          setDesc(true);
+          onSchimba(v.getTime());
+        })
+      ) : Platform.OS === "ios" ? (
+        <DateTimePicker value={v} mode="datetime" display="compact" minimumDate={new Date()} themeVariant="dark" accentColor={acc} locale="ro-RO" onChange={(_, d) => d && onSchimba(d.getTime())} />
+      ) : (
+        text(cand(v.getTime()), () => setAlege("date"))
+      )}
+      {alege ? (
+        <DateTimePicker
+          value={v}
+          mode={alege}
+          is24Hour
+          minimumDate={alege === "date" ? new Date() : undefined}
+          onChange={(e, d) => {
+            const era = alege;
+            setAlege(null);
+            if (e.type !== "set" || !d) return;
+            onSchimba(d.getTime());
+            if (era === "date") setTimeout(() => setAlege("time"), 50);
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -103,7 +165,7 @@ function Urmatoarea({ p, onPress }: { p: Post; onPress: () => void }) {
   const pleaca = p.stare !== "aprobat" || p.la <= acum;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Următoarea: ${p.titlu}, ${cand(p.la)}`} onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", gap: 16, borderRadius: 26, padding: 14, backgroundColor: C.card, opacity: pressed ? 0.85 : 1 })}>
-      <Clip key={p.fisier} fisier={p.fisier} w={124} h={220} raza={16} />
+      {p.fisier ? <Clip key={p.fisier} fisier={p.fisier} w={124} h={220} raza={16} /> : <MiniPost p={p} w={124} h={155} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T weight="semibold" style={{ fontSize: 13.5, color: acc }}>
           {pleaca ? "Pleacă acum" : "Pleacă singură în"}
@@ -128,7 +190,7 @@ function Urmatoarea({ p, onPress }: { p: Post; onPress: () => void }) {
   );
 }
 
-const Mare = ({ children, onPress, gol, disabled }: { children: string; onPress: () => void; gol?: boolean; disabled?: boolean }) => {
+export const Mare = ({ children, onPress, gol, disabled }: { children: string; onPress: () => void; gol?: boolean; disabled?: boolean }) => {
   const acc = useAccent();
   return (
     <Pressable
@@ -168,11 +230,9 @@ function Foaie({ titlu, onInchide, children, jos }: { titlu: string; onInchide: 
   );
 }
 
-function Editeaza({ p, legat, onInchide, onGata }: { p: Post; legat: boolean; onInchide: () => void; onGata: (l: Post[]) => void }) {
-  const acc = useAccent();
+export function Editeaza({ p, legat, onInchide, onGata }: { p: Post; legat: boolean; onInchide: () => void; onGata: (l: Post[]) => void }) {
   const [text, setText] = useState(p.text);
   const [la, setLa] = useState(p.la > Date.now() ? p.la : Date.now() + 3600_000);
-  const [alege, setAlege] = useState<"date" | "time" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const sePoate = p.stare === "ciorna" || p.stare === "aprobat" || p.stare === "eroare";
@@ -186,7 +246,7 @@ function Editeaza({ p, legat, onInchide, onGata }: { p: Post; legat: boolean; on
     onGata(r.d.postari);
   };
   const scoate = () =>
-    Alert.alert(p.stare === "postat" ? "O scoți din listă?" : "Scoți postarea de la rând?", p.stare === "postat" ? "Pe Instagram rămâne." : "Clipul rămâne în Fișiere.", [
+    Alert.alert(p.stare === "postat" ? "O scoți din listă?" : "Scoți postarea de la rând?", p.stare === "postat" ? "Pe Instagram rămâne." : p.fisier ? "Clipul rămâne în Fișiere." : "Pozele rămân la tine în telefon.", [
       { text: "Nu", style: "cancel" },
       { text: "Scoate", style: "destructive", onPress: () => void trimite("DELETE") },
     ]);
@@ -214,9 +274,13 @@ function Editeaza({ p, legat, onInchide, onGata }: { p: Post; legat: boolean; on
         </>
       }
     >
-      <View style={{ alignItems: "center" }}>
-        <Clip fisier={p.fisier} w={180} h={320} raza={20} butoane />
-      </View>
+      {p.fisier ? (
+        <View style={{ alignItems: "center" }}>
+          <Clip fisier={p.fisier} w={180} h={320} raza={20} butoane />
+        </View>
+      ) : (
+        <Poze p={p} h={260} />
+      )}
       {p.eroare || err ? (
         <T accessibilityRole="alert" style={{ borderRadius: 14, overflow: "hidden", backgroundColor: "#3A1714", color: "#FFB4AB", padding: 12, fontSize: 14, lineHeight: 20 }}>
           {err || p.eroare}
@@ -239,33 +303,7 @@ function Editeaza({ p, legat, onInchide, onGata }: { p: Post; legat: boolean; on
       </View>
       {sePoate ? (
         <>
-          <View style={{ minHeight: 56, borderRadius: 18, backgroundColor: C.bg, paddingLeft: 14, paddingRight: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <T style={{ fontSize: 16 }}>Când pleacă</T>
-            {Platform.OS === "ios" ? (
-              <DateTimePicker value={new Date(la)} mode="datetime" display="compact" minimumDate={new Date()} themeVariant="dark" accentColor={acc} locale="ro-RO" onChange={(_, d) => d && setLa(d.getTime())} />
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => setAlege("date")} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 10 }}>
-                <T weight="semibold" style={{ fontSize: 16, color: acc }}>
-                  {cand(la)}
-                </T>
-              </Pressable>
-            )}
-          </View>
-          {alege ? (
-            <DateTimePicker
-              value={new Date(la)}
-              mode={alege}
-              is24Hour
-              minimumDate={alege === "date" ? new Date() : undefined}
-              onChange={(e, d) => {
-                const era = alege;
-                setAlege(null);
-                if (e.type !== "set" || !d) return;
-                setLa(d.getTime());
-                if (era === "date") setTimeout(() => setAlege("time"), 50);
-              }}
-            />
-          ) : null}
+          <CandPleaca la={la} onSchimba={setLa} />
           {legat ? (
             <Pressable accessibilityRole="button" disabled={busy} onPress={acum} style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
               <T weight="semibold" style={{ fontSize: 15, color: C.soft }}>
@@ -378,7 +416,7 @@ function Rand({ p, ultim, onPress }: { p: Post; ultim: boolean; onPress: () => v
         <View style={{ position: "absolute", top: 0, bottom: ultim ? "50%" : 0, width: 2, backgroundColor: gata ? acc : "#2A2A28" }} />
         <View style={{ marginTop: 35, width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: gata ? acc : C.bg, borderWidth: gata ? 0 : 2, borderColor: p.stare === "aprobat" ? acc : p.stare === "eroare" ? "#FF6B5A" : "#4A4A46" }}>{gata ? <Icon d={BIFA} size={10} width={3.4} color={C.onLime} /> : null}</View>
       </View>
-      <Miniatura id={p.fisier} w={44} h={66} />
+      <MiniPost p={p} w={44} h={66} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T weight="medium" numberOfLines={1} brut style={{ fontSize: 16 }}>
           {p.titlu}
@@ -441,7 +479,7 @@ export function Postari() {
           <T weight="semibold" style={{ fontSize: 16, color: "#FFC876" }}>
             {d.cont.eroare ? "Instagram nu răspunde cum trebuie" : "Contul de Instagram nu e legat încă"}
           </T>
-          <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>{d.cont.eroare ?? "Poți pregăti deja clipurile și textele. Nimic nu pleacă până nu pui codul de la Meta în Vercel."}</T>
+          <T style={{ fontSize: 14, lineHeight: 20, color: C.soft }}>{d.cont.eroare ?? "Poți pregăti deja clipurile și textele. Contul îl legi din meniu, la Conexiuni, Instagram."}</T>
         </View>
       ) : null}
       {!d && !eroare ? <ActivityIndicator color={C.soft} style={{ marginVertical: 30 }} /> : null}

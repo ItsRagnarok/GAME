@@ -10,6 +10,11 @@ export async function laGoogle(fel: FelGoogle, email: string | undefined, culoar
   const l = await linkGoogle(fel, email);
   if (!viu()) return null;
   if (!l) return { r: "eroare" };
+  return laLegare(l, googleGata, culoare, viu);
+}
+
+/** Deschide pagina de legare a unui cont și întreabă serverul din când în când dacă s-a terminat (și la Instagram, vezi insta.ts). */
+export async function laLegare(l: { url: string; n: string }, gata: (n: string) => Promise<{ r?: string; email?: string }>, culoare: string, viu: () => boolean): Promise<{ r: string; email?: string } | null> {
   let inchis = false;
   // Pe Android răspunde pe loc („opened”): browserul s-a închis abia când omul se întoarce în aplicație. createTask: false = stă peste aplicație, nu rămâne deschis separat.
   let intors: { remove: () => void } | undefined;
@@ -25,7 +30,7 @@ export async function laGoogle(fel: FelGoogle, email: string | undefined, culoar
   let dupa = 0;
   while (viu() && Date.now() < pana && !(inchis && ++dupa > 3)) {
     await new Promise((ok) => setTimeout(ok, inchis ? 600 : 1500));
-    g = await googleGata(l.n);
+    g = await gata(l.n);
     if (g.r) break;
   }
   intors?.remove();

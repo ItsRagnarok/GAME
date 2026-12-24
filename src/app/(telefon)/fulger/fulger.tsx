@@ -20,6 +20,7 @@ import { intensitateAleasa, setIntensitate, setVibratii, undeVibreaza, vibratiiP
 import { Call, CallIcon, type CallResult } from "./apel";
 import { CardMail, mailuri } from "./card-mail";
 import { cereRaspuns, desparteMail, dinCasuta, faraCopii, faraRaspunde, idMail, lipsesc, mailCaText } from "@/lib/mail-bloc";
+import { postareCaText } from "@/lib/postare-bloc";
 import { Cadou } from "./cadou";
 import { limbaCookie, schimbaLimba, type Limba } from "./limba";
 import { TeSuna } from "./te-suna";
@@ -2186,7 +2187,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
                 const newBlock = m.nudge && !prev?.nudge;
                 if (!mine && !m.content && !m.error) return null; // bulele goale = punctele de mai jos (cu pașii, dacă sunt)
                 if (m.call) return <CallCard key={i} call={m.call} onAgain={() => (acordAI.poate ? setCalling(true) : acordAI.dinNou())} />;
-                const b = mine || m.error ? null : desparteMail(m.content);
+                const b = mine || m.error ? null : desparteMail(postareCaText(m.content));
                 const radius = mine ? `20px ${first ? 20 : 6}px 6px 20px` : `${first ? 20 : 6}px 20px 20px 6px`;
                 return (
                   <div key={i} id={`fg-m-${i}`} className={`fg-in flex flex-col ${mine ? "items-end" : "items-start"} ${first && i > 0 ? "mt-1.5" : ""}`}>

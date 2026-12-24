@@ -303,7 +303,7 @@ export async function streamReply(
   const res = await cere("/api/fulger", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta(), mail: 1, aici: aici() }),
+    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta(), mail: 1, insta: 1, aici: aici() }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(await refuz(res));

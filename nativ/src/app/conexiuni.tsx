@@ -7,6 +7,7 @@ import { laGoogle } from "@/lib/google-voie";
 import { C, F, useAccent } from "@/lib/theme";
 import { Grup, Nota, Rand, Sectiune, lin } from "@/ui/Grup";
 import { Page } from "@/ui/Page";
+import { InstaConex } from "@/ui/InstaConex";
 import { Button, T, Toggle } from "@/ui/kit";
 import { tr } from "@/lib/limba";
 
@@ -355,6 +356,8 @@ export default function Conexiuni() {
               </Grup>
             </View>
           )}
+
+          <InstaConex />
 
           <T style={{ paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: C.muted }}>Nu șterge nimic și nu trimite nimic fără să apeși tu.</T>
         </>
