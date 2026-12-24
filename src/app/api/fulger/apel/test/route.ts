@@ -2,7 +2,7 @@ import { refuzAcord } from "@/lib/acord";
 import { accountOf, isOwnerEmail, sessionEmail } from "@/lib/auth";
 import { loadChogni, motivDinChat, saveChogni } from "@/lib/chogni";
 import { cleanConv } from "@/lib/memorie";
-import { originOf, publishLater, sendPushCanal, verifyQstash } from "@/lib/push";
+import { curataSub, originOf, publishLater, sendPushCanal, verifyQstash } from "@/lib/push";
 import { nrConv } from "@/lib/conversatii";
 
 export const maxDuration = 120;
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   // Tokenul VoIP nu mai e bun: îl scoatem, ca apelurile următoare să nu-l mai încerce (telefonul trimite altul).
   if (l?.voipMort) {
     const cur = await loadChogni(account);
-    if (JSON.stringify(cur.sub) === JSON.stringify(s.sub) && typeof sub.apns === "string") await saveChogni(account, { ...cur, sub: { apns: sub.apns } }).catch(() => {});
+    if (JSON.stringify(cur.sub) === JSON.stringify(s.sub) && typeof sub.apns === "string") await saveChogni(account, { ...cur, sub: curataSub({ ...(cur.sub as { apns: string }), voip: undefined }) }).catch(() => {});
   }
   return l?.viu
     ? Response.json({ ok: true, motiv, nativ, fel, canal: l.canal, ...(l.motivVoip ? { motivVoip: l.motivVoip } : {}) })

@@ -2,7 +2,7 @@
 // Ce ar scrie se gândește dinainte și se programează ca notificare în telefon,
 // ca să vină la timp chiar dacă aplicația e închisă.
 import * as Notifications from "expo-notifications";
-import { oprescNotificarile } from "./notificari";
+import { inregistreazaIphone } from "./notificari";
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
@@ -467,8 +467,8 @@ export async function setupNotifications() {
 export async function enableNotifications(): Promise<"ok" | "denied"> {
   const p = await Notifications.requestPermissionsAsync();
   if (!p.granted) return "denied";
-  void oprescNotificarile(false);
   set((a) => ({ settings: { ...a.settings, notif: true }, ahead: null }));
+  void inregistreazaIphone();
   void thinkAhead();
   return "ok";
 }
@@ -476,7 +476,7 @@ export async function enableNotifications(): Promise<"ok" | "denied"> {
 export function disableNotifications() {
   set((a) => ({ settings: { ...a.settings, notif: false }, ahead: null }));
   void cancelScheduled();
-  void oprescNotificarile(true);
+  void inregistreazaIphone();
   // Pe iPhone mesajul de după tăcere îl trimite serverul: anulează și trezirea de acolo.
   void cere("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
 }
