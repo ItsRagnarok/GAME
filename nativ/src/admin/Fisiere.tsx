@@ -46,6 +46,7 @@ import {
 } from "@/admin/FisiereDate";
 import { FoaieGazda, alege, scrie } from "@/admin/FisiereFoaie";
 import { Vezi } from "@/admin/FisiereVezi";
+import { Miniatura } from "@/admin/Miniatura";
 
 /** Câte rânduri se arată deodată (lista poate avea până la 2000). */
 const PAS = 60;
@@ -178,7 +179,9 @@ const FisierRand = memo(function FisierRand({
           style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingLeft: 14, opacity: pressed ? 0.7 : 1 })}
         >
           <View style={{ width: 44, height: 44, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#1E1E1D" }}>
-            {poza && !stricat ? (
+            {k === "video" ? (
+              <Miniatura id={f.id} w={44} h={44} raza={12} />
+            ) : poza && !stricat ? (
               <Image source={poza} onError={() => setStricat(true)} resizeMode="cover" style={{ width: 44, height: 44 }} accessibilityIgnoresInvertColors />
             ) : (
               <Icon d={ICON[k]} size={22} width={1.8} color={acc} />

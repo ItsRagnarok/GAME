@@ -18,6 +18,7 @@ import { ConsumCont, ConsumDetaliat, type Consum as ConsumTot, type Modele } fro
 import { Animatii } from "@/admin/Animatii";
 import { Examen } from "@/admin/Examen";
 import { Fisiere } from "@/admin/Fisiere";
+import { Postari } from "@/admin/Postari";
 import { Masurare } from "@/admin/Masurare";
 import { Posta } from "@/admin/Posta";
 import { ProbaVibratii } from "@/admin/ProbaVibratii";
@@ -608,7 +609,7 @@ function ContDemo() {
 
 // ---------- Ecranul ----------
 
-type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "unelte" | "animatii";
+type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "postari" | "unelte" | "animatii";
 
 export default function Admin() {
   const acc = useAccent();
@@ -751,6 +752,7 @@ export default function Admin() {
                     { v: "oameni", label: "Oameni" },
                     { v: "bani", label: "Bani" },
                     { v: "consum", label: "Consum" },
+                    { v: "postari", label: "Postări" },
                   ]}
                 />
                 <Segments
@@ -781,6 +783,8 @@ export default function Admin() {
               <Posta />
             ) : tab === "fisiere" ? (
               <Fisiere />
+            ) : tab === "postari" ? (
+              <Postari />
             ) : tab === "animatii" ? (
               <Animatii onAvert={setAvert} />
             ) : (
