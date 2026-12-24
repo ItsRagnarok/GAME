@@ -237,6 +237,13 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
   return cum;
 }
 
+/** A scris sau a vorbit omul în ultimele 30 de minute, în oricare conversație? (Dacă baza de date nu răspunde: nu.) */
+async function vorbitiAcum(account: string): Promise<boolean> {
+  const [m] = await q<{ created_at: string }>("SELECT created_at FROM messages WHERE account = ? AND role = 'user' ORDER BY id DESC LIMIT 1", [account]).catch(() => []);
+  const la = m ? Date.parse(m.created_at) : NaN;
+  return Number.isFinite(la) && Date.now() - la < 30 * 60_000;
+}
+
 /** O trezire: gândește, salvează în conversație, trimite notificarea (sau te sună, dacă merită și ai voie). */
 export async function runChogni(account: string, origin: string, opts: { push: boolean; force?: Partial<ChogniSetari> } = { push: true }) {
   const s = { ...(await loadChogni(account)), ...(opts.force ?? {}) };
@@ -248,6 +255,8 @@ export async function runChogni(account: string, origin: string, opts: { push: b
     const sig = await semnatura(account, s.conv);
     if (s.ultimaSig === sig && Date.now() - (s.ultimaRulare ?? 0) < 20 * 3600_000) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   }
+  // Tocmai vorbiți: nu se bagă peste. Se uită la trezirea următoare (la ora fixă nu mai e alta azi, deci acolo nu așteaptă).
+  if (opts.push && !opts.force && s.mod === "interval" && (await vorbitiAcum(account))) return { scrie: false, titlu: "", mesaj: "", motiv: "vorbiți" as const, conv: s.conv || s.scrieIn };
   const d0 = await gandeste(account, origin, s, opts);
   if (opts.push && !opts.force) {
     const cur = await loadChogni(account);
