@@ -12,7 +12,10 @@ import { vibreaza } from "@/lib/vibratii";
 import { Icon, ICONS } from "@/ui/Bolt";
 import { Chevron, Grup, Sectiune, lin } from "@/ui/Grup";
 import { Button, Segments, T } from "@/ui/kit";
+import { Avertizare } from "@/ui/Avertizare";
+import type { Avertizare as Avertizare3D } from "@/lib/avertizari";
 import { ConsumCont, ConsumDetaliat, type Consum as ConsumTot, type Modele } from "@/admin/ConsumDetaliat";
+import { Animatii } from "@/admin/Animatii";
 import { Examen } from "@/admin/Examen";
 import { Fisiere } from "@/admin/Fisiere";
 import { Masurare } from "@/admin/Masurare";
@@ -605,7 +608,7 @@ function ContDemo() {
 
 // ---------- Ecranul ----------
 
-type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "unelte";
+type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "unelte" | "animatii";
 
 export default function Admin() {
   const acc = useAccent();
@@ -614,6 +617,8 @@ export default function Admin() {
   const [err, setErr] = useState("");
   const [trage, setTrage] = useState(false);
   const [tab, setTab] = useState<Tab>("oameni");
+  const [avert, setAvert] = useState<Avertizare3D | null>(null);
+  const gataAvert = useCallback(() => setAvert(null), []);
   const [insc, setInsc] = useState<"azi" | "ieri" | "7" | "luna">("7");
 
   const incarca = useCallback(async () => {
@@ -735,7 +740,7 @@ export default function Admin() {
             </View>
 
             <View style={{ marginTop: 8 }}>
-              {/* Șase secțiuni ca pe site: pe două rânduri, ca să încapă numele întregi pe telefon. */}
+              {/* Secțiunile ca pe site: pe două rânduri, ca să încapă numele întregi pe telefon. */}
               <View style={{ gap: 6 }}>
                 <Segments
                   label="Secțiunea"
@@ -757,6 +762,7 @@ export default function Admin() {
                     { v: "mail", label: "Mail" },
                     { v: "fisiere", label: "Fișiere" },
                     { v: "unelte", label: "Unelte" },
+                    { v: "animatii", label: "Animații" },
                   ]}
                 />
               </View>
@@ -775,6 +781,8 @@ export default function Admin() {
               <Posta />
             ) : tab === "fisiere" ? (
               <Fisiere />
+            ) : tab === "animatii" ? (
+              <Animatii onAvert={setAvert} />
             ) : (
               <View style={{ gap: 12 }}>
                 <ContDemo />
@@ -786,6 +794,7 @@ export default function Admin() {
           </>
         )}
       </ScrollView>
+      {avert ? <Avertizare key={avert.id} a={avert} onGata={gataAvert} /> : null}
     </View>
   );
 }

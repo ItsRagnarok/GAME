@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       eu ? null : proP.then((p) => stareBuget(account, p)),
       eu ? 0 : apeluriAzi(account),
       // Minutele de apel ale lunii (demo-ul are apelurile lui, scurte).
-      eu || demo ? { ramas: Infinity, deschis: false } : proP.then((p) => secundeRamase(account, p)),
+      eu || demo ? { ramas: Infinity, deschis: false, revine: 0 } : proP.then((p) => secundeRamase(account, p)),
       preturiPentru(request.headers),
       accesInchis(request, true),
       acord,
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     // Fulger: 5 apeluri pe zi; Pro oricâte. Toți au minutele lunii; proprietarul fără limită. Peste bugetul lunii, nici apeluri.
     if (!eu && b) {
       if (b.peste) return Response.json({ error: mesajBuget(b) }, { status: 429 });
-      if (!demo && ramas < 20) return Response.json({ error: mesajMinute(pro) }, { status: 429 });
+      if (!demo && ramas < 20) return Response.json({ error: mesajMinute(pro, min.revine) }, { status: 429 });
       if (!demo && min.deschis) return Response.json({ error: "Vorbești deja cu Fulger în alt apel. Închide-l și sună din nou." }, { status: 429 });
       if (!pro && azi >= APELURI_PE_ZI.fulger)
         return Response.json({ error: `Ai vorbit azi de ${APELURI_PE_ZI.fulger} ori cu Fulger la telefon. Cu Fulger Pro poți suna de oricâte ori pe zi; altfel, de mâine poți iar.` }, { status: 429 });

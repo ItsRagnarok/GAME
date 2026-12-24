@@ -1,14 +1,16 @@
 import "server-only";
 import { q } from "./d1";
 import { secundeApel } from "./apel";
-import { limitaAdevarata, lunaViitoare, MINUTE_APEL_LUNA } from "./buget";
+import { limitaAdevarata, MINUTE_APEL_LUNA } from "./buget";
 import { inceput } from "./consum";
-import { limitaPoze, pozeAzi } from "./poze";
+import { perioada, type Perioada } from "./perioada";
+import { limitaPoze, pozeAzi, ziua } from "./poze";
 import { are, pornit, variantaAleasa, type Varianta } from "./variante";
 
 // „Consumul tău”: cât a folosit omul din luna asta, doar în procente. Sumele în bani rămân pe server.
 
 const ZI = 86_400_000;
+
 
 /** Pe ce s-a dus: rândurile din consum_ai, strânse pe înțelesul omului. */
 export const CATEGORII = ["conversatii", "cautari", "chogni", "memorie", "altele"] as const;
@@ -26,6 +28,9 @@ export type ConsumScurt = {
   v32: number;
   /** Când se reia de la zero. */
   revine: number;
+  /** Cât s-a folosit din porția de azi, 0–100: limita lunii împărțită la câte zile are. Doar avertizează, nu oprește. Și ziua, după ora României. */
+  azi: number;
+  zi: string;
   /** Contul proprietarului: nu se oprește niciodată, procentul e ca la un cont obișnuit. */
   faraLimita: boolean;
 };
@@ -40,10 +45,10 @@ export type ConsumLung = ConsumScurt & {
   poze: { n: number; din: number };
 };
 
-type Rand = { k: Categorie; v: number; usd: number; prima: number };
+type Rand = { k: Categorie; v: number; usd: number; azi: number; prima: number };
 
 /** v = 1: pe Pro V3.2. Un „Chat Pro” fără variantă e de dinainte de alegere (sau cu ea oprită), deci tot V3.2. */
-const citeste = (account: string) =>
+const citeste = (account: string, luna: Perioada) =>
   q<Rand>(
     `SELECT CASE
         WHEN ce IN ('Chat','Chat Pro') THEN CASE WHEN COALESCE(web, 0) > 0 THEN 'cautari' ELSE 'conversatii' END
@@ -51,9 +56,9 @@ const citeste = (account: string) =>
         WHEN ce LIKE 'Chogni%' OR ce = 'Îți scrie singur' THEN 'chogni'
         WHEN ce IN ('Nucleu memorie','Învață stilul','Paza mail') THEN 'memorie'
         ELSE 'altele' END AS k,
-      CASE WHEN det LIKE '%"varianta":"v32"%' OR (ce = 'Chat Pro' AND COALESCE(det, '') NOT LIKE '%"varianta":"pro"%') THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, MIN(ts) AS prima
+      CASE WHEN det LIKE '%"varianta":"v32"%' OR (ce = 'Chat Pro' AND COALESCE(det, '') NOT LIKE '%"varianta":"pro"%') THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, SUM(CASE WHEN ts >= ? THEN usd ELSE 0 END) AS azi, MIN(ts) AS prima
      FROM consum_ai WHERE cine = ? AND ts >= ? AND usd > 0 AND COALESCE(ce, '') <> 'examen' GROUP BY 1, 2`,
-    [account, inceput(true)],
+    [inceput(false), account, luna.de],
   );
 
 /** Împarte `total` puncte după mărime, în numere întregi care adunate fac exact `total` (restul merge la cele mai aproape de rotunjit în sus). */
@@ -87,8 +92,8 @@ export function ritmul(cheltuit: number, limita: number, prima: number, revine: 
   return { final: Math.max(procent(cheltuit, limita), Math.round(final)) };
 }
 
-async function baza(account: string, pro: boolean) {
-  const [rows, limita, porn, aleasa] = await Promise.all([citeste(account), limitaAdevarata(account, pro), pornit(true), pro ? variantaAleasa(account, "pro", true) : null]);
+async function baza(account: string, pro: boolean, luna: Perioada) {
+  const [rows, limita, porn, aleasa] = await Promise.all([citeste(account, luna), limitaAdevarata(account, pro), pornit(true), pro ? variantaAleasa(account, "pro", true) : null]);
   const alegere = are(porn.alegere, account);
   const cheltuit = rows.reduce((a, r) => a + Number(r.usd), 0);
   const folosit = procent(cheltuit, limita);
@@ -99,21 +104,24 @@ async function baza(account: string, pro: boolean) {
     varianta: pro && alegere ? aleasa : null,
     folosit,
     v32: rows.reduce((a, r, i) => a + (r.v ? parti[i] : 0), 0),
-    revine: lunaViitoare(),
+    revine: luna.pana,
+    azi: procent(rows.reduce((a, r) => a + Number(r.azi ?? 0), 0), limita / luna.zile),
+    zi: ziua(),
     faraLimita: account === "eu",
   };
   return { rows, limita, cheltuit, parti, scurt };
 }
 
 /** Pentru inelul din chat și rândul din Setări. */
-export const consumScurt = async (account: string, pro: boolean) => (await baza(account, pro)).scurt;
+export const consumScurt = async (account: string, pro: boolean) => (await baza(account, pro, await perioada(account))).scurt;
 
 /** Pentru ecranul „Consumul tău”. */
 export async function consumLung(account: string, pro: boolean): Promise<ConsumLung> {
+  const luna = await perioada(account);
   const [b, apel, poze] = await Promise.all([
-    baza(account, pro),
+    baza(account, pro, luna),
     // minutele le știe doar serviciul de voce; dacă răspunde greu, ecranul nu-l așteaptă
-    Promise.race([secundeApel(account, inceput(true)), new Promise<null>((r) => setTimeout(r, 3500, null))]),
+    Promise.race([secundeApel(account, luna.de), new Promise<null>((r) => setTimeout(r, 3500, null))]),
     pozeAzi(account),
   ]);
   const din = MINUTE_APEL_LUNA[pro ? "pro" : "fulger"];
