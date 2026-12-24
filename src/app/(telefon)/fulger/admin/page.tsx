@@ -14,6 +14,7 @@ import { Reimprospatare } from "./reimprospatare";
 import { TestApel } from "./test-apel";
 import { DemoApple } from "./demo-apple";
 import { ProbaVibratii } from "./proba-vibratii";
+import { Animatii } from "./animatii";
 import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
 import { Fisiere } from "./fisiere";
@@ -339,7 +340,7 @@ async function Content() {
           </div>
         </section>
 
-        <FileTab labels={["Oameni", "Bani", "Consum", "Mail", "Fișiere", "Unelte"]}>
+        <FileTab labels={["Oameni", "Bani", "Consum", "Mail", "Fișiere", "Unelte", "Animații"]}>
           <FiltruOameni total={rows.length} noi={noi}>
             {rows.length === 0 && <p className="p-5 text-[#A3A39C]">Niciun cont încă.</p>}
             {rows.map(({ u, s, a, bani, sub, inv }) => (
@@ -454,6 +455,10 @@ async function Content() {
             <DemoApple />
             <ProbaVibratii />
             <MasurarePanou r={masura} />
+          </section>
+
+          <section>
+            <Animatii />
           </section>
         </FileTab>
       </main>

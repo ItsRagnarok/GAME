@@ -43,6 +43,9 @@ import { POZE_PE_MESAJ, RECORDING, VOCAL_MAX_SEC, VOCAL_TIP, alegePoze, citeste,
 import { flushSaves, get, maxConv, set, useStore, type ConvId, type Msg } from "@/lib/store";
 import { C, F, alfa, amesteca, useAccent } from "@/lib/theme";
 import { AlegeVarianta, AntetVarianta, Card90 } from "@/ui/AlegeVarianta";
+import { Avertizare } from "@/ui/Avertizare";
+import type { Avertizare as Avertizare3D } from "@/lib/avertizari";
+import { areAvertizare, avertizariCitite, iaAvertizarea } from "@/lib/avertizari-stare";
 import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { FaraAcord } from "@/ui/Acord";
 import { ButonRaspuns, CardMail, ScrieMail } from "@/ui/CardMail";
@@ -1786,7 +1789,8 @@ export default function Chat() {
     const era = scria.current;
     scria.current = streaming;
     if (!era || streaming) return;
-    const t = setTimeout(() => improspateaza(!!varianta), 2500);
+    // mereu, nu cel mult o dată pe minut: de aici pleacă și avertizările de la 50% și 90%
+    const t = setTimeout(() => improspateaza(true), 2500);
     return () => clearTimeout(t);
   }, [streaming]);
   // Tocmai a trecut pe Pro (sau nu mai e): alegerea apare fără să aștepte minutul.
@@ -1859,6 +1863,23 @@ export default function Chat() {
     lin();
     setAratat90(true);
   }, [poate90, acoperit]);
+  // Avertizările 3D (50%, 90%, final; pe zi și pe lună): când a terminat de scris și nu e nimic altceva deschis sau început.
+  const [avert, setAvert] = useState<Avertizare3D | null>(null);
+  const [avertCitite, setAvertCitite] = useState(false);
+  useEffect(() => void avertizariCitite.then(() => setAvertCitite(true)), []);
+  const poateAvert = avertCitite && !avert && inFata && acord === true && !recording && !tur && !cadou.scade && !acoperit && areAvertizare(consum);
+  useEffect(() => {
+    if (!poateAvert) return;
+    let t: ReturnType<typeof setTimeout>;
+    const incearca = () => {
+      // cât scrii ceva, așteaptă: nu-ți ia tastatura din față
+      if (campRef.current?.isFocused() && Keyboard.isVisible()) t = setTimeout(incearca, 1500);
+      else setAvert(iaAvertizarea(consum));
+    };
+    t = setTimeout(incearca, 900);
+    return () => clearTimeout(t);
+  }, [poateAvert, consum]);
+  const gataAvert = useCallback(() => setAvert(null), []);
   const card90 = poate90 && aratat90;
   const card90Ref = useRef(card90);
   card90Ref.current = card90;
@@ -2034,6 +2055,7 @@ export default function Chat() {
       <View pointerEvents="box-none" style={{ position: "absolute", top: cadouJos ? 40 : 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}>
         <AnunturiCadou s={cadou} ascuns={blocat || !liber || !!foaie} sus={insets.top + 64} jos={insets.bottom + 76} />
       </View>
+      {avert && !blocat && liber && <Avertizare a={avert} onGata={gataAvert} />}
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("Închide poza")} onPress={() => setZoom(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,.92)", alignItems: "center", justifyContent: "center", padding: 16 }}>
           {zoom && <Image source={{ uri: zoom }} accessibilityLabel={tr("Poză")} resizeMode="contain" style={{ width: "100%", height: "100%", borderRadius: 16 }} />}

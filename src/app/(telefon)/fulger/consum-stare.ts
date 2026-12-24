@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 
 export type Varianta = "pro" | "v32";
 /** Cum îl trimite GET /api/fulger/consum?scurt=1. */
-export type ConsumScurt = { pro: boolean; alegere: boolean; varianta: Varianta | null; folosit: number; v32: number; revine: number; faraLimita: boolean };
+export type ConsumScurt = { pro: boolean; alegere: boolean; varianta: Varianta | null; folosit: number; v32: number; revine: number; faraLimita: boolean; /** Cât din porția de azi (lipsește la un server mai vechi). */ azi?: number; zi?: string };
 export type Categorie = "conversatii" | "cautari" | "chogni" | "memorie" | "altele";
 /** Cum îl trimite GET /api/fulger/consum, pentru ecranul întreg. */
 export type ConsumLung = ConsumScurt & {
@@ -62,7 +62,7 @@ let deSalvat: Varianta | null = null;
 let salvari = 0;
 let ultima = 0;
 
-const scurt = (d: ConsumScurt): ConsumScurt => ({ pro: d.pro, alegere: d.alegere, varianta: d.varianta, folosit: d.folosit, v32: d.v32, revine: d.revine, faraLimita: d.faraLimita });
+const scurt = (d: ConsumScurt): ConsumScurt => ({ pro: d.pro, alegere: d.alegere, varianta: d.varianta, folosit: d.folosit, v32: d.v32, revine: d.revine, faraLimita: d.faraLimita, azi: d.azi, zi: d.zi });
 
 async function ia<T extends ConsumScurt>(url: string): Promise<T | null> {
   const n = salvari;

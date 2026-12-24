@@ -3,12 +3,17 @@ import { q } from "./d1";
 import { secundeApel } from "./apel";
 import { limitaAdevarata, lunaViitoare, MINUTE_APEL_LUNA } from "./buget";
 import { inceput } from "./consum";
-import { limitaPoze, pozeAzi } from "./poze";
+import { limitaPoze, pozeAzi, ziua } from "./poze";
 import { are, pornit, variantaAleasa, type Varianta } from "./variante";
 
 // „Consumul tău”: cât a folosit omul din luna asta, doar în procente. Sumele în bani rămân pe server.
 
 const ZI = 86_400_000;
+/**
+ * Porția unei zile, din limita lunii: de vreo trei ori media, ca avertizările să apară doar în zilele în care chiar îl folosești mult.
+ * Nu oprește pe nimeni; se oprește doar luna.
+ */
+export const PORTIA_ZILEI = 0.1;
 
 /** Pe ce s-a dus: rândurile din consum_ai, strânse pe înțelesul omului. */
 export const CATEGORII = ["conversatii", "cautari", "chogni", "memorie", "altele"] as const;
@@ -26,6 +31,9 @@ export type ConsumScurt = {
   v32: number;
   /** Când se reia de la zero. */
   revine: number;
+  /** Cât s-a folosit din porția de azi, 0–100 (tot ce intră și în lună), și ziua, după ora României. */
+  azi: number;
+  zi: string;
   /** Contul proprietarului: nu se oprește niciodată, procentul e ca la un cont obișnuit. */
   faraLimita: boolean;
 };
@@ -40,7 +48,7 @@ export type ConsumLung = ConsumScurt & {
   poze: { n: number; din: number };
 };
 
-type Rand = { k: Categorie; v: number; usd: number; prima: number };
+type Rand = { k: Categorie; v: number; usd: number; azi: number; prima: number };
 
 /** v = 1: pe Pro V3.2. Un „Chat Pro” fără variantă e de dinainte de alegere (sau cu ea oprită), deci tot V3.2. */
 const citeste = (account: string) =>
@@ -51,9 +59,9 @@ const citeste = (account: string) =>
         WHEN ce LIKE 'Chogni%' OR ce = 'Îți scrie singur' THEN 'chogni'
         WHEN ce IN ('Nucleu memorie','Învață stilul','Paza mail') THEN 'memorie'
         ELSE 'altele' END AS k,
-      CASE WHEN det LIKE '%"varianta":"v32"%' OR (ce = 'Chat Pro' AND COALESCE(det, '') NOT LIKE '%"varianta":"pro"%') THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, MIN(ts) AS prima
+      CASE WHEN det LIKE '%"varianta":"v32"%' OR (ce = 'Chat Pro' AND COALESCE(det, '') NOT LIKE '%"varianta":"pro"%') THEN 1 ELSE 0 END AS v, SUM(usd) AS usd, SUM(CASE WHEN ts >= ? THEN usd ELSE 0 END) AS azi, MIN(ts) AS prima
      FROM consum_ai WHERE cine = ? AND ts >= ? AND usd > 0 AND COALESCE(ce, '') <> 'examen' GROUP BY 1, 2`,
-    [account, inceput(true)],
+    [inceput(false), account, inceput(true)],
   );
 
 /** Împarte `total` puncte după mărime, în numere întregi care adunate fac exact `total` (restul merge la cele mai aproape de rotunjit în sus). */
@@ -100,6 +108,8 @@ async function baza(account: string, pro: boolean) {
     folosit,
     v32: rows.reduce((a, r, i) => a + (r.v ? parti[i] : 0), 0),
     revine: lunaViitoare(),
+    azi: procent(rows.reduce((a, r) => a + Number(r.azi ?? 0), 0), limita * PORTIA_ZILEI),
+    zi: ziua(),
     faraLimita: account === "eu",
   };
   return { rows, limita, cheltuit, parti, scurt };

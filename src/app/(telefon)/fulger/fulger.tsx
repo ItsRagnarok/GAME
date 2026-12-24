@@ -11,6 +11,8 @@ import { Trasnet } from "./logo";
 import { CARD90_KEY, CONSUM_KEY, arataCard90, improspateaza, uitaConsum, useConsum, variantaAcum, type ConsumScurt } from "./consum-stare";
 import { AlegeVarianta, AntetVarianta, BaraConsum, ButonVarianta, Card90 } from "./alege-varianta";
 import { ConsumulTau } from "./consum-tau";
+import { AVERTIZARI_KEY, Avertizare, areAvertizare, iaAvertizarea } from "./avertizare";
+import type { Avertizare as Avertizare3D } from "./avertizari";
 import { CHOGNI_UI_DEFAULT, Chogni, Connections, Menu, Personalize, TACERE, Teme, cleanChogniForm, type ChogniForm, type Page } from "./panouri";
 import { TEME, temaCurenta } from "./tema";
 import { sunetPocnet } from "./sunete";
@@ -222,7 +224,7 @@ const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const PROFILE_KEY = "fulger-profil-v1";
 /** Contul căruia îi aparțin datele din telefon. */
 const CONT_KEY = "fulger-cont";
-const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY, CONSUM_KEY, CARD90_KEY];
+const DATE_CONT = [CONVS_KEY, CHOGNI_KEY, INBOX_SINCE_KEY, WIPED_KEY, PROFILE_KEY, CONSUM_KEY, CARD90_KEY, AVERTIZARI_KEY];
 /** Pe fulger.* fiecare pagină din meniu are adresa ei. */
 const PATHS: Record<Page, string> = { setari: "/setari", personalizare: "/personalizare", chogni: "/chogni", conexiuni: "/conexiuni", nucleu: "/nucleu", consum: "/consum" };
 /** După atâtea mesaje fără răspuns se oprește până îi scrii tu (după 3 trece în „modul liniștit”, cel mult unul pe zi). */
@@ -1426,8 +1428,8 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         busy.current = false;
         setStreaming(false);
         if (demoRef.current) void reloadDemo();
-        // serverul trece costul la câteva clipe după ce termină; cine are inelul îl vede crescând după fiecare răspuns
-        else setTimeout(() => improspateaza(!!variantaAcum()), 2500);
+        // serverul trece costul la câteva clipe după ce termină; de aici cresc inelul și avertizările de la 50% și 90%
+        else setTimeout(() => improspateaza(true), 2500);
         setState((s) => ({ ...s, nextCheckAt: patience > 0 ? Date.now() + patience * 1000 : null }));
       }
     },
@@ -1981,6 +1983,16 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
     const t = setTimeout(() => setTur("intreaba"), force ? 1500 : 2600);
     return () => clearTimeout(t);
   }, [tur, loaded, account, admin, demo, menu, alege, page, calling, incoming, empty, turVazut, acordAI.poate]);
+  // Avertizările 3D (50%, 90%, final; pe zi și pe lună): când a terminat de scris și nu e nimic altceva deschis sau început.
+  const [avert, setAvert] = useState<Avertizare3D | null>(null);
+  const poateAvert =
+    loaded && !avert && !blocat && !demo && !tur && !menu && !alege && !page && !calling && !incoming && !streaming && !nivelNou && !rezumatDeschis && !zoom && !cereAcord && !input.trim() && attach.length === 0 && acordAI.poate && areAvertizare(consum);
+  useEffect(() => {
+    if (!poateAvert) return;
+    const t = setTimeout(() => setAvert(iaAvertizarea(consum)), 900);
+    return () => clearTimeout(t);
+  }, [poateAvert, consum]);
+  const gataAvert = useCallback(() => setAvert(null), []);
   /** La deschidere, cu chatul gol, bara de scris apare abia după fulger. */
   const firstEmpty = useRef<boolean | null>(null);
   if (loaded && firstEmpty.current === null) firstEmpty.current = msgs.length === 0;
@@ -2009,6 +2021,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
   return (
     <div ref={appRef} className="fg-app fixed inset-0 flex justify-center bg-[#0B0B0A]">
       {blocat && <EcranLacat onGata={deblocat} />}
+      {avert && !blocat && <Avertizare a={avert} onGata={gataAvert} />}
       <div key={demoAscuns ? "demo" : "app"} className={`relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-[#0E0E0D] font-sans text-[#F4F4F1] lg:max-w-none lg:flex-row ${demoAscuns ? "invisible" : ""}`}>
         {loaded && <Menu {...menuProps} docked current={page} onClose={noop} />}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
