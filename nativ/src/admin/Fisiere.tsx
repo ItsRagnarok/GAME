@@ -34,6 +34,7 @@ import {
   redenumesteDosar,
   schimba,
   schimbaDosarNou,
+  seVedeAici,
   setNota,
   sterge,
   stergeMulte,
@@ -44,6 +45,7 @@ import {
   type Urcare,
 } from "@/admin/FisiereDate";
 import { FoaieGazda, alege, scrie } from "@/admin/FisiereFoaie";
+import { Vezi } from "@/admin/FisiereVezi";
 
 /** Câte rânduri se arată deodată (lista poate avea până la 2000). */
 const PAS = 60;
@@ -244,6 +246,7 @@ export function Fisiere() {
   const [dosar, setDosar] = useState(""); // "" = toate
   const [cauta, setCauta] = useState("");
   const [deschis, setDeschis] = useState<string | null>(null);
+  const [vad, setVad] = useState<string | null>(null); // ce se vede pe tot ecranul
   const [alese, setAlese] = useState<Set<string> | null>(null); // null = nu alegi acum
   const [arata, setArata] = useState(PAS);
 
@@ -265,6 +268,9 @@ export function Fisiere() {
   const inDosar = useMemo(() => (dosar ? (lista ?? []).filter((f) => f.dosar === dosar) : []), [lista, dosar]);
 
   // Rândurile primesc funcții care nu se schimbă; ce le trebuie din stare citesc de aici.
+  const deVazut = useMemo(() => vizibile.filter(seVedeAici), [vizibile]);
+  const deVazutRef = useRef(deVazut);
+  deVazutRef.current = deVazut;
   const dosareRef = useRef(dosare);
   dosareRef.current = dosare;
   const alegiRef = useRef(false);
@@ -291,7 +297,7 @@ export function Fisiere() {
 
   const onActiune = useCallback(
     async (f: Fisier, ce: Actiune) => {
-      if (ce === "deschide") return void deschide(f);
+      if (ce === "deschide") return seVedeAici(f) ? setVad(f.id) : void deschide(f);
       if (ce === "descarca") return void peTelefon(f);
       if (ce === "redenumeste") {
         const n = (await scrie("Nume nou", { valoare: f.nume, placeholder: "Nume", buton: "Gata" }))?.trim();
@@ -341,6 +347,8 @@ export function Fisiere() {
         else n.add(id);
         return n;
       });
+    // Pozele, clipurile și sunetele se văd pe loc; la restul se deschide rândul cu ce poți face.
+    if (deVazutRef.current.some((f) => f.id === id)) return setVad(id);
     lin();
     setDeschis((x) => (x === id ? null : id));
   }, []);
@@ -421,6 +429,7 @@ export function Fisiere() {
   return (
     <View style={{ gap: 10 }}>
       <FoaieGazda />
+      {vad ? <Vezi lista={deVazut} id={vad} onId={setVad} onMaiMulte={(f) => void onActiuni(f)} /> : null}
 
       <View style={[CARD, { gap: 10 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
