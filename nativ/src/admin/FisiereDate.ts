@@ -2,11 +2,13 @@
 // Aceleași pași ca pe site: POST { nou } → PUT ?id=&nr= (fiecare bucată, octeți simpli) → POST { gata }.
 // Starea stă aici (nu în ecran), ca urcările să meargă mai departe și dacă schimbi fila din admin.
 import { Directory, File as FsFile, FileMode, Paths } from "expo-file-system";
+import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { useSyncExternalStore } from "react";
 import { cere, cuSesiune } from "@/lib/api";
 import { cereJson } from "@/lib/cont";
 import { LUNI, ora } from "@/admin/parti";
+import { vibreaza } from "@/lib/vibratii";
 
 export type Fisier = { id: string; nume: string; cale: string; tip: string; marime: number; dosar: string; creat: number };
 export type Urcare = { cheie: string; nume: string; procent: number; eroare?: string; opreste: AbortController };
@@ -337,11 +339,33 @@ async function imparte(local: FsFile, f: Fisier) {
   await Sharing.shareAsync(local.uri, { mimeType: f.tip || undefined, dialogTitle: f.nume });
 }
 
-/** Pe telefon: se deschide foaia de partajare (Salvează imaginea, Salvează în Fișiere, AirDrop). */
-export async function peTelefon(f: Fisier) {
-  setNota(`Se salvează „${f.nume}”…`);
+/** Se vede în aplicație (poze, clipuri, sunete); restul se deschide cu vizualizatorul telefonului. */
+export const seVedeAici = (f: Fisier) => ["poza", "video", "audio"].includes(fel(f));
+export const inGalerie = (f: Fisier) => fel(f) === "poza" || fel(f) === "video";
+
+/** Direct în galerie, fără să mai alegi nimic. false = telefonul n-a dat voie sau nu știe formatul: atunci rămâne foaia de partajare. */
+async function punInGalerie(local: FsFile): Promise<boolean> {
   try {
-    const local = await adu(f, (p) => setNota(`Se salvează „${f.nume}”… ${Math.round(p * 100)}%`));
+    if (!(await requestPermissionsAsync(true)).granted) return false;
+    await Asset.create(local.uri);
+    return true;
+  } catch (e) {
+    console.warn("Galerie:", e);
+    return false;
+  }
+}
+
+/** Pe telefon: pozele și clipurile intră singure în galerie; la restul se deschide foaia de partajare (Salvează în Fișiere, AirDrop). */
+export async function peTelefon(f: Fisier, cuFoaia = false) {
+  const verb = cuFoaia ? "Se pregătește" : "Se salvează";
+  setNota(`${verb} „${f.nume}”…`);
+  try {
+    const local = await adu(f, (p) => setNota(`${verb} „${f.nume}”… ${Math.round(p * 100)}%`));
+    if (!cuFoaia && inGalerie(f) && (await punInGalerie(local))) {
+      void vibreaza("pocnet");
+      setNota(`Am pus „${f.nume}” în galerie.`);
+      return true;
+    }
     setNota("");
     // Foaia nu spune dacă ai ales „Salvează” sau ai închis-o, așa că nu pretindem că s-a salvat.
     await imparte(local, f);
@@ -355,4 +379,5 @@ export async function peTelefon(f: Fisier) {
 /** Mai multe: pe rând, câte o foaie de partajare pentru fiecare; se oprește la prima care nu merge. */
 export async function descarcaMulte(fs: Fisier[]) {
   for (const f of fs) if (!(await peTelefon(f))) return;
+  if (fs.length > 1 && fs.every(inGalerie)) setNota(`Am pus toate cele ${fs.length} în galerie.`);
 }

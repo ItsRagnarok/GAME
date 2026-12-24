@@ -9,6 +9,7 @@ const build = Number(process.env.FULGER_BUILD) || 1;
 // Ce scrie telefonul când cere voie (iPhone).
 const MICROFON = "Ca să vorbești cu Fulger în apel.";
 const POZE = "Ca să-i trimiți poze lui Fulger.";
+const SALVEAZA = "Ca să pună pozele și clipurile descărcate direct în galeria ta.";
 const CAMERA = "Ca să-i trimiți o poză făcută acum.";
 const FACE_ID = "Ca să deschizi Fulger doar tu, cu fața ta.";
 const AGENDA = "Ca Fulger să găsească numărul cuiva când îi ceri să-i trimită un SMS.";
@@ -91,6 +92,9 @@ const config: ExpoConfig = {
     // Pozele din chat (galerie și cameră). Textele sunt date aici ca să nu le pună pluginul pe cele în engleză;
     // microfonul rămâne pornit (îl folosesc apelul și mesajele vocale).
     ["expo-image-picker", { photosPermission: POZE, cameraPermission: CAMERA, microphonePermission: MICROFON }],
+    // Fișierele din admin: pozele și clipurile se văd în aplicație și se salvează direct în galerie (doar adaugă, nu citește).
+    ["expo-media-library", { photosPermission: POZE, savePhotosPermission: SALVEAZA, granularPermissions: [], preventAutomaticLimitedAccessAlert: true }],
+    ["expo-video", { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     // Mesajele vocale și „Ascultă”. Fără serviciul de redare în fundal pe Android (nu e nevoie).
     ["expo-audio", { microphonePermission: MICROFON, recordAudioAndroid: true, enableBackgroundPlayback: false }],
     // Blocarea cu Face ID (Setări › Siguranță).
