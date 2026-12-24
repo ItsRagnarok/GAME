@@ -50,6 +50,9 @@ import { Bolt, CALL_ICONS, CHAT_ICONS, Icon, ICONS } from "@/ui/Bolt";
 import { FaraAcord } from "@/ui/Acord";
 import { ButonRaspuns, CardMail, ScrieMail } from "@/ui/CardMail";
 import { mailuri, useScris } from "@/lib/mail";
+import { despartePostare } from "@/lib/postare-bloc";
+import { incarcaInsta } from "@/lib/insta";
+import { CardPostare } from "@/ui/CardPostare";
 import { cereRaspuns, desparteMail, dinCasuta, faraRaspunde, mailCaText, type BlocMail } from "@/lib/mail-bloc";
 import { Actualizare } from "@/ui/Actualizare";
 import { Cauta } from "@/ui/Cauta";
@@ -453,7 +456,8 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
       </Intrare>
     );
   const mine = m.role === "user";
-  const b = mine || m.error ? null : desparteMail(m.content);
+  const p = mine || m.error ? null : despartePostare(m.content);
+  const b = p && desparteMail(p.text);
   const r = 20, s = 6;
   const colturi: Colturi = { tl: !mine && !first ? s : r, tr: mine && !first ? s : r, bl: !mine ? s : r, br: mine ? s : r };
   const copy = m.content.trim() ? () => onCopy(m.content) : undefined;
@@ -463,7 +467,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
     <Intrare on={anim}>
       <View style={{ alignItems: mine ? "flex-end" : "flex-start", marginTop: first ? 10 : 4 }}>
         {!mine && !!m.pasi?.length && !m.error && <Pasi pasi={m.pasi} lucreaza={false} still={still} pop={anim} />}
-        {(!b || !!b.text || !b.mailuri.length) && (
+        {(!b || !!b.text || !(b.mailuri.length + p!.postari.length)) && (
         <Pressable
           onLongPress={copy}
           delayLongPress={350}
@@ -521,6 +525,7 @@ const Bubble = memo(function Bubble({ m, i, first, last, next, live, anim, still
         </Pressable>
         )}
         {b?.mailuri.map((x, k) => <MailDinChat key={k} bloc={x} />)}
+        {p?.postari.map((x, k) => <CardPostare key={`p${k}`} bloc={x} at={m.at} />)}
         {m.error && <Reincearca i={i} />}
         {m.rand ? (
           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4, marginBottom: 6, marginHorizontal: 6 }}>
@@ -1760,6 +1765,7 @@ export default function Chat() {
     const unwatch = watchNetwork();
     void syncServer(true);
     trimiteCoada();
+    void incarcaInsta();
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
         void syncServer();

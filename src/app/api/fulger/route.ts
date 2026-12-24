@@ -15,6 +15,7 @@ import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
+import { instaPermis, notaInsta } from "@/lib/instagram";
 import { notaMailuri } from "@/lib/trimite-mail";
 import { asiguraChogni } from "@/lib/chogni";
 import { cleanAici, despreSetari, setariOm } from "@/lib/setari-om";
@@ -67,6 +68,8 @@ export async function POST(request: Request) {
     // Dacă a scris mailuri în conversația asta: au plecat sau nu. (Fără răspuns de la baza de date, răspunde fără să știe.)
     notaMailuri(account, conv, history).catch((err) => (console.error("Nota despre mailuri:", err), "")),
   ]);
+  // Postările de Instagram: doar aplicațiile care știu cardul, și doar când vine vorba de ele.
+  const insta = body?.insta === 1 && !demo && instaPermis(account, pro) ? await notaInsta(account, history).catch((err) => (console.error("Nota Instagram:", err), "")) : "";
   const { fel, varianta } = felulChatului(account, pro, aleasa, porn);
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const known = stil.toate;
@@ -118,7 +121,7 @@ export async function POST(request: Request) {
         const setarile = (await setari) ?? "";
         t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : "") + setarile, laCache: (x) => (comun = x) })) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : "") + insta + setarile, laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }

@@ -139,7 +139,7 @@ async function rute(request: NextRequest) {
   // Fulger (și API-ul lui) folosește contul Google sau codul de acces, ținute minte într-un cookie.
   if (path === "/fulger/intra" || path === "/fulger/plata" || path === "/api/fulger/intra" || path.startsWith("/api/auth/")) return NextResponse.next();
   // Trezirile vin de la QStash, fără cookie; ruta își verifică singură semnătura.
-  if (path === "/api/fulger/trezire" || path === "/api/fulger/chogni/trezire" || path === "/api/fulger/memento" || path === "/api/fulger/postari/pleaca" || path === "/api/fulger/postari/clip" || path === "/api/fulger/google/verifica" || path === "/api/fulger/cald" || path === "/api/fulger/google/callback" || path === "/api/fulger/apel/suna" || path === "/api/fulger/apel/test" || path === "/api/fulger/versiune" || path.startsWith("/api/fulger/descarca/")) return NextResponse.next();
+  if (path === "/api/fulger/trezire" || path === "/api/fulger/chogni/trezire" || path === "/api/fulger/memento" || path === "/api/fulger/postari/pleaca" || path === "/api/fulger/postari/clip" || path === "/api/fulger/instagram/callback" || path === "/api/fulger/instagram/sterge" || path === "/api/fulger/google/verifica" || path === "/api/fulger/cald" || path === "/api/fulger/google/callback" || path === "/api/fulger/apel/suna" || path === "/api/fulger/apel/test" || path === "/api/fulger/versiune" || path.startsWith("/api/fulger/descarca/")) return NextResponse.next();
   if (isFulgerPath(path)) {
     const gate = await fulgerGate(request);
     if (gate === "ok") return NextResponse.next();

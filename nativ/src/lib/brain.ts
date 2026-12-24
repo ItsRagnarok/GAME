@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
+import { tinePozele } from "./insta";
 import { cere, cuAici, decide, FARA_ABONAMENT, FARA_ACORD, NetError, pozeAzi, streamReply, type Decision, type Turn } from "./api";
 import { get, saveConv, set, type CallResult, type Chat, type Msg } from "./store";
 import { ascundePornit, lacatPornit } from "./lacat";
@@ -192,6 +193,7 @@ async function trimite(base: Msg[], ale: Msg[]) {
     if (rand) vazuteLive.add(at);
     return { ...m, at, ...(k ? { legat: true } : {}) };
   });
+  trimise.forEach((m, k) => mari[k].length && tinePozele(m.at, mari[k]));
   const messages: Msg[] = [...base, ...trimise];
   const history = toHistory(messages);
   const imgs = mari.flat();
