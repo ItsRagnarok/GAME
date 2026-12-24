@@ -37,7 +37,9 @@ export async function POST(request: Request) {
   const sub = isPushSub(body?.sub) ? curataSub(body.sub) : old.sub ?? null;
   try {
     await scheduleChogni(account, s, `${originOf(request)}/api/fulger/chogni/trezire`);
-    await saveChogni(account, { ...old, ...s, sub, profile: body?.profile ? cleanProfile(body.profile) : old.profile, programat: true, programatPe: PROGRAMAT_PE });
+    // Citit din nou: cât am programat, telefonul poate și-a trimis alt abonament (sau a oprit notificările).
+    const cur = await loadChogni(account);
+    await saveChogni(account, { ...cur, ...s, sub: isPushSub(body?.sub) ? sub : cur.sub ?? null, profile: body?.profile ? cleanProfile(body.profile) : cur.profile, programat: true, programatPe: PROGRAMAT_PE });
     return Response.json({ ok: true, notificari: !!sub });
   } catch (err) {
     console.error("Chogni setări:", err);
@@ -55,6 +57,8 @@ export async function PUT(request: Request) {
   try {
     const old = await loadChogni(account);
     const sub = curataSub(body.sub);
+    // Un browser nu ia locul telefonului: acolo sună și apelurile.
+    if ("endpoint" in sub && old.sub && !("endpoint" in old.sub)) return Response.json({ ok: true });
     if (JSON.stringify(old.sub) !== JSON.stringify(sub)) await Promise.all([saveChogni(account, { ...old, sub }), doarAlMeu(account, sub)]);
     return Response.json({ ok: true });
   } catch (err) {

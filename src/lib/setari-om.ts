@@ -45,7 +45,7 @@ export async function setariOm(account: string, o: { pro: boolean; limba: Limba;
   const chogni = c.on
     ? [
         "pornit",
-        c.mod === "ora" ? `te trezești o dată pe zi, la ${c.ora}` : c.ore === 1 ? "te trezești din oră în oră, ziua, între 8 și 22" : `te trezești din ${c.ore} în ${c.ore} ore`,
+        c.mod === "ora" ? `te trezești o dată pe zi, la ${c.ora}` : c.ore === 1 ? "te trezești din oră în oră, ziua, între 8 și 22" : `te trezești din ${c.ore} în ${c.ore} ore, ziua, între 8 și 22`,
         c.fel === "idei" ? "îi aduci idei" : c.fel === "intrebari" ? "îi pui întrebări" : "îi aduci idei și întrebări",
         `citești ${care}`,
         c.subiect ? `doar despre „${c.subiect.replace(/[„”"<>\n]/g, " ")}”` : "",

@@ -205,6 +205,12 @@ export const EXACT: Record<string, string> = {
   "Nu te-am recunoscut. Mai încearcă.": "Didn't recognize you. Try again.",
   "Conversațiile se deschid doar pentru tine.": "Your conversations open only for you.",
   "Deschide cu codul telefonului": "Unlock with your phone passcode",
+  "Deschide cu amprenta": "Unlock with your fingerprint",
+  "Blocare cu amprenta": "Lock with your fingerprint",
+  "Cere amprenta când deschizi Fulger sau te întorci după 5 minute.": "Asks for your fingerprint when you open Fulger or come back after 5 minutes.",
+  "Deschide cu recunoașterea feței": "Unlock with face unlock",
+  "Blocare cu recunoașterea feței": "Lock with face unlock",
+  "Cere recunoașterea feței când deschizi Fulger sau te întorci după 5 minute.": "Asks for face unlock when you open Fulger or come back after 5 minutes.",
 
   // poze
   "Ca să faci o poză, lasă-mă să folosesc camera, din setările telefonului.": "To take a photo, let me use the camera in your phone's settings.",

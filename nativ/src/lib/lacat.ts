@@ -3,6 +3,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 
 export type TipLacat = "faceid" | "touchid" | "cod" | "nimic";
 
@@ -82,7 +83,7 @@ export async function disponibil(): Promise<TipLacat> {
 }
 
 /** Cum îi spunem pe ecran. */
-export const numeLacat = (tip: TipLacat) => (tip === "faceid" ? "Face ID" : tip === "touchid" ? "Touch ID" : "codul telefonului");
+export const numeLacat = (tip: TipLacat) => (Platform.OS === "android" && tip !== "cod" && tip !== "nimic" ? (tip === "faceid" ? "recunoașterea feței" : "amprenta") : tip === "faceid" ? "Face ID" : tip === "touchid" ? "Touch ID" : "codul telefonului");
 
 /** Rezultatul: ok, anulat de om (fără „greșit”) sau nereușit. */
 export type Verificare = "ok" | "anulat" | "gresit";

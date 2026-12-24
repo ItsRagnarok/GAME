@@ -467,8 +467,8 @@ export async function setupNotifications() {
 export async function enableNotifications(): Promise<"ok" | "denied"> {
   const p = await Notifications.requestPermissionsAsync();
   if (!p.granted) return "denied";
-  void inregistreazaIphone();
   set((a) => ({ settings: { ...a.settings, notif: true }, ahead: null }));
+  void inregistreazaIphone();
   void thinkAhead();
   return "ok";
 }
@@ -476,6 +476,7 @@ export async function enableNotifications(): Promise<"ok" | "denied"> {
 export function disableNotifications() {
   set((a) => ({ settings: { ...a.settings, notif: false }, ahead: null }));
   void cancelScheduled();
+  void inregistreazaIphone();
   // Pe iPhone mesajul de după tăcere îl trimite serverul: anulează și trezirea de acolo.
   void cere("/api/fulger/plan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"cancel":true}' }).catch(() => {});
 }
