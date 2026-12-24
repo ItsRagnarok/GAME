@@ -36,6 +36,8 @@ async function dovezi(email: string) {
   }
   return {
     admin: m.get(ADMIN) === "1",
+    /** Proprietarul și-a oprit singur Pro din admin: abonamentul de probă din TestFlight nu i-l mai pornește. */
+    oprit: m.get(ADMIN) === "0",
     apple: json<{ produs?: string; pana?: number }>(APPLE),
     stripe: json<StareStripe>(STRIPE),
     /** Textul citit, pentru oprire: oprim doar dacă n-a venit între timp altceva. */
@@ -84,7 +86,7 @@ export async function potrivestePro(email: string, o: { u?: User | null; sub?: S
   };
   // ținem minte abonamentul și la Pro pornit din admin (buget.ts are nevoie de preț); doar pornirea și oprirea nu-l privesc
   const adus = o.sub && o.sub.id === u.stripe_sub ? await tine(o.sub) : null;
-  if (d.admin) return;
+  if (d.admin || (d.oprit && isOwnerEmail(email))) return;
   const ap = d.apple;
   const apple: Sursa = !ap?.produs ? null : (ap.pana ?? 0) > now ? (ap.produs === APPLE_PRO ? "pro" : "fulger") : ap.produs === APPLE_PRO ? "pro-gata" : "gata";
   let stripe: Sursa = null;
@@ -142,5 +144,8 @@ export async function proDinAdmin(email: string, on: boolean) {
   // semnul de admin întâi, ca o verificare făcută chiar acum să nu-l oprească pe loc
   if (on) await pune(email, ADMIN, "1");
   await setPro(email, on);
-  if (!on) await q("DELETE FROM settings WHERE account = ? AND key = ?", [email, ADMIN]);
+  if (on) return;
+  // la proprietar rămâne oprit până îl pornește tot el; la ceilalți hotărăște din nou abonamentul
+  if (isOwnerEmail(email)) await pune(email, ADMIN, "0");
+  else await q("DELETE FROM settings WHERE account = ? AND key = ?", [email, ADMIN]);
 }

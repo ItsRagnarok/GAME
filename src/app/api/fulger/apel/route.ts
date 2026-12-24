@@ -15,6 +15,7 @@ import { noteazaEveniment } from "@/lib/consum";
 import { daApelDemo, demoAl, iaApelDemo, promptDemo } from "@/lib/demo";
 import { APELURI_PE_ZI, apeluriAzi, mesajBuget, mesajMinute, secundeRamase, stareBuget } from "@/lib/buget";
 import { noteazaScris } from "@/lib/tacere";
+import { cleanAici, setariOm } from "@/lib/setari-om";
 import { cuMailuriSpuse } from "@/lib/trimite-mail";
 
 export const maxDuration = 30;
@@ -92,7 +93,9 @@ export async function POST(request: Request) {
     // Contul în engleză: apelul e doar în engleză, cu vocea englezească.
     const limba = await limbaCont(account);
     const en = limba === "en";
-    const prompt = callPrompt(istoric, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi);
+    // Setările lui, întregi: la telefon nu știm dinainte ce întreabă.
+    const setarile = await setariOm(account, { pro, limba, profile: cleanProfile(body?.profile), gmail: ctx.gmail, calendar: ctx.calendar, adrese: ctx.adrese, aici: cleanAici(body?.aici), tot: true });
+    const prompt = callPrompt(istoric, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi) + rosteste(setarile);
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,

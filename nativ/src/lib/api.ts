@@ -286,6 +286,10 @@ export async function cere(path: string, init: { method?: string; headers?: Reco
 let varianta: () => "pro" | "v32" | null = () => null;
 export const cuVarianta = (f: typeof varianta) => void (varianta = f);
 
+/** Setările care stau doar pe telefon (tema, notificările, vibrațiile, blocarea), ca Fulger să știe dacă îl întrebi. Le pune lib/brain.ts. */
+let aici: () => Record<string, string | boolean> = () => ({});
+export const cuAici = (f: typeof aici) => void (aici = f);
+
 /** Răspunsul lui, cuvânt cu cuvânt. onText primește tot textul de până acum, onStep pașii (ce caută, unde se uită). */
 export async function streamReply(
   history: Turn[],
@@ -299,7 +303,7 @@ export async function streamReply(
   const res = await cere("/api/fulger", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta(), mail: 1 }),
+    body: JSON.stringify({ history, mesaje, fast: true, profile, conv, varianta: varianta(), mail: 1, aici: aici() }),
     signal,
   });
   if (!res.ok || !res.body) throw new Error(await refuz(res));
@@ -426,7 +430,7 @@ export async function startCall(
   const res = await fetch(`${API}/api/fulger/apel`, {
     method: "POST",
     headers: { "content-type": "application/json", ...auth() },
-    body: JSON.stringify({ history: history.slice(-30), profile, ...(motiv ? { motiv } : {}) }),
+    body: JSON.stringify({ history: history.slice(-30), profile, ...(motiv ? { motiv } : {}), aici: aici() }),
   });
   if (res.status === 403) throw new Error(BLOCKED);
   if (res.status === 401) throw new Error(EXPIRAT);

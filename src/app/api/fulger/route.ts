@@ -17,6 +17,7 @@ import { daInapoiPoze, iaPoze, limitaPoze } from "@/lib/poze";
 import { mesajBuget, stareBuget } from "@/lib/buget";
 import { notaMailuri } from "@/lib/trimite-mail";
 import { asiguraChogni } from "@/lib/chogni";
+import { cleanAici, despreSetari, setariOm } from "@/lib/setari-om";
 import { pregatesteNucleu } from "@/lib/nucleu";
 import { daMesajDemo, demoAl, iaMesajDemo } from "@/lib/demo";
 import { eVarianta, felulChatului, pornit, variantaAleasa } from "@/lib/variante";
@@ -70,6 +71,8 @@ export async function POST(request: Request) {
   if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
   const known = stil.toate;
   const limba = await limbaCont(account);
+  // Setările lui, ca să știe ce să-i răspundă dacă întreabă (în demo nu sunt ale lui încă).
+  const setari = demo ? null : setariOm(account, { pro, limba, profile, gmail: ctx.gmail, calendar: ctx.calendar, adrese: ctx.adrese, aici: cleanAici(body?.aici), tot: despreSetari(history) });
   // Bugetul lunar (invizibil până ajungi la el): sumele sunt în buget.ts; proprietarul fără limită.
   const buget = await stareBuget(account, pro);
   if (buget.peste) return new Response(mesajBuget(buget), { status: 429 });
@@ -112,9 +115,10 @@ export async function POST(request: Request) {
         // Mesajele simple le ia modelul mic, restul cel obișnuit: la Fulger cel nou și, ca test, pe contul de admin.
         const ruta = !pro && (cuDispecer(fel) || account === "eu");
         const mic = ruta && !(await cuScop(account, "Alege modelul", () => alegeMare(history)));
+        const setarile = (await setari) ?? "";
         t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : ""), laCache: (x) => (comun = x) })) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : "") + setarile, laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }

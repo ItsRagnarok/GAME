@@ -1354,7 +1354,7 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
         const res = await fetch("/api/fulger", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ history, mesaje, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum(), mail: 1 }),
+          body: JSON.stringify({ history, mesaje, fast: true, profile: profileRef.current, conv: convRef.current, varianta: variantaAcum(), mail: 1, aici: { ...(native.current ? {} : { unde: "site" }), notif: pushOnRef.current, tema: TEME.find((t) => t.id === temaCurenta())?.nume } }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {

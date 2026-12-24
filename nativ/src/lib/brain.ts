@@ -7,9 +7,22 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { acordAjuns, acordDat, acordPeDrum, acordRefuzat } from "./acord";
 import { router } from "expo-router";
-import { cere, decide, FARA_ABONAMENT, FARA_ACORD, NetError, pozeAzi, streamReply, type Decision, type Turn } from "./api";
+import { cere, cuAici, decide, FARA_ABONAMENT, FARA_ACORD, NetError, pozeAzi, streamReply, type Decision, type Turn } from "./api";
 import { get, saveConv, set, type CallResult, type Chat, type Msg } from "./store";
-import { vibreaza } from "./vibratii";
+import { ascundePornit, lacatPornit } from "./lacat";
+import { TEME, hexTema } from "./theme";
+import { intensitateAleasa, vibratiiPornite, vibreaza } from "./vibratii";
+
+const VIBRATII = { fina: "fină", medie: "medie", puternica: "puternică" } as const;
+// Ce ține doar de telefon: pleacă odată cu mesajul, ca Fulger să știe ce să-ți răspundă dacă îl întrebi de setări.
+cuAici(() => ({
+  unde: Platform.OS === "android" ? "android" : "iphone",
+  notif: !!get().settings.notif,
+  tema: TEME.find((t) => t.c === hexTema())?.nume ?? "Verde Neon",
+  vibratii: vibratiiPornite() ? VIBRATII[intensitateAleasa()] : "oprite",
+  lacat: lacatPornit(),
+  ascunde: ascundePornit(),
+}));
 
 /** O dată cât taci, ca pe site: dacă nu-i răspunzi, așteaptă să revii tu. */
 export const MAX_UNANSWERED = 1;
