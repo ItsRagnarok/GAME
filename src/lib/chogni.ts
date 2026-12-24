@@ -9,7 +9,7 @@ import { q } from "./d1";
 import { chogniThink, type ChogniFel, type FulgerTurn } from "./fulger";
 import { cleanProfile, type Profile } from "./fulger-profil";
 import { cleanConv, memories, memoryText, saveOwn, type Conv } from "./memorie";
-import { isPushSub, qstashBase, sendPush, sendPushCanal, type PushSub } from "./push";
+import { curataSub, isPushSub, qstashBase, sendPush, sendPushCanal, type PushSub } from "./push";
 import { convDin, esteConv, nrConv } from "./conversatii";
 import { cuMailuriSpuse } from "./trimite-mail";
 
@@ -194,6 +194,12 @@ export function oreDeApel(now = new Date()) {
   return h >= 9 && h < 21;
 }
 
+/** Între 22 și 8, ora României. */
+export function noapte(now = new Date()) {
+  const h = Number(now.toLocaleString("en-GB", { timeZone: "Europe/Bucharest", hour: "2-digit", hour12: false })) % 24;
+  return h >= 22 || h < 8;
+}
+
 /** E chiar acum în aplicație (semn de viață în ultimele 2 minute)? Atunci îi scrie, nu-l sună. */
 async function eInAplicatie(account: string) {
   const email = account === "eu" ? "admin@fulger.app" : account;
@@ -227,7 +233,7 @@ export async function trimiteApel(account: string, s: Stored, motiv: string, con
     let sub = cur.sub;
     // Abonamentul mort se scoate doar dacă e tot cel la care am trimis; tokenul VoIP mort se scoate, notificările rămân.
     if (acelasi && !alive) sub = null;
-    else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = { apns: (cur.sub as { apns: string }).apns };
+    else if (acelasi && l?.voipMort && cur.sub && typeof (cur.sub as { apns?: unknown }).apns === "string") sub = curataSub({ ...(cur.sub as { apns: string; mut?: true }), voip: undefined });
     if (!cerut || sub !== cur.sub) await saveChogni(account, { ...cur, sub, ...(alive && !cerut ? { ultimulApel: at } : {}) });
   } catch (err) {
     // Telefonul sună deja: o scăpare a bazei de date nu înseamnă că apelul n-a plecat (altfel ar veni și notificarea, sau încă un apel).
@@ -255,6 +261,8 @@ export async function runChogni(account: string, origin: string, opts: { push: b
     const sig = await semnatura(account, s.conv);
     if (s.ultimaSig === sig && Date.now() - (s.ultimaRulare ?? 0) < 20 * 3600_000) return { scrie: false, titlu: "", mesaj: "", motiv: "gol" as const, conv: s.conv || s.scrieIn };
   }
+  // Din câte în câte ore: noaptea (22–8) doarme, cum scrie pe ecranul lui. La ora fixă, omul a ales-o.
+  if (opts.push && !opts.force && s.mod === "interval" && noapte()) return { scrie: false, titlu: "", mesaj: "", motiv: "doarme" as const, conv: s.conv || s.scrieIn };
   // Tocmai vorbiți: nu se bagă peste. Se uită la trezirea următoare (la ora fixă nu mai e alta azi, deci acolo nu așteaptă).
   if (opts.push && !opts.force && s.mod === "interval" && (await vorbitiAcum(account))) return { scrie: false, titlu: "", mesaj: "", motiv: "vorbiți" as const, conv: s.conv || s.scrieIn };
   const d0 = await gandeste(account, origin, s, opts);

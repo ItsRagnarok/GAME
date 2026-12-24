@@ -28,8 +28,9 @@ export type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: strin
 /** apel = aplicația are ecranul de apel nativ: apelul vine ca mesaj de date și sună pe tot telefonul. */
 export type FcmSub = { fcm: string; apel?: number };
 /** Aplicația nativă pe iPhone (AN): tokenul APNs al telefonului.
- *  voip = tokenul PushKit (construcțiile noi): apelul sună ca unul adevărat, cu ecranul de apel al telefonului. */
-export type ApnsSub = { apns: string; voip?: string };
+ *  voip = tokenul PushKit (construcțiile noi): apelul sună ca unul adevărat, cu ecranul de apel al telefonului.
+ *  mut = a oprit notificările din Setările lui Fulger: vine doar apelul (dacă i-a dat voie), restul rămâne în chat. */
+export type ApnsSub = { apns: string; voip?: string; mut?: true };
 export type PushSub = WebPushSub | FcmSub | ApnsSub;
 const isFcm = (s: PushSub): s is FcmSub => typeof (s as FcmSub).fcm === "string";
 const isApns = (s: PushSub): s is ApnsSub => typeof (s as ApnsSub).apns === "string";
@@ -174,7 +175,7 @@ export type PushPayload = { title: string; body: string; at: number; content?: s
 
 /** Doar ce folosim din abonamentul trimis de telefon (nu ținem câmpuri străine, de orice mărime). */
 export function curataSub(s: PushSub): PushSub {
-  if (isApns(s)) return s.voip ? { apns: s.apns, voip: s.voip } : { apns: s.apns };
+  if (isApns(s)) return { apns: s.apns, ...(s.voip ? { voip: s.voip } : {}), ...(s.mut === true ? { mut: true as const } : {}) };
   return s;
 }
 
@@ -206,6 +207,7 @@ export async function sendPush(sub: PushSub, payload: PushPayload, origin: strin
 /** Ca sendPush, dar spune și pe ce cale a plecat (pentru proba din admin și pentru tokenul VoIP mort). */
 export async function sendPushCanal(sub: PushSub, payload: PushPayload, origin: string): Promise<Livrare> {
   if (isApns(sub)) {
+    if (sub.mut && !payload.apel) return { viu: true, canal: "alert" };
     // Un apel, pe un iPhone cu apelul nativ: sună ca un apel adevărat (PushKit + CallKit).
     // Dacă nu merge (token VoIP vechi, eroare la Apple), măcar notificarea „Fulger te sună”.
     let voipMort: boolean | undefined;

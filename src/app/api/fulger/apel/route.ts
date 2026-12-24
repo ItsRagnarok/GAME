@@ -52,7 +52,8 @@ export async function POST(request: Request) {
     const eu = account === "eu";
     const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord, istoric] = await Promise.all([
       callToken(),
-      memories(account),
+      // Personalizează › „Învață cum vorbești” oprit: nici la telefon nu folosește stilul învățat (ca în chat).
+      cleanProfile(body?.profile).invata ? memories(account) : [],
       toolCtx(account, "main", originOf(request)),
       proP,
       eu ? null : proP.then((p) => stareBuget(account, p)),

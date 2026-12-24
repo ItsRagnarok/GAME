@@ -1871,8 +1871,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       return;
     }
     try {
-      await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey.current! });
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey.current! });
       setPushOn(true);
+      // Serverul află pe loc de browserul ăsta: și pentru Chogni, mementouri, mailuri și apeluri, nu doar după ce salvezi ceva la Chogni.
+      void fetch("/api/fulger/chogni", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: sub.toJSON() }) }).catch(() => {});
     } catch {
       setNotify("unsupported");
     }

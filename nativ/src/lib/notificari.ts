@@ -5,7 +5,15 @@ import { getRecordingPermissionsAsync } from "expo-audio";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { asculta, tokenVoip } from "../../modules/fulger-apel";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { cere } from "./api";
+
+/** Notificările oprite din Setările lui Fulger (nu din ale telefonului): serverul trimite doar apelurile. */
+const CHEIE_MUT = "fulger-notif-oprite";
+export async function oprescNotificarile(on: boolean) {
+  await (on ? AsyncStorage.setItem(CHEIE_MUT, "1") : AsyncStorage.removeItem(CHEIE_MUT)).catch(() => {});
+  await inregistreazaIphone();
+}
 
 /** Ce am trimis deja serverului (tokenul de notificări și cel VoIP), ca să nu-l trimitem de două ori. */
 let trimis: string | null = null;
@@ -48,12 +56,13 @@ async function inregistreaza(fortat: boolean): Promise<void> {
     // apelul ar fi mut. Până atunci apelul vine ca notificare și cere microfonul în aplicație.
     const mic = await getRecordingPermissionsAsync().catch(() => null);
     const voip = mic?.granted ? await tokenVoip() : null;
-    const cheie = `${token}|${voip ?? ""}`;
+    const mut = (await AsyncStorage.getItem(CHEIE_MUT).catch(() => null)) === "1";
+    const cheie = `${token}|${voip ?? ""}|${mut ? 1 : 0}`;
     if (cheie === trimis && !fortat) return;
     const r = await cere("/api/fulger/chogni", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sub: voip ? { apns: token, voip } : { apns: token } }),
+      body: JSON.stringify({ sub: { apns: token, ...(voip ? { voip } : {}), ...(mut ? { mut } : {}) } }),
     });
     if (r.ok) trimis = cheie;
   } catch {
