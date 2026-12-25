@@ -18,6 +18,7 @@ type Usage = {
 /** Prețul pe milion de tokeni: [intrare, ieșire, cât din intrare costă citirea din cache]. */
 function pret(model: string, fast: boolean): [number, number, number] {
   const m = model.toLowerCase();
+  if (m.includes("gemini-helium")) return [1.5, 7.5, 0.05];
   if (m.includes("opus-5-5")) return fast ? [8, 40, 0.05] : [4, 20, 0.05];
   if (m.includes("sonnet-5-5")) return [2, 10, 0.05];
   if (m.includes("sonnet-5")) return [2, 10, 0.1];
@@ -151,6 +152,7 @@ export function inceput(luna: boolean) {
 
 export type StareCredit = { sold: number | null; soldTs: number; dinSold: number; ramas: number | null; azi: number; luna: number; total: number; gol: boolean };
 
+/** Ce trece prin Google se plătește acolo, deci nu scade din creditul de aici. */
 export async function stareCredit(): Promise<StareCredit> {
   const [r] = await q<{ credit: string | null; credit_ts: string | null; gol: string | null; azi: number; luna: number; din: number; ultim: number | null; total: number }>(
     `SELECT
@@ -159,7 +161,7 @@ export async function stareCredit(): Promise<StareCredit> {
       (SELECT v FROM setari WHERE k = 'credit_gol') AS gol,
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS azi,
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= ?) AS luna,
-      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE ts >= COALESCE((SELECT CAST(v AS INTEGER) FROM setari WHERE k = 'credit_ts'), 0)) AS din,
+      (SELECT COALESCE(SUM(usd), 0) FROM consum_ai WHERE COALESCE(model, '') NOT LIKE 'gemini%' AND ts >= COALESCE((SELECT CAST(v AS INTEGER) FROM setari WHERE k = 'credit_ts'), 0)) AS din,
       (SELECT MAX(ts) FROM consum_ai) AS ultim,
       (SELECT COALESCE(SUM(usd), 0) FROM consum_ai) AS total`,
     [inceput(false), inceput(true)],

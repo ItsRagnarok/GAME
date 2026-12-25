@@ -9,6 +9,7 @@ import { toolCtx } from "@/lib/conexiuni";
 import { originOf } from "@/lib/push";
 import { cleanHistory } from "@/lib/fulger";
 import { cleanProfile } from "@/lib/fulger-profil";
+import { fisaText } from "@/lib/fisa";
 import { memories, memoryText } from "@/lib/memorie";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { noteazaEveniment } from "@/lib/consum";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     // Totul deodată, ca apelul să pornească repede.
     const proP = sessionEmail(request.headers).then(isPro);
     const eu = account === "eu";
-    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord, istoric] = await Promise.all([
+    const [{ token }, known, ctx, pro, b, azi, min, preturi, inchis, faraAcord, istoric, stie] = await Promise.all([
       callToken(),
       // Personalizează › „Învață cum vorbești” oprit: nici la telefon nu folosește stilul învățat (ca în chat).
       cleanProfile(body?.profile).invata ? memories(account) : [],
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       accesInchis(request, true),
       acord,
       cuMailuriSpuse(account, history),
+      demo ? "" : fisaText(account),
     ]);
     if (inchis ?? faraAcord) return (inchis ?? faraAcord)!;
     const ramas = min.ramas;
@@ -96,7 +98,7 @@ export async function POST(request: Request) {
     const en = limba === "en";
     // Setările lui, întregi: la telefon nu știm dinainte ce întreabă.
     const setarile = await setariOm(account, { pro, limba, profile: cleanProfile(body?.profile), gmail: ctx.gmail, calendar: ctx.calendar, adrese: ctx.adrese, aici: cleanAici(body?.aici), tot: true });
-    const prompt = callPrompt(istoric, cleanProfile(body?.profile), memoryText(known), new Date(), callTools(ctx), pro, preturi) + rosteste(setarile);
+    const prompt = callPrompt(istoric, cleanProfile(body?.profile), [memoryText(known), stie].filter(Boolean).join("\n\n"), new Date(), callTools(ctx), pro, preturi) + rosteste(setarile);
     return Response.json({
       token,
       llm: pro ? LLM_APEL.pro : LLM_APEL.fulger,

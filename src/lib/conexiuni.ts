@@ -10,7 +10,9 @@ import { deCeNuVorbeste } from "./buget";
 import { loadChogni } from "./chogni";
 import { faraEtichete } from "./mail-bloc";
 import { cautaMail, citesteMail } from "./mailuri";
-import { anuleazaMemento, cand, mementouriCont, puneMemento } from "./memento";
+import { cautaInConversatii, tineMinte } from "./fisa";
+import { anuleazaMemento, cand, mementouriCont, puneMemento, sareMemento } from "./memento";
+import { moment, peCeas, spusRepeta, urmatorul, type Repeta } from "./repeta";
 import { pushReady } from "./push";
 import type { Conv } from "./memorie";
 
@@ -84,7 +86,7 @@ export function connPrompt(ctx?: ToolCtx): string {
   ].filter(Boolean);
   if (!on.length) return "";
   // Ora nu stă aici (s-ar schimba în fiecare minut și n-ar mai merge cache-ul): e la finalul ultimului mesaj al omului.
-  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Când îți cere să-l suni la o oră („sună-mă la 16:35 să…”, „sună-mă în zece minute”), tot cu aminteste, cu suna: true, și confirmi scurt că îl suni atunci. Îl poți suna doar cu Chogni pornit: dacă unealta îți răspunde că e oprit, îi spui clar că pentru apel trebuie să pornească Chogni (meniu › Chogni) și că altfel îi scrii la ora aia. Dacă se răzgândește („lasă, nu mă mai suna”, „nu mai e nevoie să-mi amintești”), îl anulezi tot cu aminteste, cu anuleaza: true și ora la care era pus; dacă vrea altă oră, îl anulezi pe cel vechi și pui unul nou. Nu spune că l-ai anulat sau mutat fără să fi chemat unealta. Un memento pus o dată rămâne pus: nu-l pune din nou, decât ca să-l schimbi din scris în apel sau invers (aceeași oră, același mesaj, cu suna: true sau suna: false), și nu spune niciodată că „nu l-ai activat” dacă în conversație scrie că l-ai pus; dacă nu ești sigur, verifici cu unealta mementouri. Dacă te întreabă unde e mementoul: îl ține Fulger pe serverul lui, iar la ora aia îi scrii aici în chat și primește notificare pe telefon (spus simplu, fără cuvinte ca „trigger” sau „sistem”). Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.${ctx?.gmail ? `\n\n${MAILURI}` : ""}`;
+  return `Ai acces la: ${on.join(", ")}. Când omul îți cere să-i amintești ceva („amintește-mi mâine la 9…”), pune mementoul cu unealta aminteste și confirmă scurt când o să-i scrii. Dacă vrea să se repete („în fiecare zi la 8”, „pe 15 în fiecare lună”), pui un singur memento, cu repeta; ca să-l oprești, anuleaza: true, iar pentru „doar mâine nu”, și doar_atunci: true. Când îți cere să-l suni la o oră („sună-mă la 16:35 să…”, „sună-mă în zece minute”), tot cu aminteste, cu suna: true, și confirmi scurt că îl suni atunci. Îl poți suna doar cu Chogni pornit: dacă unealta îți răspunde că e oprit, îi spui clar că pentru apel trebuie să pornească Chogni (meniu › Chogni) și că altfel îi scrii la ora aia. Dacă se răzgândește („lasă, nu mă mai suna”, „nu mai e nevoie să-mi amintești”), îl anulezi tot cu aminteste, cu anuleaza: true și ora la care era pus; dacă vrea altă oră, îl anulezi pe cel vechi și pui unul nou. Nu spune că l-ai anulat sau mutat fără să fi chemat unealta. Un memento pus o dată rămâne pus: nu-l pune din nou, decât ca să-l schimbi din scris în apel sau invers (aceeași oră, același mesaj, cu suna: true sau suna: false), și nu spune niciodată că „nu l-ai activat” dacă în conversație scrie că l-ai pus; dacă nu ești sigur, verifici cu unealta mementouri. Dacă te întreabă unde e mementoul: îl ține Fulger pe serverul lui, iar la ora aia îi scrii aici în chat și primește notificare pe telefon (spus simplu, fără cuvinte ca „trigger” sau „sistem”). Folosește-le singur când ajută, fără să ceri voie pentru citit. Înainte să adaugi ceva în calendar sau în Notion, asigură-te că omul chiar asta vrea; dacă a cerut-o clar, fă-o direct. După ce folosești o unealtă, spune pe scurt, firesc, ce ai găsit sau ce ai făcut.${ctx?.gmail ? `\n\n${MAILURI}` : ""}`;
 }
 
 // ---------- Unelte ----------
@@ -103,7 +105,9 @@ const Schemas = {
   }),
   gmail_cauta: z.object({ cautare: z.string().max(300), cate: z.number().int().min(1).max(20).optional(), adresa: z.string().max(320).optional() }),
   gmail_citeste: z.object({ id: z.string().min(5).max(400) }),
-  aminteste: z.object({ cand: isoish, mesaj: z.string().max(600).optional(), suna: z.boolean().optional(), anuleaza: z.boolean().optional() }),
+  aminteste: z.object({ cand: isoish, mesaj: z.string().max(600).optional(), suna: z.boolean().optional(), anuleaza: z.boolean().optional(), repeta: z.enum(["zi", "saptamana", "luna", "an"]).optional(), din_cat: z.number().int().min(1).max(60).optional(), zile: z.array(z.number().int().min(1).max(7)).max(7).optional(), pana_la: z.string().max(40).optional(), doar_atunci: z.boolean().optional() }),
+  tine_minte: z.object({ text: z.string().min(2).max(600), uita: z.boolean().optional() }),
+  cauta_in_conversatii: z.object({ text: z.string().max(300).optional(), de_la: z.string().max(40).optional(), pana_la: z.string().max(40).optional() }),
   mementouri: z.object({}),
   notion_cauta: z.object({ text: z.string().max(200) }),
   notion_citeste: z.object({ pagina_id: z.string().min(8).max(100) }),
@@ -129,8 +133,25 @@ export function connTools(ctx?: ToolCtx): BetaTool[] {
         mesaj: { type: "string", description: "Ce îi scrii atunci, cu vocea ta, scurt și direct (ex. „E ora: sun-o pe mama.”). Dacă îl suni, cu asta începi la telefon. La anulare: ce era în el." },
         suna: { type: "boolean", description: "true când omul cere să fie sunat (apel). false când era pus să-l suni și cere să-i scrii în loc. Altfel nu-l pui." },
         anuleaza: { type: "boolean", description: "true când nu mai vrea mementoul sau apelul de la ora din „cand”: nu-i mai scrii și nu-l mai suni atunci." },
+        repeta: { type: "string", enum: ["zi", "saptamana", "luna", "an"], description: "Doar când vrea să se repete („în fiecare zi”, „lunea și joia”, „pe 15 în fiecare lună”, „în fiecare an”). Atunci „cand” e prima dată." },
+        din_cat: { type: "integer", description: "La repeta: din câte în câte. 2 = din două în două. Lipsește = 1" },
+        zile: { type: "array", items: { type: "integer" }, description: "La repeta „saptamana”: zilele, 1 = luni … 7 = duminică (în zilele lucrătoare: 1,2,3,4,5)" },
+        pana_la: { type: "string", description: "La repeta: ultima zi, AAAA-LL-ZZ, doar dacă omul spune până când" },
+        doar_atunci: { type: "boolean", description: "Cu anuleaza, la unul care se repetă: true când vrea să sară doar ziua din „cand” („mâine nu”). Fără el, nu se mai repetă deloc." },
       }, ["cand", "mesaj"]),
       tool("mementouri", "Vezi ce mementouri are omul programate (când, ce îi spui și dacă îi scrii sau îl suni). Folosește-l când te întreabă de mementouri sau înainte să spui că ai pus sau n-ai pus unul.", {}, []),
+    );
+  if (ctx)
+    t.push(
+      tool("tine_minte", "Notează ceva despre om, ca să știi și peste luni. Doar când îți cere clar („ține minte că…”, „notează-ți că…”) sau, cu uita: true, când vrea să uiți. Ce povestește obișnuit se prinde singur. Fără parole, coduri, carduri, CNP.", {
+        text: { type: "string", description: "Un singur lucru, scurt, la persoana a treia: „Soția lui se numește Ana.”" },
+        uita: { type: "boolean", description: "true când vrea să uiți lucrul ăsta" },
+      }, ["text"]),
+      tool("cauta_in_conversatii", "Caută în tot ce ați vorbit vreodată, inclusiv în celelalte conversații. Folosește-l doar când omul întreabă de ceva vorbit demult și nu vezi răspunsul mai sus sau în ce știi despre el („cum îl chema pe instalatorul ăla?”, „ce ziceam săptămâna trecută de mașină?”).", {
+        text: { type: "string", description: "2–5 cuvinte care e probabil să apară acolo, inclusiv sinonime (ex. „instalator țevi baie”)" },
+        de_la: { type: "string", description: "ISO 8601, doar dacă omul spune o perioadă" },
+        pana_la: { type: "string", description: "ISO 8601" },
+      }, []),
     );
   if (ctx?.gmail)
     t.push(
@@ -200,6 +221,8 @@ export async function runTool(name: string, input: unknown, ctx?: ToolCtx): Prom
       gmail_citeste: (x: z.infer<typeof Schemas.gmail_citeste>) => (ctx ? citesteMail(ctx.account, x.id) : nope()),
       aminteste: (x: z.infer<typeof Schemas.aminteste>) => (ctx ? aminteste(ctx, x) : nope()),
       mementouri: () => (ctx ? mementouri(ctx) : nope()),
+      tine_minte: (x: z.infer<typeof Schemas.tine_minte>) => (ctx ? tineMinte(ctx.account, x.text, !!x.uita) : nope()),
+      cauta_in_conversatii: (x: z.infer<typeof Schemas.cauta_in_conversatii>) => (ctx ? cautaInConversatii(ctx.account, x.text ?? "", x.de_la, x.pana_la) : nope()),
       notion_cauta: notionSearch,
       notion_citeste: notionRead,
       notion_adauga: notionAppend,
@@ -216,17 +239,40 @@ const nope = async (): Promise<string> => {
 };
 
 async function aminteste(ctx: ToolCtx, x: z.infer<typeof Schemas.aminteste>) {
-  const at = cand(x.cand);
+  // Unul care se repetă o dată pe an poate începe și peste un an.
+  let at = cand(x.cand, Date.now(), x.repeta || x.anuleaza ? 366 : undefined);
   if (typeof at === "string") throw new Error(at);
   const mesaj = (x.mesaj ?? "").trim();
   if (x.anuleaza) {
+    if (x.doar_atunci) {
+      const sarit = await sareMemento(ctx.account, at, mesaj, ctx.origin);
+      if (sarit) return `Sărit doar ${ziOra(at)}. Restul rămân: ${spusRepeta(sarit.rep!)}, următorul ${ziOra(sarit.at)}. Spune-i scurt.`;
+      return `Nu s-a sărit nimic: nu găsesc unul care se repetă la ora aia. ${await mementouri(ctx)}`;
+    }
     const scos = await anuleazaMemento(ctx.account, at, mesaj);
+    if (scos?.rep) return `Scos de tot: ${spusRepeta(scos.rep)} („${scos.mesaj}”). Nu mai vine. Spune-i scurt.`;
     if (scos) return `Anulat cel de ${ziOra(scos.at)} („${scos.mesaj}”): atunci ${scos.suna ? "nu-l mai suni și nu-i mai scrii" : "nu-i mai scrii"}. Spune-i scurt că l-ai scos.`;
     return `Nu s-a anulat nimic: nu e niciun memento pe la ora aia (${ziOra(at)}). ${await mementouri(ctx)}`;
   }
   if (!mesaj) throw new Error("Lipsește mesajul: ce îi scrii sau cu ce începi la telefon.");
-  const { deja, schimbat } = await puneMemento({ account: ctx.account, at, mesaj, conv: ctx.conv, ...(x.suna === undefined ? {} : { suna: x.suna }) }, ctx.origin);
+  let rep: Repeta | undefined;
+  if (x.repeta) {
+    const { zi, ora } = peCeas(at);
+    const pana = x.pana_la?.slice(0, 10);
+    rep = { fel: x.repeta, n: x.din_cat ?? 1, ora, de: zi, ...(x.repeta === "saptamana" && x.zile?.length ? { zile: [...new Set(x.zile)].sort() } : {}), ...(pana && /^\d{4}-\d\d-\d\d$/.test(pana) ? { pana } : {}) };
+    // Prima dată trebuie să fie într-o zi de-a lui: „lunea și joia”, cerut marți, începe joi.
+    const prima = urmatorul(rep, Math.max(Date.now(), moment(zi, ora) - 60_000));
+    if (!prima) throw new Error("Cu datele astea nu vine niciodată. Verifică ziua și până când.");
+    at = prima;
+  }
+  const { deja, schimbat, plin } = await puneMemento({ account: ctx.account, at, mesaj, conv: ctx.conv, ...(rep ? { rep } : {}), ...(x.suna === undefined ? {} : { suna: x.suna }) }, ctx.origin);
+  if (plin) throw new Error("Are deja prea multe mementouri puse. Spune-i să scoată din ele.");
   const suna = deja ? !!deja.suna : !!x.suna;
+  const cumVine = deja?.rep ?? rep;
+  if (cumVine && !(deja && !schimbat)) {
+    const s = suna ? await cumSuna(ctx.account, at) : "De fiecare dată îi scrii în chat și primește notificare.";
+    return `Pus, se repetă ${spusRepeta(cumVine)}: „${mesaj}”. Primul: ${ziOra(at)}. ${s} Confirmă-i scurt cum se repetă și de când.`;
+  }
   const cum = suna ? await cumSuna(ctx.account, deja?.at ?? at) : "Atunci îi scrii în chat și primește notificare.";
   if (deja && !schimbat)
     return `Era deja pus pentru ${ziOra(deja.at)} („${deja.mesaj}”). Nu l-am pus a doua oară. Spune-i omului că e pus. ${cum}${suna && x.suna === undefined ? " Dacă nu mai vrea apel, ci doar să-i scrii, cheamă aminteste din nou, la fel, cu suna: false." : ""}`;
@@ -271,7 +317,7 @@ async function mementouri(ctx: ToolCtx) {
   const nu = new Map(await Promise.all(zile.map(async ([z, at]) => [z, await nuSuna(ctx.account, at)] as const)));
   const lista = l.map((m) => {
     const dece = m.suna ? nu.get(zi(m.at)) : null;
-    return `- ${ziOra(m.at)}, ${m.suna ? (dece ? `a cerut să-l suni, dar ${NU_SUNA[dece][1]}, deci îi scrii` : "îl suni") : "îi scrii"}: „${m.mesaj}”`;
+    return `- ${m.rep ? `se repetă ${spusRepeta(m.rep)}, următorul ` : ""}${ziOra(m.at)}, ${m.suna ? (dece ? `a cerut să-l suni, dar ${NU_SUNA[dece][1]}, deci îi scrii` : "îl suni") : "îi scrii"}: „${m.mesaj}”`;
   });
   return `Mementouri programate:\n${lista.join("\n")}`;
 }

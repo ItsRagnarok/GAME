@@ -8,6 +8,7 @@ import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, areRapid, cleanHistory, cuDispecer, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memoryText, saveExchange, stilPentruChat, tineStil, updateMemories } from "@/lib/memorie";
+import { fisa, fisaPentruChat, invataFisa, tineCald } from "@/lib/fisa";
 import { noteazaScris } from "@/lib/tacere";
 import { noteazaCald } from "@/lib/cald";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   const ecran = !demo && !!body && typeof body === "object" && "varianta" in body;
   const cardMail = body?.mail === 1;
   // Personalizează › „Învață cum vorbești” oprit: nu folosește și nu învață stilul.
-  const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa, mailuri] = await Promise.all([
+  const [stil, pro, ctx, preturi, inchis, faraAcord, porn, aleasa, mailuri, stie] = await Promise.all([
     profile.invata ? stilPentruChat(account) : Promise.resolve({ toate: [], fix: [], noi: [], id: [] }),
     sessionEmail(request.headers).then(isPro),
     toolCtx(account, conv, originOf(request)),
@@ -67,6 +68,8 @@ export async function POST(request: Request) {
     eVarianta(body?.varianta) ? body.varianta : variantaAleasa(account, ecran ? "pro" : "v32"),
     // Dacă a scris mailuri în conversația asta: au plecat sau nu. (Fără răspuns de la baza de date, răspunde fără să știe.)
     notaMailuri(account, conv, history).catch((err) => (console.error("Nota despre mailuri:", err), "")),
+    // Ce știe despre viața lui (în demo, nimic).
+    demo ? Promise.resolve({ on: false, text: "", nota: "", id: [] as string[] }) : fisaPentruChat(account),
   ]);
   // Postările de Instagram: doar aplicațiile care știu cardul, și doar când vine vorba de ele.
   const insta = body?.insta === 1 && !demo && instaPermis(account, pro) ? await notaInsta(account, history).catch((err) => (console.error("Nota Instagram:", err), "")) : "";
@@ -121,7 +124,7 @@ export async function POST(request: Request) {
         const setarile = (await setari) ?? "";
         t0 = Date.now();
         await cuScop(account, pro ? "Chat Pro" : "Chat", async () => {
-          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : "") + insta + setarile, laCache: (x) => (comun = x) })) {
+          for await (const text of streamReply(history, fast, profile, [memoryText(stil.fix), stie.text, preturi, pentruModel(limba)].filter(Boolean).join("\n\n"), fel, ctx, mic, (u) => controller.enqueue(encoder.encode(`\u0001${u}\u0001`)), { stilNou: stil.noi, oOra, varianta, ecran, nota: mailuri + (ctx.gmail && !cardMail ? FARA_CARD_MAIL : "") + insta + stie.nota + setarile, laCache: (x) => (comun = x) })) {
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
@@ -156,6 +159,7 @@ export async function POST(request: Request) {
       c && (!areRapid(fel) || c.speed === "fast")
         ? noteazaCald({ fel, gmail: ctx.gmail, calendar: ctx.calendar }, c.scris, t0, originOf(request)).catch((err) => console.error("Pregătit:", err))
         : null,
+      t0 && stie.on ? tineCald(account, stie.id).catch((err) => console.error("Fișa caldă:", err)) : null,
       t0 && stil.id.length ? tineStil(account, stil.id, t0, oOra).catch((err) => console.error("Stil cald:", err)) : null,
     ]);
   });
@@ -167,9 +171,12 @@ export async function POST(request: Request) {
       if (demo) return;
       await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
       // acordul se întreabă din nou aici: poate și l-a retras cât se scria răspunsul
-      if (profile.invata && total > 0 && (total % 24 < alLui.length + 1 || (known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
-        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
-        await updateMemories(account, learned.add, learned.remove);
+      if (total > 0 && (total % 24 < alLui.length + 1 || (profile.invata && known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
+        const f = await fisa(account).catch(() => ({ on: false, l: [] }));
+        if (!profile.invata && !f.on) return void (await pregatesteNucleu(account).catch((err) => console.error("Nucleu fundal:", err)));
+        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known, f.on ? f.l.map((x) => x.text) : null), { conv, mesaje_total: total });
+        if (profile.invata) await updateMemories(account, learned.add, learned.remove);
+        if (f.on) await invataFisa(account, learned.fapte, learned.afara).catch((err) => console.error("Fișa, învățat:", err));
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
       }
       await pregatesteNucleu(account).catch((err) => console.error("Nucleu fundal:", err));

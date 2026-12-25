@@ -19,6 +19,8 @@ const FELURI: { fel: Fel; nume: string; ce: string }[] = [
   { fel: "fulger-mic", nume: "Fulger mic", ce: "Tot pe modelul mic, cel mai ieftin" },
   { fel: "pro", nume: "Pro", ce: "Fulger Pro pentru zi cu zi" },
   { fel: "v32", nume: "Pro V3.2", ce: "Cel mai puternic, pentru lucruri grele" },
+  { fel: "helium", nume: "Helium rapid", ce: "Modelul nou de la Google, gândire puțină. Doar probă" },
+  { fel: "helium-atent", nume: "Helium atent", ce: "Același, gândește mai mult. Doar probă" },
 ];
 const NUME = Object.fromEntries(FELURI.map((f) => [f.fel, f.nume])) as Record<Fel, string>;
 
@@ -89,7 +91,7 @@ function rezumat(l: Lucru): Ultim {
   };
   const pe: Runda["pe"] = {};
   for (const c of Object.keys(CATEGORII) as Categorie[]) pe[c] = media(l.rez.filter((r) => r.cat === c).map((r) => r.scor));
-  const runda = { at: Date.now(), model: "", pro: l.fel === "pro" || l.fel === "v32", fel: l.fel, scor: media(l.rez.map((r) => r.scor)) ?? 0, n: l.rez.length, pe, prim: media(l.rez.map((r) => r.prim || undefined)), usd: media(l.rez.map((r) => r.usd || undefined)) };
+  const runda = { at: Date.now(), model: "", pro: !l.fel.startsWith("fulger"), fel: l.fel, scor: media(l.rez.map((r) => r.scor)) ?? 0, n: l.rez.length, pe, prim: media(l.rez.map((r) => r.prim || undefined)), usd: media(l.rez.map((r) => r.usd || undefined)) };
   return { runda, rez: [...l.rez].sort((a, b) => a.scor - b.scor) };
 }
 

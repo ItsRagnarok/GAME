@@ -11,6 +11,7 @@ import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
+import { streamHelium } from "./helium";
 import { faraRaspunde, mailCaText, maxRaspuns } from "./mail-bloc";
 import { cleanImages } from "./poze";
 import type {
@@ -40,10 +41,11 @@ export const MODELE = { fulger: MODEL, nou: MODEL_NOU, pro: MODEL_PRO, fundal: M
 /**
  * Cum răspunde chatul:
  * - fulger: Fulger de azi; fulger-nou: mesajele simple pe modelul mic, restul pe cel nou; fulger-mic: doar modelul mic (deocamdată numai la examen);
- * - pro: Fulger Pro, pentru zi cu zi; v32: Pro V3.2 (e și Fulger Pro de dinainte de alegere).
+ * - pro: Fulger Pro, pentru zi cu zi; v32: Pro V3.2 (e și Fulger Pro de dinainte de alegere);
+ * - helium, helium-atent: modelul nou de la Google, cu gândire puțină sau mai multă. Numai la examen (vezi helium.ts).
  */
-export type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32";
-type Felul = { pro: boolean; model: string; /** Are mod rapid. */ rapid: boolean; effort: "low" | "medium"; /** Dacă modelul refuză, serverul reia pe altul (nu toate modelele au). */ rezerva: boolean };
+export type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32" | "helium" | "helium-atent";
+type Felul = { pro: boolean; model: string; /** Are mod rapid. */ rapid: boolean; effort: "low" | "medium"; /** Dacă modelul refuză, serverul reia pe altul (nu toate modelele au). */ rezerva: boolean; /** Nu merge prin Anthropic. */ google?: "low" | "medium" };
 const FELURI: Record<Fel, Felul> = {
   // Efort mic la Fulger: răspunsuri scurte de chat, mult mai ieftin. Pro gândește mai mult.
   fulger: { pro: false, model: MODEL, rapid: false, effort: "low", rezerva: false },
@@ -51,6 +53,8 @@ const FELURI: Record<Fel, Felul> = {
   "fulger-mic": { pro: false, model: MODEL_MIC, rapid: false, effort: "low", rezerva: false },
   pro: { pro: true, model: MODEL_NOU, rapid: false, effort: "medium", rezerva: true },
   v32: { pro: true, model: MODEL_PRO, rapid: true, effort: "medium", rezerva: true },
+  helium: { pro: true, model: "", rapid: false, effort: "low", rezerva: false, google: "low" },
+  "helium-atent": { pro: true, model: "", rapid: false, effort: "medium", rezerva: false, google: "medium" },
 };
 export const eFel = (x: unknown): x is Fel => typeof x === "string" && Object.hasOwn(FELURI, x);
 export const eFelPro = (f: Fel) => FELURI[f].pro;
@@ -244,7 +248,7 @@ export function amprentaComun(v: Comun): string {
 export const incalzeste = (v: Comun) => citestePartea(v.fel, vitezaComuna(v), unelteDin(v));
 
 /** La fel, pentru examen (fără nimic conectat): altfel primele situații, cerute deodată, ar scrie fiecare partea comună în cache. */
-export const incalzesteExamen = (fel: Fel) => citestePartea(fel, areRapid(fel) ? "fast" : "standard", unelteComune(eFelPro(fel)));
+export const incalzesteExamen = (fel: Fel) => FELURI[fel].google ? Promise.resolve(null) : citestePartea(fel, areRapid(fel) ? "fast" : "standard", unelteComune(eFelPro(fel)));
 
 async function citestePartea(fel: Fel, viteza: Viteza, tools: ReturnType<typeof unelteComune>) {
   const cere = (max_tokens: number) =>
@@ -282,6 +286,17 @@ export type ExtraRaspuns = { stilNou?: string[]; oOra?: boolean; varianta?: "pro
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", fel: Fel = "fulger", ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void, extra: ExtraRaspuns = {}): AsyncGenerator<string> {
   const pro = eFelPro(fel);
   const sys = systemFor(profile, connTools(ctx).length > 0, memory, ctx, planText(pro, extra.varianta, extra.ecran));
+  const google = FELURI[fel].google;
+  if (google) {
+    // Aceleași instrucțiuni și aceeași notă cu ora. Internetul și uneltele nu sunt legate la el: îi spunem, ca să nu pretindă că a căutat.
+    const text = typeof sys === "string" ? sys : sys.map((b) => b.text).join("\n\n");
+    const mesaje = cuOra(history.map(toParam), eEngleza(memory), extra.stilNou, CACHE, extra.nota).map((m) => ({
+      role: m.role as "user" | "assistant",
+      text: typeof m.content === "string" ? m.content : (m.content ?? []).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n\n"),
+    }));
+    yield* streamHelium(`${text}\n\nAcum nu ai internetul și nici uneltele (web_search, web_fetch, imagine): răspunzi din ce știi și, dacă trebuia căutat ceva, spui sincer că nu poți verifica.`, mesaje, google);
+    return;
+  }
   // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, de o oră, ținut
   // pregătit de cald.ts, așa că și primul mesaj al cuiva după o pauză găsește partea asta deja în cache.
   // Al doilea punct, la finalul instrucțiunilor (5 minute sau, cu oOra, o oră): rămân în cache chiar când se schimbă conversația.
@@ -393,7 +408,7 @@ const RUTA_SYSTEM = `Ești dispecerul lui Fulger, un AI de chat în română. De
 
 Alegi MIC (mare = false) doar pentru: salut, mulțumiri, reacții scurte (ok, haha, super, mersi), small talk, glume ușoare, confirmări care nu cer nimic de făcut, întrebări foarte simple de cultură generală cu un răspuns scurt și sigur.
 
-Alegi MARE (mare = true) pentru orice altceva: ce trebuie căutat pe internet sau e actual (prețuri, vreme, știri, program, rezultate), mailuri, calendar, mementouri, poze, linkuri, calcule, cod, sfaturi, planuri, explicații, comparații, decizii, texte de scris sau corectat, subiecte emoționale sau delicate, sau când un „da”, „ok”, „hai” răspunde la o ofertă a lui Fulger de a face ceva.
+Alegi MARE (mare = true) pentru orice altceva: ce trebuie căutat pe internet sau e actual (prețuri, vreme, știri, program, rezultate), mailuri, calendar, mementouri, ceva de ținut minte sau de uitat, ce ați vorbit altădată, poze, linkuri, calcule, cod, sfaturi, planuri, explicații, comparații, decizii, texte de scris sau corectat, subiecte emoționale sau delicate, sau când un „da”, „ok”, „hai” răspunde la o ofertă a lui Fulger de a face ceva.
 
 Dacă ai cel mai mic dubiu, alegi MARE.`;
 
@@ -505,10 +520,13 @@ export async function rescriePostarea(text: string, cum: "scurt" | "vesel"): Pro
 const Learned = z.object({
   adauga: z.array(z.string()).describe("Lucruri noi despre felul în care vorbește și se poartă omul, fiecare o propoziție scurtă, la persoana a treia („Scrie scurt…”). Gol dacă nu e nimic nou."),
   scoate: z.array(z.string()).describe("Rânduri din memoria existentă, copiate exact, care nu mai sunt adevărate sau sunt înlocuite de unul nou."),
+  fapte: z.array(z.string()).describe("Lucruri stabile despre viața omului, doar dacă ți se cere mai jos. Altfel gol."),
+  fapte_scoate: z.array(z.string()).describe("Rânduri despre viața lui, copiate exact, care nu mai sunt adevărate."),
 });
 
 /** După câteva mesaje, Fulger se uită ce merită ținut minte despre om. */
-export async function learnFromChat(history: FulgerTurn[], existing: string[]): Promise<{ add: string[]; remove: string[] }> {
+/** fisa: ce știe despre viața lui (vezi fisa.ts); null = oprit, atunci nu notează nimic despre asta. */
+export async function learnFromChat(history: FulgerTurn[], existing: string[], fisa: string[] | null = null): Promise<{ add: string[]; remove: string[]; fapte: string[]; afara: string[] }> {
   const note = `[Notă de sistem, nu de la om. Uită-te la ultimele mesaje și decide ce merită ținut minte pe termen lung despre FELUL omului, nu despre viața lui: cum vorbește (cuvinte, expresii, cât de scurt scrie, ritm), cum reacționează când se bucură, când e nervos, când se miră, ce îl interesează și cum judecă și ia decizii, cum vrea să-i vorbești. Ții minte DOAR atitudinea și stilul.
 NU ține minte nimic despre ce face: fără firme, proiecte, produse, clienți, nume de oameni, locuri, bani, planuri sau subiecte concrete din conversații. Nici lucruri trecătoare, parole, coduri, date de card sau alte informații secrete, nici detalii despre sănătate. Dacă în memoria existentă e ceva de felul ăsta, pune-l la „scoate”.
 
@@ -516,8 +534,18 @@ Ce ții minte deja:
 ${existing.length ? existing.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}
 
 Nu repeta ce e deja acolo. Dacă ceva s-a schimbat, pune varianta nouă la „adauga” și pe cea veche, copiată exact, la „scoate”.
-Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de ținut minte despre felul lui: cât de lung scrie, dacă pune diacritice, ce ton are, ce expresii folosește, cât de repede vrea răspunsul. Adaugă 1–3 lucruri de felul ăsta, chiar dacă par mici; lasă gol doar dacă tot ce ai prins e deja în memorie.]`;
-  const recent = history.slice(-16).map((t) => ({ role: t.role, content: t.role === "user" ? faraRaspunde(t.content) : t.content }));
+Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de ținut minte despre felul lui: cât de lung scrie, dacă pune diacritice, ce ton are, ce expresii folosește, cât de repede vrea răspunsul. Adaugă 1–3 lucruri de felul ăsta, chiar dacă par mici; lasă gol doar dacă tot ce ai prins e deja în memorie.${
+    fisa
+      ? `
+
+Separat, la „fapte”: lucruri stabile despre viața lui, spuse chiar de el, care îți vor folosi și peste luni: cum îl cheamă, familia și animalele (cu nume), orașul, munca și programul, ce-i place și ce nu, planuri mari („vrea să se mute la Cluj în vară”). Fiecare o propoziție scurtă, la persoana a treia. Cel mult 5, și numai dacă merită; de obicei gol.
+La „fapte” NU pui: nimic despre sănătate, religie, politică, etnie, viață intimă, probleme cu legea sau datorii; parole, coduri, conturi, adrese exacte, numere de telefon; ce scrie în mailurile sau documentele lui; ce ai presupus tu; lucruri trecătoare (ce face azi, un memento, o întrebare). Despre alți oameni, doar cine sunt pentru el.
+Știi deja despre viața lui:
+${fisa.length ? fisa.map((m) => `- ${m}`).join("\n") : "(nimic încă)"}
+Ce nu mai e adevărat din lista asta îl copiezi exact la „fapte_scoate”. Regula de mai sus, cu DOAR stilul, rămâne pentru „adauga”.`
+      : `\nLa „fapte” și „fapte_scoate” lași gol.`
+  }]`;
+  const recent = history.slice(fisa ? -26 : -16).map((t) => ({ role: t.role, content: t.role === "user" ? faraRaspunde(t.content) : t.content }));
   while (recent.length && recent[0].role !== "user") recent.shift();
   const res = await anthropic().beta.messages.parse({
     model: MODEL_MIC,
@@ -527,9 +555,9 @@ Dacă omul a scris cel puțin două mesaje, găsești aproape mereu ceva de țin
     messages: [...recent, { role: "user", content: note }],
   });
   const d = res.parsed_output;
-  if (res.stop_reason === "refusal" || !d) return { add: [], remove: [] };
+  if (res.stop_reason === "refusal" || !d) return { add: [], remove: [], fapte: [], afara: [] };
   const clean = (xs: string[]) => xs.map((x) => x.trim()).filter((x) => x.length > 2 && x.length <= 400);
-  return { add: clean(d.adauga), remove: clean(d.scoate).filter((x) => existing.includes(x)) };
+  return { add: clean(d.adauga), remove: clean(d.scoate).filter((x) => existing.includes(x)), fapte: fisa ? clean(d.fapte) : [], afara: fisa ? clean(d.fapte_scoate) : [] };
 }
 
 // ── Chogni: se trezește la ora setată, recitește conversația și vine cu idei sau întrebări. ──

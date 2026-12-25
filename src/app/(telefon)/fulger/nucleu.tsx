@@ -1,5 +1,6 @@
 "use client";
 
+import { FisaButon } from "./fisa";
 import { CatTeStie, type Provocare } from "./legatura";
 
 // Nucleul de memorie: un creier din particule. Forma e acolo de la început (gri);
@@ -535,6 +536,7 @@ export function Nucleu(props: { onBack: () => void; invata: boolean; onSpune?: (
           {chip("p", "Personalitate", "var(--fg-acc)")}
           {chip("c", "Din conversații", "#8FA8FF")}
         </div>
+        <FisaButon />
         <div className="rounded-[20px] border border-[#222220] bg-[#151514] p-4">
           {s ? (
             <>
