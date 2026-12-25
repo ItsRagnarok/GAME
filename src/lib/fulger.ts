@@ -11,6 +11,7 @@ import { CARACTER } from "./caracter";
 import { FUNCTII, IDENTITY, planText } from "./identitate";
 import { connPrompt, connTools, runTool, type ToolCtx } from "./conexiuni";
 import { IMAGINE_TOOL, imagineDinPagina } from "./imagini";
+import { streamHelium } from "./helium";
 import { faraRaspunde, mailCaText, maxRaspuns } from "./mail-bloc";
 import { cleanImages } from "./poze";
 import type {
@@ -40,10 +41,11 @@ export const MODELE = { fulger: MODEL, nou: MODEL_NOU, pro: MODEL_PRO, fundal: M
 /**
  * Cum răspunde chatul:
  * - fulger: Fulger de azi; fulger-nou: mesajele simple pe modelul mic, restul pe cel nou; fulger-mic: doar modelul mic (deocamdată numai la examen);
- * - pro: Fulger Pro, pentru zi cu zi; v32: Pro V3.2 (e și Fulger Pro de dinainte de alegere).
+ * - pro: Fulger Pro, pentru zi cu zi; v32: Pro V3.2 (e și Fulger Pro de dinainte de alegere);
+ * - helium, helium-atent: modelul nou de la Google, cu gândire puțină sau mai multă. Numai la examen (vezi helium.ts).
  */
-export type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32";
-type Felul = { pro: boolean; model: string; /** Are mod rapid. */ rapid: boolean; effort: "low" | "medium"; /** Dacă modelul refuză, serverul reia pe altul (nu toate modelele au). */ rezerva: boolean };
+export type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32" | "helium" | "helium-atent";
+type Felul = { pro: boolean; model: string; /** Are mod rapid. */ rapid: boolean; effort: "low" | "medium"; /** Dacă modelul refuză, serverul reia pe altul (nu toate modelele au). */ rezerva: boolean; /** Nu merge prin Anthropic. */ google?: "low" | "medium" };
 const FELURI: Record<Fel, Felul> = {
   // Efort mic la Fulger: răspunsuri scurte de chat, mult mai ieftin. Pro gândește mai mult.
   fulger: { pro: false, model: MODEL, rapid: false, effort: "low", rezerva: false },
@@ -51,6 +53,8 @@ const FELURI: Record<Fel, Felul> = {
   "fulger-mic": { pro: false, model: MODEL_MIC, rapid: false, effort: "low", rezerva: false },
   pro: { pro: true, model: MODEL_NOU, rapid: false, effort: "medium", rezerva: true },
   v32: { pro: true, model: MODEL_PRO, rapid: true, effort: "medium", rezerva: true },
+  helium: { pro: true, model: "", rapid: false, effort: "low", rezerva: false, google: "low" },
+  "helium-atent": { pro: true, model: "", rapid: false, effort: "medium", rezerva: false, google: "medium" },
 };
 export const eFel = (x: unknown): x is Fel => typeof x === "string" && Object.hasOwn(FELURI, x);
 export const eFelPro = (f: Fel) => FELURI[f].pro;
@@ -244,7 +248,7 @@ export function amprentaComun(v: Comun): string {
 export const incalzeste = (v: Comun) => citestePartea(v.fel, vitezaComuna(v), unelteDin(v));
 
 /** La fel, pentru examen (fără nimic conectat): altfel primele situații, cerute deodată, ar scrie fiecare partea comună în cache. */
-export const incalzesteExamen = (fel: Fel) => citestePartea(fel, areRapid(fel) ? "fast" : "standard", unelteComune(eFelPro(fel)));
+export const incalzesteExamen = (fel: Fel) => FELURI[fel].google ? Promise.resolve(null) : citestePartea(fel, areRapid(fel) ? "fast" : "standard", unelteComune(eFelPro(fel)));
 
 async function citestePartea(fel: Fel, viteza: Viteza, tools: ReturnType<typeof unelteComune>) {
   const cere = (max_tokens: number) =>
@@ -282,6 +286,17 @@ export type ExtraRaspuns = { stilNou?: string[]; oOra?: boolean; varianta?: "pro
 export async function* streamReply(history: FulgerTurn[], fast: boolean, profile?: Profile, memory = "", fel: Fel = "fulger", ctx?: ToolCtx, mic = false, stare?: (unealta: string) => void, extra: ExtraRaspuns = {}): AsyncGenerator<string> {
   const pro = eFelPro(fel);
   const sys = systemFor(profile, connTools(ctx).length > 0, memory, ctx, planText(pro, extra.varianta, extra.ecran));
+  const google = FELURI[fel].google;
+  if (google) {
+    // Aceleași instrucțiuni și aceeași notă cu ora. Internetul și uneltele nu sunt legate la el: îi spunem, ca să nu pretindă că a căutat.
+    const text = typeof sys === "string" ? sys : sys.map((b) => b.text).join("\n\n");
+    const mesaje = cuOra(history.map(toParam), eEngleza(memory), extra.stilNou, CACHE, extra.nota).map((m) => ({
+      role: m.role as "user" | "assistant",
+      text: typeof m.content === "string" ? m.content : (m.content ?? []).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n\n"),
+    }));
+    yield* streamHelium(`${text}\n\nAcum nu ai internetul și nici uneltele (web_search, web_fetch, imagine): răspunzi din ce știi și, dacă trebuia căutat ceva, spui sincer că nu poți verifica.`, mesaje, google);
+    return;
+  }
   // Primul bloc (instrucțiunile de bază) e la fel pentru toți oamenii: are punctul lui de cache, de o oră, ținut
   // pregătit de cald.ts, așa că și primul mesaj al cuiva după o pauză găsește partea asta deja în cache.
   // Al doilea punct, la finalul instrucțiunilor (5 minute sau, cu oOra, o oră): rămân în cache chiar când se schimbă conversația.

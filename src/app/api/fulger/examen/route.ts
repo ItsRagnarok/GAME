@@ -13,7 +13,7 @@ async function admin(request: Request) {
 }
 /** Aplicațiile mai vechi trimit doar `pro`; Pro de atunci e Pro V3.2. */
 const felul = (b: { fel?: unknown; pro?: unknown } | null): Fel => (eFel(b?.fel) ? b.fel : b?.pro === true ? "v32" : "fulger");
-const FELURI: Fel[] = ["fulger", "fulger-nou", "fulger-mic", "pro", "v32"];
+const FELURI: Fel[] = ["fulger", "fulger-nou", "fulger-mic", "pro", "v32", "helium", "helium-atent"];
 const interzis = () => Response.json({ error: "Doar adminul poate face asta." }, { status: 403 });
 
 export async function GET(request: Request) {

@@ -26,7 +26,7 @@ const CATEGORII: Record<Categorie, string> = {
   note: "Din notele oamenilor",
 };
 
-type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32";
+type Fel = "fulger" | "fulger-nou" | "fulger-mic" | "pro" | "v32" | "helium" | "helium-atent";
 type Cui = "nimeni" | "eu" | "toti";
 type Pornit = { alegere: Cui; standard: Cui };
 type Sit = { id: string; cat: Categorie; m: string; c: string };
@@ -45,6 +45,8 @@ const FELURI: { fel: Fel; nume: string; ce: string }[] = [
   { fel: "fulger-mic", nume: "Fulger mic", ce: "Tot pe modelul mic, cel mai ieftin" },
   { fel: "pro", nume: "Pro", ce: "Fulger Pro pentru zi cu zi" },
   { fel: "v32", nume: "Pro V3.2", ce: "Cel mai puternic, pentru lucruri grele" },
+  { fel: "helium", nume: "Helium rapid", ce: "Modelul nou de la Google, gândire puțină. Doar probă" },
+  { fel: "helium-atent", nume: "Helium atent", ce: "Același, gândește mai mult. Doar probă" },
 ];
 const NUME = Object.fromEntries(FELURI.map((f) => [f.fel, f.nume])) as Record<Fel, string>;
 
