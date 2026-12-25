@@ -484,7 +484,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
      "b": true
     },
     {
-     "text": " Dacă le pornești, Fulger ține minte lucruri scurte despre cum îți place să vorbești, ca să-ți răspundă mai potrivit. Le poți vedea și șterge din aplicație."
+     "text": " Dacă le pornești, Fulger ține minte lucruri scurte despre cum îți place să vorbești și despre tine (de exemplu cum îi cheamă pe ai tăi sau ce muncești), din ce îi povestești, ca să-ți răspundă mai potrivit. Fără să le pornești, notează doar ce îi ceri tu („ține minte că…”). Parolele și datele de card nu le notează. Le poți vedea, șterge și opri oricând din aplicație."
     }
    ]
   },

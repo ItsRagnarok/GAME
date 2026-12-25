@@ -20,6 +20,7 @@ export async function POST(request: Request) {
         conv: cleanConv(j.conv),
         ...(typeof j.id === "string" && j.id ? { id: j.id.slice(0, 40) } : {}),
         ...(j.suna === true ? { suna: true } : {}),
+        ...(j.rep && typeof j.rep === "object" ? { rep: j.rep } : {}),
       };
     sunatLa = Number(j?.sunatLa) || 0;
   } catch {}

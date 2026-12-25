@@ -17,6 +17,7 @@ import { vibreaza } from "@/lib/vibratii";
 import { ICONS, Icon } from "@/ui/Bolt";
 import { useReduceMotion } from "@/ui/Grup";
 import { CatTeStie } from "@/ui/Legatura";
+import { FisaButon } from "@/ui/Fisa";
 import { T } from "@/ui/kit";
 import { tr } from "@/lib/limba";
 
@@ -695,6 +696,7 @@ export default function NucleuEcran() {
           {chip("p", "Personalitate", acc)}
           {chip("c", "Din conversații", BLUE)}
         </View>
+        <FisaButon />
         <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: "#151514", padding: 16 }}>
           {s ? (
             <>
