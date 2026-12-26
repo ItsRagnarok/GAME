@@ -4,7 +4,9 @@
   <url><loc>https://www.fulger.app/en</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.fulger.app/termeni</loc><priority>0.2</priority></url>
   <url><loc>https://www.fulger.app/confidentialitate</loc><priority>0.2</priority></url>
-  <url><loc>https://www.fulger.app/blog</loc><lastmod>2026-12-24</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.fulger.app/blog</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.fulger.app/blog/gemini-in-romana</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.fulger.app/blog/mesaj-out-of-office</loc><lastmod>2026-12-26</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.fulger.app/blog/siri-in-romana</loc><lastmod>2026-12-24</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.fulger.app/blog/email-formal</loc><lastmod>2026-12-24</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.fulger.app/blog/asistent-ai-personal</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>

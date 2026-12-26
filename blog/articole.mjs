@@ -205,7 +205,7 @@ export const ARTICOLE = [
 
 <h2>Dacă n-ai chef să-l scrii tu</h2>
 <p>Îi spui lui <a href="/">Fulger</a> așa cum îți vine: „zi-i ferm, dar frumos, că e a treia amânare”. El scrie mailul și ți-l arată într-un card, cu destinatarul, subiectul și textul. Îl citești, schimbi ce vrei și apeși Trimite. Fără să apeși tu, nu pleacă nimic. Merge cu Gmail și cu mailul de firmă, dacă ți le legi din Conexiuni.</p>
-<p>Dacă te întrebi ce altceva poate face un asistent într-o zi obișnuită, am scris <a href="/blog/asistent-ai-personal">aici</a>.</p>
+<p>Pleci în concediu? Ai și <a href="/blog/mesaj-out-of-office">modele de mesaj out of office</a>. Iar dacă te întrebi ce altceva poate face un asistent într-o zi obișnuită, am scris <a href="/blog/asistent-ai-personal">aici</a>.</p>
 `,
   },
   {
@@ -234,7 +234,7 @@ export const ARTICOLE = [
 <table>
 <tr><th>Asistent</th><th>În română?</th><th>De știut</th></tr>
 <tr><td>Siri</td><td>Nu</td><td>Îl poți ține pe engleză pentru alarme, cronometru și apeluri.</td></tr>
-<tr><td>Gemini, pe telefon</td><td>Da, cu limite</td><td>Google scrie că în română nu merge „Hey Google” și nici unele acțiuni.</td></tr>
+<tr><td>Gemini, pe telefon</td><td>Da, cu limite</td><td>Google scrie că în română nu merge „Hey Google” și nici unele acțiuni. <a href="/blog/gemini-in-romana">Detalii</a>.</td></tr>
 <tr><td>Alexa</td><td>Nu</td><td>Româna nu e printre limbile din documentația Amazon.</td></tr>
 <tr><td>Fulger</td><td>Da</td><td>Vorbiți în scris sau la telefon. Nu comandă lumina și nu deschide aplicații.</td></tr>
 </table>
@@ -252,6 +252,127 @@ export const ARTICOLE = [
 <p>Vrei să vezi întâi diferența dintre un chat și un asistent? Am scris despre ea <a href="/blog/asistent-ai-personal">în articolul ăsta</a>.</p>
 
 <p class="nota">Surse, citite pe 24 decembrie 2026: <a href="https://www.apple.com/ios/feature-availability/" rel="nofollow noopener" target="_blank">Apple, disponibilitatea funcțiilor iOS</a>, <a href="https://support.google.com/gemini/answer/14579026?hl=ro" rel="nofollow noopener" target="_blank">Google, limbile aplicației Gemini</a>, <a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/develop-skills-in-multiple-languages.html" rel="nofollow noopener" target="_blank">Amazon, limbile Alexa</a>.</p>
+`,
+  },
+  {
+    slug: "mesaj-out-of-office",
+    titlu: "Mesaj out of office: 6 modele în română și engleză, plus cum îl pui",
+    descriere: "Modele gata de copiat pentru concediu, sărbători și absențe lungi. Și pașii pentru Outlook, Gmail și iCloud, cu numele butoanelor în română.",
+    cuvant: "mesaj out of office",
+    data: "2026-12-26T14:20",
+    minute: 5,
+    pescurt: "Un mesaj out of office bun spune trei lucruri: până când lipsești, cine te înlocuiește și când răspunzi. Atât. Mai jos ai șase modele de copiat, trei minute de pași pentru Outlook și Gmail și două greșeli pe care le plătești când te întorci.",
+    corp: `
+<h2>Ce trebuie să scrie în el</h2>
+<ul>
+<li><strong>Perioada</strong>, cu date. „Săptămâna viitoare” nu ajută pe nimeni care citește lunea.</li>
+<li><strong>Cine rezolvă în locul tău</strong>, cu un nume și o adresă. Întreabă-l înainte, nu după.</li>
+<li><strong>Când răspunzi.</strong> Dacă te întorci luni cu două sute de mailuri, scrie miercuri.</li>
+</ul>
+<p>Nu trebuie să spui unde pleci. „Sunt la mare două săptămâni” e simpatic pentru colegi și prea mult pentru un necunoscut care îți știe adresa.</p>
+
+<h2>Șase modele de copiat</h2>
+<p>Schimbă ce e între paranteze drepte și ești gata.</p>
+<div data-w="m_o_concediu"></div>
+<div data-w="m_o_scurt"></div>
+<div data-w="m_o_sarbatori"></div>
+<div data-w="m_o_maternitate"></div>
+<div data-w="m_o_engleza"></div>
+<div data-w="m_o_doua"></div>
+
+<h2>Cum îl pui în Outlook</h2>
+<h3>Outlook nou și Outlook pe web</h3>
+<ol>
+<li>Deschizi setările: în Outlook nou din <strong>Vizualizare</strong>, apoi <strong>Vizualizați setările</strong>; pe web, din rotița de sus.</li>
+<li>Mergi la <strong>Conturi</strong> (pe web scrie <strong>Cont</strong>), apoi <strong>Răspunsuri automate</strong>.</li>
+<li>Pornești comutatorul și bifezi <strong>Trimiteți răspunsuri numai într-un anumit interval de timp</strong>. Pui data de început și de sfârșit.</li>
+<li>Lipești mesajul și apeși <strong>Salvați</strong>.</li>
+</ol>
+<h3>Outlook clasic, pe Windows</h3>
+<ol>
+<li><strong>Fișier</strong>, apoi <strong>Răspunsuri automate</strong>.</li>
+<li>Alegi <strong>Se trimit răspunsuri automate</strong> și intervalul.</li>
+<li>Scrii mesajul în fila <strong>În Organizație</strong>, pentru colegi, și în <strong>În afara organizației</strong>, pentru restul lumii. Pot fi diferite, și e bine să fie.</li>
+</ol>
+<p>Nu vezi butonul „Răspunsuri automate”? De obicei înseamnă că adresa ta e Gmail, Yahoo sau alt cont adăugat în Outlook. Microsoft scrie că la acestea funcția nu merge. Pune răspunsul direct din Gmail, ca mai jos.</p>
+
+<h2>Cum îl pui în Gmail</h2>
+<table>
+<tr><th>De unde</th><th>Pașii</th></tr>
+<tr><td>Calculator</td><td>Setări, Vezi toate setările, fila Generale, jos la Răspuns automat</td></tr>
+<tr><td>Android</td><td>Aplicația Gmail, Meniu, Setări, contul tău, Răspuns automat</td></tr>
+<tr><td>iPhone</td><td>Aplicația Gmail, Meniu, Setări, Răspuns automat (la „Scrie și răspunde”)</td></tr>
+</table>
+<p>Pornește la ora 00:00 în prima zi și se oprește singur la 23:59 în ultima. Un om primește răspunsul de obicei o dată, iar dacă îți scrie din nou după patru zile, îl primește iar. La spam și la listele de abonați nu răspunde.</p>
+
+<h2>Și în Mail, de la Apple</h2>
+<p>Dacă ai adresă iCloud, îl pui din browser, pe icloud.com/mail: butonul de configurări de deasupra listei de căsuțe, apoi <strong>Răspuns automat</strong>. Cine îți scrie de mai multe ori primește cel mult un răspuns pe zi.</p>
+
+<h2>Două greșeli care se simt la întoarcere</h2>
+<ol>
+<li><strong>Îl lași fără dată de sfârșit.</strong> Te întorci, răspunzi la mailuri, iar clientul primește în continuare „sunt în concediu”. Pune mereu intervalul.</li>
+<li><strong>Răspunzi automat la toată lumea.</strong> În Outlook, mesajul pentru cei din afara firmei ajunge și la reclame, și la spam, adică le confirmi că adresa e vie. Dacă poți, bifează <strong>Trimiteți răspunsuri numai persoanelor de contact</strong>.</li>
+</ol>
+
+<h2>Dacă vrei să-l scrie altcineva</h2>
+<p>Îi zici lui <a href="/">Fulger</a> cum îți vine: „plec pe 27, mă întorc pe 7, mă ține locul Ana, fă-l și în engleză”. Îți dă textul gata, tu îl copiezi în Outlook sau în Gmail. Răspunsul automat nu îl poate porni el în locul tău, pentru asta ai pașii de mai sus.</p>
+<p>Cât ești plecat, îl poți întreba dacă a venit ceva important pe mail, fără să mai deschizi căsuța. Iar pentru celelalte mailuri, cele pe care le scrii tu, avem <a href="/blog/email-formal">șase modele de email formal</a>.</p>
+
+<p class="nota">Surse, citite pe 26 decembrie 2026: <a href="https://support.microsoft.com/ro-ro/office/9742f476-5348-4f9f-997f-5e208513bd67" rel="nofollow noopener" target="_blank">Microsoft, răspunsuri automate în Outlook</a>, <a href="https://support.google.com/mail/answer/25922?hl=ro" rel="nofollow noopener" target="_blank">Google, răspuns automat în Gmail</a>, <a href="https://support.apple.com/ro-ro/guide/icloud/mm6b1a04d1/icloud" rel="nofollow noopener" target="_blank">Apple, răspuns automat în iCloud Mail</a>.</p>
+`,
+  },
+  {
+    slug: "gemini-in-romana",
+    titlu: "Gemini în română: ce merge, ce e gratis și când alegi ChatGPT",
+    descriere: "Gemini vorbește românește, dar nu peste tot la fel. Ce primești fără bani, cât costă abonamentele în lei și în ce situații e mai potrivit altceva.",
+    cuvant: "gemini in romana",
+    data: "2026-12-26T14:40",
+    minute: 5,
+    pescurt: "Da, Gemini merge în română, pe site și în aplicația de telefon, și îl poți folosi fără să plătești. Pe telefon, în română nu răspunde la „Hey Google” și nu face toate acțiunile. Abonamentele încep de la 26,99 lei pe lună. E bun mai ales dacă trăiești oricum în Gmail, Documente și Android.",
+    corp: `
+<h2>Cum îl pui pe română</h2>
+<p>De cele mai multe ori n-ai ce să pui. Intri pe gemini.google.com cu contul tău Google și îi scrii românește. Meniurile iau limba browserului sau a telefonului, iar răspunsul vine în limba în care ai scris tu.</p>
+<p>Dacă îți răspunde în engleză, scrie-i „răspunde-mi în română”. Dacă butoanele sunt în engleză, schimbi limba din setările browserului sau ale telefonului, nu din Gemini.</p>
+
+<h2>Ce merge și ce nu, în română</h2>
+<table>
+<tr><th>Ce vrei să faci</th><th>În română?</th></tr>
+<tr><td>Să-i scrii, pe site sau în aplicație</td><td>Da</td></tr>
+<tr><td>Să-i zici „Hey Google” din cealaltă cameră</td><td>Nu</td></tr>
+<tr><td>Să-i ceri acțiuni pe telefon</td><td>Doar o parte</td></tr>
+<tr><td>Să vorbești cu el prin voce, în Gemini Live</td><td>Google nu publică o listă de limbi; încearcă pe telefonul tău</td></tr>
+<tr><td>Să-l folosești pe boxele Google din casă</td><td>Nu, româna nu e pe listă</td></tr>
+</table>
+<p>Rândurile cu „nu” vin din paginile de ajutor Google, nu din impresii. Se mai schimbă, așa că am pus sursele la final.</p>
+
+<h2>Ce primești fără bani și cât costă restul</h2>
+<table>
+<tr><th>Plan</th><th>Pe lună</th><th>Pe scurt</th></tr>
+<tr><td>Fără abonament</td><td>0 lei</td><td>Chat, imagini, Deep Research și Gemini Live, cu limită de folosire</td></tr>
+<tr><td>Google AI Plus</td><td>26,99 lei</td><td>De două ori mai mult decât fără abonament</td></tr>
+<tr><td>Google AI Pro</td><td>109,99 lei</td><td>De patru ori mai mult</td></tr>
+<tr><td>Google AI Ultra</td><td>de la 499,99 lei</td><td>Pentru cine lucrează cu el toată ziua</td></tr>
+</table>
+<p>Google nu spune câte mesaje ai voie. Limita ține de cât de greu e ce îi ceri și se reface la cinci ore, până atingi și o limită pe săptămână. La întrebări obișnuite s-ar putea să n-o simți. La poze multe și la documente lungi, da.</p>
+<p>Ești student? În septembrie, Google a anunțat 12 luni de AI Plus fără cost pentru studenții din România. În anunț n-am găsit până când te poți înscrie, așa că verifică pe pagina lor înainte să te bazezi pe asta.</p>
+
+<h2>Gemini sau ChatGPT: care e mai bun?</h2>
+<p>Depinde ce faci cu el. Amândouă știu română și amândouă au variantă fără bani.</p>
+<ul>
+<li><strong>Gemini</strong>, dacă ai totul la Google: mailul, documentele, telefonul cu Android. Acolo se leagă cel mai firesc.</li>
+<li><strong>ChatGPT</strong>, dacă vrei un chat separat, în care îți ții conversațiile și proiectele. Cum se descurcă cu româna am scris <a href="/blog/chatgpt-in-romana">aici</a>, iar ce primești fără să plătești, <a href="/blog/chat-gpt-gratis">aici</a>.</li>
+</ul>
+<p>Ai un mod simplu să afli singur. Ia trei lucruri pe care chiar le ai de făcut săptămâna asta: un mail de scris, o factură de înțeles, o rețetă din ce e în frigider. Dă-le la amândoi, cu aceleași cuvinte. Îl păstrezi pe cel ale cărui răspunsuri le poți folosi fără să le rescrii.</p>
+
+<h2>Înainte să-i dai documente</h2>
+<p>Google scrie clar că o parte din conversații sunt citite de oameni, ca să îmbunătățească serviciul, iar acelea pot fi păstrate până la trei ani. Istoricul se șterge singur după 18 luni, dacă nu schimbi tu.</p>
+<p>Ce poți face, în două minute: din setările de activitate alegi o perioadă mai scurtă sau oprești istoricul, iar pentru ceva delicat folosești conversația temporară. Și, orice AI ai folosi, taie din poză CNP-ul și contul din bancă.</p>
+
+<h2>Unde intrăm noi în poveste</h2>
+<p>Gemini e un chat foarte capabil: îl deschizi, îl întrebi, îl închizi. <a href="/">Fulger</a> l-am făcut pentru partea cealaltă, când ai nevoie ca cineva să țină minte și să te caute el. Îi spui „în fiecare zi la opt, amintește-mi pastila” și îți scrie la opt. Îl suni și vorbiți românește. Îi dictezi un mail și pleacă după ce apeși tu Trimite.</p>
+<p>Ce nu face Fulger: nu desenează imagini și nu îți umblă prin setările telefonului. Dacă de asta ai nevoie, Gemini e alegerea potrivită. Dacă nu ești sigur ce cauți, <a href="/blog/asistent-ai-personal">articolul despre asistenți</a> te ajută să alegi.</p>
+
+<p class="nota">Surse, citite pe 26 decembrie 2026: <a href="https://support.google.com/gemini/answer/14579026?hl=ro" rel="nofollow noopener" target="_blank">Google, limbile aplicației Gemini</a>, <a href="https://support.google.com/gemini/answer/13575153?hl=ro" rel="nofollow noopener" target="_blank">limbile Gemini pe web</a>, <a href="https://gemini.google/subscriptions/?hl=ro" rel="nofollow noopener" target="_blank">abonamente și prețuri</a>, <a href="https://support.google.com/gemini/answer/16275805?hl=ro" rel="nofollow noopener" target="_blank">limitele de folosire</a>, <a href="https://support.google.com/gemini/answer/13594961?hl=ro" rel="nofollow noopener" target="_blank">confidențialitatea în Gemini</a>, <a href="https://support.google.com/googlenest/answer/7550584?hl=ro" rel="nofollow noopener" target="_blank">limbile boxelor Google</a>, <a href="https://blog.google/intl/ro-ro/produse/anul-scolar-studentesc-incepe-cu-12-luni-gratuite-de-google-ai-plus/" rel="nofollow noopener" target="_blank">oferta pentru studenți</a>.</p>
 `,
   },
 ];
