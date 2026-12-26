@@ -48,6 +48,15 @@ const MODELE = {
   amanare: ["Când trebuie să amâni ceva", "Întâlnirea de [ziua], propun altă dată", "Bună ziua, [nume],\n\ndin păcate nu pot ajunge la întâlnirea de [ziua și ora]. Îmi cer scuze că vă anunț târziu.\n\nPot [ziua] la [ora] sau [ziua] la [ora]. Vă este bine una dintre ele?\n\nO zi bună,\n[Nume și prenume]"],
   multumire: ["Mulțumire după interviu", "Mulțumesc pentru discuția de [ziua]", "Bună ziua, [nume],\n\nvă mulțumesc pentru timpul acordat [ieri]. Mi-a plăcut ce mi-ați povestit despre [un lucru concret din discuție].\n\nRămân interesat(ă) de rolul de [post]. Dacă vă mai ajută ceva din partea mea, vă răspund cu drag.\n\nO zi bună,\n[Nume și prenume]"],
 };
+// Modelele de răspuns automat din „mesaj-out-of-office”.
+Object.assign(MODELE, {
+  o_concediu: ["Concediu, cu înlocuitor", "Absent până pe [data]", "Bună ziua,\n\nvă mulțumesc pentru mesaj. Sunt în concediu în perioada [data] – [data] și nu citesc emailurile.\n\nPentru ce nu suportă amânare, vă rog să-i scrieți colegului meu, [nume], la [adresa] sau la [telefon].\n\nLa celelalte mesaje răspund după ce mă întorc, pe [data].\n\nO zi bună,\n[Nume și prenume]"],
+  o_scurt: ["Varianta scurtă", "Revin pe [data]", "Bună ziua,\n\nsunt plecat(ă) până pe [data]. Vă răspund când mă întorc.\n\nPentru urgențe: [nume], [telefon].\n\n[Nume și prenume]"],
+  o_sarbatori: ["De sărbători, pentru firmă", "Program de sărbători", "Bună ziua,\n\nvă mulțumim pentru mesaj. Biroul nostru este închis în perioada [data] – [data].\n\nRăspundem la emailuri începând cu [data]. Comenzile făcute în această perioadă pleacă din [data].\n\nPentru situații urgente ne găsiți la [telefon], între orele [ore].\n\nSărbători liniștite,\n[Numele firmei]"],
+  o_maternitate: ["Concediu de maternitate sau de creștere a copilului", "Absență îndelungată, vă preia [nume]", "Bună ziua,\n\nîncepând cu [data] sunt în concediu de [maternitate / creștere a copilului] și nu mai urmăresc această adresă.\n\nProiectele mele au fost preluate de [nume], pe care îl/o găsiți la [adresa] și [telefon].\n\nVă mulțumesc pentru colaborare,\n[Nume și prenume]"],
+  o_engleza: ["În engleză", "Out of office until [date]", "Hello,\n\nThank you for your email. I am out of the office from [date] to [date] and will not be checking my inbox.\n\nIf it can't wait, please contact [name] at [email address].\n\nOtherwise, I will get back to you after [date].\n\nBest regards,\n[Full name]"],
+  o_doua: ["Română și engleză, într-un singur mesaj", "Absent până pe [data] / Out of office until [date]", "Bună ziua,\n\nsunt în concediu până pe [data]. Pentru urgențe scrieți la [adresa]. La restul răspund când mă întorc.\n\n---\n\nHello,\n\nI am away until [date]. For urgent matters, please write to [email address]. I will reply to everything else when I return.\n\n[Nume și prenume]"],
+});
 // „Ce vrei să faci, de fapt?”, din articolul despre Siri.
 const VOCE = [
   { q: "Să scriu un mesaj fără să tastez", a: "Dictarea de pe tastatură. Pe iPhone și pe Android merge în română: apeși pe microfon și vorbești. Spui și „virgulă” sau „punct” unde ai nevoie." },
@@ -64,6 +73,8 @@ const FOTO = {
   "chat-gpt-gratis": "Monede, un bon și un telefon întors pe o masă de cafenea, lângă un espresso",
   "chat-inteligenta-artificiala": "Mâinile unei femei în vârstă care ține un telefon, deasupra unei fețe de masă brodate",
   "siri-in-romana": "Un telefon negru ținut în mână, lângă o fereastră cu câmp verde în spate",
+  "gemini-in-romana": "Mâini care țin un telefon și scriu pe el, la lumina unei ferestre mari",
+  "mesaj-out-of-office": "Un geamantan vechi din piele maro, închis și gata de plecare",
   "email-formal": "Două mâini care scriu la un laptop pe o masă de lemn, cu o cană de ceai alături",
   "ai-gratis-sau-platit": "O clepsidră, un teanc de monede și un caiet, văzute de sus",
 };
@@ -167,7 +178,7 @@ ${subsol}`,
 // Câte o pagină pe articol.
 for (const a of ARTICOLE) {
   const corp = a.corp.replace(/<div data-w="(\w+)"><\/div>/g, (_, k) => (W[k] ? W[k]() : "")).replace(/<table>/g, '<div class="tb"><table>').replace(/<\/table>/g, "</table></div>");
-  const marca = /ChatGPT/.test(a.corp + a.titlu) ? `<p class="mark">ChatGPT este marcă înregistrată a OpenAI. Fulger nu este afiliat cu OpenAI.</p>` : /Siri/.test(a.titlu) ? `<p class="mark">Siri și iPhone sunt mărci ale Apple, Gemini este marcă a Google, iar Alexa este marcă a Amazon. Fulger nu este afiliat cu ele.</p>` : "";
+  const marca = /ChatGPT/.test(a.corp + a.titlu) ? `<p class="mark">ChatGPT este marcă înregistrată a OpenAI.${/Gemini/.test(a.titlu) ? " Gemini, Gmail și Android sunt mărci ale Google. Fulger nu este afiliat cu ele." : " Fulger nu este afiliat cu OpenAI."}</p>` : /Outlook/.test(a.corp) ? `<p class="mark">Outlook este marcă a Microsoft, Gmail este marcă a Google, iar iCloud este marcă a Apple. Fulger nu este afiliat cu ele.</p>` : /Siri/.test(a.titlu) ? `<p class="mark">Siri și iPhone sunt mărci ale Apple, Gemini este marcă a Google, iar Alexa este marcă a Amazon. Fulger nu este afiliat cu ele.</p>` : "";
   writeFileSync(`${OUT}/${a.slug}.html`, pagina({
     titlu: a.titlu, descriere: a.descriere, url: urlArt(a), tip: "article", img: `${SITE}/blog/img/${a.slug}.jpg`, imgW: 1400, imgH: 788,
     ld: [ORG, { "@type": "BlogPosting", "@id": `${urlArt(a)}#articol`, headline: a.titlu, description: a.descriere, url: urlArt(a), mainEntityOfPage: urlArt(a), inLanguage: "ro", datePublished: iso(a.data), dateModified: iso(a.data), keywords: a.cuvant, image: { "@type": "ImageObject", url: `${SITE}/blog/img/${a.slug}.jpg`, width: 1400, height: 788 }, author: { "@type": "Organization", name: "Echipa Fulger", url: `${SITE}/` }, publisher: { "@id": `${SITE}/#org` }, isPartOf: { "@id": `${SITE}/blog#blog` } },
