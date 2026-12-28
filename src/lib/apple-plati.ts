@@ -1,4 +1,5 @@
 import "server-only";
+import { noteazaPlata } from "./vizite";
 import { Environment, SignedDataVerifier, type JWSTransactionDecodedPayload } from "@apple/app-store-server-library";
 import { q } from "./d1";
 import { findUser, isPro, setPaid } from "./conturi";
@@ -93,6 +94,8 @@ export async function dinAplicatie(email: string, jws: string): Promise<Rezultat
   if (al && al !== email) return { ok: false, error: "Abonamentul acestui cont Apple e deja folosit pe alt cont Fulger.", status: 409 };
   if (!al) await leaga(t.originalTransactionId, email);
   await aplica(email, t);
+  // Plata nouă se vede și la Vizite; probele din TestFlight nu.
+  if (!al && t.environment === "Production") await noteazaPlata(`apple:${t.originalTransactionId}`);
   const pana = t.revocationDate ? 0 : (t.expiresDate ?? 0);
   return { ok: true, pana, pro: await isPro(email) };
 }

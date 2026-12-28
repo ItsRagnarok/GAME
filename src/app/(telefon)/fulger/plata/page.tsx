@@ -16,8 +16,11 @@ async function Content() {
 
 export default function PlataPage() {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
-      <Content />
-    </Suspense>
+    <>
+      <script src="/v.js" async />
+      <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+        <Content />
+      </Suspense>
+    </>
   );
 }

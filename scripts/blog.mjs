@@ -141,6 +141,7 @@ const pagina = ({ titlu, descriere, url, tip, ld, corp, img = `${SITE}/fulger-ba
 <body>
 ${corp}
 <script src="${JS}" defer></script>
+<script src="/v.js" async></script>
 </body>
 </html>
 `;
@@ -210,7 +211,7 @@ ${lista.map((a) => `<item><title>${esc(a.titlu)}</title><link>${urlArt(a)}</link
 `);
 
 // Lista adreselor pentru rutare (proxy) și sitemap.
-writeFileSync("src/lib/blog-adrese.ts", `// Făcut de scripts/blog.mjs; nu-l schimba de mână.\nexport const BLOG_SLUGS: readonly string[] = ${JSON.stringify(ARTICOLE.map((a) => a.slug))};\n`);
+writeFileSync("src/lib/blog-adrese.ts", `// Făcut de scripts/blog.mjs; nu-l schimba de mână.\nexport const BLOG_SLUGS: readonly string[] = ${JSON.stringify(ARTICOLE.map((a) => a.slug))};\n/** Numele scurte ale articolelor (admin, la Vizite). */\nexport const BLOG_NUME: Readonly<Record<string, string>> = ${JSON.stringify(Object.fromEntries(ARTICOLE.map((a) => [a.slug, a.titlu.split(/[:?]/)[0].trim()])), null, 2)};\n`);
 let sm = readFileSync("public/sitemap.xml", "utf8").replace(/\s*<url><loc>https:\/\/www\.fulger\.app\/blog[^\n]*<\/url>/g, "");
 const blogUrls = [`  <url><loc>${SITE}/blog</loc><lastmod>${prim.data.slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`, ...lista.map((a) => `  <url><loc>${urlArt(a)}</loc><lastmod>${a.data.slice(0, 10)}</lastmod><priority>0.7</priority></url>`)];
 sm = sm.replace("</urlset>", `${blogUrls.join("\n")}\n</urlset>`);

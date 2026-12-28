@@ -1,6 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { fulgerAllowed, fulgerGate, passwordOk } from "@/lib/auth";
 import { BLOG_SLUGS } from "@/lib/blog-adrese";
+import { noteazaRobot, pagina, roboticUa } from "@/lib/vizite";
 
 const isFulgerPath = (p: string) => p === "/fulger" || p.startsWith("/fulger/") || p.startsWith("/api/fulger") || p.startsWith("/api/auth/");
 
@@ -35,9 +36,12 @@ function limbaGhicita(request: NextRequest): "ro" | "en" {
 }
 
 /** Toate cererile trec pe aici; cine n-are încă limba aleasă primește cookie-ul ghicit (după țară), ca aplicația să știe limba. */
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const res = await rute(request);
   const p = request.nextUrl.pathname;
+  // Roboții care deschid paginile publice se numără separat, după ce a plecat răspunsul (admin, la Vizite).
+  const ua = request.headers.get("user-agent") ?? "";
+  if (process.env.VERCEL_ENV === "production" && roboticUa(ua) && pagina(p)) event.waitUntil(noteazaRobot(ua));
   if (res && !p.startsWith("/api/") && !request.cookies.get(LIMBA) && !res.cookies.get(LIMBA) && !/bot|crawl|spider|slurp|preview/i.test(request.headers.get("user-agent") ?? "")) {
     res.cookies.set(LIMBA, limbaGhicita(request), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   }
@@ -49,6 +53,8 @@ async function rute(request: NextRequest) {
 
   // Conturile și plata își verifică singure sesiunea.
   if (path.startsWith("/api/cont/") || path.startsWith("/api/plata/")) return NextResponse.next();
+  // Numărarea vizitelor: scriptul și semnul lui sunt publice.
+  if (path === "/v.js" || path === "/api/vizita") return NextResponse.next();
 
   // Pe subdomeniul lui Fulger (fulger.*) există doar Fulger, cu adrese curate:
   // /login = intrarea, /chat = chatul, /setari, /personalizare, /chogni, /conexiuni, /nucleu, /consum = panourile peste chat. „/” duce unde trebuie.

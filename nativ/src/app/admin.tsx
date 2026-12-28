@@ -21,6 +21,7 @@ import { Fisiere } from "@/admin/Fisiere";
 import { Postari } from "@/admin/Postari";
 import { Masurare } from "@/admin/Masurare";
 import { Posta } from "@/admin/Posta";
+import { Vizite } from "@/admin/Vizite";
 import { ProbaVibratii } from "@/admin/ProbaVibratii";
 import { Bare, CARD, Camp, Insigna, Mic, Mica, Placa, deCand, lei, ora, usd, zi, type Ton } from "@/admin/parti";
 
@@ -609,7 +610,7 @@ function ContDemo() {
 
 // ---------- Ecranul ----------
 
-type Tab = "oameni" | "bani" | "consum" | "mail" | "fisiere" | "postari" | "unelte" | "animatii";
+type Tab = "oameni" | "vizite" | "bani" | "consum" | "mail" | "fisiere" | "postari" | "unelte" | "animatii";
 
 export default function Admin() {
   const acc = useAccent();
@@ -741,7 +742,7 @@ export default function Admin() {
             </View>
 
             <View style={{ marginTop: 8 }}>
-              {/* Secțiunile ca pe site: pe două rânduri, ca să încapă numele întregi pe telefon. */}
+              {/* Secțiunile ca pe site: pe trei rânduri, ca să încapă numele întregi pe telefon. */}
               <View style={{ gap: 6 }}>
                 <Segments
                   label="Secțiunea"
@@ -750,9 +751,8 @@ export default function Admin() {
                   onChange={setTab}
                   options={[
                     { v: "oameni", label: "Oameni" },
+                    { v: "vizite", label: "Vizite" },
                     { v: "bani", label: "Bani" },
-                    { v: "consum", label: "Consum" },
-                    { v: "postari", label: "Postări" },
                   ]}
                 />
                 <Segments
@@ -761,7 +761,17 @@ export default function Admin() {
                   value={tab}
                   onChange={setTab}
                   options={[
+                    { v: "consum", label: "Consum" },
+                    { v: "postari", label: "Postări" },
                     { v: "mail", label: "Mail" },
+                  ]}
+                />
+                <Segments
+                  label="Secțiunea"
+                  size="lg"
+                  value={tab}
+                  onChange={setTab}
+                  options={[
                     { v: "fisiere", label: "Fișiere" },
                     { v: "unelte", label: "Unelte" },
                     { v: "animatii", label: "Animații" },
@@ -772,6 +782,8 @@ export default function Admin() {
 
             {tab === "oameni" ? (
               <Oameni d={d} onSchimbat={() => void incarca()} />
+            ) : tab === "vizite" ? (
+              <Vizite />
             ) : tab === "bani" ? (
               <Bani d={d} onSchimbat={() => void incarca()} />
             ) : tab === "consum" ? (

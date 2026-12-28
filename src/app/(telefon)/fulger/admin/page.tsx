@@ -18,6 +18,7 @@ import { Animatii } from "./animatii";
 import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
 import { Fisiere } from "./fisiere";
+import { Vizite } from "./vizite";
 import { FiltruOameni } from "./filtru-oameni";
 import { PRET_LANSARE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
 import { stareConsum, stareCredit, stareVoce, type StareCredit, type Voce } from "@/lib/consum";
@@ -340,7 +341,7 @@ async function Content() {
           </div>
         </section>
 
-        <FileTab labels={["Oameni", "Bani", "Consum", "Mail", "Fișiere", "Unelte", "Animații"]}>
+        <FileTab labels={["Oameni", "Vizite", "Bani", "Consum", "Mail", "Fișiere", "Unelte", "Animații"]}>
           <FiltruOameni total={rows.length} noi={noi}>
             {rows.length === 0 && <p className="p-5 text-[#A3A39C]">Niciun cont încă.</p>}
             {rows.map(({ u, s, a, bani, sub, inv }) => (
@@ -408,6 +409,8 @@ async function Content() {
               </details>
             ))}
           </FiltruOameni>
+
+          <Vizite />
 
           <section>
             <div className="overflow-hidden rounded-[18px] border border-[#222220] bg-[#141413]">
