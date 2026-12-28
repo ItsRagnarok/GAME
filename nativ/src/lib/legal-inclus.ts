@@ -402,7 +402,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "upd",
    "s": [
     {
-     "text": "Ultima actualizare: 23 decembrie 2026"
+     "text": "Ultima actualizare: 28 decembrie 2026"
     }
    ]
   },
@@ -561,6 +561,18 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    ]
   },
   {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Vizitele pe site.",
+     "b": true
+    },
+    {
+     "text": " Numărăm câți oameni intră pe site, ca să știm ce le e de folos: ce pagină s-a deschis, când și cât timp, de pe ce site au venit, orașul aproximativ și dacă folosesc telefon sau calculator. Nu punem cookie-uri pentru asta și nu păstrăm adresa IP. Din ea facem doar un cod care se schimbă în fiecare zi, așa că nu te putem recunoaște de la o zi la alta și nu legăm vizitele de contul tău."
+    }
+   ]
+  },
+  {
    "fel": "h2",
    "s": [
     {
@@ -683,7 +695,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "li",
    "s": [
     {
-     "text": "pentru securitate și ca să prevenim abuzurile (interes legitim)."
+     "text": "pentru securitate, ca să prevenim abuzurile și ca să știm câtă lume intră pe site (interes legitim)."
     }
    ]
   },
@@ -748,6 +760,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "s": [
     {
      "text": "Accesul la Gmail, la mailul de firmă și la Calendar: până îl deconectezi."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Vizitele pe site (cele de la punctul 2): cel mult 12 luni."
     }
    ]
   },

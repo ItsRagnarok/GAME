@@ -25,8 +25,11 @@ async function Mode() {
 
 export default function IntraPage() {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
-      <Mode />
-    </Suspense>
+    <>
+      <script src="/v.js" async />
+      <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+        <Mode />
+      </Suspense>
+    </>
   );
 }

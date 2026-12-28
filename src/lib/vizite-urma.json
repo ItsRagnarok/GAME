@@ -1,0 +1,11 @@
+{
+  "dela": "2026-12-17",
+  "pana": "2026-12-28",
+  "tot": 27,
+  "zile": [["2026-12-17", 3], ["2026-12-18", 2], ["2026-12-19", 14], ["2026-12-20", 6], ["2026-12-21", 2], ["2026-12-22", 1], ["2026-12-23", 1], ["2026-12-24", 1], ["2026-12-25", 0], ["2026-12-26", 1], ["2026-12-27", 1], ["2026-12-28", 0]],
+  "drum": [["Au deschis prima pagină", 17], ["Au ajuns la intrare", 7], ["Conturi noi", 2], ["Au văzut plata", 4], ["Au plătit", 0]],
+  "surse": [["Direct sau link din mesaj", 20], ["Google", 9], ["Instagram", 1], ["TikTok", 0]],
+  "pagini": [["Prima pagină", 17], ["Aplicația (chatul)", 17], ["Intrarea", 7], ["Plata", 4], ["Confidențialitate", 3], ["Blog: Chat GPT gratis", 2], ["Lista blogului", 2], ["Blog: Siri în română", 1], ["Blog: asistent AI personal", 1], ["Prima pagină, în engleză", 1]],
+  "disp": [["iPhone", 14], ["Android", 9], ["Calculator", 4]],
+  "roboti": 3165
+}

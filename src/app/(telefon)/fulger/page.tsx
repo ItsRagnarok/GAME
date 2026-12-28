@@ -24,9 +24,12 @@ export const viewport: Viewport = {
 
 export default function FulgerPage() {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
-      <CuCont />
-    </Suspense>
+    <>
+      <script src="/v.js" async />
+      <Suspense fallback={<div className="fixed inset-0 bg-[#0E0E0D]" />}>
+        <CuCont />
+      </Suspense>
+    </>
   );
 }
 
