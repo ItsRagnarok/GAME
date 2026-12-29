@@ -132,6 +132,8 @@ export default function Login() {
   const [focus, setFocus] = useState<null | "email" | "parola">(null);
   const [busy, setBusy] = useState<null | "email" | "google" | "apple">(null);
   const [error, setError] = useState<string | null>(null);
+  /** A câta încercare de intrare e: una nouă sau „Renunță” o lasă fără efect pe cea veche. */
+  const tura = useRef(0);
   const parolaRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const tremura = useRef(new Animated.Value(0)).current;
 
@@ -183,6 +185,8 @@ export default function Login() {
       setError("Parola trebuie să aibă cel puțin 8 caractere.");
       return scutura();
     }
+    anuleazaLogin();
+    tura.current++;
     setBusy("email");
     setError(null);
     try {
@@ -194,14 +198,27 @@ export default function Login() {
 
   async function cu(x: "google" | "apple") {
     if (busy) return;
+    anuleazaLogin();
+    const eu = ++tura.current;
+    // Doar încercarea de acum mai schimbă ecranul: una închisă poate să se termine mai târziu, pe tăcute.
+    const elibereaza = () => {
+      if (eu === tura.current) setBusy(null);
+    };
     setBusy(x);
     setError(null);
     try {
       // Pe iPhone, Apple merge cu fereastra de sistem (Face ID), nu cu pagina web.
-      await gata(await (x === "apple" && appleNativ ? loginAppleNativ() : loginCu(x)));
+      const rez = await (x === "apple" && appleNativ ? loginAppleNativ() : loginCu(x, elibereaza));
+      if (eu === tura.current) await gata(rez);
     } finally {
-      setBusy(null);
+      elibereaza();
     }
+  }
+
+  function renunta() {
+    anuleazaLogin();
+    tura.current++;
+    setBusy(null);
   }
 
   // Pe iPhone: fereastra de sistem a lui Apple (merge și fără cheile pentru site).
@@ -284,7 +301,7 @@ export default function Login() {
                     <T accessibilityLiveRegion="polite" style={{ fontSize: 14, lineHeight: 19, color: C.muted, textAlign: "center" }}>
                       Alege contul în browser, apoi întoarce-te aici. Intri singur.
                     </T>
-                    <Pressable accessibilityRole="button" onPress={() => anuleazaLogin()} hitSlop={6} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12 }}>
+                    <Pressable accessibilityRole="button" onPress={renunta} hitSlop={6} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12 }}>
                       <T weight="medium" style={{ fontSize: 14, color: C.dim }}>
                         Renunță
                       </T>

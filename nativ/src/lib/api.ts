@@ -6,6 +6,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { uitaPlanul, type Profile } from "./profil";
 import { C } from "./theme";
@@ -154,8 +155,6 @@ export const loginEmail = (email: string, parola: string, minte = true) => cuPar
 /** Cont nou cu email și parolă; intră direct în el. */
 export const loginNou = (email: string, parola: string, minte = true) => cuParola("/api/cont/nou", email, parola, minte);
 
-let anulat = false;
-
 /** „Continuă cu Apple” pe iPhone: fereastra de sistem (Face ID), fără pagină web. null = a renunțat. */
 export async function loginAppleNativ(): Promise<Rezultat | null> {
   let token: string | null = null;
@@ -186,42 +185,70 @@ export async function loginAppleNativ(): Promise<Rezultat | null> {
 }
 
 
-/** Intrare cu Google sau Apple: pagina lor se deschide în browserul din aplicație, iar noi așteptăm să termini. */
-export async function loginCu(cu: "google" | "apple"): Promise<Rezultat | null> {
-  anulat = false;
-  const n = (Crypto.randomUUID() + Crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
-  const r = await fetch(`${API}/api/auth/${cu}?app=${n}&json=1`, { headers: NATIV })
-    .then((x) => x.json() as Promise<{ url?: string | null }>)
-    .catch(() => null);
-  if (!r) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
-  if (!r.url) return { ok: false, error: cu === "apple" ? "Intrarea cu Apple nu e pornită încă." : "Intrarea cu Google nu e pornită încă." };
-  let inchis = false;
-  void WebBrowser.openBrowserAsync(r.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: C.lime, toolbarColor: C.bg, dismissButtonStyle: "cancel" })
-    .then(() => (inchis = true))
-    .catch(() => (inchis = true));
-  // Până la 15 minute, cât e valabilă cererea. După ce închizi browserul mai întrebăm puțin (poate ai terminat chiar atunci).
-  const pana = Date.now() + 15 * 60_000;
-  let dupaInchis = 0;
-  while (Date.now() < pana && !anulat) {
-    await new Promise((ok) => setTimeout(ok, 1500));
-    const a = await fetch(`${API}/api/auth/google/asteapta?n=${n}`, { headers: NATIV })
-      .then((x) => x.json() as Promise<{ gata?: boolean; sesiune?: string; next?: string }>)
-      .catch(() => null);
-    if (a?.gata && a.sesiune) {
-      pastreaza = true;
-      await intra(a.sesiune);
-      WebBrowser.dismissBrowser();
-      return { ok: true, plata: a.next === "/plata" };
-    }
-    if (inchis && ++dupaInchis > 3) return null;
+/** O cerere scurtă, care nu poate rămâne agățată (ex. când se pierde semnalul). */
+async function cerereScurta<R>(url: string, ms: number): Promise<R | null> {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try {
+    return (await (await fetch(url, { headers: NATIV, signal: c.signal })).json()) as R;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
   }
-  WebBrowser.dismissBrowser();
-  return null;
 }
 
+/** Încercarea de acum: una nouă (sau „Renunță”) o oprește pe cea dinainte. */
+let incercare = 0;
+const inchideBrowserul = () => void WebBrowser.dismissBrowser()?.catch(() => {});
+
+/** Intrare cu Google sau Apple: pagina lor se deschide în browserul din aplicație, iar noi așteptăm să termini.
+ *  laInchis = omul a închis pagina: ecranul se eliberează imediat, iar noi mai întrebăm puțin, pe tăcute (poate a terminat chiar atunci). */
+export async function loginCu(cu: "google" | "apple", laInchis?: () => void): Promise<Rezultat | null> {
+  const eu = ++incercare;
+  const n = (Crypto.randomUUID() + Crypto.randomUUID()).replace(/-/g, "").slice(0, 40);
+  const r = await cerereScurta<{ url?: string | null }>(`${API}/api/auth/${cu}?app=${n}&json=1`, 12_000);
+  if (eu !== incercare) return null;
+  if (!r) return { ok: false, error: "Nu mă pot conecta. Verifică internetul." };
+  if (!r.url) return { ok: false, error: cu === "apple" ? "Intrarea cu Apple nu e pornită încă." : "Intrarea cu Google nu e pornită încă." };
+  let inchisLa = 0;
+  const inchis = () => {
+    if (inchisLa || eu !== incercare) return;
+    inchisLa = Date.now();
+    laInchis?.();
+  };
+  // Pe Android browserul e altă fereastră și răspunde „deschis” pe loc: închiderea o știm când omul se întoarce în aplicație.
+  let plecat = false;
+  const stare = Platform.OS === "android" ? AppState.addEventListener("change", (x) => (x === "active" ? plecat && inchis() : (plecat = true))) : null;
+  void WebBrowser.openBrowserAsync(r.url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, controlsColor: C.lime, toolbarColor: C.bg, dismissButtonStyle: "cancel", createTask: false })
+    .then((x) => x.type !== WebBrowser.WebBrowserResultType.OPENED && inchis())
+    .catch(inchis);
+  try {
+    // Până la 15 minute, cât e valabilă cererea; după ce închizi pagina, încă 12 secunde.
+    const pana = Date.now() + 15 * 60_000;
+    while (eu === incercare && Date.now() < pana && !(inchisLa && Date.now() - inchisLa > 12_000)) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      if (eu !== incercare) return null;
+      const a = await cerereScurta<{ gata?: boolean; sesiune?: string; next?: string }>(`${API}/api/auth/google/asteapta?n=${n}`, 8000);
+      if (eu !== incercare) return null;
+      if (a?.gata && a.sesiune) {
+        pastreaza = true;
+        await intra(a.sesiune);
+        if (!inchisLa) inchideBrowserul();
+        return { ok: true, plata: a.next === "/plata" };
+      }
+    }
+    if (eu === incercare && !inchisLa) inchideBrowserul();
+    return null;
+  } finally {
+    stare?.remove();
+  }
+}
+
+/** „Renunță” sau altă cale de intrare: încercarea pornită nu mai contează. */
 export function anuleazaLogin() {
-  anulat = true;
-  WebBrowser.dismissBrowser();
+  incercare++;
+  inchideBrowserul();
 }
 
 /** Deschide o pagină a site-ului în browserul din aplicație (cont nou, parolă uitată). */
