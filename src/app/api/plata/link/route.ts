@@ -2,7 +2,8 @@ import { linkOk } from "@/lib/auth";
 import { findUser } from "@/lib/conturi";
 import { REDUCERE_COD } from "@/lib/email";
 import { limbaCont } from "@/lib/limba";
-import { checkout, promoCode, stripeOn } from "@/lib/stripe";
+import { deschidePlata } from "@/lib/plati";
+import { promoCode, stripeOn } from "@/lib/stripe";
 
 /** Linkul din email: deschide plata Stripe cu emailul contului și, la nevoie, codul de reducere pus. */
 export async function GET(request: Request) {
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     if (u.paid_until > Date.now()) return to("/login");
     let promo: string | null = null;
     if (r === "1") promo = await promoCode(REDUCERE_COD).catch((err) => (console.error("Cod reducere:", err), null));
-    const { url: pay } = await checkout(email, url.origin, u.stripe_customer, promo, false, (await limbaCont(email).catch(() => "ro")) === "en");
+    const pay = await deschidePlata(email, url.origin, { promo, en: (await limbaCont(email).catch(() => "ro")) === "en" });
     return to(pay);
   } catch (err) {
     console.error("Link plată:", err);

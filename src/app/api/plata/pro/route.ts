@@ -2,7 +2,8 @@ import { sessionCookie, session } from "@/lib/auth";
 import { isSecure } from "@/lib/abonament";
 import { findUser, setPaid, setPro } from "@/lib/conturi";
 import { limbaCont } from "@/lib/limba";
-import { checkout, paidUntilOf, proBani, proLabel, stripeOn, upgradeToPro } from "@/lib/stripe";
+import { deschidePlata } from "@/lib/plati";
+import { paidUntilOf, proBani, proLabel, stripeOn, upgradeToPro } from "@/lib/stripe";
 import { tineAbonamentul } from "@/lib/pro";
 
 /**
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, pro: true }, { headers: { "set-cookie": await sessionCookie({ ...s, paidUntil: until }, isSecure(request)) } });
     }
     if (typeof vazut === "number" && vazut !== proBani()) return altPret();
-    const { url } = await checkout(email, new URL(request.url).origin, u?.stripe_customer ?? null, null, true, (await limbaCont(email).catch(() => "ro")) === "en");
+    const url = await deschidePlata(email, new URL(request.url).origin, { pro: true, en: (await limbaCont(email).catch(() => "ro")) === "en" });
     return Response.json({ url });
   } catch (err) {
     console.error("Fulger Pro:", err);

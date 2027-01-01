@@ -4,12 +4,15 @@ import { accountsOn } from "@/lib/conturi";
 import { proAcum } from "@/lib/pro";
 import { proBani, proLabel, stripeOn } from "@/lib/stripe";
 import { DEMO, demoAl } from "@/lib/demo";
+import { gasestePlata } from "@/lib/plati";
 import { stareaApple } from "@/lib/apple-plati";
 import { retragerePana } from "@/lib/retragere";
 
 /** Cine e conectat (pentru setări): emailul, până când e plătit și, dacă are, accesul cadou. */
 export async function GET(request: Request) {
   const s = await session(request.headers);
+  // în probă, a plătit și a închis pagina înainte să se întoarcă: contul se deschide la prima intrare
+  if (s?.demo && accountsOn()) await gasestePlata(s.email.toLowerCase()).catch((err) => console.error("Plată de găsit:", err));
   const giftUntil = s?.email && accountsOn() && !isOwnerEmail(s.email) ? await giftFor(s.email.toLowerCase()) : 0;
   const d = s?.demo && accountsOn() ? await demoAl(request).catch(() => null) : null;
   const [apple, retragere, inchis] =

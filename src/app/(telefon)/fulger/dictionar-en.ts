@@ -282,6 +282,7 @@ export const EXACT: Record<string, string> = {
  "Emailul nu pare bun.": "That email doesn't look right.",
  "Parola trebuie să aibă cel puțin 8 caractere.": "The password must be at least 8 characters.",
  "Ai deja cont cu emailul ăsta. Intră cu parola.": "You already have an account with this email. Log in with your password.",
+ "Ai deja cont cu emailul ăsta. Intră cu Google sau cu Apple.": "You already have an account with this email. Log in with Google or Apple.",
  "Nu am putut face contul acum. Mai încearcă.": "Couldn't create the account right now. Try again.",
  "Scrie o sumă, de exemplu 50.": "Enter an amount, for example 50.",
  "Intră întâi în cont.": "Log in first.",

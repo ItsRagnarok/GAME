@@ -3,7 +3,7 @@ import { d1On, q } from "./d1";
 
 // Conturile oamenilor: email, parola (doar amprenta ei, PBKDF2) și până când e plătit.
 
-export type User = { id: number; email: string; pass: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; pro: number };
+export type User = { id: number; email: string; pass: string; stripe_customer: string | null; stripe_sub: string | null; paid_until: number; gift_until: number; pro: number; demo_start: number };
 
 export const accountsOn = d1On;
 
@@ -36,18 +36,18 @@ export const cleanEmail = (e: unknown) => (typeof e === "string" ? e.trim().toLo
 export const emailOk = (e: string) => e.length <= 200 && /^[^\s@,;:<>()[\]\\"/]+@[^\s@,;:<>()[\]\\"/]+\.[^\s@,;:<>()[\]\\"/]{2,}$/.test(e);
 
 export async function findUser(email: string): Promise<User | null> {
-  const [u] = await q<User>("SELECT id, email, pass, stripe_customer, stripe_sub, paid_until, gift_until, pro FROM users WHERE email = ?", [email]);
+  const [u] = await q<User>("SELECT id, email, pass, stripe_customer, stripe_sub, paid_until, gift_until, pro, demo_start FROM users WHERE email = ?", [email]);
   return u ?? null;
 }
 
-/** Contul nou; null dacă emailul are deja cont cu parolă. */
+/**
+ * Contul nou; null dacă emailul are deja cont, cu sau fără parolă.
+ * Un cont făcut cu Google sau Apple nu primește parolă de aici: nimeni n-a dovedit că emailul e al lui.
+ */
 export async function createUser(email: string, password: string): Promise<User | null> {
-  const old = await findUser(email);
-  if (old?.pass) return null;
-  const pass = await hashPassword(password);
-  if (old) await q("UPDATE users SET pass = ? WHERE email = ?", [pass, email]);
-  else await q("INSERT INTO users (email, pass) VALUES (?, ?)", [email, pass]);
-  return findUser(email);
+  if (await findUser(email)) return null;
+  const r = await q<{ id: number }>("INSERT OR IGNORE INTO users (email, pass) VALUES (?, ?) RETURNING id", [email, await hashPassword(password)]);
+  return r.length ? findUser(email) : null;
 }
 
 /** După plată (sau la reînnoire): ține minte abonamentul și până când e plătit. */

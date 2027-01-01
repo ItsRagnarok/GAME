@@ -171,7 +171,7 @@ export async function checkout(
   en = false,
 ) {
   const priceId = pro ? await proPrice() : await fulgerPrice();
-  return stripe<{ url: string }>("POST", "checkout/sessions", {
+  return stripe<{ id: string; url: string }>("POST", "checkout/sessions", {
     mode: "subscription",
     ...(pro ? { metadata: { plan: "pro" }, subscription_data: { metadata: { plan: "pro" } } } : {}),
     client_reference_id: email,
@@ -187,14 +187,16 @@ export async function checkout(
   });
 }
 
+export type Checkout = {
+  status: string;
+  client_reference_id: string | null;
+  customer: string | null;
+  metadata?: Record<string, string> | null;
+  subscription: Sub | string | null;
+};
+
 export const getCheckout = (id: string) =>
-  stripe<{
-    status: string;
-    client_reference_id: string | null;
-    customer: string | null;
-    metadata?: Record<string, string> | null;
-    subscription: Sub | string | null;
-  }>("GET", `checkout/sessions/${id}`, { expand: ["subscription"] });
+  stripe<Checkout>("GET", `checkout/sessions/${id}`, { expand: ["subscription"] });
 
 /** Pagina Stripe a abonamentului. Dacă în Stripe nu e încă setată, o setăm acum (o singură dată). */
 export async function portal(customer: string, back: string) {

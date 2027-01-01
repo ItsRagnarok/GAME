@@ -105,6 +105,20 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
       return "Nu a mers acum: fără conexiune.";
     }
   };
+  /** Vocea nu s-a legat deloc: spunem asta, în loc de „Se conectează…” la nesfârșit. */
+  const picat = useRef(false);
+  const nuSeLeaga = () => {
+    if (started.current || ended.current || picat.current) return;
+    picat.current = true;
+    if (legare.current) clearTimeout(legare.current);
+    try {
+      convRef.current.endSession();
+    } catch {}
+    // în probă, apelul care n-a pornit nu se pune la socoteală
+    if (demo) void fetch("/api/cont/demo", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ apel: "inapoi" }) }).catch(() => {});
+    setError("Nu pot porni apelul acum.");
+    setPhase("error");
+  };
   const conv = useConversation({
     clientTools: {
       aminteste: unealta("aminteste"),
@@ -122,6 +136,8 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
       }
     },
     onConnect: () => {
+      if (legare.current) clearTimeout(legare.current);
+      if (picat.current) return;
       void vibreaza("apelDa");
       started.current = Date.now();
       setPhase("listen");
@@ -189,6 +205,8 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
       }
     },
     onDisconnect: (d) => {
+      if (picat.current) return;
+      if (!started.current && d.reason === "error") return nuSeLeaga();
       if (gataMinute.current) {
         setError("S-au terminat minutele de apel ale lunii. În chat vorbim în continuare.");
         setPhase("error");
@@ -202,12 +220,14 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
     },
     onError: (message) => {
       console.error("Apel:", message);
+      nuSeLeaga();
     },
   });
   const convRef = useRef(conv);
   convRef.current = conv;
   const limita = useRef<number | null>(null);
   const ceas = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const legare = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gataMinute = useRef(false);
 
   // Pornirea: întâi microfonul, apoi biletul de la server, apoi apelul.
@@ -238,6 +258,7 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
         if (!res.ok || !data.token) throw new Error(data.error || "Nu pot porni apelul acum.");
         if (off) return;
         limita.current = typeof data.secunde === "number" ? data.secunde : null;
+        legare.current = setTimeout(nuSeLeaga, 20_000);
         convRef.current.startSession({
           conversationToken: data.token,
           connectionType: "webrtc",
@@ -256,6 +277,7 @@ function CallScreen({ history, profile, auth, motiv, demo, inainte, onFaraAcord,
     return () => {
       off = true;
       if (ceas.current) clearTimeout(ceas.current);
+      if (legare.current) clearTimeout(legare.current);
       try {
         convRef.current.endSession();
       } catch {}

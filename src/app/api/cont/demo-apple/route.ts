@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const zile = Math.min(365, Math.max(1, Math.round(Number(body?.zile) || 90)));
   try {
     const u = await findUser(DEMO_APPLE);
-    if (u?.pass) await q("UPDATE users SET pass = ? WHERE email = ?", [await hashPassword(parola), DEMO_APPLE]);
+    if (u) await q("UPDATE users SET pass = ? WHERE email = ?", [await hashPassword(parola), DEMO_APPLE]);
     else await createUser(DEMO_APPLE, parola);
     const until = Date.now() + zile * ZI;
     await setGift(DEMO_APPLE, until);
