@@ -118,8 +118,10 @@ async function rute(request: NextRequest) {
     }
     // Descărcarea aplicației, de pe adresa noastră (fără GitHub la vedere).
     if (path === "/descarca/android" || path === "/descarca") return serve("/api/fulger/descarca/android");
-    // iPhone: App Store (sau „În curând” cât nu e publicată). Adresa vechiului ghid duce tot aici.
-    if (path === "/descarca/iphone" || path === "/iphone" || path === "/iphone.html") return serve("/api/fulger/descarca/iphone");
+    // iPhone: App Store; cât nu e publicată, ghidul de pus pe ecran din Safari.
+    if (path === "/iphone") return serve("/iphone.html");
+    if (path === "/en/iphone") return serve("/iphone-en.html");
+    if (path === "/descarca/iphone") return serve("/api/fulger/descarca/iphone");
     if (path === "/admin") {
       const gate = await fulgerGate(request);
       if (gate === "login") return to("/login");
@@ -162,5 +164,5 @@ async function rute(request: NextRequest) {
 
 // Iconițele aplicației nu cer parolă.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|6e49ad01d060460d93fbbb5b107837a0.txt|prezentare.html|termeni.html|confidentialitate.html|suport.html|avertizare.html|retragere.html|en.html|vibratii.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|6e49ad01d060460d93fbbb5b107837a0.txt|prezentare.html|termeni.html|confidentialitate.html|suport.html|avertizare.html|retragere.html|iphone.html|iphone-en.html|ghid-iphone/|en.html|vibratii.html|fulger-banner.png|manifest.webmanifest|sw.js|fulger.svg|fulger-192.png|fulger-512.png|fulger-maskable.png|fulger/icon|fulger/apple-icon).*)"],
 };

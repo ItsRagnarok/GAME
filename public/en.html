@@ -409,9 +409,9 @@ html.lenis,html.lenis body{height:auto}
       <a href="/login?cont=nou" class="go" data-plan="fulger" style="position: relative; display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 999px; background: #0E0E0D; color: #C6FF4A; text-decoration: none; font-size: 18px; font-weight: 700">Get started <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px">
         <a href="/descarca/android" id="apk" class="store" aria-label="Download the Fulger app for Android"><svg width="30" height="30" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">Download for</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Android</b></span></a>
-        <a href="/descarca/iphone" id="ios" class="store" aria-label="Fulger for iPhone, coming soon to the App Store" data-gata="Download for" data-gata-aria="Download Fulger for iPhone from the App Store"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4F4F1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">On iPhone</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Coming soon</b></span></a>
+        <a href="/en/iphone" id="ios" class="store" aria-label="Guide: put Fulger on your iPhone screen" data-gata="Download for" data-gata-aria="Download Fulger for iPhone from the App Store"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4F4F1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #CFCFC8">On iPhone</span><b style="font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Add to screen</b></span></a>
         <span style="flex-basis: 100%; font-size: 14px; color: #2B3A05">Android<span id="apk-ver"> · v0.9.0</span></span>
-        <p id="ios-nota" role="status" hidden style="flex-basis: 100%; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: #2B3A05">The iPhone app is coming soon to the App Store. Until then, Fulger also works in your browser.</p>
+        <p id="ios-nota" style="flex-basis: 100%; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: #2B3A05">The iPhone app is coming to the App Store as soon as possible. Until then, put it on your screen in a minute, right from here.</p>
       </div>
     </div>
   </section>
@@ -509,20 +509,15 @@ html.lenis,html.lenis body{height:auto}
 <script>
   // Abonamentul ales aici vine gata bifat pe pagina de plată (plata.tsx).
   document.querySelectorAll("[data-plan]").forEach(function (a) { a.addEventListener("click", function () { try { localStorage.setItem("fulger-plan", a.dataset.plan); } catch (e) {} }); });
-  // iPhone: „În curând” până apare aplicația în App Store; atunci butonul se schimbă singur (vezi src/lib/app-store.ts).
+  // iPhone: ghidul de pus pe ecran până apare aplicația în App Store; atunci butonul se schimbă singur (vezi src/lib/app-store.ts).
   (function () {
-    var b = document.getElementById("ios"), nota = document.getElementById("ios-nota"), gata = false, nepublicata = false;
-    function curand() { nota.hidden = false; }
-    b.addEventListener("click", function (e) { if (nepublicata && !gata) { e.preventDefault(); curand(); } });
+    var b = document.getElementById("ios"), nota = document.getElementById("ios-nota"), gata = false;
     window.fulgerAppStore = function (url) {
-      nepublicata = !url; // până răspunde serverul, butonul duce la /descarca/iphone, care știe singur
       if (!url || gata) return;
       gata = true; b.href = url; nota.hidden = true;
       b.setAttribute("aria-label", b.dataset.gataAria);
       b.querySelector("span > span").textContent = b.dataset.gata; b.querySelector("b").textContent = "iPhone";
     };
-    // venit de pe /descarca/iphone (sau de pe adresa vechiului ghid) înainte să apară aplicația
-    if (/[?&]iphone=curand/.test(location.search)) { curand(); addEventListener("load", function () { setTimeout(function () { b.scrollIntoView({ block: "center" }); }, 400); }); }
   })();
 </script>
 <script>fetch('/api/fulger/versiune',{cache:'no-store'}).then(function(r){return r.json()}).then(function(v){window.fulgerAppStore(v.appStore);if(v.model){document.querySelectorAll('.fv').forEach(function(e){e.textContent='v'+v.model})}if(v.ver){document.querySelectorAll('.av').forEach(function(e){e.textContent='v'+v.ver});document.getElementById('apk-ver').textContent=' · v'+v.ver;}}).catch(function(){})</script>
