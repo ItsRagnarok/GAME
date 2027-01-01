@@ -169,6 +169,8 @@ export async function checkout(
   promo: string | null = null,
   pro = false,
   en = false,
+  /** Plata pornită din aplicația de Android: la final, browserul îi spune să se întoarcă în aplicație. */
+  app = false,
 ) {
   const priceId = pro ? await proPrice() : await fulgerPrice();
   return stripe<{ id: string; url: string }>("POST", "checkout/sessions", {
@@ -182,8 +184,8 @@ export async function checkout(
     custom_text: { submit: { message: en ? ACORD_PLATA_EN : ACORD_PLATA } },
     // cu reducere din email: codul e pus deja; altfel omul își poate scrie singur codul
     ...(promo ? { discounts: [{ promotion_code: promo }] } : { allow_promotion_codes: true }),
-    success_url: `${origin}/api/plata/gata?id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/plata?anulat=1`,
+    success_url: `${origin}/api/plata/gata?${app ? "app=1&" : ""}id={CHECKOUT_SESSION_ID}`,
+    cancel_url: app ? `${origin}/api/plata/gata?app=1` : `${origin}/plata?anulat=1`,
   });
 }
 

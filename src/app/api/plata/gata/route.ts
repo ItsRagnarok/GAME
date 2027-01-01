@@ -1,5 +1,6 @@
 import { session, sessionCookie } from "@/lib/auth";
 import { isSecure } from "@/lib/abonament";
+import { paginaInAplicatie } from "@/lib/intrare";
 import { inregistreazaPlata } from "@/lib/plati";
 import { getCheckout } from "@/lib/stripe";
 
@@ -10,6 +11,18 @@ export async function GET(request: Request) {
     new Response(null, { status: 303, headers: { location: new URL(path, url).toString(), ...(cookie ? { "set-cookie": cookie } : {}) } });
   const s = await session(request.headers);
   const id = url.searchParams.get("id");
+  if (url.searchParams.get("app") === "1") {
+    // plata pornită din aplicația de Android: aici doar o notăm, contul se deschide în aplicație
+    if (!id) return paginaInAplicatie("Plata nu s-a făcut.", "Nu ți s-a luat nimic. Întoarce-te în aplicația Fulger.");
+    try {
+      const c = await getCheckout(id);
+      const email = c.client_reference_id?.toLowerCase();
+      if (c.status === "complete" && email && (await inregistreazaPlata(id, c, email))) return paginaInAplicatie("Gata, ai plătit.", "Întoarce-te în aplicația Fulger. Contul tău e deschis.");
+    } catch (err) {
+      console.error("După plată (din aplicație):", err);
+    }
+    return paginaInAplicatie("Verificăm plata.", "Întoarce-te în aplicația Fulger. Contul se deschide singur imediat ce ajunge.");
+  }
   if (!id) return to(s ? "/plata" : "/login");
   try {
     const c = await getCheckout(id);

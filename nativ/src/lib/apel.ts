@@ -38,9 +38,9 @@ export const lasaNota = (c: ConvId, text: string) => adaugaMesaj(text, c);
 
 /** A răspuns: trece în conversația apelului și pornește apelul cu motivul lui (el începe cu asta).
  *  `nativ`: id-ul apelului răspuns din ecranul de apel al iPhone-ului; ecranul din aplicație ține pasul cu el. */
-export function raspunde(a: Apel, inlocuieste = false, nativ?: string) {
+export function raspunde(a: Apel, inlocuieste = false, nativ?: string, proba = false) {
   if (a.conv !== get().conv && get().convs.includes(a.conv)) switchConv(a.conv);
-  const dest = { pathname: "/apel" as const, params: { motiv: a.motiv, conv: a.conv, ...(nativ != null ? { nativ: "1", apelId: nativ } : {}) } };
+  const dest = { pathname: "/apel" as const, params: { motiv: a.motiv, conv: a.conv, ...(nativ != null ? { nativ: "1", apelId: nativ } : {}), ...(proba ? { demo: "chogni" } : {}) } };
   if (inlocuieste) router.replace(dest);
   else router.push(dest);
 }

@@ -1,4 +1,4 @@
-import { emailAllowed } from "@/lib/auth";
+import { emailAllowed, sessionValue, vreaNativ } from "@/lib/auth";
 import { freshSession } from "@/lib/abonament";
 
 /**
@@ -9,5 +9,7 @@ export async function GET(request: Request) {
   const f = await freshSession(request).catch(() => null);
   if (!f) return Response.json({ ok: false }, { headers: { "cache-control": "no-store" } });
   const ok = f.s.paidUntil > Date.now() || emailAllowed(f.s.email);
-  return Response.json({ ok }, { headers: { "cache-control": "no-store", ...(ok ? { "set-cookie": f.cookie } : {}) } });
+  // Aplicația nativă ține sesiunea în antet: o primește în răspuns.
+  const sesiune = ok && vreaNativ(request.headers) ? await sessionValue({ ...f.s, remember: true, nativ: true }) : undefined;
+  return Response.json({ ok, sesiune }, { headers: { "cache-control": "no-store", ...(ok ? { "set-cookie": f.cookie } : {}) } });
 }

@@ -70,6 +70,8 @@ import { vibreaza } from "@/lib/vibratii";
 import { limbaUi, tr } from "@/lib/limba";
 import { smsCaText } from "@/lib/sms";
 import { laCerereaDeScris } from "@/lib/apel";
+import { incarcaProba, inchideFinal, pasProba, probaGata, useFinalProba, useProba } from "@/lib/proba";
+import { ProbaBara, ProbaChogni, ProbaFinal, ProbaSpreApel, ProbaStart, ProbaSugestie, ProbaTerminata } from "@/ui/Proba";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
 const durata = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -1608,6 +1610,29 @@ export default function Chat() {
   /** Foaia alegerii: sus, sau „abia” închisă (iOS nu deschide altă fereastră chiar atunci). */
   const [foaie, setFoaie] = useState<"" | "sus" | "abia">("");
 
+  // Proba gratuită (ca pe site): unde a ajuns și ce vede. Cât nu știm încă, turul și cardurile așteaptă.
+  const proba = useProba();
+  const finalProba = useFinalProba();
+  useEffect(() => {
+    if (authed && !streaming) void incarcaProba();
+  }, [authed, email, streaming]);
+  const spreAbonament = useCallback(() => router.push("/plata?din=chat"), []);
+  const mesajeProba = !!proba && proba.mesaje >= proba.max.mesaje;
+  const probaInchisa = probaGata(proba);
+  const sunaProba = () => {
+    if (!acordDat()) return cereDinNouAcord();
+    opresteCitirea();
+    pasProba(2);
+    router.push({ pathname: "/apel", params: { demo: "om" } });
+  };
+  const teSunaProba = () => {
+    if (!acordDat()) return cereDinNouAcord();
+    const ultim = [...get().chat.messages].reverse().find((m) => m.role === "user" && m.content.trim())?.content.trim() ?? "";
+    const scurt = ultim.length > 80 ? `${ultim.slice(0, 80).trim()}…` : ultim;
+    const motiv = scurt ? `Mi-ai scris mai devreme: „${scurt}”. M-am gândit la asta.` : "M-am trezit singur și m-am gândit la ce am vorbit.";
+    router.push({ pathname: "/te-suna", params: { motiv, conv: get().conv, at: String(Date.now()), demo: "1" } });
+  };
+
   const empty = loaded && faraMesaje;
   const chatGol = gol;
 
@@ -1672,10 +1697,10 @@ export default function Chat() {
 
   // Turul: doar la prima intrare pe cont, cu chatul gol și după acord.
   useEffect(() => {
-    if (tur || !loaded || !authed || acord !== true || menu || foaie || turVazutCont !== false || !empty) return;
+    if (tur || !loaded || !authed || acord !== true || menu || foaie || turVazutCont !== false || !empty || proba !== null) return;
     const t = setTimeout(() => set({ tur: "intreaba" }), 2600);
     return () => clearTimeout(t);
-  }, [tur, loaded, authed, acord, menu, foaie, turVazutCont, empty]);
+  }, [tur, loaded, authed, acord, menu, foaie, turVazutCont, empty, proba]);
   const turTerminat = () => {
     void AsyncStorage.setItem(TUR_KEY, "1").catch(() => {});
     if (turVazutCont !== true) void turGata();
@@ -1875,7 +1900,7 @@ export default function Chat() {
   const [avert, setAvert] = useState<Avertizare3D | null>(null);
   const [avertCitite, setAvertCitite] = useState(false);
   useEffect(() => void avertizariCitite.then(() => setAvertCitite(true)), []);
-  const poateAvert = avertCitite && !avert && inFata && acord === true && !recording && !tur && !cadou.scade && !acoperit && areAvertizare(consum);
+  const poateAvert = avertCitite && !avert && inFata && acord === true && !proba && !recording && !tur && !cadou.scade && !acoperit && areAvertizare(consum);
   useEffect(() => {
     if (!poateAvert) return;
     let t: ReturnType<typeof setTimeout>;
@@ -1945,15 +1970,16 @@ export default function Chat() {
             ref={tSuna}
             accessibilityRole="button"
             accessibilityLabel={tr("Sună-l pe Fulger")}
-            disabled={streaming || recording}
+            disabled={streaming || recording || (!!proba && (!mesajeProba || proba.pas >= 3 || proba.apeluri >= proba.max.apeluri))}
             onPress={() => {
               if (!acordDat()) return cereDinNouAcord();
               tap();
+              if (proba) return sunaProba();
               opresteCitirea();
               router.push("/apel");
             }}
             hitSlop={6}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: streaming || recording ? 0.4 : 1 }}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: streaming || recording || (proba && (!mesajeProba || proba.pas >= 3)) ? 0.4 : 1 }}
           >
             <Icon d={CALL_ICONS.phone} size={21} />
           </Pressable>
@@ -1966,7 +1992,8 @@ export default function Chat() {
       </Animated.View>
       <FaraInternet still={reduce} />
       <Actualizare />
-      {leg?.azi && !provActiva && !tur && loaded && acord === true && !card90 && (
+      {proba ? <ProbaBara p={proba} onPlata={spreAbonament} /> : null}
+      {leg?.azi && !provActiva && proba === null && !tur && loaded && acord === true && !card90 && (
         <ProvocareCard
           p={leg.azi}
           serie={leg.serie}
@@ -2020,7 +2047,23 @@ export default function Chat() {
 
       {card90 && consum && <Card90 d={consum} v="v32" />}
       <Animated.View style={urcaCompozitor}>
-        <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} inapoi={inapoi} />
+        {proba && acord === true && !mesajeProba && proba.pas >= 1 && !streaming && !recording ? (
+          <ProbaSugestie
+            n={proba.mesaje}
+            onPick={(t) => {
+              tap();
+              void send(t);
+              laCapat();
+            }}
+          />
+        ) : null}
+        {probaInchisa && !streaming ? (
+          <ProbaTerminata onPlata={spreAbonament} />
+        ) : mesajeProba && acord === true && !streaming ? (
+          <ProbaSpreApel onSuna={sunaProba} />
+        ) : (
+          <Compozitor campRef={campRef} tinta={tMesaj} acord={acord} still={reduce} laCapat={laCapat} laTrimis={laTrimis} onRec={onRec} inapoi={inapoi} />
+        )}
       </Animated.View>
       <Menu open={menu} onClose={inchideMeniu} still={reduce} />
       <ScrieMail ascuns={blocat || !liber || !inFata} />
@@ -2059,6 +2102,27 @@ export default function Chat() {
           {tur && acord === true && <Tur direct={tur === "direct"} tinte={{ meniu: tMeniu, mesaj: tMesaj, suna: tSuna, fulger: tFulger }} onDone={turTerminat} />}
         </>
       )}
+      {/* pașii probei, peste chat */}
+      {proba && acord === true && !blocat && liber && !streaming ? (
+        proba.pas === 0 ? (
+          <ProbaStart
+            onStart={() => {
+              pasProba(1);
+              setTimeout(() => campRef.current?.focus(), 200);
+            }}
+          />
+        ) : proba.pas === 3 ? (
+          <ProbaChogni onSuna={teSunaProba} />
+        ) : finalProba ? (
+          <ProbaFinal
+            onPlata={() => {
+              inchideFinal();
+              spreAbonament();
+            }}
+            onLater={inchideFinal}
+          />
+        ) : null
+      ) : null}
       {/* cu cronometrul pe rândul lui, anunțul coboară și el, ca să nu-l acopere */}
       <View pointerEvents="box-none" style={{ position: "absolute", top: cadouJos ? 40 : 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}>
         <AnunturiCadou s={cadou} ascuns={blocat || !liber || !!foaie} sus={insets.top + 64} jos={insets.bottom + 76} />

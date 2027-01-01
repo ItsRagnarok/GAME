@@ -641,7 +641,7 @@ function Versiune() {
 }
 
 /** Cum arată cardul abonamentului (dacă se schimbă când vine răspunsul, schimbarea se face lin). */
-const formaPlan = (p: Plan | null) => (p ? `${arePlataApple && !p.platit}|${p.apple}|${p.admin}|${textPlan(p).sub}|${p.retragere}` : "");
+const formaPlan = (p: Plan | null) => (p ? `${!p.platit}|${p.apple}|${p.admin}|${textPlan(p).sub}|${p.retragere}` : "");
 
 export default function Setari() {
   const acc = useAccent();
@@ -744,7 +744,8 @@ export default function Setari() {
   const subPlan = stare ? stare.sub : planErr ? "Nu am putut încărca abonamentul." : " ";
   // Pe iPhone: alegi abonamentul oricând nu plătești unul (și cu acces cadou, Pro dat din admin sau contul demo pentru verificarea Apple).
   // Cât nu știm încă, butonul e la locul lui: cine n-are nimic știut e de obicei cont nou, fără abonament.
-  const alege = arePlataApple && !plan?.platit;
+  // Pe Android plata e cu cardul, în browser: butonul apare abia când știm sigur că n-are abonament.
+  const alege = arePlataApple ? !plan?.platit : !!plan && !plan.platit && !plan.apple;
 
   return (
     <Page title="Setări" setari>
@@ -780,7 +781,7 @@ export default function Setari() {
                     Alege abonamentul
                   </T>
                 </Button>
-                <Pressable
+                {arePlataApple ? <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ disabled: caut, busy: caut }}
                   disabled={caut}
@@ -788,7 +789,7 @@ export default function Setari() {
                   style={({ pressed }) => ({ minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
                 >
                   <T style={{ fontSize: 14, color: C.muted }}>{caut ? "Caut abonamentul…" : "Restaurează cumpărăturile"}</T>
-                </Pressable>
+                </Pressable> : null}
               </View>
             ) : null}
           </View>

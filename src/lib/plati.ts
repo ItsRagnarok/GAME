@@ -98,7 +98,7 @@ const platit = (u: User | null) => !!u && Number(u.paid_until) > Date.now();
  * Deschide pagina de plată. Cine are deja abonament (sau tocmai a plătit și n-am aflat) ajunge în chat, nu la încă o plată.
  * Paginile de plată deschise înainte se închid: rămâne bună doar ultima.
  */
-export async function deschidePlata(email: string, origin: string, o: { promo?: string | null; pro?: boolean; en?: boolean } = {}): Promise<string> {
+export async function deschidePlata(email: string, origin: string, o: { promo?: string | null; pro?: boolean; en?: boolean; app?: boolean } = {}): Promise<string> {
   const acasa = `${origin}/api/plata/verifica`;
   if (platit(await findUser(email)) || (await gasestePlata(email)) > Date.now()) return acasa;
   const vechi = await deschise(email);
@@ -106,7 +106,7 @@ export async function deschidePlata(email: string, origin: string, o: { promo?: 
   // a apucat să plătească pe una chiar acum
   if (vechi.length && (await gasestePlata(email)) > Date.now()) return acasa;
   const u = await findUser(email);
-  const c = await checkout(email, origin, u?.stripe_customer ?? null, o.promo ?? null, o.pro === true, o.en === true);
+  const c = await checkout(email, origin, u?.stripe_customer ?? null, o.promo ?? null, o.pro === true, o.en === true, o.app === true);
   await tine(email, [...(await deschise(email)), { id: c.id, t: Date.now() }]);
   return c.url;
 }

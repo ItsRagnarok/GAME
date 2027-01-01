@@ -8,7 +8,7 @@ import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { incarcaAcord } from "@/lib/acord";
-import { anuleazaLogin, emailSesiune, loginAppleNativ, FARA_ABONAMENT, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
+import { anuleazaLogin, emailSesiune, loginAppleNativ, loadSession, loginCu, loginEmail, loginNou, type Rezultat } from "@/lib/api";
 import { aleContului } from "@/lib/conv";
 import { set, useStore } from "@/lib/store";
 import { C, F } from "@/lib/theme";
@@ -163,7 +163,6 @@ export default function Login() {
       setError(r.error);
       return scutura();
     }
-    if (r.plata && Platform.OS !== "ios") setError(FARA_ABONAMENT);
     void vibreaza("succes");
     // Acordurile contului se află odată cu sesiunea: dacă e nou, ecranul lor apare imediat, peste primul ecran.
     const [s] = await Promise.all([loadSession(), incarcaAcord(null, 2500)]);
@@ -171,8 +170,8 @@ export default function Login() {
     const al = emailSesiune() ?? s.email?.toLowerCase();
     if (al) await aleContului(al);
     set({ authed: true, email: s.email, metode: s.metode ?? metode });
-    // Pe iPhone, contul fără abonament alege abonamentul (prin App Store) sau încearcă demo-ul.
-    router.replace(r.plata && Platform.OS === "ios" ? "/plata" : "/chat");
+    // Contul fără abonament alege abonamentul sau încearcă demo-ul.
+    router.replace(r.plata ? "/plata" : "/chat");
   }
 
   async function trimite() {

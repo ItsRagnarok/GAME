@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { pasProba } from "@/lib/proba";
 import { cereSaScrie, ecranDeApel, lasaNota, maiTarziu, raspunde, type Apel } from "@/lib/apel";
 import { switchConv } from "@/lib/conv";
 import { sunaApel } from "@/lib/sunete";
@@ -108,7 +109,9 @@ export default function TeSuna() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const scurt = height <= 760;
-  const p = useLocalSearchParams<{ motiv?: string; conv?: string; at?: string }>();
+  const p = useLocalSearchParams<{ motiv?: string; conv?: string; at?: string; demo?: string }>();
+  // Pasul 3 din probă: orice ai alege, în afară de „Răspunde”, proba se termină aici.
+  const proba = p.demo === "1";
   const a: Apel = { motiv: String(p.motiv ?? "").slice(0, 200), conv: esteConv(p.conv) ? p.conv : get().conv, at: Number(p.at) || Date.now() };
   const gata = useRef(false);
 
@@ -129,7 +132,10 @@ export default function TeSuna() {
     gata.current = true;
     fa();
   };
-  const inapoi = () => (router.canGoBack() ? router.back() : router.replace("/chat"));
+  const inapoi = () => {
+    if (proba) pasProba(4);
+    return router.canGoBack() ? router.back() : router.replace("/chat");
+  };
 
   const missed = useRef(() => {});
   missed.current = () =>
@@ -208,7 +214,7 @@ export default function TeSuna() {
           label="Mai târziu"
           onPress={() =>
             pleaca(() => {
-              maiTarziu(a);
+              if (!proba) maiTarziu(a);
               inapoi();
             })
           }
@@ -240,7 +246,7 @@ export default function TeSuna() {
               onPress={() =>
                 pleaca(() => {
                   void vibreaza("apelDa");
-                  raspunde(a, true);
+                  raspunde(a, true, undefined, proba);
                 })
               }
             />

@@ -205,10 +205,10 @@ function Cifre({ d, nivel, marime }: { d: ConsumScurt; nivel: SharedValue<number
 function Simplu({ d, lung, eroare }: { d: ConsumScurt; lung: ConsumLung | null; eroare: ReactNode }) {
   const acc = useAccent();
   const en = useLimbaUi() === "en";
-  // Unde duce butonul: abonatul din App Store schimbă planul acolo, cine n-are abonament alege unul. Cine a plătit pe site
-  // (și pe Android) n-are ce apăsa în aplicație, deci nu vede cardul.
+  // Unde duce butonul: abonatul din App Store schimbă planul acolo, cine n-are abonament alege unul. Cine a plătit cu cardul
+  // n-are ce apăsa în aplicație, deci nu vede cardul.
   const plan = planStiut(useStore((a) => a.email));
-  const spre = !arePlataApple ? null : plan?.apple ? () => void gestioneaza() : plan?.platit ? null : () => router.push("/plata?din=setari");
+  const spre = plan?.apple ? (arePlataApple ? () => void gestioneaza() : null) : plan?.platit || (!arePlataApple && !plan) ? null : () => router.push("/plata?din=setari");
   return (
     <>
       <Grup>
