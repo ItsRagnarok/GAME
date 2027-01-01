@@ -26,6 +26,6 @@ export async function POST(request: Request) {
   const until = Date.now() + CADOU_MIN * 60_000;
   await setGift(email, until);
   let mail = false;
-  if (emailOn()) mail = await giftEmail(email, `${originOf(request)}/api/plata/verifica`, until, CADOU_MIN).catch((err) => (console.error("Email cadou:", err), false));
+  if (emailOn()) mail = await giftEmail(email, `${originOf(request)}/api/plata/verifica`, until, CADOU_MIN, !!u.pass).catch((err) => (console.error("Email cadou:", err), false));
   return Response.json({ ok: true, until, mail });
 }
