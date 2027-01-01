@@ -3,7 +3,7 @@
 (function () {
   if (window.__fv || navigator.webdriver || /(^|; )fulger_al_meu=1/.test(document.cookie)) return;
   window.__fv = 1;
-  var BUNE = /^\/(en|login|plata|chat|blog(\/[a-z0-9-]+)?|termeni|confidentialitate|suport)?\/?$/;
+  var BUNE = /^\/(en|iphone|en\/iphone|login|plata|chat|blog(\/[a-z0-9-]+)?|termeni|confidentialitate|suport)?\/?$/;
   // Panourile de peste chat (Setări, Chogni...) sunt tot aplicația.
   var CHAT = /^\/(setari|personalizare|chogni|conexiuni|nucleu|consum|fulger)\/?$/;
   var id = "", pag = "", vazut = 0, dela = 0, ultim = -1, batai = 0;

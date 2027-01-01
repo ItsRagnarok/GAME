@@ -28,7 +28,7 @@ const MAX_PE_ZI = 200;
 
 // ---------- Ce vine de la pagină ----------
 
-const PAGINI: Record<string, string> = { "/": "Prima pagină", "/en": "Prima pagină, în engleză", "/login": "Intrarea", "/plata": "Plata", "/chat": "Aplicația (chatul)", "/blog": "Lista blogului", "/termeni": "Termeni", "/confidentialitate": "Confidențialitate", "/suport": "Suport" };
+const PAGINI: Record<string, string> = { "/": "Prima pagină", "/en": "Prima pagină, în engleză", "/iphone": "Ghidul pentru iPhone", "/en/iphone": "Ghidul pentru iPhone, în engleză", "/login": "Intrarea", "/plata": "Plata", "/chat": "Aplicația (chatul)", "/blog": "Lista blogului", "/termeni": "Termeni", "/confidentialitate": "Confidențialitate", "/suport": "Suport" };
 /** Adresa curată a paginii, sau null dacă nu o numărăm. */
 export function pagina(p: unknown): string | null {
   if (typeof p !== "string" || p.length > 90) return null;
