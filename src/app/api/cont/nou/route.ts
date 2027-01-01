@@ -4,7 +4,7 @@ import { emailOn } from "@/lib/email";
 import { trimiteBunVenit } from "@/lib/bun-venit";
 import { originOf } from "@/lib/push";
 import { isSecure } from "@/lib/abonament";
-import { accountsOn, cleanEmail, createUser, emailOk } from "@/lib/conturi";
+import { accountsOn, cleanEmail, createUser, emailOk, findUser } from "@/lib/conturi";
 import { codBun, laContNou } from "@/lib/invita";
 import { readCookie } from "@/lib/auth";
 
@@ -17,8 +17,12 @@ export async function POST(request: Request) {
   if (!emailOk(email)) return Response.json({ error: "Emailul nu pare bun." }, { status: 400 });
   if (parola.length < 8) return Response.json({ error: "Parola trebuie să aibă cel puțin 8 caractere." }, { status: 400 });
   try {
-    const u = await createUser(email, parola);
-    if (!u) return Response.json({ error: "Ai deja cont cu emailul ăsta. Intră cu parola." }, { status: 409 });
+    // adresele de proprietar deschid panoul de admin: nu se înregistrează de aici
+    const u = isOwnerEmail(email) ? null : await createUser(email, parola);
+    if (!u) {
+      const cuParola = isOwnerEmail(email) || !!(await findUser(email))?.pass;
+      return Response.json({ error: cuParola ? "Ai deja cont cu emailul ăsta. Intră cu parola." : "Ai deja cont cu emailul ăsta. Intră cu Google sau cu Apple." }, { status: 409 });
+    }
     // Venit cu link de invitație: 7 zile pe noi (dacă prietenul care l-a invitat are abonament).
     const cod = readCookie(request.headers, "fulger_inv");
     const cadou = codBun(cod) ? await laContNou(email, cod).catch((err) => (console.error("Invitație:", err), 0)) : 0;
@@ -29,7 +33,7 @@ export async function POST(request: Request) {
       const cookie = await sessionCookie({ email, paidUntil: cadou, remember: body?.tine !== false }, isSecure(request));
       return Response.json({ ok: true, next: "/chat?bun-venit=1" }, { headers: [["set-cookie", cookie], ["set-cookie", "fulger_inv=; Path=/; Max-Age=0"]] });
     }
-    if (emailOn() && !isOwnerEmail(email) && u.paid_until <= Date.now()) {
+    if (emailOn() && u.paid_until <= Date.now()) {
       const origin = originOf(request);
       const iphone = contDinIPhone(request.headers);
       after(() => trimiteBunVenit(origin, email, iphone));

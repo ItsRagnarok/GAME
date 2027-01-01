@@ -1,9 +1,9 @@
 import { emailAllowed, session, sessionCookie, sessionValue, vreaNativ } from "@/lib/auth";
 import { isSecure, paidUntilFor } from "@/lib/abonament";
 import { accountsOn } from "@/lib/conturi";
-import { DEMO, demoAl, pasDemo, pornesteDemo } from "@/lib/demo";
+import { apelDemoInapoi, DEMO, demoAl, pasDemo, pornesteDemo } from "@/lib/demo";
 
-/** Demo-ul gratuit: {start:true} îl pornește (sau îl continuă), {pas:n} ține minte unde a ajuns în tur. */
+/** Demo-ul gratuit: {start:true} îl pornește (sau îl continuă), {pas:n} ține minte unde a ajuns în tur, {apel:"inapoi"} spune că vocea nu s-a legat. */
 export async function POST(request: Request) {
   if (!accountsOn()) return Response.json({ error: "Conturile nu sunt pornite încă." }, { status: 503 });
   const s = await session(request.headers);
@@ -23,6 +23,7 @@ export async function POST(request: Request) {
 
   const d = await demoAl(request);
   if (!d) return Response.json({ error: "Nu ești în demo." }, { status: 400 });
+  if (body?.apel === "inapoi") await apelDemoInapoi(d.email);
   if (typeof body?.pas === "number") await pasDemo(d.email, body.pas);
   return Response.json({ ok: true });
 }

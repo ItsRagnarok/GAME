@@ -4,8 +4,9 @@ import { cleanSetari, scheduleChogni } from "@/lib/chogni";
 import { cleanEmail, findUser } from "@/lib/conturi";
 import { q } from "@/lib/d1";
 import { scoateTot } from "@/lib/google";
+import { opresteTot } from "@/lib/plati";
 import { cancelWakes } from "@/lib/push";
-import { stripe, stripeOn } from "@/lib/stripe";
+import { stripeOn } from "@/lib/stripe";
 
 /**
  * Șterge definitiv un cont, cu mesajele, memoria și setările lui; oprește și abonamentul.
@@ -26,16 +27,13 @@ export async function POST(request: Request) {
     for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);
     return Response.json({ ok: true });
   }
-  // abonamentul se oprește pe loc, ca să nu mai fie taxat
-  if (u.stripe_sub && stripeOn()) {
+  // toate abonamentele lui se opresc pe loc, ca să nu mai fie taxat
+  if (stripeOn()) {
     try {
-      await stripe("DELETE", `subscriptions/${u.stripe_sub}`);
+      await opresteTot(email, u);
     } catch (err) {
-      const m = err instanceof Error ? err.message : "";
-      if (!/No such subscription|canceled/i.test(m)) {
-        console.error("Ștergere cont, abonament:", err);
-        return Response.json({ error: "Nu am putut opri abonamentul în Stripe. Contul nu a fost șters." }, { status: 502 });
-      }
+      console.error("Ștergere cont, abonament:", err);
+      return Response.json({ error: "Nu am putut opri abonamentul în Stripe. Contul nu a fost șters." }, { status: 502 });
     }
   }
   // Nici Chogni, nici mesajele programate (au conversația în ele) nu mai pornesc pentru un cont care nu mai există.

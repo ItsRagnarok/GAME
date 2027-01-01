@@ -67,6 +67,15 @@ export async function daApelDemo(email: string) {
   await q("UPDATE users SET demo_calls = MAX(demo_calls - 1, 0) WHERE email = ?", [email]).catch(() => {});
 }
 
+/** Vocea nu s-a legat pe telefonul lui: îi dăm apelul înapoi, de cel mult două ori pe cont. */
+export async function apelDemoInapoi(email: string) {
+  const r = await q(
+    "INSERT INTO settings (account, key, value) VALUES (?, 'demo-apel-inapoi', '1') ON CONFLICT (account, key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 WHERE CAST(value AS INTEGER) < 2 RETURNING value",
+    [email.toLowerCase()],
+  );
+  if (r.length) await daApelDemo(email);
+}
+
 /** Turul merge doar înainte. */
 export async function pasDemo(email: string, pas: number) {
   const p = Math.max(0, Math.min(DEMO_PASI, Math.floor(pas)));

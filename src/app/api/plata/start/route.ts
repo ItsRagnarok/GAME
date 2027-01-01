@@ -1,7 +1,7 @@
 import { session } from "@/lib/auth";
-import { findUser } from "@/lib/conturi";
 import { limbaCont } from "@/lib/limba";
-import { checkout, priceBani, priceLabel, stripeOn } from "@/lib/stripe";
+import { deschidePlata } from "@/lib/plati";
+import { priceBani, priceLabel, stripeOn } from "@/lib/stripe";
 
 /** Deschide pagina de plată Stripe pentru contul din sesiune. */
 export async function POST(request: Request) {
@@ -13,8 +13,7 @@ export async function POST(request: Request) {
   if (typeof vazut === "number" && vazut !== priceBani()) return Response.json({ error: `Prețul s-a schimbat: Fulger e acum ${priceLabel()} pe lună. Nu s-a luat nicio plată.`, pret: true }, { status: 409 });
   try {
     const email = s.email.toLowerCase();
-    const u = await findUser(email).catch(() => null);
-    const { url } = await checkout(email, new URL(request.url).origin, u?.stripe_customer ?? null, null, false, (await limbaCont(email).catch(() => "ro")) === "en");
+    const url = await deschidePlata(email, new URL(request.url).origin, { en: (await limbaCont(email).catch(() => "ro")) === "en" });
     return Response.json({ url });
   } catch (err) {
     console.error("Plată:", err);

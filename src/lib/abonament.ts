@@ -2,6 +2,7 @@ import "server-only";
 import { emailAllowed, session, sessionCookie, type Session } from "./auth";
 import { findUser, setPaid } from "./conturi";
 import { limbaDinCerere } from "./limba";
+import { gasestePlata } from "./plati";
 import { potrivestePro } from "./pro";
 import { getSub, paidUntilOf, stripeOn } from "./stripe";
 
@@ -31,9 +32,11 @@ export async function paidUntilFor(email: string): Promise<number> {
  */
 export async function accesInchis(request: Request, json = false): Promise<Response | null> {
   const s = await session(request.headers);
-  if (!s || s.paidUntil <= Date.now() || emailAllowed(s.email)) return null;
+  if (!s || (s.paidUntil <= Date.now() && !s.demo) || emailAllowed(s.email)) return null;
   const u = await findUser(s.email.toLowerCase()).catch(() => undefined);
   if (u === undefined || (u && Math.max(Number(u.paid_until), Number(u.gift_until)) > Date.now())) return null;
+  // în probă, contul are limitele lui (demo.ts); o sesiune de probă rămasă de la un cont șters nu mai deschide nimic
+  if (u && s.demo && u.demo_start) return null;
   // aplicația nativă își traduce singură textul
   const m = !s.nativ && limbaDinCerere(request.headers) === "en" ? "Your subscription isn't active right now." : "Abonamentul tău nu e activ acum.";
   const h = new Headers({ "cache-control": "no-store" });
@@ -54,6 +57,10 @@ export const isSecure = (request: Request) => new URL(request.url).protocol === 
 export async function freshSession(request: Request): Promise<{ s: Session; cookie: string } | null> {
   const s = await session(request.headers);
   if (!s) return null;
-  const fresh = { ...s, paidUntil: await paidUntilFor(s.email.toLowerCase()) };
+  const email = s.email.toLowerCase();
+  let paidUntil = await paidUntilFor(email);
+  // a plătit pe site, dar nu s-a mai întors de la Stripe: aflăm acum
+  if (paidUntil <= Date.now() && !emailAllowed(email)) paidUntil = (await gasestePlata(email).catch((err) => (console.error("Plată de găsit:", err), 0))) || paidUntil;
+  const fresh = { ...s, paidUntil, ...(paidUntil > Date.now() ? { demo: false } : {}) };
   return { s: fresh, cookie: await sessionCookie(fresh, isSecure(request)) };
 }

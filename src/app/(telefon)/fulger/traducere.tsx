@@ -71,7 +71,11 @@ export function Traducere() {
 
       const element = (el: Element) => {
         if (oprit(el)) return;
-        if (!fibra(el)) return void asteapta.add(el);
+        if (!fibra(el)) {
+          // fără text și fără indicii proprii n-are ce traduce (ex. anunțătorul ascuns al lui Next, pe care React nu-l preia niciodată): nu ținem ecranul după el
+          if (ATRIBUTE.some((a) => el.hasAttribute(a)) || Array.from(el.childNodes).some((c) => c.nodeType === 3 && /\p{L}/u.test((c as Text).data))) asteapta.add(el);
+          return;
+        }
         atr(el);
         // În căsuțele de scris traducem doar indiciul (placeholder), nu ce scrie omul.
         if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") return;

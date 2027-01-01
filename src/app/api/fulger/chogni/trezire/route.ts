@@ -16,10 +16,10 @@ export async function POST(request: Request) {
   if (!account) return new Response("ok");
   const s = await loadChogni(account);
   if (!s.on) return new Response("oprit");
-  // contul nu mai e plătit: Chogni se oprește singur
+  // contul nu e plătit: oprim doar trezirile. Alegerea omului rămâne, iar la prima vizită după plată Chogni pornește iar singur.
   if (account !== "eu" && !emailAllowed(account) && (await paidUntilFor(account).catch(() => 1)) <= Date.now()) {
     await scheduleChogni(account, { ...s, on: false }, "").catch(() => {});
-    await saveChogni(account, { ...s, on: false });
+    await saveChogni(account, { ...s, programat: false, programatPe: undefined });
     return new Response("neplătit");
   }
   // programată pe domeniul vechi: o mutăm pe adresa nouă (același id, deci o înlocuiește)
