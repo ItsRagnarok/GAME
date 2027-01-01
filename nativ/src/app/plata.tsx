@@ -1,11 +1,11 @@
-// Alegerea abonamentului, ca pe site (A.O.), dar plata e prin App Store.
+// Alegerea abonamentului, ca pe site (A.O.). Pe iPhone plata e prin App Store; pe Android cu cardul, în browser.
 // Apare după intrare, când contul nu are abonament, și din Setări („Alege abonamentul”).
-// Prețurile vin din App Store. Nimic despre alte locuri de plată (regula Apple).
+// Pe iPhone prețurile vin din App Store și nu apare nimic despre alte locuri de plată (regula Apple).
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { FoaieLegala, type Pagina } from "@/ui/Legal";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Easing, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { trimiteInainteDeIesire } from "@/lib/acord";
@@ -14,7 +14,9 @@ import { stop } from "@/lib/brain";
 import { improspateaza } from "@/lib/consum";
 import { opresteCitirea } from "@/lib/media";
 import { doarEcranul } from "@/lib/navigare";
-import { PRET_IMPLICIT, cumpara, preturi, restaureaza, type Pachet } from "@/lib/plata";
+import { deschidePlata, plataAjunsa } from "@/lib/plata-site";
+import { incarcaProba, useProba } from "@/lib/proba";
+import { PRET_IMPLICIT, arePlataApple, cumpara, preturi, restaureaza, type Pachet } from "@/lib/plata";
 import { set } from "@/lib/store";
 import { C, alfa, amesteca, useAccent } from "@/lib/theme";
 import { ICONS, Icon } from "@/ui/Bolt";
@@ -145,18 +147,63 @@ export default function Plata() {
   const [pret, setPret] = useState(PRET_IMPLICIT);
   const [busy, setBusy] = useState<null | "plata" | "restaurare" | "demo">(null);
   const [msg, setMsg] = useState("");
+  const proba = useProba();
+  /** Android: acordul bifat și plata deschisă în browser, pe care o așteptăm. */
+  const [acord, setAcord] = useState(false);
+  const [astept, setAstept] = useState(false);
 
   useEffect(() => {
     void preturi().then(setPret);
   }, []);
 
   const intra = () => {
+    void incarcaProba(); // proba s-a terminat odată cu plata
     improspateaza(true); // planul tocmai s-a schimbat: „Consumul tău” și alegerea apar din prima
     return dinSetari ? router.back() : doarEcranul(nav, "chat");
   };
 
+  // Cât e deschisă plata în browser întrebăm serverul dacă a ajuns: la fiecare întoarcere în aplicație și din 4 în 4 secunde.
+  const gata = useRef(false);
+  async function verifica(mana = false) {
+    if (gata.current) return;
+    if (mana) setBusy("plata");
+    const r = await plataAjunsa();
+    if (mana) setBusy(null);
+    if (gata.current) return;
+    if (!r) return void (mana && setMsg("Plata n-a ajuns încă. Așteaptă câteva secunde și mai apasă o dată."));
+    gata.current = true;
+    void vibreaza("succes");
+    set({ pro: r.pro });
+    intra();
+  }
+  const verificaRef = useRef(verifica);
+  verificaRef.current = verifica;
+  useEffect(() => {
+    if (!astept) return;
+    const cat = () => AppState.currentState === "active" && void verificaRef.current();
+    const iv = setInterval(cat, 4000);
+    const sub = AppState.addEventListener("change", (s) => s === "active" && cat());
+    return () => {
+      clearInterval(iv);
+      sub.remove();
+    };
+  }, [astept]);
+
   async function plateste() {
     if (busy) return;
+    if (!arePlataApple) {
+      if (!acord) return setMsg("Bifează acordul, apoi deschidem plata.");
+      setBusy("plata");
+      setMsg("");
+      const r = await deschidePlata(plan);
+      setBusy(null);
+      if (!r.ok) {
+        void vibreaza("eroare");
+        return setMsg(r.error);
+      }
+      setAstept(true);
+      return void (r.platit && verifica());
+    }
     setBusy("plata");
     setMsg("");
     const r = await cumpara(plan);
@@ -195,6 +242,7 @@ export default function Plata() {
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; sesiune?: string; error?: string };
       if (res.ok && d.ok) {
         if (d.sesiune) await tineSesiune(d.sesiune);
+        await incarcaProba();
         setBusy(null);
         return doarEcranul(nav, "chat");
       }
@@ -217,6 +265,45 @@ export default function Plata() {
   const [legal, setLegal] = useState<Pagina | null>(null);
   const deschide = (url: string) => void WebBrowser.openBrowserAsync(url, { controlsColor: acc, toolbarColor: C.bg, presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => {});
 
+  if (astept)
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14 }}>
+          <Svg width={56} height={56} viewBox="0 0 24 24">
+            <Path d={BOLT} fill={acc} />
+          </Svg>
+          <T weight="bold" accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, letterSpacing: -0.3, textAlign: "center" }}>
+            Termină plata în browser
+          </T>
+          <T style={{ fontSize: 15, lineHeight: 21, color: C.muted, textAlign: "center" }}>Când te întorci aici, contul se deschide singur.</T>
+          <ActivityIndicator color={acc} style={{ marginTop: 8 }} />
+          {msg ? (
+            <T accessibilityRole="alert" style={{ fontSize: 14, lineHeight: 20, color: "#FF9C8F", textAlign: "center" }}>
+              {msg}
+            </T>
+          ) : null}
+        </View>
+        <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void verifica(true)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 999, backgroundColor: acc, alignItems: "center", justifyContent: "center", opacity: busy ? 0.5 : pressed ? 0.85 : 1 })}>
+          <T weight="bold" style={{ fontSize: 17, color: C.onLime }}>
+            Am plătit
+          </T>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!!busy}
+          onPress={() => {
+            setAstept(false);
+            setMsg("");
+          }}
+          style={{ minHeight: 50, alignItems: "center", justifyContent: "center", marginTop: 6 }}
+        >
+          <T weight="semibold" style={{ fontSize: 15, color: C.soft }}>
+            Înapoi la abonamente
+          </T>
+        </Pressable>
+      </View>
+    );
+
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, paddingHorizontal: 24, gap: 18, flexGrow: 1, justifyContent: "center" }}>
@@ -231,6 +318,13 @@ export default function Plata() {
           <Card id="pro" on={plan === "pro"} pret={pret.pro} acc={acc} onPress={() => setPlan("pro")} />
           <Card id="fulger" on={plan === "fulger"} pret={pret.fulger} acc={acc} onPress={() => setPlan("fulger")} />
         </View>
+
+        {arePlataApple ? null : (
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acord }} onPress={() => (setAcord(!acord), setMsg(""))} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: acord ? acc : "#76766F", backgroundColor: acord ? acc : "transparent", alignItems: "center", justifyContent: "center" }}>{acord ? <Bifa c={C.onLime} /> : null}</View>
+            <T style={{ flex: 1, fontSize: 13, lineHeight: 18, color: C.soft }}>Sunt de acord cu Termenii și cer ca abonamentul să pornească imediat.</T>
+          </Pressable>
+        )}
 
         {msg ? (
           <T accessibilityRole="alert" style={{ textAlign: "center", fontSize: 14, color: "#FF9C8F" }}>
@@ -250,20 +344,27 @@ export default function Plata() {
           </T>
         </Pressable>
         <T style={{ marginTop: -6, marginHorizontal: 4, textAlign: "center", fontSize: 12, lineHeight: 17, color: C.dim }}>
-          Plătești prin contul tău Apple. Abonamentul se reînnoiește singur în fiecare lună, dacă nu îl oprești cu cel puțin 24 de ore înainte de final. Îl oprești oricând din Setările iPhone-ului.
+          {arePlataApple
+            ? "Plătești prin contul tău Apple. Abonamentul se reînnoiește singur în fiecare lună, dacă nu îl oprești cu cel puțin 24 de ore înainte de final. Îl oprești oricând din Setările iPhone-ului."
+            : "Plătești cu cardul, în browser. Abonamentul se reînnoiește singur în fiecare lună, până îl oprești."}
         </T>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}>
-          <Link onPress={() => void reface()} disabled={!!busy}>
-            {busy === "restaurare" ? "Caut abonamentul…" : "Restaurează cumpărăturile"}
-          </Link>
-          <T style={{ color: "#4A4A46" }}>·</T>
-          <Link onPress={() => deschide(TERMENI)}>Termeni</Link>
+          {arePlataApple ? (
+            <>
+              <Link onPress={() => void reface()} disabled={!!busy}>
+                {busy === "restaurare" ? "Caut abonamentul…" : "Restaurează cumpărăturile"}
+              </Link>
+              <T style={{ color: "#4A4A46" }}>·</T>
+            </>
+          ) : null}
+          <Link onPress={() => (arePlataApple ? deschide(TERMENI) : setLegal("termeni"))}>Termeni</Link>
           <T style={{ color: "#4A4A46" }}>·</T>
           <Link onPress={() => setLegal("confidentialitate")}>Confidențialitate</Link>
         </View>
 
-        {!dinSetari ? (
+        {/* din chat, doar cine n-a pornit încă proba (ex. cont făcut înainte să existe pe Android) */}
+        {!dinSetari || (din === "chat" && !arePlataApple && proba === null) ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ flex: 1, height: 1, backgroundColor: C.edge }} />

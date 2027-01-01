@@ -6,6 +6,21 @@ export const EXACT: Record<string, string> = {
   "Modifică mailul": "Edit email",
   "Mailul": "Email",
   "Schimbarea de la Conexiuni n-a mers. Mai încearcă.": "The change in Connections didn't work. Try again.",
+  // proba și plata pe Android
+  "Ai minute de apel în fiecare lună": "You get call minutes every month",
+  "Acum te sun eu": "Now I'll call you",
+  "Așa lucrează Chogni, fără să-i ceri.": "This is how Chogni works, without you asking.",
+  "Spune cu voce tare": "Say it out loud",
+  "Zi-i orice. Apelul se închide singur.": "Say anything. The call ends by itself.",
+  "1 replică rămasă": "1 reply left",
+  "terminat": "finished",
+  "Termină plata în browser": "Finish paying in the browser",
+  "Când te întorci aici, contul se deschide singur.": "When you come back here, your account opens by itself.",
+  "Am plătit": "I've paid",
+  "Înapoi la abonamente": "Back to plans",
+  "Plata n-a ajuns încă. Așteaptă câteva secunde și mai apasă o dată.": "The payment hasn't arrived yet. Wait a few seconds and tap again.",
+  "Sunt de acord cu Termenii și cer ca abonamentul să pornească imediat.": "I agree to the Terms and ask for my subscription to start right away.",
+  "Plătești cu cardul, în browser. Abonamentul se reînnoiește singur în fiecare lună, până îl oprești.": "You pay by card, in the browser. The subscription renews by itself every month, until you cancel it.",
   // apelul
   "Pornește microfonul pentru Fulger din setările telefonului. Apoi sună din nou.": "Turn on the microphone for Fulger in your phone's settings. Then call again.",
   "Deschide setările": "Open settings",
@@ -361,6 +376,7 @@ const LUNI_EN: [string, string][] = [
 const cuData = (ro: string, en: string): [string, string][] => LUNI_EN.map(([r, e]) => [`^${ro.replace("@", `(\\d+) ${r} (\\d{4})`)}$`, en.replace("@", `${e} $1, $2`)]);
 
 export const TIPARE: [string, string][] = [
+  ["^(\\d+) replici rămase$", "$1 replies left"],
   // ștergerea contului (foaia de confirmare)
   ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. It can't be recovered."],
   ["^Se șterge (\\S+@\\S+), cu conversațiile, memoria și stilul tău\\. Abonamentul se oprește pe loc\\. Nu se mai poate recupera\\.$", "$1 will be deleted, with your conversations, memory and style. The subscription stops right away. It can't be recovered."],

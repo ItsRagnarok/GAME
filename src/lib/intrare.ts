@@ -35,6 +35,13 @@ export const pagina = (titlu: string, text: string) =>
     { headers: { "content-type": "text/html; charset=utf-8" } },
   );
 
+/** Aceeași pagină, cu un buton care deschide aplicația (după plata pornită de pe Android). */
+export async function paginaInAplicatie(titlu: string, text: string) {
+  const html = await pagina(titlu, text).text();
+  const buton = `<a href="fulger://chat" style="display:inline-block;margin-top:22px;padding:15px 28px;border-radius:999px;background:#C6FF4A;color:#0E0E0D;font-weight:700;text-decoration:none">Înapoi în Fulger</a>`;
+  return new Response(html.replace("</p></div>", `</p>${buton}</div>`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
 /** Emailul e confirmat (de Google sau Apple). Facem contul dacă nu există, apoi: chat dacă e plătit, altfel plata. */
 export async function intraCu(request: Request, origin: string, email: string, app: string): Promise<Response> {
   await asiguraCont(request, origin, email, !!app);

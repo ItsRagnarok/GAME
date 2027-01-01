@@ -268,8 +268,8 @@ async function trimite(base: Msg[], ale: Msg[]) {
     } else {
       vibra("eroare");
       fin = { content: e instanceof Error ? e.message : "Ceva n-a mers.", error: true };
-      // Pe iPhone, fără abonament: alegerea abonamentului (plata prin App Store).
-      if (Platform.OS === "ios" && e instanceof Error && e.message === FARA_ABONAMENT && Date.now() - plataLa > 10_000) {
+      // Fără abonament: alegerea abonamentului (pe iPhone prin App Store, pe Android cu cardul).
+      if (e instanceof Error && e.message === FARA_ABONAMENT && Date.now() - plataLa > 10_000) {
         plataLa = Date.now();
         setTimeout(() => router.push("/plata?din=chat"), 400);
       }

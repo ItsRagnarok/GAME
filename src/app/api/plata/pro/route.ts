@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   const email = s.email.toLowerCase();
   // Prețul văzut de om pe ecran. La trecerea pe Pro cardul e taxat direct, fără pagina Stripe: dacă prețul s-a schimbat
   // între timp (aplicație rămasă deschisă) sau nu știm ce a văzut, nu luăm nimic și îi arătăm prețul de acum.
-  const vazut = (await request.json().catch(() => null))?.bani;
+  const corp = await request.json().catch(() => null);
+  const vazut = corp?.bani;
   const altPret = () =>
     Response.json({ error: `Prețul s-a schimbat: Fulger Pro e acum ${proLabel()} pe lună. Nu s-a luat nicio plată.`, pret: proLabel(), bani: proBani() }, { status: 409 });
   try {
@@ -35,8 +36,8 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, pro: true }, { headers: { "set-cookie": await sessionCookie({ ...s, paidUntil: until }, isSecure(request)) } });
     }
     if (typeof vazut === "number" && vazut !== proBani()) return altPret();
-    const url = await deschidePlata(email, new URL(request.url).origin, { pro: true, en: (await limbaCont(email).catch(() => "ro")) === "en" });
-    return Response.json({ url });
+    const url = await deschidePlata(email, new URL(request.url).origin, { app: corp?.app === 1, pro: true, en: (await limbaCont(email).catch(() => "ro")) === "en" });
+    return Response.json({ url, ...(url.endsWith("/api/plata/verifica") ? { platit: true } : {}) });
   } catch (err) {
     console.error("Fulger Pro:", err);
     const card = /card|payment|incomplete/i.test(String(err));

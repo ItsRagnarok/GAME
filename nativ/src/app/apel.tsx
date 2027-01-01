@@ -9,10 +9,13 @@ import { AudioSession, setupIOSAudioManagement, type AppleAudioConfiguration } f
 import { getRecordingPermissionsAsync } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, AppState, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, View, type ViewStyle } from "react-native";
+import { Animated, AppState, Easing, Linking, PermissionsAndroid, Platform, Pressable, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { acordAjuns, acordRefuzat, asteaptaAcord } from "@/lib/acord";
 import { cere, FARA_ACORD, startCall } from "@/lib/api";
+import { apelProbaInapoi, incarcaProba, pasProba, probaAcum } from "@/lib/proba";
+import { aSpus, REPLICI_DEMO, TEST_APEL, TEST_CHOGNI } from "@/lib/proba-cuvinte";
+import { ProbaTest } from "@/ui/Proba";
 import { ecranDeApel, lasaNota } from "@/lib/apel";
 import * as Nativ from "../../modules/fulger-apel";
 import { addCall, toHistory } from "@/lib/brain";
@@ -197,7 +200,20 @@ function CallScreen() {
   const insets = useSafeAreaInsets();
   const acc = useAccent();
   const still = useReduceMotion();
-  const params = useLocalSearchParams<{ motiv?: string; conv?: string; nativ?: string; apelId?: string }>();
+  const params = useLocalSearchParams<{ motiv?: string; conv?: string; nativ?: string; apelId?: string; demo?: string }>();
+  // Apelul din probă: un test scurt de auz, trei replici libere, apoi se închide singur (ca pe site).
+  const demo = params.demo === "om" || params.demo === "chogni" ? params.demo : !params.nativ && probaAcum() ? "om" : undefined;
+  const cuvinte = demo === "chogni" ? TEST_CHOGNI : TEST_APEL;
+  const [testOk, setTestOk] = useState(0);
+  const [libere, setLibere] = useState(0);
+  const [auzit, setAuzit] = useState("");
+  const dRef = useRef({ ok: 0, incercari: 0, libere: 0, inchide: false, aRaspuns: false });
+  /** Serverul a dat biletul: dacă vocea nu se leagă, apelul din probă se dă înapoi. */
+  const areBilet = useRef(false);
+  const esuat = useRef(false);
+  // Pe telefoanele scunde, cardul probei ia din loc: cercul se micșorează și rămâne doar ce spune el acum.
+  const stramt = useWindowDimensions().height < 760 && !!demo;
+  const legare = useRef<ReturnType<typeof setTimeout> | null>(null);
   const motiv = typeof params.motiv === "string" && params.motiv.trim() ? params.motiv.trim().slice(0, 200) : undefined;
   // Apelul nativ al iPhone-ului (CallKit): se închide o singură dată, din aplicație sau din telefon.
   const nativ = params.nativ === "1";
@@ -241,9 +257,24 @@ function CallScreen() {
     done.current = true;
     const s = started.current ? Math.round((Date.now() - started.current) / 1000) : 0;
     if (linesRef.current.length || s > 2) addCall({ secs: s, lines: linesRef.current, at: started.current ?? Date.now() });
+    if (demo) {
+      // apelul n-a pornit deloc: rămâne la pasul 2 și poate încerca iar
+      if (demo === "chogni") pasProba(4);
+      else if (linesRef.current.length || s > 2) pasProba(3);
+      void incarcaProba();
+    }
     if (router.canGoBack()) router.back();
     else router.replace("/chat");
-  }, [inchideNativ]);
+  }, [inchideNativ, demo]);
+
+  /** Proba: apelul se închide singur. */
+  const inchideDemo = () => {
+    if (done.current) return;
+    try {
+      convRef.current.endSession();
+    } catch {}
+    close();
+  };
 
   const push = (l: CallLine) => {
     linesRef.current = [...linesRef.current, l];
@@ -270,8 +301,11 @@ function CallScreen() {
       calendar_adauga: unealta("calendar_adauga"),
     },
     onConnect: () => {
+      if (legare.current) clearTimeout(legare.current);
       started.current = Date.now();
       setPhase("listen");
+      // proba: cel mult 4 minute, orice ar fi
+      if (demo) ceas.current = setTimeout(inchideDemo, 240_000);
       void vibreaza("apelDa");
       // Ca un apel adevărat: sunetul în cască, nu în difuzor (biblioteca de voce pornește mereu pe difuzor).
       // Difuzorul rămâne la un buton distanță, în ecranul de apel al telefonului.
@@ -298,13 +332,43 @@ function CallScreen() {
       if (role === "user") {
         push({ who: "tu", text: message });
         if (mode.current === "listening") setPhase("think");
+        if (demo) {
+          const d = dRef.current;
+          if (d.ok < cuvinte.length) {
+            d.incercari++;
+            setAuzit(message);
+            // trece mai departe și dacă n-a ieșit din a doua încercare, să nu rămână blocat
+            if (aSpus(message, cuvinte[d.ok]) || d.incercari >= 2) {
+              d.ok++;
+              d.incercari = 0;
+              const ok = d.ok;
+              setTimeout(() => {
+                setTestOk(ok);
+                setAuzit("");
+                void vibreaza("atingere");
+              }, 700);
+            }
+          } else if (!d.inchide) {
+            d.libere++;
+            setLibere(d.libere);
+            if (d.libere >= REPLICI_DEMO) {
+              d.inchide = true;
+              try {
+                convRef.current.sendContextualUpdate("Aceasta a fost ultima replică liberă din demo. Răspunde-i scurt și apoi închei: fiind cont demo, apelul se oprește aici; cu abonament are minute de apel în fiecare lună.");
+              } catch {}
+            }
+          }
+        }
       } else {
         push({ who: "el", text: message });
         setShown(0);
+        if (demo && dRef.current.inchide) dRef.current.aRaspuns = true;
       }
     },
     onModeChange: ({ mode: m }) => {
       mode.current = m;
+      // Proba: după ce și-a spus ultima replică, închidem noi apelul.
+      if (demo && m === "listening" && dRef.current.aRaspuns) setTimeout(inchideDemo, 700);
       if (m === "speaking") setPhase("speak");
       else setPhase(linesRef.current.at(-1)?.who === "tu" ? "think" : "listen");
     },
@@ -318,6 +382,8 @@ function CallScreen() {
       }
     },
     onDisconnect: (d) => {
+      // Nu s-a legat deloc: mesajul e deja pe ecran, cu „Înapoi în chat”.
+      if (started.current == null && esuat.current) return;
       // Vorba s-a terminat: ecranul de apel al telefonului se închide imediat, nu după mesaj.
       inchideNativ();
       if (gataMinute.current) {
@@ -346,9 +412,15 @@ function CallScreen() {
   /** Apelul nu s-a legat: închide și ecranul de apel al telefonului; la apelul nativ motivul rămâne în chat. */
   function nuAPornit(fel: "nomic" | "error", mesaj: string) {
     const primaData = !nativGata.current;
+    if (legare.current) clearTimeout(legare.current);
+    if (demo && areBilet.current) {
+      areBilet.current = false;
+      apelProbaInapoi();
+    }
     inchideNativ();
     if (nativ && primaData && motiv) lasaNota(convId, `Te-am sunat: ${motiv}`);
     if (fel === "error") setError(mesaj);
+    esuat.current = true;
     setPhase(fel);
   }
 
@@ -424,7 +496,8 @@ function CallScreen() {
       setPhase("connect");
       try {
         await acordAjuns();
-        const c = await startCall(toHistory(get().chat.messages), get().profile, motiv);
+        const c = await startCall(toHistory(get().chat.messages), get().profile, motiv, demo);
+        areBilet.current = true;
         // Între timp ai închis (aici sau din telefon): nu mai pornim vocea.
         if (off || done.current) return;
         if (nativ && !(await Nativ.apelNativActiv(apelId))) return void (off || close());
@@ -434,6 +507,14 @@ function CallScreen() {
         // Când te sună el, regula ei e „la ureche”; la apelul pornit de tine rămâne cea obișnuită.
         if (nativ) setupIOSAudioManagement(false, { recording: LA_URECHE, playout: LA_URECHE });
         else setupIOSAudioManagement();
+        // Vocea nu se leagă deloc (rețea care o blochează): după 20 de secunde spunem asta, nu rămâne „Se conectează…”.
+        legare.current = setTimeout(() => {
+          if (started.current != null || done.current) return;
+          try {
+            convRef.current.endSession();
+          } catch {}
+          nuAPornit("error", "Nu pot porni apelul acum.");
+        }, 20_000);
         convRef.current.startSession({
           conversationToken: c.token,
           connectionType: "webrtc",
@@ -454,6 +535,7 @@ function CallScreen() {
     return () => {
       off = true;
       if (ceas.current) clearTimeout(ceas.current);
+      if (legare.current) clearTimeout(legare.current);
       try {
         convRef.current.endSession();
       } catch {}
@@ -586,7 +668,7 @@ function CallScreen() {
 
   const label =
     phase === "prep" || phase === "connect" ? "Se conectează…" : phase === "speak" ? "Vorbește" : phase === "think" ? "Stai puțin" : phase === "error" ? error : muted ? "Microfon oprit" : "Te ascult";
-  const past = (cur ? lines.slice(0, -1) : lines).slice(-2);
+  const past = stramt ? [] : (cur ? lines.slice(0, -1) : lines).slice(-2);
   const busy = phase === "prep" || phase === "connect";
   const subtitrari = (
     <>
@@ -657,8 +739,9 @@ function CallScreen() {
         </Pressable>
       </View>
 
-      <View style={{ flex: 1, alignItems: "center", paddingTop: 28 }}>
-        <View style={{ width: 250, height: 250, alignItems: "center", justifyContent: "center" }}>
+      {demo && phase !== "error" ? <ProbaTest cuvinte={cuvinte} ok={testOk} ramase={Math.max(0, REPLICI_DEMO - libere)} auzit={auzit} /> : null}
+      <View style={{ flex: 1, alignItems: "center", paddingTop: demo ? 8 : 28 }}>
+        <View style={{ width: 250, height: stramt ? 150 : 250, alignItems: "center", justifyContent: "center", transform: [{ scale: stramt ? 0.62 : 1 }] }}>
           {busy && [0, 600, 1200].map((d) => <Ring key={`p${d}`} delay={d} kind="ping" acc={acc} />)}
           {phase === "speak" && [0, 450, 900].map((d) => <Ring key={`w${d}`} delay={d} kind="wave" acc={acc} />)}
           {phase === "listen" && !muted && (
