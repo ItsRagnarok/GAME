@@ -4,10 +4,10 @@ import { router, Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { AppState, View } from "react-native";
+import { AppState, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { incarcaAcord, reiaAcord, trimiteAcordul, useAcord } from "@/lib/acord";
-import { loadSession, sesiuneNecitita, sesiuneSalvata } from "@/lib/api";
+import { cere, loadSession, sesiuneNecitita, sesiuneSalvata } from "@/lib/api";
 import { ascultaApeluri, ascultaApeluriNative, respingeApeluriNative } from "@/lib/apel";
 import { check, resetAhead, setupNotifications, thinkAhead, trimiteCoada } from "@/lib/brain";
 import { get, load, set, useStore } from "@/lib/store";
@@ -86,6 +86,19 @@ export default function Layout() {
       });
     });
     return () => sub.remove();
+  }, [ready, authed]);
+
+  // Semn de viață cât e pe ecran (la deschidere, din minut în minut și la ieșire): adminul vede cine e online și cât a stat.
+  useEffect(() => {
+    if (!ready || !authed) return;
+    const semn = () => void cere("/api/auth/aici", { method: "POST", headers: { "x-fulger-unde": Platform.OS } }).catch(() => {});
+    if (AppState.currentState === "active") semn();
+    const t = setInterval(() => AppState.currentState === "active" && semn(), 60_000);
+    const sub = AppState.addEventListener("change", (s) => (s === "active" || s === "background") && semn());
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
   }, [ready, authed]);
 
   // Acordurile contului (Termenii și trimiterea datelor): la intrare și când aflăm emailul; ce n-a ajuns la server pleacă

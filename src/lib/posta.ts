@@ -1,4 +1,5 @@
 import "server-only";
+import { noteazaMail } from "./activitate";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import nodemailer from "nodemailer";
@@ -212,6 +213,7 @@ export async function trimite(t: Trimitere) {
   });
   const catre = t.catre.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
   await tr.sendMail({ envelope: { from: from.address, to: catre }, raw });
+  await Promise.all(catre.map((x) => noteazaMail(x.match(/<([^>]+)>/)?.[1] ?? x, t.subiect, true)));
   await puneInTrimise(t.de, raw).catch(() => {});
 }
 

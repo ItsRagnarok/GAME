@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Activitate } from "@/admin/Activitate";
 import { cereJson } from "@/lib/cont";
 import { inregistreazaIphone } from "@/lib/notificari";
 import { CONV_IDS, type ConvId } from "@/lib/store";
@@ -176,6 +177,8 @@ const OmRand = memo(function OmRand({ om, acum, deschis, onToggle, onSchimbat, c
             {om.platesteApple ? <Mic>Plătește prin App Store · {lei(om.bani)} pe lună</Mic> : om.platesteStripe ? <Mic>Plătește cu cardul · {lei(om.bani)} pe lună</Mic> : null}
             {cadouActiv ? <Mic>Cadou până la {ora(om.cadouPana)}</Mic> : null}
           </View>
+
+          {om.tu ? null : <Activitate email={om.email.toLowerCase()} />}
 
           {om.buget ? (
             <View style={{ gap: 5 }}>

@@ -1,4 +1,5 @@
 import { emailAllowed, isOwnerEmail, sessionEmail } from "@/lib/auth";
+import { uitaActivitatea } from "@/lib/activitate";
 import { revocaApple } from "@/lib/apple";
 import { cleanSetari, scheduleChogni } from "@/lib/chogni";
 import { cleanEmail, findUser } from "@/lib/conturi";
@@ -47,5 +48,6 @@ export async function POST(request: Request) {
   await scoateTot(email);
   for (const t of ["messages", "memories", "settings"]) await q(`DELETE FROM ${t} WHERE account = ?`, [email]);
   await q("DELETE FROM users WHERE email = ?", [email]);
+  await uitaActivitatea(email);
   return Response.json({ ok: true });
 }

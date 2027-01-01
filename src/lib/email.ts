@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { noteazaMail } from "./activitate";
 import type { Retragere } from "./retragere";
 import { baniText, dataText, declaratia, numeAbonament, oraText, termenBani, zileText } from "./retragere-text";
 
@@ -32,7 +33,13 @@ function mailer() {
 
 async function send(to: string, subject: string, html: string, text: string) {
   if (!emailOn()) return false;
-  await mailer().sendMail({ from: { name: "Fulger", address: user() }, to, subject, html, text });
+  try {
+    await mailer().sendMail({ from: { name: "Fulger", address: user() }, to, subject, html, text });
+  } catch (err) {
+    await noteazaMail(to, subject, false);
+    throw err;
+  }
+  await noteazaMail(to, subject, true); // adminul vede la fiecare client ce emailuri a primit
   return true;
 }
 
@@ -94,7 +101,9 @@ ${button(link, "Activează cu 20% reducere")}
   return send(email, "Ți-am ținut locul. Ai 20% reducere", html, text);
 }
 
-export function giftEmail(email: string, link: string, until: number, minute: number) {
+export function giftEmail(email: string, link: string, until: number, minute: number, cuParola = true) {
+  // contul făcut cu Google sau Apple n-are parolă: nu-i cerem una
+  const intri = cuParola ? "și parola ta" : "la fel ca prima dată, cu Google sau Apple";
   const ora = new Date(until).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" });
   const html = frame(
     `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.1;color:#F2F2EE">Ți-am deschis Fulger.</h1>
@@ -104,10 +113,10 @@ export function giftEmail(email: string, link: string, until: number, minute: nu
 <div style="font-size:13px;color:#9a9a92;margin-top:4px">pornește de acum, până la ${ora}</div>
 </td></tr></table>
 ${button(link, "Intră acum")}
-<p style="margin:0;font-size:13px;color:#77776f">Te loghezi cu ${esc(email)} și parola ta.</p>`,
+<p style="margin:0;font-size:13px;color:#77776f">Te loghezi cu ${esc(email)} ${intri}.</p>`,
     email,
   );
-  const text = `Ți-am deschis Fulger.\n\nAi acces complet, gratis, ${minute} de minute, până la ${ora}.\n\nIntră acum: ${link}\n\nTe loghezi cu ${email} și parola ta.`;
+  const text = `Ți-am deschis Fulger.\n\nAi acces complet, gratis, ${minute} de minute, până la ${ora}.\n\nIntră acum: ${link}\n\nTe loghezi cu ${email} ${intri}.`;
   return send(email, `Ai ${minute} de minute de Fulger, din partea noastră`, html, text);
 }
 
