@@ -402,7 +402,7 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "fel": "upd",
    "s": [
     {
-     "text": "Ultima actualizare: 28 decembrie 2026"
+     "text": "Ultima actualizare: 1 ianuarie 2027"
     }
    ]
   },
@@ -557,6 +557,18 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
     },
     {
      "text": " Dacă dai o notă unui răspuns, o păstrăm. Doar dacă ești de acord păstrăm și întrebarea și răspunsul respectiv, după ce scoatem automat emailuri, telefoane, IBAN-uri, CNP-uri și numere de card. Poți schimba oricând alegerea din Setări."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Când folosești Fulger.",
+     "b": true
+    },
+    {
+     "text": " Cât ai cont, notăm când deschizi aplicația sau site-ul, cât stă deschis și dacă e iPhone, Android sau site, plus titlul emailurilor pe care ți le trimitem. Le folosim ca să vedem dacă serviciul merge și ca să te ajutăm când ne scrii. Nu notăm ce faci în aplicație."
     }
    ]
   },
@@ -760,6 +772,14 @@ export const LEGAL_INCLUS: Record<Pagina, Bloc[]> = {
    "s": [
     {
      "text": "Accesul la Gmail, la mailul de firmă și la Calendar: până îl deconectezi."
+    }
+   ]
+  },
+  {
+   "fel": "li",
+   "s": [
+    {
+     "text": "Când ai deschis Fulger și cât: cel mult 90 de zile. Titlurile emailurilor trimise de noi: cât timp ai cont."
     }
    ]
   },

@@ -18,6 +18,7 @@ import { Animatii } from "./animatii";
 import { FileTab } from "./file-tab";
 import { Posta } from "./posta";
 import { Fisiere } from "./fisiere";
+import { ActivitateClient } from "./activitate";
 import { Vizite } from "./vizite";
 import { FiltruOameni } from "./filtru-oameni";
 import { PRET_LANSARE, priceBani, proBani, stripe, stripeOn } from "@/lib/stripe";
@@ -389,6 +390,7 @@ async function Content() {
                       <dd className="mt-0.5 tabular-nums">{a?.n ?? 0}</dd>
                     </div>
                   </dl>
+                  {!isOwnerEmail(u.email) && <ActivitateClient email={u.email.toLowerCase()} />}
                   <ConsumCont d={consum} cont={isOwnerEmail(u.email) ? "eu" : u.email.toLowerCase()} />
                   <Buget luna={isOwnerEmail(u.email) ? null : (luna.get(u.email.toLowerCase()) ?? 0)} buget={limitaLunii(u.pro === 1, mare.has(u.email.toLowerCase()))} />
                   {(sub || inv.length > 0) && <Abonament pro={u.pro === 1} bani={bani} sub={sub} inv={inv} />}

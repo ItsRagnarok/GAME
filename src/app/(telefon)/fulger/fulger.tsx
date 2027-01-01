@@ -769,9 +769,10 @@ export function Fulger({ cont, limba = "ro", limbaNoua = false }: { cont: string
       })
       .catch(() => {});
     // semn de viață pentru admin (bulina de online): la deschidere și la fiecare minut cât e pe ecran
-    const here = () => document.visibilityState === "visible" && fetch("/api/auth/aici", { method: "POST" }).catch(() => {});
+    // și când o închide sau trece în altă parte, ca să știm cât a stat
+    const here = () => void (document.visibilityState === "visible" ? fetch("/api/auth/aici", { method: "POST" }).catch(() => {}) : navigator.sendBeacon?.("/api/auth/aici"));
     here();
-    const beat = setInterval(here, 60_000);
+    const beat = setInterval(() => document.visibilityState === "visible" && here(), 60_000);
     document.addEventListener("visibilitychange", here);
     fetch("/api/auth/eu")
       .then((r) => r.json())

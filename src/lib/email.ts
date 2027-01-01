@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { noteazaMail } from "./activitate";
 import type { Retragere } from "./retragere";
 import { baniText, dataText, declaratia, numeAbonament, oraText, termenBani, zileText } from "./retragere-text";
 
@@ -32,7 +33,13 @@ function mailer() {
 
 async function send(to: string, subject: string, html: string, text: string) {
   if (!emailOn()) return false;
-  await mailer().sendMail({ from: { name: "Fulger", address: user() }, to, subject, html, text });
+  try {
+    await mailer().sendMail({ from: { name: "Fulger", address: user() }, to, subject, html, text });
+  } catch (err) {
+    await noteazaMail(to, subject, false);
+    throw err;
+  }
+  await noteazaMail(to, subject, true); // adminul vede la fiecare client ce emailuri a primit
   return true;
 }
 
