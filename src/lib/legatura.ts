@@ -190,6 +190,21 @@ export async function raspunde(account: string, id: string, text: string) {
   await scrie(account, s);
 }
 
+/** Ce a răspuns la întrebările lui Fulger (din Nucleu și din „Provocarea de azi”). */
+export const raspunsuri = async (account: string) =>
+  (await citeste(account)).raspunse.flatMap((r) => {
+    const p = PROVOCARI.find((x) => x.id === r.id);
+    return p ? [{ id: r.id, q: p.q, text: r.text }] : [];
+  });
+
+/** Pentru Fulger însuși: cât îl știe pe om și ce întrebări de-ale lui n-au răspuns încă. Nu schimbă nimic. */
+export async function catStie(account: string) {
+  const s = await citeste(account);
+  const pct = await procent(account, s);
+  const facute = new Set(s.raspunse.map((r) => r.id));
+  return { pct, nivel: NIVELURI[nivelDin(pct)].nume, intrebari: PROVOCARI.filter((p) => !facute.has(p.id)).map((p) => p.q) };
+}
+
 export async function marcheaza(account: string, ce: "ascunde" | "nivel" | "rezumat", nivel?: number) {
   const s = await citeste(account);
   if (ce === "ascunde") s.ascunsaZi = zi();

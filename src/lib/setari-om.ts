@@ -1,4 +1,6 @@
 import "server-only";
+import { fisa } from "./fisa";
+import { catStie } from "./legatura";
 import { loadChogni } from "./chogni";
 import { nrConv } from "./conversatii";
 import { FOCUS, LENGTH, TONE, type Profile } from "./fulger-profil";
@@ -26,7 +28,7 @@ export function cleanAici(raw: unknown): Aici {
 
 const simplu = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const DESPRE =
-  /c[h]?ogn|setar|setting|notific|notif|\bsun(a|i|at|ati)?\b|\bsuna-|suni\b|apel|call|singur|\btem(a|ele|e)\b|theme|vibra|abonament|subscription|\bpro\b|\bplan(ul)?\b|conect|connect|legat|\bmail|gmail|calendar|limb[ai]|language|personaliz|blocat|blocare|face id|amprent|lacat|\bporn|\bopr(it|esc|esti|este|i)\b|activ|dezactiv|turn (on|off)|enable|disable|stilul meu|cum vorbesc|cat de des|how often|nu-mi (mai )?scri|nu ma (mai )?sun|de ce (nu )?(imi|mi-ai|m-ai|ma)|trezest/;
+  /c[h]?ogn|setar|setting|notific|notif|\bsun(a|i|at|ati)?\b|\bsuna-|suni\b|apel|call|singur|\btem(a|ele|e)\b|theme|vibra|abonament|subscription|\bpro\b|\bplan(ul)?\b|conect|connect|legat|\bmail|gmail|calendar|limb[ai]|language|personaliz|blocat|blocare|face id|amprent|lacat|\bporn|\bopr(it|esc|esti|este|i)\b|activ|dezactiv|turn (on|off)|enable|disable|stilul meu|cum vorbesc|cat de des|how often|nu-mi (mai )?scri|nu ma (mai )?sun|de ce (nu )?(imi|mi-ai|m-ai|ma)|trezest|nucleu|memori|amintir|(stii|stie|aflat|retinut|notat) (si |tot |ceva )?(despre|de) (mine|tine)|ma (stii|cunosti)|cat de bine|procent|nivel|provocar|spune-i|intreb(ai|area|ari|at|ase|i)\b|ce poti|ce stii|functi|buton|apas|nu merge|bug|versiun/;
 
 /** Vorba de acum e despre setări? Ultimele două mesaje ale omului și răspunsul dintre ele. */
 export const despreSetari = (h: { content: string }[]) => DESPRE.test(simplu(h.slice(-3).map((t) => t.content.slice(-600)).join("\n")));
@@ -36,7 +38,7 @@ const cat = (s: number) => (s >= 3600 ? "o oră" : `${Math.round(s / 60)} minute
 
 /** Textul pentru model. „” dacă nu știm (baza de date nu răspunde): atunci răspunde ca înainte. */
 export async function setariOm(account: string, o: { pro: boolean; limba: Limba; profile: Profile; gmail: boolean; calendar: boolean; adrese?: string[]; aici?: Aici; tot: boolean }): Promise<string> {
-  const c = await loadChogni(account).catch(() => null);
+  const [c, f, s] = await Promise.all([loadChogni(account).catch(() => null), o.tot ? fisa(account).catch(() => null) : null, o.tot ? catStie(account).catch(() => null) : null]);
   if (!c) return "";
   const scurt = `Chogni e ${c.on ? `pornit${c.suna ? " și ai voie să-l suni singur" : ", dar nu ai voie să-l suni singur"}` : "oprit"}`;
   if (!o.tot) return `\n\n(Notă de sistem, nu de la om: acum ${scurt}. Nu o pomeni decât dacă întreabă.)`;
@@ -66,6 +68,7 @@ export async function setariOm(account: string, o: { pro: boolean; limba: Limba;
 - Când tace (Setări › Notificări): ${!c.on ? "oprit, cât Chogni e oprit" : c.tacere ? `îi poți scrie după ${cat(c.tacere)}` : "nu-i scrii"}.
 - Conexiuni (meniu › Conexiuni): ${o.gmail ? `mail legat${o.adrese?.length ? ` (${o.adrese.join(", ")})` : ""}` : "niciun mail legat"}; Google Calendar ${o.calendar ? "legat" : "nelegat"}.
 - Personalizează (meniu): ${nume(FOCUS, o.profile.focus)}; răspunsuri: ${nume(LENGTH, o.profile.length).toLowerCase()}; ton: ${nume(TONE, o.profile.tone).toLowerCase()}; învățatul stilului ${o.profile.invata ? "pornit" : "oprit"}.
-- Setări: abonament ${o.pro ? "Fulger Pro" : "Fulger"}; limba ${o.limba === "en" ? "engleză" : "română"}.
+${f && s ? `- Nucleu memorie (meniu): îl știi ${s.pct}%, nivelul „${s.nivel}”; ai notat ${f.l.length === 1 ? "un lucru" : `${f.l.length} lucruri`} despre viața lui; ținutul minte singur, din ce îți povestește, e ${f.on ? "pornit" : "oprit"}.${s.intrebari.length ? ` Întrebările tale la care n-a răspuns încă: ${s.intrebari.map((x) => `„${x}”`).join(" ")}` : " A răspuns la toate întrebările tale."}
+` : ""}- Setări: abonament ${o.pro ? "Fulger Pro" : "Fulger"}; limba ${o.limba === "en" ? "engleză" : "română"}.
 - ${a.unde === "site" ? "În browserul ăsta" : "Pe telefonul ăsta"}: ${tel.length ? `${tel.join("; ")}. Restul nu se vede` : "tema, notificările, vibrațiile și blocarea nu se văd"} de aici: găsește tot în Setări.)`;
 }

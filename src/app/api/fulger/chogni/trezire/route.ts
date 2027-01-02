@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { paidUntilFor } from "@/lib/abonament";
 import { emailAllowed } from "@/lib/auth";
 import { loadChogni, PROGRAMAT_PE, runChogni, saveChogni, scheduleChogni } from "@/lib/chogni";
+import { strangeFapte } from "@/lib/fapte";
 import { originOf, verifyQstash } from "@/lib/push";
 
 export const maxDuration = 120;
@@ -28,6 +30,8 @@ export async function POST(request: Request) {
       .then(() => saveChogni(account, { ...s, programat: true, programatPe: PROGRAMAT_PE }))
       .catch((err) => console.error("Chogni reprogramare:", err));
   }
+  // și ce s-a spus la telefon ajunge la „Ce știe despre tine”
+  after(() => strangeFapte(account));
   const d = await runChogni(account, originOf(request), { push: true });
   return new Response(d.motiv);
 }

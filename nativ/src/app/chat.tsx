@@ -1718,8 +1718,12 @@ export default function Chat() {
   // Din Nucleu memorie › „Spune-i”
   useEffect(() => {
     if (!spune) return;
-    set({ spune: null });
-    const t = setTimeout(() => startProvocare(spune), 400);
+    // Se golește abia când apare: golită din prima, schimbarea oprea chiar așteptarea asta, iar întrebarea nu mai venea.
+    const t = setTimeout(() => {
+      set({ spune: null });
+      startProvocare(spune);
+      setTimeout(() => list.current?.scrollToOffset({ offset: 0, animated: false }), 60);
+    }, 400);
     return () => clearTimeout(t);
   }, [spune, startProvocare]);
 
