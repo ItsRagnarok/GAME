@@ -6,7 +6,7 @@ import { d1On, q } from "./d1";
 // O vede și o șterge în Nucleu. Stă în „settings” la „fisa”: pleacă odată cu contul.
 // Ținută scurtă dinadins: pleacă la fiecare mesaj, din cache.
 
-export type Rand = { id: string; text: string; at: number; /** A cerut-o omul: nu o scoate decât el. */ cerut?: 1 };
+export type Rand = { id: string; text: string; at: number; /** A cerut-o omul: nu o scoate decât el. */ cerut?: 1; /** Trecut prin corectură (limba română, fără repetări). */ ok?: 1 };
 type Tinut = { /** Omul a pornit învățatul: notează singur din ce povestește. Fără el, doar ce cere omul (așa scrie și în acord). */ singur?: 1; l: Rand[]; /** Ce rânduri au plecat în instrucțiuni data trecută și când, ca partea omului să rămână în cache. */ cald?: { id: string[]; la: number }; /** Până la ce mesaj și la ce întrebări s-a uitat deja (fapte.ts). */ vazut?: number; prov?: string[]; /** Se uită chiar acum. */ lucrez?: number };
 export const MAX_RANDURI = 40;
 export const MAX_LITERE = 160;
@@ -54,7 +54,7 @@ const pune = (l: Rand[], text: string, cerut: boolean): Rand[] => {
   if (!s) return l;
   const altele = l.filter((x) => simplu(x.text) !== s);
   const era = l.find((x) => simplu(x.text) === s);
-  const nou: Rand = { id: era?.id ?? Math.random().toString(36).slice(2, 9), text, at: Date.now(), ...(cerut || era?.cerut ? { cerut: 1 as const } : {}) };
+  const nou: Rand = { id: era?.id ?? Math.random().toString(36).slice(2, 9), text, at: Date.now(), ...(cerut || era?.cerut ? { cerut: 1 as const } : {}), ...(era?.ok ? { ok: 1 as const } : {}) };
   const tot = [...altele, nou];
   // Plină: pleacă cel mai vechi pe care l-a prins singur, nu ce a cerut omul.
   while (tot.length > MAX_RANDURI) tot.splice(Math.max(0, tot.findIndex((x) => !x.cerut)), 1);
@@ -73,17 +73,51 @@ export async function invataFisa(account: string, adauga: string[], scoate: stri
   });
 }
 
-/** Începe să strângă, dacă omul a pornit asta și nu lucrează deja altă cerere. null = nu acum. */
-export async function incepeStrans(account: string): Promise<{ stie: string[]; vazut?: number; prov?: string[] } | null> {
-  if (!d1On() || !(await citeste(account)).singur) return null;
+/** Începe să strângă (dacă omul a pornit asta) sau doar să corecteze ce e notat, dacă nu lucrează deja altă cerere. null = nu acum. */
+export async function incepeStrans(account: string): Promise<{ singur: boolean; stie: string[]; vazut?: number; prov?: string[] } | null> {
+  const are = (t: Tinut) => !!t.singur || t.l.some((x) => !x.ok);
+  if (!d1On() || !are(await citeste(account))) return null;
   let da = false;
   const t = await schimba(account, (t) => {
-    da = !!t.singur && !(t.lucrez && Date.now() - t.lucrez < 90_000);
+    da = are(t) && !(t.lucrez && Date.now() - t.lucrez < 90_000);
     return da ? { ...t, lucrez: Date.now() } : null;
   });
-  return da ? { stie: t.l.map((x) => x.text), vazut: t.vazut, prov: t.prov } : null;
+  return da ? { singur: !!t.singur, stie: t.l.map((x) => x.text), vazut: t.vazut, prov: t.prov } : null;
 }
 export const elibereazaStrans = (account: string, gata: { vazut?: number; prov?: string[] }) => schimba(account, ({ lucrez: _l, ...t }) => ({ ...t, ...(gata.vazut ? { vazut: gata.vazut } : {}), ...(gata.prov ? { prov: gata.prov } : {}) }));
+
+/** Ce n-a trecut încă prin corectură; gol dacă tot e în regulă. */
+export const deCorectat = async (account: string) => {
+  const { l } = await citeste(account);
+  return l.some((x) => !x.ok) ? l : [];
+};
+/** Pune rândurile corectate. `erau`: fișa pe care s-a lucrat; un rând șters sau schimbat de om între timp rămâne cum l-a lăsat el. */
+export const puneCorectate = (account: string, erau: Rand[], d: { randuri: { din: number[]; text: string }[]; scoate: number[] }) =>
+  schimba(account, (t) => {
+    const acum = new Map(t.l.map((x) => [x.id, x]));
+    const la = (n: number) => {
+      const e = erau[n - 1];
+      const x = e && acum.get(e.id);
+      return x && x.text === e.text ? x : null;
+    };
+    const noi = new Map<string, Rand>(), plecate = new Set<string>();
+    for (const r of d.randuri) {
+      const din = [...new Set(r.din)].map(la);
+      const text = curat(r.text);
+      // un rând lipsă înseamnă că omul a umblat la el: nu-l mai atingem
+      if (!din.length || din.includes(null) || text.length < 4 || secret(text) || din.some((x) => noi.has(x!.id) || plecate.has(x!.id))) continue;
+      const a = din as Rand[];
+      const baza = a.find((x) => x.cerut) ?? a[0];
+      noi.set(baza.id, { id: baza.id, text, at: Math.max(...a.map((x) => x.at)), ...(a.some((x) => x.cerut) ? { cerut: 1 as const } : {}), ok: 1 });
+      for (const x of a) if (x !== baza) plecate.add(x.id);
+    }
+    for (const n of d.scoate) {
+      const x = la(n);
+      if (x && !x.cerut && !noi.has(x.id)) plecate.add(x.id);
+    }
+    const vazute = new Set(erau.map((x) => x.id));
+    return { ...t, l: t.l.filter((x) => !plecate.has(x.id)).map((x) => noi.get(x.id) ?? (vazute.has(x.id) ? { ...x, ok: 1 as const } : x)) };
+  });
 
 /** Unealta din chat: „ține minte că…”, „uită că…”. */
 export async function tineMinte(account: string, text: string, uita: boolean): Promise<string> {
