@@ -23,19 +23,37 @@ export function FisaButon() {
   useEffect(() => {
     void cere(API).then((r) => r.d && setF(r.d));
   }, []);
+  /** Crește la fiecare schimbare făcută de om: un răspuns cerut înainte de ea nu o mai acoperă. */
+  const schimbari = useRef(0);
+  const ceasuri = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const opreste = () => ceasuri.current.forEach(clearTimeout);
+  useEffect(() => () => ceasuri.current.forEach(clearTimeout), []);
   if (!f) return null;
+  // La deschidere cere lista din nou, iar serverul notează și corectează după aceea, deci se mai uită de câteva ori cât stă deschisă.
+  const deschide = () => {
+    foaie.current?.showModal();
+    opreste();
+    ceasuri.current = [0, 6000, 14_000, 26_000].map((ms) =>
+      setTimeout(() => {
+        const v = schimbari.current;
+        void cere(API).then((r) => r.d && v === schimbari.current && setF(r.d));
+      }, ms),
+    );
+  };
   /** Se vede pe loc; dacă serverul n-a putut, vine înapoi cum era. */
   const schimba = async (nou: Fisa, cale: string, init: RequestInit) => {
     setErr("");
     setSigur(false);
+    schimbari.current++;
     setF(nou);
     const r = await cere(cale, init);
+    schimbari.current++;
     setF(r.d ?? f);
     if (r.error) setErr(r.error);
   };
   return (
     <>
-      <button onClick={() => foaie.current?.showModal()} className="mb-2.5 flex min-h-[52px] w-full items-center gap-2.5 rounded-[18px] bg-[#1C1C1B] px-4 text-left">
+      <button onClick={deschide} className="mb-2.5 flex min-h-[52px] w-full items-center gap-2.5 rounded-[18px] bg-[#1C1C1B] px-4 text-left">
         <span className="flex-1 text-[15px] font-semibold">Ce știe despre tine</span>
         <span className="text-[14px] text-[#A3A39C]">{f.list.length || (f.on ? "Încă nimic" : "Pornește")}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C8C85" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -45,6 +63,7 @@ export function FisaButon() {
       <dialog
         ref={foaie}
         aria-label="Ce știe despre tine"
+        onClose={opreste}
         onClick={(e) => e.target === e.currentTarget && foaie.current?.close()}
         onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
         className="mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-[520px] rounded-t-[26px] bg-[#141413] p-0 text-[#F4F4F1] backdrop:bg-black/65 sm:my-auto sm:rounded-[26px]"
