@@ -7,7 +7,7 @@ import { d1On, q } from "./d1";
 // Ținută scurtă dinadins: pleacă la fiecare mesaj, din cache.
 
 export type Rand = { id: string; text: string; at: number; /** A cerut-o omul: nu o scoate decât el. */ cerut?: 1 };
-type Tinut = { /** Omul a pornit învățatul: notează singur din ce povestește. Fără el, doar ce cere omul (așa scrie și în acord). */ singur?: 1; l: Rand[]; /** Ce rânduri au plecat în instrucțiuni data trecută și când, ca partea omului să rămână în cache. */ cald?: { id: string[]; la: number } };
+type Tinut = { /** Omul a pornit învățatul: notează singur din ce povestește. Fără el, doar ce cere omul (așa scrie și în acord). */ singur?: 1; l: Rand[]; /** Ce rânduri au plecat în instrucțiuni data trecută și când, ca partea omului să rămână în cache. */ cald?: { id: string[]; la: number }; /** Până la ce mesaj și la ce întrebări s-a uitat deja (fapte.ts). */ vazut?: number; prov?: string[]; /** Se uită chiar acum. */ lucrez?: number };
 export const MAX_RANDURI = 40;
 export const MAX_LITERE = 160;
 
@@ -62,8 +62,8 @@ const pune = (l: Rand[], text: string, cerut: boolean): Rand[] => {
 };
 
 /** Ce a prins singur din conversație. Ce a cerut omul nu se scoate de aici. */
-export async function invataFisa(account: string, adauga: string[], scoate: string[]) {
-  const nou = adauga.map(curat).filter((t) => t.length > 3 && !secret(t)).slice(0, 6);
+export async function invataFisa(account: string, adauga: string[], scoate: string[], cate = 6) {
+  const nou = adauga.map(curat).filter((t) => t.length > 3 && !secret(t)).slice(0, cate);
   const afara = new Set(scoate.map(simplu));
   if (!nou.length && !afara.size) return;
   await schimba(account, (t) => {
@@ -72,6 +72,18 @@ export async function invataFisa(account: string, adauga: string[], scoate: stri
     return { ...t, l };
   });
 }
+
+/** Începe să strângă, dacă omul a pornit asta și nu lucrează deja altă cerere. null = nu acum. */
+export async function incepeStrans(account: string): Promise<{ stie: string[]; vazut?: number; prov?: string[] } | null> {
+  if (!d1On() || !(await citeste(account)).singur) return null;
+  let da = false;
+  const t = await schimba(account, (t) => {
+    da = !!t.singur && !(t.lucrez && Date.now() - t.lucrez < 90_000);
+    return da ? { ...t, lucrez: Date.now() } : null;
+  });
+  return da ? { stie: t.l.map((x) => x.text), vazut: t.vazut, prov: t.prov } : null;
+}
+export const elibereazaStrans = (account: string, gata: { vazut?: number; prov?: string[] }) => schimba(account, ({ lucrez: _l, ...t }) => ({ ...t, ...(gata.vazut ? { vazut: gata.vazut } : {}), ...(gata.prov ? { prov: gata.prov } : {}) }));
 
 /** Unealta din chat: „ține minte că…”, „uită că…”. */
 export async function tineMinte(account: string, text: string, uita: boolean): Promise<string> {

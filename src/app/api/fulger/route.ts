@@ -8,7 +8,8 @@ import { isPro } from "@/lib/conturi";
 import { preturiPentru } from "@/lib/preturi-cont";
 import { alegeMare, areRapid, cleanHistory, cuDispecer, explain, learnFromChat, streamReply } from "@/lib/fulger";
 import { cleanConv, memoryText, saveExchange, stilPentruChat, tineStil, updateMemories } from "@/lib/memorie";
-import { fisa, fisaPentruChat, invataFisa, tineCald } from "@/lib/fisa";
+import { strangeFapte } from "@/lib/fapte";
+import { fisaPentruChat, tineCald } from "@/lib/fisa";
 import { noteazaScris } from "@/lib/tacere";
 import { noteazaCald } from "@/lib/cald";
 import { cleanProfile } from "@/lib/fulger-profil";
@@ -171,14 +172,13 @@ export async function POST(request: Request) {
       if (demo) return;
       await asiguraChogni(account, originOf(request)).catch((err) => console.error("Chogni programare:", err));
       // acordul se întreabă din nou aici: poate și l-a retras cât se scria răspunsul
-      if (total > 0 && (total % 24 < alLui.length + 1 || (profile.invata && known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
-        const f = await fisa(account).catch(() => ({ on: false, l: [] }));
-        if (!profile.invata && !f.on) return void (await pregatesteNucleu(account).catch((err) => console.error("Nucleu fundal:", err)));
-        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known, f.on ? f.l.map((x) => x.text) : null), { conv, mesaje_total: total });
-        if (profile.invata) await updateMemories(account, learned.add, learned.remove);
-        if (f.on) await invataFisa(account, learned.fapte, learned.afara).catch((err) => console.error("Fișa, învățat:", err));
+      if (total > 0 && profile.invata && (total % 24 < alLui.length + 1 || (known.length === 0 && total >= 4)) && !(await acordRetras(account))) {
+        const learned = await cuScop(account, "Învață stilul", () => learnFromChat([...history.map((t) => ({ role: t.role, content: said(t) })), { role: "assistant", content: reply }], known), { conv, mesaje_total: total });
+        await updateMemories(account, learned.add, learned.remove);
         console.log(`Învățat (${total} mesaje): +${learned.add.length} −${learned.remove.length}`);
       }
+      // Ce știe despre viața lui: din ce a spus acum, fără să aștepte 24 de mesaje.
+      await strangeFapte(account);
       await pregatesteNucleu(account).catch((err) => console.error("Nucleu fundal:", err));
     } catch (err) {
       console.error(err);
