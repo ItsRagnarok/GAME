@@ -1,5 +1,5 @@
 // Nucleu memorie › „Ce știe despre tine”: fiecare lucru pe care îl ține minte Fulger, cu ștergere pe loc și comutatorul de oprit.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cereJson } from "@/lib/cont";
@@ -21,6 +21,19 @@ export function FisaButon() {
   useEffect(() => {
     void cereJson<Fisa>(API).then((r) => r.ok && setF(r.d));
   }, []);
+  /** Crește la fiecare schimbare făcută de om: un răspuns cerut înainte de ea nu o mai acoperă. */
+  const schimbari = useRef(0);
+  // Deschisă: cere lista din nou, iar serverul notează și corectează după aceea, deci se mai uită de câteva ori cât stă deschisă.
+  useEffect(() => {
+    if (!deschis) return;
+    const t = [0, 6000, 14_000, 26_000].map((ms) =>
+      setTimeout(() => {
+        const v = schimbari.current;
+        void cereJson<Fisa>(API).then((r) => r.ok && v === schimbari.current && setF(r.d));
+      }, ms),
+    );
+    return () => t.forEach(clearTimeout);
+  }, [deschis]);
   if (!f) return null;
   return (
     <>
@@ -35,7 +48,7 @@ export function FisaButon() {
         <T style={{ fontSize: 14, color: C.muted }}>{f.list.length ? String(f.list.length) : f.on ? "Încă nimic" : "Pornește"}</T>
         <Chevron open={false} />
       </Pressable>
-      {deschis ? <Foaie f={f} setF={setF} onInchide={() => setDeschis(false)} /> : null}
+      {deschis ? <Foaie f={f} setF={(x) => (schimbari.current++, setF(x))} onInchide={() => setDeschis(false)} /> : null}
     </>
   );
 }
